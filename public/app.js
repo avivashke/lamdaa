@@ -35,11 +35,23 @@ const DEFAULT_UNITS = [
     {en:'party',he:'מסיבה',pron:'PAR-tee',ex:'The party is on Friday.',exHe:'המסיבה ביום שישי.'},
     {en:'new',he:'חדשה',pron:'NYOO',ex:'She is a new friend.',exHe:'היא חברה חדשה.',skipGap:true}
   ],
+  reading:{
+    title:'חברה חדשה בסטודיו',
+    passage:'Lily is a new friend in our dance studio. She is kind and very funny. "Are you a dancer?" she asks with a big smile. "Yes, I am! And Dana is my best friend," I say. The studio is big and bright, and the teacher is nice. We love music and we are happy together. On Friday, there is a fun party at the studio!',
+    vocabulary:[
+      {en:'new',he:'חדשה'},{en:'friend',he:'חברה'},{en:'studio',he:'סטודיו'},{en:'kind',he:'אדיבה'},
+      {en:'funny',he:'מצחיקה'},{en:'dancer',he:'רקדנית'},{en:'teacher',he:'מורה'},{en:'together',he:'ביחד'},{en:'party',he:'מסיבה'}
+    ],
+    questions:[
+      {q:'איך מתוארת לילי בקטע?',opts:['היא אדיבה ומצחיקה מאוד','היא המורה לריקוד','היא לא אוהבת מוזיקה'],ans:'היא אדיבה ומצחיקה מאוד',why:'בקטע כתוב: She is kind and very funny.'},
+      {q:'מתי מתקיימת המסיבה בסטודיו?',opts:['ביום שישי (Friday)','ביום ראשון','ביום שלישי'],ans:'ביום שישי (Friday)',why:'בקטע כתוב: On Friday, there is a fun party at the studio!'}
+    ]
+  },
   grammar:[
     {t:'mcq',id:'u1.x1',skill:'grammar',rule:'be-q',q:'___ she your best friend?',opts:['Is','Are','Am'],ans:'Is',why:'she = אחת, ולכן שואלים עם Is.',hint:'she הולכת עם is.'},
     {t:'mcq',id:'u1.x2',skill:'grammar',rule:'be-q',q:'___ you a dancer?',opts:['Are','Is','Am'],ans:'Are',why:'you הולך תמיד עם are.',hint:'you → are.'},
     {t:'type',id:'u1.x3',skill:'grammar',rule:'be-q',q:'תרגמי: "האם היא רקדנית?"',ans:['Is she a dancer'],why:'is עובר לפני she: Is she a dancer?',hint:'Is + she + a dancer.'},
-    {t:'scr',id:'u1.x4',skill:'grammar',rule:'be-q',q:'בני את השאלה: האם את בסטודיו?',sentence:'Are you at the studio?',why:'Are מתחיל, ואחריו you.',hint:'מתחילים ב-Are.'},
+    {t:'scr',id:'u1.x4',skill:'grammar',rule:'be-q',q:'בני את השאלה: האם את בסטודיו?',sentence:'Are you at the studio?',ans:['Are you at the studio?'],why:'Are מתחיל, ואחריו you.',hint:'מתחילים ב-Are.'},
     {t:'mcq',id:'u1.x5',skill:'grammar',rule:'be-wh',q:'Where ___ your dance shoes?',opts:['are','is','am'],ans:'are',why:'shoes = כמה, ולכן are.',hint:'נעליים = יותר מאחת.'},
     {t:'type',id:'u1.x6',skill:'grammar',rule:'be-wh',q:'השלימי: ___ is your teacher? (מי)',ans:['Who'],why:'מי = Who.',hint:'מתחילה ב-W.'},
     {t:'mcq',id:'u1.x7',skill:'grammar',rule:'be-q',q:'איזה משפט נכון?',opts:['Is she a dancer?','She is a dancer?','Does she a dancer?'],ans:'Is she a dancer?',why:'בשאלה am/is/are קופץ להתחלה.',hint:'מי בא ראשון?'}
@@ -77,12 +89,24 @@ const DEFAULT_UNITS = [
     {en:'secret',he:'סוד',pron:'SEE-krit',ex:'We have a secret.',exHe:'יש לנו סוד.'},
     {en:'sister',he:'אחות',pron:'SIS-ter',ex:'I have a sister.',exHe:'יש לי אחות.'}
   ],
+  reading:{
+    title:'מוכנות למופע ביום שני',
+    passage:'Today is Monday and I have ballet class! In my big bag, I have pink dance shoes, a shiny costume, and two tickets for my family. My sister has a camera to take a nice picture of us after the show. Dana has a blue dress, but she doesn\'t have her phone today. We have a fun secret song ready for the stage!',
+    vocabulary:[
+      {en:'ballet',he:'בלט'},{en:'shoes',he:'נעליים'},{en:'costume',he:'תלבושת'},{en:'tickets',he:'כרטיסים'},
+      {en:'sister',he:'אחות'},{en:'camera',he:'מצלמה'},{en:'picture',he:'תמונה'},{en:'dress',he:'שמלה'},{en:'secret',he:'סוד'}
+    ],
+    questions:[
+      {q:'מה יש לאחות כדי לצלם אחרי המופע?',opts:['מצלמה (camera)','טלפון חדש','כרטיס קולנוע'],ans:'מצלמה (camera)',why:'בקטע כתוב: My sister has a camera to take a nice picture of us.'},
+      {q:'מה אין לדנה היום?',opts:['אין לה את הטלפון שלה','אין לה שמלה','אין לה נעלי ריקוד'],ans:'אין לה את הטלפון שלה',why:'בקטע כתוב: she doesn\'t have her phone today.'}
+    ]
+  },
   grammar:[
     {t:'mcq',id:'u2.x1',skill:'grammar',rule:'have-has',q:'I ___ a new dress.',opts:['have','has','having'],ans:'have',why:'I → have.',hint:'I הולכת עם have.'},
     {t:'mcq',id:'u2.x2',skill:'grammar',rule:'have-has',q:'She ___ ballet shoes.',opts:['has','have','is'],ans:'has',why:'she → has.',hint:'she + has.'},
     {t:'mcq',id:'u2.x3',skill:'grammar',rule:'have-has',q:'Dana and I ___ a secret.',opts:['have','has','are'],ans:'have',why:'Dana and I = we → have.',hint:'Dana and I = we.'},
     {t:'type',id:'u2.x4',skill:'grammar',rule:'have-has',q:'תרגמי: "יש לי חברה טובה"',ans:['I have a good friend','I have a best friend'],why:'I have + a good friend.',hint:'I have…'},
-    {t:'scr',id:'u2.x5',skill:'grammar',rule:'have-has',q:'בני את המשפט: יש לה טלפון חדש.',sentence:'She has a new phone.',why:'she → has.',hint:'מתחילים ב-She.'},
+    {t:'scr',id:'u2.x5',skill:'grammar',rule:'have-has',q:'בני את המשפט: יש לה טלפון חדש.',sentence:'She has a new phone.',ans:['She has a new phone.'],why:'she → has.',hint:'מתחילים ב-She.'},
     {t:'mcq',id:'u2.x6',skill:'grammar',rule:'have-neg',q:'She ___ a camera.',opts:["doesn't have","don't have","doesn't has"],ans:"doesn't have",why:"she → doesn't, ואחריה have בלי s.",hint:"doesn't לוקחת את ה-s."},
     {t:'type',id:'u2.x7',skill:'grammar',rule:'have-has',q:'השלימי: My friend ___ (have) a picture of us.',ans:['has'],why:'My friend = she → has.',hint:'my friend = she.'}
   ]
@@ -119,12 +143,24 @@ const DEFAULT_UNITS = [
     {en:'move',he:'לזוז',pron:'MOOV',ex:'We can move together.',exHe:'אנחנו יכולות לזוז ביחד.'},
     {en:'learn',he:'ללמוד',pron:'LURN',ex:'I learn a new dance.',exHe:'אני לומדת ריקוד חדש.'}
   ],
+  reading:{
+    title:'על הבמה עם החברות',
+    passage:'We are on the big stage today! I love singing and dancing with my friends. Our new song has a fast beat, so we clap, jump high, and spin together. Every step is fun to learn. Maya can jump very high, and I can spin fast! When the music finishes, we smile at the crowd and everyone claps loudly.',
+    vocabulary:[
+      {en:'stage',he:'במה'},{en:'singing',he:'שירה / לשיר'},{en:'song',he:'שיר'},{en:'clap',he:'למחוא כפיים'},
+      {en:'jump',he:'לקפוץ'},{en:'spin',he:'להסתובב'},{en:'step',he:'צעד'},{en:'learn',he:'ללמוד'},{en:'smile',he:'לחייך'}
+    ],
+    questions:[
+      {q:'מה מאיה יודעת לעשות ממש טוב על הבמה?',opts:['לקפוץ גבוה מאוד (jump very high)','לשחות בים','לנגן בפסנתר'],ans:'לקפוץ גבוה מאוד (jump very high)',why:'בקטע כתוב: Maya can jump very high.'},
+      {q:'מה הבנות עושות כשהמוזיקה נגמרת?',opts:['מחייכות לקהל והקהל מוחא כפיים','יורדות מיד בלי לחייך','הולכות הביתה מוקדם'],ans:'מחייכות לקהל והקהל מוחא כפיים',why:'בקטע כתוב: When the music finishes, we smile at the crowd and everyone claps loudly.'}
+    ]
+  },
   grammar:[
     {t:'mcq',id:'u3.x1',skill:'grammar',rule:'can-form',q:'She can ___ very fast.',opts:['spin','spins','spinning'],ans:'spin',why:'אחרי can – פועל בסיס, בלי s.',hint:'can לא משתנה.'},
     {t:'mcq',id:'u3.x2',skill:'grammar',rule:'can-form',q:'Can she jump high? Yes, she ___.',opts:['can','is','does'],ans:'can',why:'עונים עם אותו עוזר: Yes, she can.',hint:'השאלה התחילה ב-Can.'},
     {t:'type',id:'u3.x3',skill:'grammar',rule:'like-ing',q:'תרגמי: "אני אוהבת לרקוד"',ans:['I love dancing','I like dancing'],why:'love / like + dancing.',hint:'I love + dance + ing.'},
     {t:'mcq',id:'u3.x4',skill:'grammar',rule:'like-ing',q:'I love ___ with my friends.',opts:['dancing','dance','dances'],ans:'dancing',why:'אחרי love – פועל עם ing.',hint:'צריך ing.'},
-    {t:'scr',id:'u3.x5',skill:'grammar',rule:'can-form',q:'בני את המשפט: אנחנו יכולות לשיר ביחד.',sentence:'We can sing together.',why:'We + can + sing + together.',hint:'מתחילים ב-We.'},
+    {t:'scr',id:'u3.x5',skill:'grammar',rule:'can-form',q:'בני את המשפט: אנחנו יכולות לשיר ביחד.',sentence:'We can sing together.',ans:['We can sing together.'],why:'We + can + sing + together.',hint:'מתחילים ב-We.'},
     {t:'mcq',id:'u3.x6',skill:'grammar',rule:'can-form',q:'איזה משפט נכון?',opts:['She can sing.','She cans sing.','She can sings.'],ans:'She can sing.',why:'can בלי s, והפועל אחריו בלי s.',hint:'שתי ה-s מיותרות.'},
     {t:'type',id:'u3.x7',skill:'grammar',rule:'like-ing',q:'השלימי: I like ___ (jump) on the stage.',ans:['jumping'],why:'like + jumping.',hint:'jump + ing.'}
   ]
@@ -161,11 +197,23 @@ const DEFAULT_UNITS = [
     {en:'meet',he:'להיפגש',pron:'MEET',ex:'We meet at the studio.',exHe:'אנחנו נפגשות בסטודיו.'},
     {en:'watch',he:'לצפות',pron:'WOCH',ex:'I watch dance videos.',exHe:'אני צופה בסרטוני ריקוד.'}
   ],
+  reading:{
+    title:'השבוע המוזיקלי שלנו',
+    passage:'Every afternoon after school, I listen to happy music and practice my steps. On Monday and Wednesday, we meet at the studio for our dance class. The lesson starts at four o\'clock. My friend Dana always wears her favorite pink shoes and smiles the whole time. On the weekend, we sometimes watch fun videos together and invent new moves!',
+    vocabulary:[
+      {en:'listen',he:'להקשיב'},{en:'practice',he:'להתאמן'},{en:'meet',he:'להיפגש'},{en:'class',he:'חוג / שיעור'},
+      {en:'lesson',he:'שיעור'},{en:'always',he:'תמיד'},{en:'wears',he:'לובשת'},{en:'weekend',he:'סוף שבוע'},{en:'sometimes',he:'לפעמים'},{en:'watch',he:'לצפות'}
+    ],
+    questions:[
+      {q:'באיזו שעה מתחיל השיעור בסטודיו?',opts:['בשעה ארבע (four o\'clock)','בשעה שמונה בבוקר','בשעה שבע בערב'],ans:'בשעה ארבע (four o\'clock)',why:'בקטע כתוב: The lesson starts at four o\'clock.'},
+      {q:'מה החברות עושות לפעמים בסוף השבוע?',opts:['צופות בסרטונים כיפיים וממציאות תנועות חדשות','הולכות לבית ספר','לא נפגשות בכלל'],ans:'צופות בסרטונים כיפיים וממציאות תנועות חדשות',why:'בקטע כתוב: On the weekend, we sometimes watch fun videos together and invent new moves!'}
+    ]
+  },
   grammar:[
     {t:'mcq',id:'u4.x1',skill:'grammar',rule:'ps-s',q:'My friend ___ in a dance class.',opts:['dances','dance','dancing'],ans:'dances',why:'My friend = she → dances.',hint:'she מקבלת s.'},
     {t:'mcq',id:'u4.x2',skill:'grammar',rule:'ps-base',q:'We ___ together every Friday.',opts:['practice','practices','are practice'],ans:'practice',why:'we → פועל בסיס.',hint:'we לא מקבלת s.'},
     {t:'type',id:'u4.x3',skill:'grammar',rule:'ps-s',q:'השלימי: She ___ (like) pop music.',ans:['likes'],why:'she → likes.',hint:'like + s.'},
-    {t:'scr',id:'u4.x4',skill:'grammar',rule:'ps-base',q:'בני את המשפט: אני מתאמנת עם חברות כל יום.',sentence:'I practice with my friends every day.',why:'I + practice + with my friends + every day.',hint:'מתחילים ב-I.'},
+    {t:'scr',id:'u4.x4',skill:'grammar',rule:'ps-base',q:'בני את המשפט: אני מתאמנת עם חברות כל יום.',sentence:'I practice with my friends every day.',ans:['I practice with my friends every day.'],why:'I + practice + with my friends + every day.',hint:'מתחילים ב-I.'},
     {t:'mcq',id:'u4.x5',skill:'grammar',rule:'ps-base',q:'I ___ to music after school.',opts:['listen','listens','listening'],ans:'listen',why:'I → listen.',hint:'I בלי s.'},
     {t:'type',id:'u4.x6',skill:'grammar',rule:'ps-s',q:'תרגמי: "היא רוקדת כל יום"',ans:['She dances every day'],why:'she → dances.',hint:'She dance+s…'},
     {t:'mcq',id:'u4.x7',skill:'grammar',rule:'ps-s',q:'איזה משפט נכון?',opts:['She meets her friends on Friday.','She meet her friends on Friday.','She is meet her friends on Friday.'],ans:'She meets her friends on Friday.',why:'she → meets, ובלי is.',hint:'she מקבלת s, ובלי is.'}
@@ -804,7 +852,7 @@ function defaultUnitsForProfile(){
           {t:'mcq',id:'u1.x2',skill:'grammar',rule:'a1-be-pokemon',q:'I ___ a Pokemon trainer.',opts:['am','is','are'],ans:'am',why:'עם I תמיד בא am: I am a trainer.',hint:'I → am.'},
           {t:'type',id:'u1.x3',skill:'grammar',rule:'a1-be-pokemon',q:'השלם את המילה באנגלית: Psyduck is very ___ (מצחיק).',ans:['funny'],why:'מצחיק באנגלית = funny.',hint:'מתחיל ב-f (5 אותיות).'},
           {t:'scr',id:'u1.x4',skill:'grammar',rule:'a1-be-pokemon',q:'סדר את המשפט: סנורלקס ענק ותמיד ישנוני.',sentence:'Snorlax is huge and sleepy.',ans:['Snorlax is huge and sleepy.'],why:'Snorlax + is + huge and sleepy.',hint:'מתחילים ב-Snorlax.'},
-          {t:'gap',id:'u1.x5',skill:'grammar',rule:'a1-be-pokemon',q:'השלם את הפועל החסר: Psyduck and Pikachu ___ funny friends.',ans:['are'],why:'שני פוקימונים זה רבים (They), לכן משתמשים ב-are.',hint:'רבים → are.'}
+          {t:'gap',id:'u1.x5',skill:'grammar',rule:'a1-be-pokemon',q:'השלם את הפועל החסר (am / is / are):',sentence:'Psyduck and Pikachu ___ funny friends.',ans:['are'],why:'שני פוקימונים זה רבים (They), לכן משתמשים ב-are.',hint:'רבים → are.'}
         ]
       },
       {
@@ -1452,9 +1500,18 @@ function defaultScenariosForProfile(){
       }
     ];
   }
+  const rawFallback=JSON.parse(JSON.stringify(DEFAULT_SCENARIOS));
+  const activeName=S.name&&S.name!=='תלמיד'&&S.name!=='תלמידה'?S.name:'';
+  const personalized=activeName&&activeName!=='גפן'
+    ? rawFallback.map(sc=>({
+        ...sc,
+        opening:String(sc.opening||'').replace(/\bGefen\b/g,activeName),
+        openingHe:String(sc.openingHe||'').replace(/גפן/g,activeName),
+      }))
+    : rawFallback;
   return CURRENT_LEARNER_GENDER==='male'
-    ? masculineCurriculum(JSON.parse(JSON.stringify(DEFAULT_SCENARIOS)))
-    : JSON.parse(JSON.stringify(DEFAULT_SCENARIOS));
+    ? masculineCurriculum(personalized)
+    : personalized;
 }
 const QUICK_PHRASES = [
   {en:'Can you repeat that, please?',he:'אפשר לחזור על זה?'},
@@ -1495,14 +1552,20 @@ function dateKey(ts){const d=new Date(ts==null?Date.now():ts);return d.getFullYe
 const todayKey = () => dateKey();
 function dayIndex(){return Math.floor((Date.now()-(new Date().getTimezoneOffset()*-60000))/DAY)}
 const CONTR = {"i'm":'i am',"you're":'you are',"he's":'he is',"she's":'she is',"it's":'it is',"we're":'we are',"they're":'they are',"isn't":'is not',"aren't":'are not',"wasn't":'was not',"weren't":'were not',"don't":'do not',"doesn't":'does not',"didn't":'did not',"can't":'can not',"couldn't":'could not',"won't":'will not',"wouldn't":'would not',"haven't":'have not',"hasn't":'has not',"mustn't":'must not',"let's":'let us',"i'll":'i will',"i've":'i have',"i'd":'i would',"you'll":'you will',"we'll":'we will',"they'll":'they will',"he'll":'he will',"she'll":'she will',"it'll":'it will'};
+function stripAccents(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
 function normEN(s){s=String(s||'').toLowerCase().replace(/[’‘`´]/g,"'").replace(/[.,!?;:"“”]/g,' ').replace(/\s+/g,' ').trim();return s.split(' ').map(w=>CONTR[w]||w).join(' ').replace(/[’']/g,'').replace(/\s+/g,' ').trim()}
 function normHE(s){return String(s||'').replace(/[\u0591-\u05C7]/g,'').replace(/["'׳״.,!?()\-–—]/g,' ').replace(/\s+/g,' ').trim()}
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 function compareAnswer(given, accepted){
   const g=normEN(given);
-  for(const a of accepted){ if(g===normEN(a)) return {ok:true,near:false}; }
-  const target=normEN(accepted[0]);
-  if(target.indexOf(' ')===-1 && target.length>=5 && lev(g,target)<=1) return {ok:true,near:true};
+  const gPlain=stripAccents(g);
+  for(const a of accepted){
+    const na=normEN(a);
+    if(g===na) return {ok:true,near:false};
+    if(gPlain && gPlain===stripAccents(na)) return {ok:true,near:true};
+  }
+  const target=stripAccents(normEN(accepted[0]));
+  if(target.indexOf(' ')===-1 && target.length>=5 && lev(gPlain,target)<=1) return {ok:true,near:true};
   return {ok:false,near:false};
 }
 function thinHint(target,lvl){
@@ -2955,6 +3018,61 @@ function clickableEnglish(text,vocabulary=[]){
     return `<button type="button" class="tap-word" data-word-audio="${escA(part)}" data-word-translation="${escA(translation)}" aria-label="${escA(label)}">${esc(part)}</button>`;
   }).join('')||'';
 }
+function clickableQuestionHTML(html,opts={}){
+  const raw=String(html||'');
+  if(!raw) return '';
+  const audioOnly=opts.audioOnly!==false;
+  const isEs=CURRENT_UI_LANGUAGE==='es';
+  const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
+  const forceAllLatin=!!opts.forceAllLatin || (isEs && raw.includes('___') && !/[¿¡áéíóúñÁÉÍÓÚÑ]/.test(raw));
+  const tip=isEs?'Pulsa para escuchar':isFr?'לחץ לשמיעה בצרפתית':'לחץ לשמיעה';
+  const tokens=raw.split(/(<[^>]+>)/g);
+  let buttonDepth=0;
+  let enDepth=0;
+  const tagStack=[];
+  return tokens.map(seg=>{
+    if(!seg) return '';
+    if(seg.startsWith('<')&&seg.endsWith('>')){
+      const closeMatch=seg.match(/^<\/\s*([a-z0-9]+)/i);
+      if(closeMatch){
+        const tagName=closeMatch[1].toLowerCase();
+        if(tagName==='button'&&buttonDepth>0) buttonDepth--;
+        for(let i=tagStack.length-1;i>=0;i--){
+          if(tagStack[i].tag===tagName){
+            if(tagStack[i].isEn&&enDepth>0) enDepth--;
+            tagStack.splice(i,1);
+            break;
+          }
+        }
+      }else if(!/\/>$/.test(seg)&&!/^<!/.test(seg)){
+        const openMatch=seg.match(/^<\s*([a-z0-9]+)/i);
+        if(openMatch){
+          const tagName=openMatch[1].toLowerCase();
+          const isVoid=/^(br|hr|img|input|meta|link|source|wbr)$/.test(tagName);
+          if(tagName==='button') buttonDepth++;
+          if(!isVoid){
+            const isEn=/\bclass\s*=\s*["'][^"']*\ben\b[^"']*["']/i.test(seg);
+            if(isEn) enDepth++;
+            tagStack.push({tag:tagName,isEn});
+          }
+        }
+      }
+      return seg;
+    }
+    if(buttonDepth>0) return seg;
+    const shouldWrapAll=!isEs || forceAllLatin || enDepth>0;
+    if(!shouldWrapAll) return seg;
+    return seg.replace(/&[a-zA-Z0-9#]+;|[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ]+)*/g,match=>{
+      if(match.startsWith('&')) return match;
+      if(audioOnly){
+        return `<button type="button" class="tap-word tap-word-audio" data-word-audio="${escA(match)}" data-audio-only="1" title="${escA(tip)}" aria-label="${escA(`${match} - ${tip}`)}">${match}</button>`;
+      }
+      const tr=wordTranslation(match,opts.vocabulary||[]);
+      const label=tr?`${match}: ${tr}; ${tip}`:`${match} - ${tip}`;
+      return `<button type="button" class="tap-word" data-word-audio="${escA(match)}" data-word-translation="${escA(tr)}" title="${escA(tip)}" aria-label="${escA(label)}">${match}</button>`;
+    });
+  }).join('');
+}
 function fallbackReading(unit){
   const words=(unit.words||[]).filter(word=>word.ex&&word.exHe).slice(0,5);
   const vocabulary=words.map(word=>({en:word.en,he:word.he}));
@@ -4005,23 +4123,24 @@ function practiceHTML(u){
       <p class="muted small">${unitCorrectCount(u)} מתוך ${u.exercises.length} נכונים. המילים נכנסו למעגל החזרה – שם הן יהפכו ליציבות.</p>
       <div class="row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-go="#/review">🔁 לחזרה החכמה</button><button class="btn ghost" data-act="re-practice">תרגלי שוב</button><button class="btn ghost" data-go="#/unit/${u.id}/chat">💬 שיחה</button></div>
     </div>` : `
-      <div class="card linguistic-rule-guide" style="margin-bottom:12px;border:1px solid rgba(var(--primary-rgb),.35);background:linear-gradient(145deg,rgba(22,36,58,.88),rgba(14,24,38,.96))">
+      <div class="card linguistic-rule-guide">
         <div class="row" style="justify-content:space-between;align-items:center">
           <div class="row" style="gap:6px">
             <span class="tag purple">📚 נושא לשוני</span>
-            <b style="font-size:.92rem;color:var(--lime)">${esc(u.linguisticTopic || activeRule?.title || u.title)}</b>
+            <b class="rule-guide-title">${esc(u.linguisticTopic || activeRule?.title || u.title)}</b>
           </div>
-          <button class="btn xs ghost" data-act="toggle-practice-rule" style="font-size:.76rem">
+          <button class="btn xs ghost" data-act="toggle-practice-rule">
             ${PRACTICE_RULE_OPEN ? '▲ הסתר כלל' : '▼ הצג כלל ועזרה'}
           </button>
         </div>
         <div id="practice-rule-box" class="${PRACTICE_RULE_OPEN ? '' : 'hide'}" style="margin-top:10px">
           ${activeRule ? `
-            <div style="font-size:.88rem;color:#dbe4f0;line-height:1.75">${activeRule.body || u.lead}</div>
+            <div class="rule-guide-body">${activeRule.body || u.lead}</div>
             ${activeRule.formula ? `<div class="formula" style="margin:8px 0">${esc(activeRule.formula)}</div>` : ''}
-            ${activeRule.examples?.length ? `<div class="tiny" style="color:var(--cyan);margin-top:6px"><b>💡 דוגמה מנחה:</b> <span class="en">${activeRule.examples[0].en}</span> — ${activeRule.examples[0].he}</div>` : ''}
-            ${activeRule.mistake ? `<div class="tiny" style="margin-top:6px;color:var(--gold);background:rgba(255,201,77,.1);padding:6px 10px;border-radius:8px"><b>⚠️ שימי לב:</b> ${activeRule.mistake}</div>` : ''}
-          ` : `<div style="font-size:.88rem;color:#dbe4f0">${u.lead}</div>`}
+            ${activeRule.examples?.length ? `<div class="rule-guide-ex"><b>💡 דוגמה מנחה:</b> <span class="en">${activeRule.examples[0].en}</span> ${speakBtn(activeRule.examples[0].en)} <span class="muted">— ${activeRule.examples[0].he}</span></div>` : ''}
+            ${activeRule.mistake ? `<div class="mistake"><b>⚠️ שימי לב:</b> ${activeRule.mistake}</div>` : ''}
+            ${activeRule.hook ? `<div class="hook"><b>✨ טריק לזכור:</b> ${activeRule.hook}</div>` : ''}
+          ` : `<div class="rule-guide-body">${u.lead}</div>`}
         </div>
       </div>
       <div id="ex-host"></div>
@@ -4033,67 +4152,106 @@ function mountUnitPractice(u){
   const idx=clamp(S.unitPos[u.id]||0,0,u.exercises.length-1);
   mountExercise(host,u.exercises[idx],{scope:'unit',unitId:u.id,index:idx,total:u.exercises.length});
 }
+function bindExerciseControls(){
+  const inp=$('#answer-input');
+  if(inp){
+    inp.addEventListener('input',e=>{QS.typed=e.target.value;});
+    inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); checkTyped(); } });
+    if(window.matchMedia && window.matchMedia('(pointer: fine)').matches){
+      setTimeout(()=>{ if(document.activeElement!==inp && !inp.disabled) inp.focus(); },40);
+    }
+  }
+}
 function mountExercise(host,ex,ctx){
   QS={ex,ctx,attempts:0,hint:0,answered:false,tokens:null,zone:[],typed:'',choice:null,revealed:false};
   if(ex.t==='scr'){
-    const words=ex.sentence.split(' ');
+    const words=String(ex.sentence||'').trim().split(/\s+/).filter(Boolean);
     let sh=shuffle(words);
     if(words.length>2){ let tries=0; while(sh.join(' ')===words.join(' ')&&tries++<10) sh=shuffle(words); }
     QS.tokens=sh.map((w,i)=>({w,id:i,used:false}));
   }
   host.innerHTML=exerciseCardHTML();
-  const inp=$('#answer-input'); if(inp && innerWidth>760) setTimeout(()=>inp.focus(),80);
+  personalizeVisibleText(host);
+  bindExerciseControls();
+}
+function isChoiceExercise(ex){
+  return ex && (ex.t==='mcq' || ex.t==='listenmcq' || ex.t==='readmcq');
 }
 function exerciseCardHTML(){
   const {ex,ctx}=QS;
   const u=UNITS.find(x=>x.id===ex.unit)||{};
+  const isEs=CURRENT_UI_LANGUAGE==='es';
+  const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
   const badge = ctx.scope==='review'?'🔁 חזרה':ctx.scope==='exam'?'📝 מבחן':ctx.scope==='drill'?'🎯 תרגול':`${u.icon||'📘'} יחידה ${u.n||''}`;
   const skillTag = ex.skill==='grammar'?'דקדוק':ex.skill==='listening'?'שמיעה':ex.skill==='reading'?'הבנת הנקרא':'אוצר מילים';
   let body='';
   const disabled=QS.answered?'disabled':'';
+  const typePlaceholder=isEs?'Escribe en inglés…':isFr?'הקלד בצרפתית…':'הקלד באנגלית…';
+  const gapPlaceholder=isEs?'Escribe la palabra que falta…':'הקלד את המילה החסרה…';
+  const renderOpt=(o,i)=>{
+    const isHeOpt=/[\u0590-\u05FF]/.test(String(o||''));
+    const hasLatin=/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(String(o||''));
+    const showSay=ex.t!=='listenmcq'&&!isHeOpt&&hasLatin&&!(isEs&&/[¿¡áéíóúñÁÉÍÓÚÑ]/.test(String(o||'')));
+    const btn=`<button class="opt ${QS.choice===o?(QS.choiceCorrect?'correct':'wrong'):''}" data-opt="${escA(o)}" ${disabled}>
+        <span class="k">${'ABCD'[i]||i+1}</span><span class="${isHeOpt?'':'en'}">${esc(o)}</span></button>`;
+    if(!showSay) return btn;
+    const sayLabel=isEs?`Escuchar: ${o}`:`השמע: ${o}`;
+    return `<div class="opt-row">${btn}<button type="button" class="opt-say" data-say="${escA(o)}" aria-label="${escA(sayLabel)}" title="${escA(sayLabel)}">🔊</button></div>`;
+  };
   if(ex.t==='readmcq'){
-    const reading=ex.reading;
+    const reading=ex.reading||{};
     body=`<section class="reading-passage" aria-label="קטע קריאה">
-        <div class="reading-title">📖 ${esc(reading.title||'קטע קריאה')}</div>
-        <div>${clickableEnglish(reading.passage,reading.vocabulary)}</div>
-        <div class="tiny muted" style="margin-top:8px">לחצי על מילה כדי לשמוע אותה ולראות את התרגום.</div>
+        <div class="reading-head">
+          <div class="reading-title">📖 ${esc(reading.title||'קטע קריאה')}</div>
+          ${reading.passage?`<button class="btn xs ghost" type="button" data-say="${escA(reading.passage)}">🔊 ${isEs?'Escuchar texto':'האזנה לקטע'}</button>`:''}
+        </div>
+        <div class="reading-text">${clickableEnglish(reading.passage||'',reading.vocabulary)}</div>
+        <div class="tiny muted" style="margin-top:8px">${isEs?'Toca cualquier palabra para escucharla y ver su traducción.':'לחצי על מילה כדי לשמוע אותה ולראות את התרגום.'}</div>
       </section>
-      <div class="opts">${ex.opts.map((o,i)=>`<button class="opt ${QS.choice===o?(QS.choiceCorrect?'correct':'wrong'):''}" data-opt="${escA(o)}" ${disabled}>
-        <span class="k">${'ABCD'[i]||i+1}</span><span class="${/[\u0590-\u05FF]/.test(o)?'':'en'}">${esc(o)}</span></button>`).join('')}</div>`;
+      <div class="opts">${ex.opts.map(renderOpt).join('')}</div>`;
   }else if(ex.t==='mcq'||ex.t==='listenmcq'){
-    body = `${ex.t==='listenmcq'?`<button class="listen-big" data-act="listen">🔊 השמע שוב</button>`:''}
-      <div class="opts">${ex.opts.map((o,i)=>`<button class="opt ${QS.choice===o?(QS.choiceCorrect?'correct':'wrong'):''}" data-opt="${escA(o)}" ${disabled}>
-        <span class="k">${'ABCD'[i]||i+1}</span><span class="${/[\u0590-\u05FF]/.test(o)?'':'en'}">${esc(o)}</span></button>`).join('')}</div>`;
+    body = `${ex.t==='listenmcq'?`<button class="listen-big" data-act="listen">🔊 ${isEs?'Escuchar de nuevo':'השמע שוב'}</button>`:''}
+      <div class="opts">${ex.opts.map(renderOpt).join('')}</div>`;
   }else if(ex.t==='gap'){
-    body=`<div class="ex-sentence">${ex.sentence.split('___').map((part,i,arr)=>esc(part)+(i<arr.length-1?'<span class="blank">______</span>':'')).join('')}</div>
-      <input class="txt" id="answer-input" placeholder="הקלד את הצורה החסרה…" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false">`;
+    const sentence=String(ex.sentence||'___');
+    body=`<div class="ex-sentence">${sentence.split('___').map((part,i,arr)=>clickableQuestionHTML(esc(part),{audioOnly:true,forceAllLatin:true})+(i<arr.length-1?'<span class="blank">______</span>':'')).join('')}</div>
+      <input class="txt" id="answer-input" placeholder="${gapPlaceholder}" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false">`;
   }else if(ex.t==='type'||ex.t==='listen'){
-    body=`${ex.t==='listen'?`<button class="listen-big" data-act="listen">🔊 השמע</button>`:''}
-      <input class="txt" id="answer-input" placeholder="הקלד באנגלית…" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false">`;
+    body=`${ex.t==='listen'?`<button class="listen-big" data-act="listen">🔊 ${isEs?'Escuchar':'השמע'}</button>`:''}
+      <input class="txt" id="answer-input" placeholder="${typePlaceholder}" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false">`;
   }else if(ex.t==='scr'){
-    body=`<div class="scr-zone" id="scr-zone">${QS.zone.map(id=>{const t=QS.tokens.find(x=>x.id===id);return `<button class="tok in-zone" data-act="unpick" data-id="${id}">${esc(t.w)}</button>`}).join('')}</div>
-      <div class="scr-zone" style="border-style:solid;border-color:var(--line)">${QS.tokens.filter(t=>!QS.zone.includes(t.id)).map(t=>`<button class="tok" data-act="pick" data-id="${t.id}">${esc(t.w)}</button>`).join('')}</div>`;
+    const placeholderText=isEs?'Pulsa las palabras en orden…':'בחר מילים לפי הסדר הנכון…';
+    body=`<div class="scr-zone ${QS.zone.length?'has-tokens':''}" id="scr-zone">${QS.zone.length?QS.zone.map(id=>{const t=QS.tokens.find(x=>x.id===id);return `<button class="tok in-zone" data-act="unpick" data-id="${id}">${esc(t.w)}</button>`}).join(''):`<span class="scr-placeholder">${placeholderText}</span>`}</div>
+      <div class="scr-zone scr-bank">${QS.tokens.filter(t=>!QS.zone.includes(t.id)).map(t=>`<button class="tok" data-act="pick" data-id="${t.id}">${esc(t.w)}</button>`).join('')}</div>`;
   }
   const isExam=ctx.scope==='exam';
+  const choiceType=isChoiceExercise(ex);
   const actions = isExam
-    ? (ex.t==='mcq'||ex.t==='listenmcq' ? '' : `<button class="btn primary" data-act="check">✔ בדיקה</button>`)
-    : (ex.t==='mcq'||ex.t==='listenmcq'
+    ? (choiceType ? '' : `<button class="btn primary" data-act="check">✔ בדיקה</button>`)
+    : (choiceType
       ? `<button class="btn sm ghost" data-act="hint">💡 רמז</button>${ex.rule?`<button class="btn sm ghost" data-act="rule" data-rule="${ex.rule}">📘 הכלל</button>`:''}`
       : `<button class="btn primary" data-act="check">✔ בדיקה</button>
          <button class="btn sm ghost" data-act="hint">💡 רמז</button>
          ${ex.t==='scr'?`<button class="btn sm ghost" data-act="clear">↩ ניקוי</button>`:''}
          ${ex.rule?`<button class="btn sm ghost" data-act="rule" data-rule="${ex.rule}">📘 הכלל</button>`:''}`);
   const ruleObj = ex.rule ? RULE_MAP[ex.rule] : null;
+  const streakPill = (S.stats?.streak||0)>=2 && !isExam ? `<span class="tag gold">🔥 רצף ${S.stats.streak}</span>` : '';
+  const questionHtml = clickableQuestionHTML(ex.q,{audioOnly:true});
+  const hasAudioWords = questionHtml.includes('data-word-audio') || body.includes('data-audio-only');
+  const audioHint = hasAudioWords
+    ? `<div class="ex-audio-tip">🔊 ${isEs?'Toca cualquier palabra en inglés para escucharla.':isFr?'לחץ על כל מילה בצרפתית בשאלה כדי לשמוע אותה.':'לחצי על כל מילה באנגלית בשאלה כדי לשמוע אותה.'}</div>`
+    : '';
   return `<div class="ex-shell">
     <div class="ex-top">
-      <span class="tag">${badge}</span><span class="tag lime">${skillTag}</span>
+      <span class="tag">${badge}</span><span class="tag lime">${skillTag}</span>${streakPill}
       ${ctx.total?`<span class="tiny muted">${ctx.index+1} מתוך ${ctx.total}</span>`:''}
       ${ruleObj?`<button class="btn xs ghost" style="margin-inline-start:auto" data-act="rule" data-rule="${ex.rule}">📘 ${esc(ruleObj.short||ruleObj.title)}</button>`:ctx.scope==='unit'?`<button class="btn xs ghost" style="margin-inline-start:auto" data-act="unit-rules">📖 הסבר היחידה</button>`:''}
     </div>
-    <div class="ex-progress"><i style="width:${ctx.total?Math.round((ctx.index)/ctx.total*100):0}%"></i></div>
+    <div class="ex-progress"><i style="width:${ctx.total?Math.round(((ctx.index+(QS.answered?1:0))/ctx.total)*100):0}%"></i></div>
     <div class="ex-card">
       <div class="ex-num">${ctx.scope==='exam'?'שאלת מבחן':ctx.scope==='review'?'כרטיס חזרה':'תרגיל'} ${ctx.index+1}${ctx.total?' / '+ctx.total:''}</div>
-      <div class="ex-q">${ex.q}</div>
+      <div class="ex-q">${questionHtml}</div>
+      ${audioHint}
       ${body}
       <div id="hint-slot"></div>
       <div class="ex-actions">${actions}</div>
@@ -4103,23 +4261,28 @@ function exerciseCardHTML(){
 }
 function renderQuestion(){
   const host=$('#ex-host');
-  if(host) host.innerHTML=exerciseCardHTML();
-  else {
+  if(host){
+    host.innerHTML=exerciseCardHTML();
+    personalizeVisibleText(host);
+  }else{
     const shell=$('.ex-shell');
-    if(shell) shell.outerHTML=exerciseCardHTML();
+    if(shell){ shell.outerHTML=exerciseCardHTML(); personalizeVisibleText($('.ex-shell')); }
   }
-  const inp=$('#answer-input');
-  if(inp){
-    inp.addEventListener('input',e=>{QS.typed=e.target.value});
-    inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); checkTyped(); } });
-    if(window.matchMedia && window.matchMedia('(pointer: fine)').matches){
-      setTimeout(()=>{ if(document.activeElement!==inp && !inp.disabled) inp.focus(); },0);
-    }
-  }
+  bindExerciseControls();
 }
 function currentAccepted(){
   const ex=QS.ex;
-  return [].concat(ex.ans||[]);
+  if(ex.ans!=null){
+    const arr=[].concat(ex.ans).filter(Boolean);
+    if(arr.length) return arr;
+  }
+  if(ex.sentence) return [ex.sentence];
+  return [];
+}
+function optionMatchesAnswer(optVal, ansVal){
+  return /[\u0590-\u05FF]/.test(String(ansVal||''))
+    ? normHE(optVal)===normHE(ansVal)
+    : stripAccents(normEN(optVal))===stripAccents(normEN(ansVal));
 }
 function finalize(ok, given){
   if(QS.answered) return;
@@ -4134,16 +4297,17 @@ function finalize(ok, given){
     addXP(gain,$('.ex-card')); beep(true);
   }
   else beep(false);
-  if(ex.t==='mcq'||ex.t==='listenmcq'){
+  if(isChoiceExercise(ex)){
     $$('.opt').forEach(b=>{
       b.disabled=true;
-      if(normHE(b.dataset.opt)===normHE(ex.ans)) b.classList.add('correct');
+      if(optionMatchesAnswer(b.dataset.opt, ex.ans)) b.classList.add('correct');
       else if(b.dataset.opt===given) b.classList.add('wrong');
       else b.classList.add('dim');
     });
   }
   const inp=$('#answer-input'); if(inp) inp.disabled=true;
-  if(ex.skill==='listening' && ok){}
+  const bar=$('.ex-progress i');
+  if(bar && QS.ctx.total){ bar.style.width=Math.round(((QS.ctx.index+1)/QS.ctx.total)*100)+'%'; }
   if(QS.ctx.scope==='review' && typeof reviewAnswered==='function') reviewAnswered(ok);
   if(QS.ctx.scope==='exam' && typeof examAnswered==='function') examAnswered(ok);
   if(QS.ctx.scope==='drill' && typeof drillAnswered==='function') drillAnswered(ok);
@@ -4160,30 +4324,48 @@ function markProg(ex,ok){
 function showFeedback(ok,gain){
   const ex=QS.ex, slot=$('#fb-slot'); if(!slot) return;
   const accepted=currentAccepted();
-  const answerLine=accepted.map(a=>`<span class="en">${fmt(a,true)}</span>`).join(' / ');
+  const isEs=CURRENT_UI_LANGUAGE==='es';
+  const fullGapSentence=ex.t==='gap'&&ex.sentence&&accepted[0]?ex.sentence.replace('___',accepted[0]):'';
+  const speakTarget=fullGapSentence || accepted.find(a=>/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(String(a))) || (ex.audio||ex.word||'');
+  const speakAnswerBtn=speakTarget?`<button class="btn xs ghost" type="button" data-say="${escA(speakTarget)}">🔊 ${isEs?'Escuchar':'השמע תשובה'}</button>`:'';
+  const answerLine=fullGapSentence
+    ? `<span class="en">${clickableEnglish(fullGapSentence)}</span>`
+    : accepted.map(a=>/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(String(a))?`<span class="en">${clickableEnglish(a)}</span>`:`<span>${esc(a)}</span>`).join(' / ');
   const clickableAnswers=ok
-    ?accepted.filter(answer=>/[A-Za-z]/.test(String(answer))).map(answer=>clickableEnglish(answer)).join(' / ')
-    :'';
-  const ruleBtn=(ex.rule&&QS.ctx.scope!=='exam')?`<button class="btn xs ghost" data-act="rule" data-rule="${ex.rule}">📘 פתח את הכלל</button>`:'';
+    ? (fullGapSentence ? clickableEnglish(fullGapSentence) : accepted.filter(answer=>/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(String(answer))).map(answer=>clickableEnglish(answer)).join(' / '))
+    : '';
+  const ruleObj=ex.rule?RULE_MAP[ex.rule]:null;
+  const ruleBtn=(ruleObj&&QS.ctx.scope!=='exam')?`<button class="btn xs ghost" data-act="rule" data-rule="${ex.rule}">📘 פתח את הכלל</button>`:'';
   const nextLabel=QS.ctx.scope==='exam'?'לשאלה הבאה ←':'הבא ←';
+  const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
+  const tapAnswerTip=isEs?'Toca una palabra para escucharla y ver su significado.':isFr?'לחץ על מילה בצרפתית כדי לשמוע אותה ולראות את התרגום.':'לחצי על מילה באנגלית כדי לשמוע אותה ולראות את התרגום.';
+  const whyHtml=ex.why?clickableQuestionHTML(ex.why,{audioOnly:false}):'';
   if(ok){
     slot.innerHTML=`<div class="fb ok">
-      <h4>✅ ${praise()} ${gain?`<span style="color:var(--gold)">+${gain} XP</span>`:''}</h4>
-      ${clickableAnswers?`<div class="answer-line">${clickableAnswers}</div><div class="tiny muted">לחצי על מילה באנגלית כדי לשמוע אותה ולראות את התרגום.</div>`:''}
-      ${QS.near?`<div class="small" style="color:var(--gold)">כמעט מושלם – שימי לב לאיות: <span class="en">${esc(accepted[0])}</span></div>`:''}
-      <div class="why">${ex.why||''}</div>
+      <div class="fb-head">
+        <h4>✅ ${praise()} ${gain?`<span class="fb-xp">+${gain} XP</span>`:''}</h4>
+        ${speakAnswerBtn}
+      </div>
+      ${clickableAnswers?`<div class="answer-line">${clickableAnswers}</div><div class="tiny muted">${tapAnswerTip}</div>`:''}
+      ${QS.near?`<div class="small" style="color:var(--gold);margin-top:4px">${isEs?'¡Casi perfecto! Fíjate en la ortografía:':'כמעט מושלם – שים לב לאיות המדויק:'} <span class="en"><b>${esc(accepted[0])}</b></span></div>`:''}
+      ${whyHtml?`<div class="why">${whyHtml}</div>`:''}
       <div class="divider" style="margin:10px 0"></div>
       <div class="row">${ruleBtn}<button class="btn sm primary" data-act="next">${nextLabel}</button></div>
     </div>`;
   }else{
     slot.innerHTML=`<div class="fb no">
-      <h4>💪 ${nope()}</h4>
-      <div class="small">התשובה הנכונה:</div>
+      <div class="fb-head">
+        <h4>💪 ${nope()}</h4>
+        ${speakAnswerBtn}
+      </div>
+      <div class="small muted">${isEs?'Respuesta correcta:':'התשובה הנכונה:'}</div>
       <div class="answer-line">${answerLine}</div>
-      <div class="why">${ex.why||''}</div>
+      ${whyHtml?`<div class="why">${whyHtml}</div>`:''}
+      ${ruleObj?.hook?`<div class="fb-tip">💡 <b>${isEs?'Truco para recordar:':'טיפ לזכור:'}</b> ${ruleObj.hook}</div>`:''}
       <div class="row" style="margin-top:10px">${ruleBtn}<button class="btn sm ghost" data-act="retry">🔄 נסי שוב</button><button class="btn sm primary" data-act="next">${nextLabel}</button></div>
     </div>`;
   }
+  personalizeVisibleText(slot);
   slot.scrollIntoView({behavior:'smooth',block:'center'});
 }
 function checkCurrent(){
@@ -4191,7 +4373,7 @@ function checkCurrent(){
   if(QS.ex.t==='scr'){
     const val=(QS.zone||[]).map(id=>{const t=QS.tokens.find(x=>x.id===id);return t?t.w:''}).join(' ');
     if(!val.trim()){ toast('בחרי מילים כדי לבנות משפט 🙂'); return; }
-    const res=compareAnswer(val,[QS.ex.sentence]);
+    const res=compareAnswer(val,currentAccepted());
     QS.near=res.near;
     if(res.ok) finalize(true,val);
     else { QS.attempts++; QS.typed=val; finalize(false,val); }
@@ -4213,32 +4395,48 @@ function checkTyped(){
 function chooseOption(val){
   if(!QS||QS.answered) return;
   const ex=QS.ex;
-  const ok = /[\u0590-\u05FF]/.test(ex.ans) ? normHE(val)===normHE(ex.ans) : normEN(val)===normEN(ex.ans);
+  const ok = optionMatchesAnswer(val, ex.ans);
   QS.choice=val; QS.choiceCorrect=ok;
   if(!ok) QS.attempts++;
   finalize(ok,val);
 }
 function showHint(){
-  if(!QS) return;
+  if(!QS||QS.answered) return;
   QS.hint++;
   const slot=$('#hint-slot'); if(!slot) return;
   const ex=QS.ex;
-  if(ex.t==='mcq'||ex.t==='listenmcq'){
+  const isEs=CURRENT_UI_LANGUAGE==='es';
+  const ruleBtn=ex.rule&&RULE_MAP[ex.rule]?`<button class="btn xs ghost" style="margin-top:6px" data-act="rule" data-rule="${ex.rule}">📘 ${isEs?'Ver la regla':'פתח את הכלל'}</button>`:'';
+  const listenBtn=(ex.t==='listen'||ex.t==='listenmcq')?`<button class="btn xs ghost" style="margin-top:6px" data-act="listen">🔊 ${isEs?'Escuchar de nuevo':'השמע שוב'}</button>`:'';
+  const customHint=ex.hint?`<div><b>💡 ${isEs?'Pista:':'רמז:'}</b> ${ex.hint}</div>`:'';
+  if(isChoiceExercise(ex)){
     if(QS.hint===1){
-      const wrong=[...$$('.opt')].filter(b=>normHE(b.dataset.opt)!==normHE(ex.ans));
-      if(wrong[0]){ wrong[0].classList.add('dim'); wrong[0].disabled=true; }
-      slot.innerHTML=`<div class="hintbox">💡 פסלתי תשובה אחת. נשארו ${ex.opts.length-1}. קראי שוב את המשפט ושאלי: מי עושה את הפעולה?</div>`;
+      const wrong=[...$$('.opt:not(:disabled)')].filter(b=>!optionMatchesAnswer(b.dataset.opt,ex.ans));
+      if(wrong.length>0 && $$('.opt:not(:disabled)').length>2){
+        wrong[0].classList.add('dim'); wrong[0].disabled=true;
+      }
+      const elimNote=isEs?'Descartamos una opción incorrecta.':'פסלנו אפשרות אחת לא נכונה.';
+      slot.innerHTML=`<div class="hintbox">${customHint||`<div>💡 ${elimNote}</div>`}${customHint?`<div class="tiny muted" style="margin-top:4px">${elimNote}</div>`:''}<div class="row" style="margin-top:4px">${listenBtn}${ruleBtn}</div></div>`;
     }else{
-      slot.innerHTML=`<div class="hintbox">💡 ${thinHint(ex.ans,2)}<br><button class="btn xs ghost" style="margin-top:6px" data-act="rule" data-rule="${ex.rule||''}">📘 הכלל יעזור</button></div>`;
+      const wrong=[...$$('.opt:not(:disabled)')].filter(b=>!optionMatchesAnswer(b.dataset.opt,ex.ans));
+      if(wrong.length>0 && $$('.opt:not(:disabled)').length>2){
+        wrong[0].classList.add('dim'); wrong[0].disabled=true;
+      }
+      slot.innerHTML=`<div class="hintbox">💡 ${thinHint(ex.ans,2)}<div class="row" style="margin-top:6px">${listenBtn}${ruleBtn}</div></div>`;
     }
   }else if(ex.t==='scr'){
-    const first=ex.sentence.split(' ')[0];
-    slot.innerHTML=`<div class="hintbox">💡 המשפט מתחילה ב-<b class="en">${esc(first)}</b> ובסך הכול ${ex.sentence.split(' ').length} מילים.</div>`;
-  }else if(ex.t==='listen'||ex.t==='listenmcq'){
-    slot.innerHTML=`<div class="hintbox">💡 ${thinHint(ex.ans,QS.hint)}<br><button class="btn xs ghost" style="margin-top:6px" data-act="listen">🔊 השמע שוב</button></div>`;
+    const words=String(ex.sentence||'').trim().split(/\s+/);
+    const preview=QS.hint===1?words[0]:words.slice(0,Math.min(2,words.length)).join(' ');
+    const leadText=isEs
+      ? `La frase empieza por <b class="en">${esc(preview)}</b> (${words.length} palabras en total).`
+      : `המשפט מתחיל ב-<b class="en">${esc(preview)}</b> (בסך הכול ${words.length} מילים).`;
+    slot.innerHTML=`<div class="hintbox">${customHint}<div style="${customHint?'margin-top:4px':''}">💡 ${leadText}</div>${ruleBtn}</div>`;
   }else{
-    slot.innerHTML=`<div class="hintbox">💡 ${thinHint([].concat(ex.ans)[0],QS.hint)}</div>`;
+    const target=currentAccepted()[0]||'';
+    const reveal=thinHint(target,QS.hint);
+    slot.innerHTML=`<div class="hintbox">${QS.hint===1&&customHint?`${customHint}<div class="tiny muted" style="margin-top:4px">${reveal}</div>`:`<div>💡 ${reveal}</div>`}<div class="row" style="margin-top:4px">${listenBtn}${ruleBtn}</div></div>`;
   }
+  personalizeVisibleText(slot);
 }
 function retryQuestion(){
   if(!QS) return;
@@ -4305,29 +4503,39 @@ function reviewExercise(word){
   const s=S.words[key]||{box:0};
   const others=shuffle(ALL_WORD_LIST.filter(w=>w.he!==word.he&&w.en!==word.en));
   const box=s.box||0;
+  const isEs=CURRENT_UI_LANGUAGE==='es';
+  const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
+  const isMale=CURRENT_LEARNER_GENDER==='male';
+  const targetLangHe=isFr?'בצרפתית':'באנגלית';
   const mode = box>=4 ? 'listen' : box>=3 ? 'gap' : box===2 ? 'type' : 'mcq';
   if(mode==='type'){
-    return {t:'type', id:'rev.'+key, unit:'', skill:'vocab', word:key, q:`איך כותבים באנגלית: <b>${esc(word.he)}</b>?`, ans:[word.en],
-      why:`<b class="en">${word.en}</b> = ${word.he}. ${word.ex}`, hint:`${word.en.length} אותיות, מתחילה ב-${word.en[0].toUpperCase()}.`};
+    return {t:'type', id:'rev.'+key, unit:'', skill:'vocab', word:key,
+      q:isEs?`¿Cómo se escribe en inglés: <b>${esc(word.he)}</b>?`:`איך כותבים ${targetLangHe}: <b>${esc(word.he)}</b>?`, ans:[word.en],
+      why:`<b class="en">${word.en}</b> = ${word.he}. ${word.ex}`,
+      hint:isEs?`${word.en.length} letras, empieza por ${word.en[0].toUpperCase()}.`:`${word.en.length} אותיות, מתחילה ב-${word.en[0].toUpperCase()}.`};
   }
   if(mode==='gap'){
     const base=word.en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
     let m=null; try{ m=word.ex.match(new RegExp('\\b'+base+'\\w*\\b','i')); }catch(e){}
     if(m){
-      return {t:'gap', id:'rev.g.'+key, unit:'', skill:'vocab', word:key, q:`השלימי מהזיכרון: <b class="en">${word.en}</b> (${word.he})`,
-        sentence:word.ex.replace(m[0],'___'), ans:[m[0]], why:`${word.ex} — ${word.exHe}`, hint:`מתחילה ב-${m[0][0]}.`};
+      return {t:'gap', id:'rev.g.'+key, unit:'', skill:'vocab', word:key,
+        q:isEs?`Completa de memoria: <b class="en">${word.en}</b> (${word.he})`:`${isMale?'השלם':'השלימי'} מהזיכרון: <b class="en">${word.en}</b> (${word.he})`,
+        sentence:word.ex.replace(m[0],'___'), ans:[m[0]], why:`${word.ex} — ${word.exHe}`,
+        hint:isEs?`Empieza por ${m[0][0]}.`:`מתחילה ב-${m[0][0]}.`};
     }
   }
   if(mode==='listen'){
     return {t:'listen', id:'rev.l.'+key, unit:'', skill:'listening', word:key, audio:word.en,
-      q:'לחצי 🔊, הקלידי וכתבי את המילה ששמעת.', ans:[word.en], why:`<b class="en">${word.en}</b> = ${word.he}. ${word.ex}`,
-      hint:`${word.en.length} אותיות, מתחילה ב-${word.en[0].toUpperCase()}.`};
+      q:isEs?'Pulsa 🔊 y escribe la palabra que escuchas.':(isMale?'לחץ 🔊, הקשב וכתוב את המילה ששמעת.':'לחצי 🔊, הקשיבי וכתבי את המילה ששמעת.'), ans:[word.en],
+      why:`<b class="en">${word.en}</b> = ${word.he}. ${word.ex}`,
+      hint:isEs?`${word.en.length} letras, empieza por ${word.en[0].toUpperCase()}.`:`${word.en.length} אותיות, מתחילה ב-${word.en[0].toUpperCase()}.`};
   }
   const otherHe=[...new Set(others.map(w=>w.he))].filter(h=>h!==word.he).slice(0,3);
   return {t:'mcq', id:'rev.m.'+key, unit:'', skill:'vocab', word:key,
-    q:`מה המשמעות של <b class="en">${word.en}</b>?`,
+    q:isEs?`¿Cuál es el significado de <b class="en">${word.en}</b>?`:`מה המשמעות של <b class="en">${word.en}</b>?`,
     opts:shuffle([word.he,...otherHe]), ans:word.he,
-    why:`<b class="en">${word.en}</b> = ${word.he}. ${word.ex}`, hint:`המילה מופיעה בדוגמה: ${word.ex}`};
+    why:`<b class="en">${word.en}</b> = ${word.he}. ${word.ex}`,
+    hint:isEs?`Ejemplo: ${word.ex}`:`המילה מופיעה בדוגמה: ${word.ex}`};
 }
 function reviewAnswered(ok){
   if(!Array.isArray(S.review.results)) S.review.results=[];
@@ -6688,6 +6896,12 @@ function handleGlobalClick(e){
   if(readingWord){
     e.preventDefault();
     e.stopPropagation();
+    readingWord.classList.add('speaking');
+    setTimeout(()=>{ if(readingWord.isConnected) readingWord.classList.remove('speaking'); },650);
+    if(readingWord.dataset.audioOnly==='1'){
+      speak(readingWord.dataset.wordAudio);
+      return;
+    }
     document.querySelectorAll('.word-translation-bubble').forEach(bubble=>bubble.remove());
     clearTimeout(wordBubbleTimer);
     const bubble=document.createElement('span');
@@ -6852,9 +7066,9 @@ function handleGlobalClick(e){
     case 'listen': if(QS){ const src=QS.ex.audio||QS.ex.ans[0]; speak(src); } break;
     case 'rule': e.stopPropagation(); openRule(act.dataset.rule); break;
     case 'unit-rules': { const u=UNITS.find(x=>x.id===QS.ctx.unitId); if(u) openUnitRules(u); break; }
-    case 'pick': if(QS){ QS.zone.push(Number(act.dataset.id)); renderQuestion(); } break;
-    case 'unpick': if(QS){ QS.zone=QS.zone.filter(x=>x!==Number(act.dataset.id)); renderQuestion(); } break;
-    case 'clear': if(QS){ QS.zone=[]; renderQuestion(); } break;
+    case 'pick': if(QS&&!QS.answered){ QS.zone.push(Number(act.dataset.id)); renderQuestion(); } break;
+    case 'unpick': if(QS&&!QS.answered){ QS.zone=QS.zone.filter(x=>x!==Number(act.dataset.id)); renderQuestion(); } break;
+    case 'clear': if(QS&&!QS.answered){ QS.zone=[]; renderQuestion(); } break;
     case 'jump': if(QS&&QS.ctx.unitId) jumpExercise(act.dataset.idx); break;
     case 'toggle-map': S.seen.mapOpen=!S.seen.mapOpen; render(); break;
     case 're-practice': S.seen.retryPractice=true; S.unitPos[UNITS.find(x=>x.id===QS?.ctx.unitId)?.id||'u1']=0; render(); break;
@@ -6885,7 +7099,7 @@ function handleGlobalClick(e){
 function openUnitRules(u){
   openModal(`<button class="x" data-close>✕</button><h3>📖 כללי ${u.he}</h3>
     <p class="small muted">${u.lead}</p>
-    ${u.rules.map(r=>`<details class="rule" style="margin-top:10px"><summary><span class="n">📌</span>${r.title}<span class="chev">▾</span></summary><div class="rule-body"><p>${r.body}</p><div class="formula">${esc(r.formula)}</div><ul class="ex-list">${r.examples.map(ex=>`<li><span class="en">${ex.en}</span><span class="he">${ex.he}</span></li>`).join('')}</ul></div></details>`).join('')}
+    ${u.rules.map((r,i)=>`<details class="rule" style="margin-top:10px" ${i===0?'open':''}><summary><span class="n">${i+1}</span>${r.title}<span class="chev">▾</span></summary><div class="rule-body"><p>${r.body}</p><div class="formula">${esc(r.formula)}</div><ul class="ex-list">${r.examples.map(ex=>`<li><span class="en">${ex.en}</span> ${speakBtn(ex.en)}<span class="he">${ex.he}</span></li>`).join('')}</ul>${r.mistake?`<div class="mistake"><b>⚠️ שימי לב:</b> ${r.mistake}</div>`:''}${r.hook?`<div class="hook"><b>💡 טריק לזכור:</b> ${r.hook}</div>`:''}</div></details>`).join('')}
     <button class="btn primary wide" style="margin-top:12px" data-close>חזרה לתרגיל</button>`);
 }
 function handleGlobalSubmit(e){
@@ -6919,6 +7133,21 @@ function handleGlobalKeydown(e){
       if(btn){ btn.setAttribute('aria-expanded','false'); btn.textContent='☰'; }
     }
     return;
+  }
+
+  // Exercise keyboard shortcuts when not typing inside a form control or modal
+  if(!modalOpen && !isInput && !isTextarea && !isSelect && typeof QS!=='undefined' && QS && !QS.answered && $('#fb-slot')){
+    if(isChoiceExercise(QS.ex) && /^[1-4]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey){
+      const opts=$$('.opt');
+      const chosen=opts[Number(e.key)-1];
+      if(chosen && !chosen.disabled){ e.preventDefault(); chooseOption(chosen.dataset.opt); return; }
+    }
+    if(QS.ex?.t==='scr' && e.key==='Backspace' && Array.isArray(QS.zone) && QS.zone.length>0){
+      e.preventDefault();
+      QS.zone.pop();
+      renderQuestion();
+      return;
+    }
   }
 
   if(e.key!=='Enter') return;
