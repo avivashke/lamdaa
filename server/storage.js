@@ -70,53 +70,97 @@ function writeLocalFile(file, data) {
   fs.renameSync(tmp, file);
 }
 
+let blobStoreFailed = false;
+const memoryStore = new Map();
+
 async function getBlobStore() {
-  if (!NETLIFY_RUNTIME) return null;
+  if (!NETLIFY_RUNTIME || blobStoreFailed) return null;
   if (!blobStorePromise) {
     const siteID = process.env.NETLIFY_SITE_ID?.trim();
     const token = (process.env.NETLIFY_BLOBS_TOKEN || process.env.NETLIFY_AUTH_TOKEN || '').trim();
     const options = siteID && token ? { siteID, token } : undefined;
     blobStorePromise = import('@netlify/blobs')
-      .then(({ getStore }) => getStore('gefen-coach-data', options))
-      .catch((error) => {
-        if (error.message?.includes('environment has not been configured to use Netlify Blobs')) {
-          throw new Error(
-            'Netlify Blobs credentials are missing. Configure NETLIFY_SITE_ID and NETLIFY_BLOBS_TOKEN for this site.',
-          );
+      .then(({ getStore }) => {
+        try {
+          return getStore('gefen-coach-data', options);
+        } catch (e) {
+          console.warn('[storage] Netlify Blobs getStore init error:', e.message);
+          blobStoreFailed = true;
+          return null;
         }
-        throw error;
+      })
+      .catch((error) => {
+        console.warn('[storage] Netlify Blobs unavailable:', error.message);
+        blobStoreFailed = true;
+        return null;
       });
   }
-  return blobStorePromise;
+  try {
+    return await blobStorePromise;
+  } catch (err) {
+    console.warn('[storage] Netlify Blobs promise rejected:', err.message);
+    blobStoreFailed = true;
+    return null;
+  }
 }
 
 export function activeStorage() {
   if (SUPABASE_ENABLED) return 'supabase';
-  return NETLIFY_RUNTIME ? 'netlify-blobs' : 'local';
+  if (NETLIFY_RUNTIME && !blobStoreFailed) return 'netlify-blobs';
+  return 'local';
 }
 
 async function getRecord(file, key) {
   if (SUPABASE_ENABLED) {
-    const data = await supabaseGet(key);
-    if (data !== null) return data;
+    try {
+      const data = await supabaseGet(key);
+      if (data !== null) return data;
+    } catch (e) {
+      console.warn('[storage] Supabase get failed:', e.message);
+    }
   }
-  const store = await getBlobStore();
-  if (store) return store.get(key, { type: 'json', consistency: 'strong' });
-  return readLocalFile(file)[key] ?? null;
+  try {
+    const store = await getBlobStore();
+    if (store) {
+      const val = await store.get(key, { type: 'json', consistency: 'strong' });
+      if (val !== undefined && val !== null) return val;
+    }
+  } catch (e) {
+    console.warn('[storage] Blob store get failed:', e.message);
+  }
+  if (memoryStore.has(key)) return memoryStore.get(key);
+  try {
+    return readLocalFile(file)[key] ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function setRecord(file, key, value) {
   if (SUPABASE_ENABLED) {
-    await supabaseSet(key, value);
+    try {
+      await supabaseSet(key, value);
+    } catch (e) {
+      console.warn('[storage] Supabase set failed:', e.message);
+    }
   }
-  const store = await getBlobStore();
-  if (store) {
-    await store.setJSON(key, value);
-    return;
+  memoryStore.set(key, value);
+  try {
+    const store = await getBlobStore();
+    if (store) {
+      await store.setJSON(key, value);
+      return;
+    }
+  } catch (e) {
+    console.warn('[storage] Blob store set failed:', e.message);
   }
-  const records = readLocalFile(file);
-  records[key] = value;
-  writeLocalFile(file, records);
+  try {
+    const records = readLocalFile(file);
+    records[key] = value;
+    writeLocalFile(file, records);
+  } catch (e) {
+    console.warn('[storage] Local write failed:', e.message);
+  }
 }
 
 export function getStudentRecord(studentKey) {
@@ -142,26 +186,40 @@ export function getProgressRecord(studentKey) {
 export async function compareAndSetProgressRecord(studentKey, record, expectedUpdated) {
   const key = `progress:${studentKey}`;
   if (SUPABASE_ENABLED) {
-    const current = await supabaseGet(key);
-    if ((current?.updated ?? null) !== (expectedUpdated ?? null)) return false;
-    await supabaseSet(key, record);
-    return true;
+    try {
+      const current = await supabaseGet(key);
+      if ((current?.updated ?? null) !== (expectedUpdated ?? null)) return false;
+      await supabaseSet(key, record);
+      return true;
+    } catch (e) {
+      console.warn('[storage] Supabase compareAndSet failed:', e.message);
+    }
   }
-  const store = await getBlobStore();
-  if (store) {
-    const current = await store.getWithMetadata(key, { type: 'json', consistency: 'strong' });
-    if ((current?.data?.updated ?? null) !== (expectedUpdated ?? null)) return false;
-    const result = await store.setJSON(
-      key,
-      record,
-      current?.etag ? { onlyIfMatch: current.etag } : { onlyIfNew: true },
-    );
-    return result.modified;
+  try {
+    const store = await getBlobStore();
+    if (store) {
+      const current = await store.getWithMetadata(key, { type: 'json', consistency: 'strong' });
+      if ((current?.data?.updated ?? null) !== (expectedUpdated ?? null)) return false;
+      const result = await store.setJSON(
+        key,
+        record,
+        current?.etag ? { onlyIfMatch: current.etag } : { onlyIfNew: true },
+      );
+      return result.modified;
+    }
+  } catch (e) {
+    console.warn('[storage] Blob store compareAndSet failed:', e.message);
   }
 
-  const records = readLocalFile(PROGRESS_FILE);
-  if ((records[key]?.updated ?? null) !== (expectedUpdated ?? null)) return false;
-  records[key] = record;
-  writeLocalFile(PROGRESS_FILE, records);
+  const currentMem = memoryStore.get(key);
+  if (currentMem && (currentMem?.updated ?? null) !== (expectedUpdated ?? null)) return false;
+  memoryStore.set(key, record);
+
+  try {
+    const records = readLocalFile(PROGRESS_FILE);
+    if ((records[key]?.updated ?? null) !== (expectedUpdated ?? null)) return false;
+    records[key] = record;
+    writeLocalFile(PROGRESS_FILE, records);
+  } catch {}
   return true;
 }

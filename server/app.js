@@ -1667,55 +1667,57 @@ export async function handleAdminStudents(req, res) {
   try {
     const students = [];
     for (const baseStudent of STUDENTS) {
-      const account = await getStudentRecord(baseStudent.key);
-      const student = effectiveStudent(baseStudent, account);
-      const suggestedNextLevel = nextCefrLevel(student.level, student.targetLevel);
-      const record = await getProgressRecord(student.key);
-      if (!account && !record) {
-        students.push({
-          username: student.username,
-          displayName: student.displayName || student.username,
-          key: student.key,
-          level: student.level,
-          targetLevel: student.targetLevel || student.level,
-          suggestedNextLevel,
-          levelStage: student.levelStage || '',
-          moduleStage: 1,
-          completedModulesCount: 0,
-          gender: student.gender,
-          nativeLanguage: student.nativeLanguage || 'Hebrew',
-          uiLanguage: student.uiLanguage || 'he',
-          learningLanguage: student.learningLanguage || 'English',
-          interests: student.interests || [],
-          profilePrompt: learnerEditorPrompt(student),
-          nextModulePrompt: learnerEditorPrompt({ ...student, level: suggestedNextLevel, targetLevel: nextCefrLevel(suggestedNextLevel), levelStage: suggestedNextLevel }),
-          pendingNextCurriculum: null,
-          missing: true,
-          xp: 0,
-          streak: 0,
-          completedExercises: 0,
-          attemptedExercises: 0,
-          totalExercises: 0,
-          overallPercent: 0,
-          completedUnits: 0,
-          totalUnits: 4,
-          accuracy: null,
-          masteredWords: 0,
-          unitProgress: [],
-          skills: [],
-          dailyXp: 0,
-          dailyAnswers: 0,
-          dailyChats: 0,
-          activeToday: false,
-          chatSessions: 0,
-          totalAnswers: 0,
-          examBest: 0,
-          examAttempts: 0,
-          readyForContinuation: false,
-          lastActive: null,
-        });
-        continue;
-      }
+      try {
+        const account = await getStudentRecord(baseStudent.key);
+        const student = effectiveStudent(baseStudent, account);
+        const suggestedNextLevel = nextCefrLevel(student.level, student.targetLevel);
+        const record = await getProgressRecord(student.key);
+        if (!account && !record) {
+          students.push({
+            username: student.username,
+            displayName: student.displayName || student.username,
+            key: student.key,
+            level: student.level,
+            targetLevel: student.targetLevel || student.level,
+            suggestedNextLevel,
+            levelStage: student.levelStage || '',
+            moduleStage: 1,
+            completedModulesCount: 0,
+            gender: student.gender,
+            nativeLanguage: student.nativeLanguage || 'Hebrew',
+            uiLanguage: student.uiLanguage || 'he',
+            learningLanguage: student.learningLanguage || 'English',
+            interests: student.interests || [],
+            profilePrompt: learnerEditorPrompt(student),
+            nextModulePrompt: learnerEditorPrompt({ ...student, level: suggestedNextLevel, targetLevel: nextCefrLevel(suggestedNextLevel), levelStage: suggestedNextLevel }),
+            pendingNextCurriculum: null,
+            missing: true,
+            activated: false,
+            xp: 0,
+            streak: 0,
+            completedExercises: 0,
+            attemptedExercises: 0,
+            totalExercises: 0,
+            overallPercent: 0,
+            completedUnits: 0,
+            totalUnits: 4,
+            accuracy: null,
+            masteredWords: 0,
+            unitProgress: [],
+            skills: [],
+            dailyXp: 0,
+            dailyAnswers: 0,
+            dailyChats: 0,
+            activeToday: false,
+            chatSessions: 0,
+            totalAnswers: 0,
+            examBest: 0,
+            examAttempts: 0,
+            readyForContinuation: false,
+            lastActive: null,
+          });
+          continue;
+        }
       const data = record ? parseJsonMaybe(record.data) : null;
       const expectedCourseId = activeCourseId(account);
       const currentCourse = (record?.courseId || 'default') === expectedCourseId;
@@ -1839,6 +1841,52 @@ export async function handleAdminStudents(req, res) {
         readyForContinuation,
         lastActive,
       });
+      } catch (studentErr) {
+        console.warn(`[admin] Error loading student ${baseStudent.key}:`, studentErr.message);
+        students.push({
+          username: baseStudent.username,
+          displayName: baseStudent.displayName || baseStudent.username,
+          key: baseStudent.key,
+          level: baseStudent.level,
+          targetLevel: baseStudent.targetLevel || baseStudent.level,
+          suggestedNextLevel: nextCefrLevel(baseStudent.level, baseStudent.targetLevel),
+          levelStage: baseStudent.levelStage || '',
+          moduleStage: 1,
+          completedModulesCount: 0,
+          gender: baseStudent.gender,
+          nativeLanguage: baseStudent.nativeLanguage || 'Hebrew',
+          uiLanguage: baseStudent.uiLanguage || 'he',
+          learningLanguage: baseStudent.learningLanguage || 'English',
+          interests: baseStudent.interests || [],
+          profilePrompt: learnerEditorPrompt(baseStudent),
+          nextModulePrompt: learnerEditorPrompt(baseStudent),
+          pendingNextCurriculum: null,
+          missing: true,
+          activated: false,
+          xp: 0,
+          streak: 0,
+          completedExercises: 0,
+          attemptedExercises: 0,
+          totalExercises: 0,
+          overallPercent: 0,
+          completedUnits: 0,
+          totalUnits: 4,
+          accuracy: null,
+          masteredWords: 0,
+          unitProgress: [],
+          skills: [],
+          dailyXp: 0,
+          dailyAnswers: 0,
+          dailyChats: 0,
+          activeToday: false,
+          chatSessions: 0,
+          totalAnswers: 0,
+          examBest: 0,
+          examAttempts: 0,
+          readyForContinuation: false,
+          lastActive: null,
+        });
+      }
     }
     res.json({ students });
   } catch (e) {
