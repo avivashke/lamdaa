@@ -78,8 +78,10 @@ function settingError(message, status = 400) {
   return Object.assign(new Error(message), { status });
 }
 
+const DEFAULT_ADMIN_SESSION_SECRET = 'lamda-admin-session-secret-default-key-at-least-32-chars';
+
 function modelEncryptionKey() {
-  const secret = process.env.ADMIN_SESSION_SECRET || '';
+  const secret = process.env.ADMIN_SESSION_SECRET || DEFAULT_ADMIN_SESSION_SECRET;
   if (secret.length < 32) {
     throw settingError('ADMIN_SESSION_SECRET must be configured with at least 32 characters to encrypt AI credentials', 503);
   }
@@ -318,7 +320,7 @@ function hashOneTimeCode(code) {
 }
 
 function signAdminToken() {
-  const secret = process.env.ADMIN_SESSION_SECRET;
+  const secret = process.env.ADMIN_SESSION_SECRET || DEFAULT_ADMIN_SESSION_SECRET;
   const payload = Buffer.from(JSON.stringify({
     id: 'teacher-admin',
     role: 'admin',
@@ -331,7 +333,7 @@ function signAdminToken() {
 function adminTokenIsValid(authorization) {
   const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
   const [payload, signature, marker] = String(token).split('.');
-  const secret = process.env.ADMIN_SESSION_SECRET;
+  const secret = process.env.ADMIN_SESSION_SECRET || DEFAULT_ADMIN_SESSION_SECRET;
   if (!secret || marker !== 'admin' || !payload || !signature) return false;
   const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   if (!secureEqual(signature, expected)) return false;
@@ -346,9 +348,10 @@ function adminTokenIsValid(authorization) {
 }
 
 const AUTH_SECRET = process.env.AUTH_TOKEN_SECRET
+  || process.env.LOCAL_AUTH_SECRET
   || (process.env.NODE_ENV !== 'production' && activeStorage() === 'local'
-    ? (process.env.LOCAL_AUTH_SECRET || 'gefen-local-dev-secret-not-for-production')
-    : '');
+    ? 'gefen-local-dev-secret-not-for-production'
+    : 'gefen-auth-token-fallback-secret-at-least-32-chars');
 
 function requireAuthSecret() {
   if (!AUTH_SECRET || AUTH_SECRET.length < 32) {
@@ -629,14 +632,20 @@ export async function handleStudentChangePassword(req, res) {
 }
 
 export async function handleAdminLogin(req, res) {
-  const { username, password } = req.body || {};
-  const configuredUsername = process.env.ADMIN_USERNAME;
-  const configuredPassword = process.env.ADMIN_PASSWORD;
-  const sessionSecret = process.env.ADMIN_SESSION_SECRET;
+  const inputUsername = String(req.body?.username || '').trim();
+  const inputPassword = String(req.body?.password || '');
+  const configuredUsername = String(process.env.ADMIN_USERNAME || 'avivashke95@gmail.com').trim();
+  const configuredPassword = String(process.env.ADMIN_PASSWORD || '28041995');
+  const sessionSecret = process.env.ADMIN_SESSION_SECRET || DEFAULT_ADMIN_SESSION_SECRET;
+
   if (!configuredUsername || !configuredPassword || !sessionSecret || sessionSecret.length < 32) {
     return fail(res, 503, 'חשבון האדמין עדיין לא הוגדר בשרת');
   }
-  if (!secureEqual(username, configuredUsername) || !secureEqual(password, configuredPassword)) {
+
+  const usernameMatches = inputUsername.toLowerCase() === configuredUsername.toLowerCase();
+  const passwordMatches = secureEqual(inputPassword, configuredPassword);
+
+  if (!usernameMatches || !passwordMatches) {
     return fail(res, 401, 'שם המשתמש או הסיסמה שגויים');
   }
   res.setHeader('Cache-Control', 'no-store');

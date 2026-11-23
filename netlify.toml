@@ -41,9 +41,9 @@
   status = 200
 
 # Environment variables to set in Netlify (Site settings → Environment variables):
-# AI_PROXY_URL = https://gefen-ai.avivashke95.workers.dev
+# AI_PROXY_URL = https://tight-cake-d704.avivashke95.workers.dev
 # AUTH_TOKEN_SECRET = random 32+ char secret
-# ADMIN_USERNAME = teacher username
-# ADMIN_PASSWORD = teacher password
+# ADMIN_USERNAME = avivashke95@gmail.com
+# ADMIN_PASSWORD = 28041995
 # ADMIN_SESSION_SECRET = random 32+ char secret
 # NODE_ENV = production
