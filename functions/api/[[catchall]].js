@@ -1,18 +1,16 @@
-import serverless from 'serverless-http';
 import express from 'express';
 import cors from 'cors';
 import { createApp } from '../../server/app.js';
 import { setCloudflareKvStore, setCloudflareD1 } from '../../server/storage.js';
+import { callApp } from './_express-adapter.js';
 
 let app = null;
-let serverlessHandler = null;
 
-function getHandler() {
+function getApp() {
   if (!app) {
     app = createApp({ serveStatic: false }, express, cors);
-    serverlessHandler = serverless(app);
   }
-  return serverlessHandler;
+  return app;
 }
 
 export async function onRequest(context) {
@@ -40,55 +38,5 @@ export async function onRequest(context) {
     }
   }
 
-  // Handle CORS preflight options
-  if (request.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        'Access-Control-Allow-Origin': request.headers.get('Origin') || '*',
-        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-        'Access-Control-Max-Age': '86400',
-      },
-    });
-  }
-
-  const handler = getHandler();
-  const url = new URL(request.url);
-  const headers = {};
-  for (const [k, v] of request.headers.entries()) {
-    headers[k.toLowerCase()] = v;
-  }
-
-  let body = null;
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
-    body = await request.text();
-  }
-
-  const queryParams = {};
-  for (const [k, v] of url.searchParams.entries()) {
-    queryParams[k] = v;
-  }
-
-  const event = {
-    httpMethod: request.method,
-    path: url.pathname,
-    headers,
-    queryStringParameters: Object.keys(queryParams).length ? queryParams : null,
-    body,
-    isBase64Encoded: false,
-  };
-
-  const lambdaResult = await handler(event, { waitUntil });
-  const responseHeaders = new Headers();
-  if (lambdaResult.headers) {
-    for (const [k, v] of Object.entries(lambdaResult.headers)) {
-      responseHeaders.set(k, v);
-    }
-  }
-
-  return new Response(lambdaResult.body, {
-    status: lambdaResult.statusCode,
-    headers: responseHeaders,
-  });
+  return callApp(getApp(), request, env, { waitUntil });
 }
