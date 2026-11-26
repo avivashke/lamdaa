@@ -32,14 +32,21 @@ jobs:
 
       # No account ID is passed in: Wrangler reads it from the API token, so a
       # stale CLOUDFLARE_ACCOUNT_ID secret can no longer break the deploy.
-      - name: Create Pages project (if needed) and Deploy
+      - name: Create Pages project if missing
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
-          echo "Checking Cloudflare Pages project 'gefen-ai-app'..."
-          npx --yes wrangler@4 pages project list | grep -q "gefen-ai-app" \
-            || npx --yes wrangler@4 pages project create gefen-ai-app --production-branch main
+          npx --yes wrangler@4 pages project list | tee /tmp/pages-projects.txt
+          if grep -F "gefen-ai-app" /tmp/pages-projects.txt; then
+            echo "Pages project 'gefen-ai-app' already exists."
+          else
+            npx --yes wrangler@4 pages project create gefen-ai-app --production-branch main
+          fi
 
-          echo "Deploying public assets and Pages functions..."
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
           npx --yes wrangler@4 pages deploy public --project-name gefen-ai-app --branch main
