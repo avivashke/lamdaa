@@ -8095,7 +8095,7 @@ function chatGalleryHTML(){
   const lastAI=[...msgs].reverse().find(m=>m.role==='ai');
   return `<div class="page">
     <div class="page-head"><h1 class="page-title">💬 המאמנת שלך</h1><p class="page-sub">שיחה אמיתית באנגלית – עם תיקון עדין, הצעות תשובה, תרגום והקראה. בחרי תרחיש, או דברי בחופשיות.</p></div>
-    <div class="card" style="background:linear-gradient(135deg,rgba(255,143,199,.09),rgba(61,220,245,.05));border-color:rgba(255,143,199,.25)">
+    <div class="card" style="background:linear-gradient(135deg,rgba(var(--primary-rgb),.09),rgba(61,220,245,.05));border-color:rgba(var(--primary-rgb),.25)">
       <div class="row">
         <div class="avatar">🤖</div>
         <div style="flex:1"><b style="font-size:.95rem">${aiModeLabel()}</b><div class="tiny muted">${canUseAI()?`מודל: ${esc(PUBLIC_AI_STATUS.model||PUBLIC_AI_STATUS.label)} · רמה ${S.settings.level}`:PUBLIC_AI_STATUS.enabled?'להתחברות למאמנת המקוונת יש להיכנס לחשבון תלמיד.':'עובד גם בלי אינטרנט – מאמנת מקומית.'}</div></div>
