@@ -147,6 +147,20 @@
     return result.user;
   }
 
+  async function signup(registrationData) {
+    const result = await apiRequest('/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(registrationData),
+    });
+    storageMode = result.storage || storageMode;
+    if (impersonationSession) {
+      sessionStorage.removeItem(ADMIN_IMPERSONATION_KEY);
+      impersonationSession = null;
+    }
+    setSession(result.token, result.user);
+    return result;
+  }
+
   async function activate(username, code, password) {
     const result = await apiRequest('/auth/activate', {
       method: 'POST',
@@ -431,6 +445,7 @@
     token: () => authToken,
     user,
     login,
+    signup,
     activate,
     logout,
     load,

@@ -601,6 +601,51 @@ function activeCourseId(account) {
   return stage > 1 ? `stage-${stage}` : 'default';
 }
 
+const CUSTOM_STUDENTS_SETTING = 'custom_students_v1';
+
+export async function getCustomStudents() {
+  try {
+    const list = await getAppSetting(CUSTOM_STUDENTS_SETTING);
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCustomStudent(student) {
+  const list = await getCustomStudents();
+  const index = list.findIndex((s) => s.key === student.key || s.username.toLowerCase() === student.username.toLowerCase());
+  if (index >= 0) {
+    list[index] = student;
+  } else {
+    list.push(student);
+  }
+  await setAppSetting(CUSTOM_STUDENTS_SETTING, list);
+  return student;
+}
+
+export async function getAllStudents() {
+  const custom = await getCustomStudents();
+  return [...STUDENTS, ...custom];
+}
+
+export async function findStudentByKey(key) {
+  if (!key) return null;
+  const predefined = STUDENTS.find((s) => s.key === key);
+  if (predefined) return predefined;
+  const custom = await getCustomStudents();
+  return custom.find((s) => s.key === key) || null;
+}
+
+export async function findStudentByUsername(username) {
+  if (!username) return null;
+  const norm = String(username).trim().toLocaleLowerCase('he');
+  const predefined = STUDENTS.find((s) => s.username.toLocaleLowerCase('he') === norm);
+  if (predefined) return predefined;
+  const custom = await getCustomStudents();
+  return custom.find((s) => s.username.toLocaleLowerCase('he') === norm) || null;
+}
+
 export async function resolveCaller(authorization) {
   const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
   if (!token) return null;
@@ -608,7 +653,7 @@ export async function resolveCaller(authorization) {
   if (!isHmacToken(token)) return null;
   const claims = verifyToken(token);
   if (!claims?.id || claims.type !== 'student') return null;
-  const baseStudent = STUDENTS.find((entry) => entry.key === claims.id);
+  const baseStudent = await findStudentByKey(claims.id);
   if (!baseStudent) return null;
   const account = await getStudentRecord(baseStudent.key);
   if (!account || (!account.activated && !claims.impersonatedByAdmin)
@@ -678,13 +723,686 @@ export async function handleConfig(req, res) {
   }
 }
 
+function buildSynthesizedCurriculum(student, assessmentResults) {
+  const level = student.level || 'A1';
+  const interests = (student.interests && student.interests.length) ? student.interests : ['כדורגל וספורט', 'חיות וטבע', 'מדע'];
+  const topic1 = interests[0] || 'כדורגל וספורט';
+  const topic2 = interests[1] || 'חיות וטבע';
+  const topic3 = interests[2] || 'מדע וחלל';
+  const topic4 = 'העולם והיומיום';
+
+  const courseId = `course-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+
+  const units = [
+    {
+      title: `${topic1} and Everyday Action`,
+      he: `${topic1} ופעולות יומיומיות`,
+      lead: `ביחידה זו נכיר מילים וביטויים הקשורים ל-${topic1}, ונלמד כיצד לבנות משפטים תקינים בהווה פשוט.`,
+      icon: '⚽',
+      canDo: [`לדבר על ${topic1} באנגלית`, 'לבנות משפטים פשוטים עם פעלים נפוצים', 'לשאול שאלות בסיסיות'],
+      fact: `${topic1} משלב מיומנות, שיתוף פעולה והרבה מוטיבציה בכל העולם.`,
+      rules: [
+        {
+          title: 'הווה פשוט (Present Simple) עם פעלים רגילים',
+          short: 'I / You / We / They play | He / She plays',
+          formula: 'Subject + Verb(+s/es) + Object',
+          body: 'בהווה פשוט מתארים הרגלים ועובדות. עם גוף שלישי (He, She, It) מוסיפים s או es לפועל.',
+          examples: [
+            { en: 'I play football every Friday.', he: 'אני משחק כדורגל בכל יום שישי.' },
+            { en: 'She loves nature and animals.', he: 'היא אוהבת טבע ובעלי חיים.' },
+          ],
+          mistake: 'He play football. → He plays football.',
+          hook: 'גוף שלישי יחיד (He/She/It) תמיד לוקח S בפועל בהווה!',
+        },
+      ],
+      words: [
+        { en: 'team', he: 'קבוצה', pron: 'טים', ex: 'Our team is very strong.', exHe: 'הקבוצה שלנו חזקה מאוד.' },
+        { en: 'player', he: 'שחקן', pron: 'פלייר', ex: 'He is an amazing player.', exHe: 'הוא שחקן מדהים.' },
+        { en: 'practice', he: 'תרגול / להתאמן', pron: 'פרקטיס', ex: 'Practice makes us better.', exHe: 'אימון הופך אותנו לטובים יותר.' },
+        { en: 'energy', he: 'אנרגיה', pron: 'אנרג\'י', ex: 'We have great energy today.', exHe: 'יש לנו אנרגיה נהדרת היום.' },
+        { en: 'match', he: 'משחק / תחרות', pron: 'מאץ\'', ex: 'The match starts soon.', exHe: 'המשחק מתחיל בקרוב.' },
+        { en: 'champion', he: 'אלוף', pron: 'צ\'מפיון', ex: 'They want to be the champion.', exHe: 'הם רוצים להיות האלופים.' },
+        { en: 'fast', he: 'מהיר', pron: 'פאסט', ex: 'She runs very fast.', exHe: 'היא רצה מהר מאוד.' },
+        { en: 'goal', he: 'שער / מטרה', pron: 'גול', ex: 'He scored a wonderful goal.', exHe: 'הוא הבקיע שער נפלא.' },
+      ],
+      reading: {
+        title: `A Passion for ${topic1}`,
+        passage: `Leo is very passionate about ${topic1}. Every afternoon, he meets his friends at the field. They practice together and support each other. His coach says that determination and focus lead to great success. Leo dreams of becoming a champion one day.`,
+        vocabulary: [
+          { en: 'passionate', he: 'נלהב' },
+          { en: 'afternoon', he: 'אחר הצהריים' },
+          { en: 'practice', he: 'מתרגלים' },
+          { en: 'together', he: 'ביחד' },
+          { en: 'determination', he: 'נחישות' },
+          { en: 'champion', he: 'אלוף' },
+        ],
+        questions: [
+          {
+            q: `When does Leo practice ${topic1} with his friends?`,
+            options: ['Every afternoon', 'Only at midnight', 'Never', 'Once a year'],
+            answer: 'Every afternoon',
+            why: 'הטקסט מציין במפורש: Every afternoon, he meets his friends.',
+          },
+          {
+            q: 'What does the coach believe leads to success?',
+            options: ['Determination and focus', 'Sitting on the sofa', 'Eating sugar', 'Arriving late'],
+            answer: 'Determination and focus',
+            why: 'המאמן מציין שנחישות ומיקוד מביאים להצלחה.',
+          },
+        ],
+      },
+      grammar: [
+        {
+          type: 'mcq',
+          ruleIndex: 0,
+          q: 'בחרו את הצורה הנכונה של הפועל: "He ___ football every week."',
+          opts: ['plays', 'play', 'playing', 'played'],
+          ans: 'plays',
+          why: 'עם He מוסיפים s לפועל בהווה פשוט.',
+          hint: 'זכרו את כלל ה-S בגוף שלישי יחיד.',
+        },
+        {
+          type: 'gap',
+          ruleIndex: 0,
+          q: 'השלימו את הפועל החסר במשפט:',
+          sentence: 'She ___ to the coach carefully.',
+          ans: 'listens',
+          why: 'גוף שלישי יחיד (She) מקבל s.',
+          hint: 'הפועל listen עם סיומת s.',
+        },
+        {
+          type: 'scr',
+          ruleIndex: 0,
+          q: 'סדרו את המילים למשפט תקין:',
+          sentence: 'We practice together every day',
+          ans: 'We practice together every day',
+          why: 'סדר מילים תקין: נושא (We), פועל (practice), תואר פועל (together) ותיאור זמן.',
+          hint: 'התחילו ב-We.',
+        },
+        {
+          type: 'type',
+          ruleIndex: 0,
+          q: 'הקלידו את הפועל המתאים: "I ___ (run) fast in every game."',
+          ans: ['run', 'Run'],
+          why: 'עם I הפועל נשאר בצורת המקור ללא s.',
+          hint: 'המילה היא run.',
+        },
+      ],
+      scenario: {
+        title: `Talking about ${topic1}`,
+        en: `Sharing Passion for ${topic1}`,
+        who: 'Alex',
+        role: 'חבר לקבוצה',
+        desc: `שיחה על אימונים, מוטיבציה ו-${topic1}.`,
+        focus: 'Present simple and hobbies',
+        opening: `Hi! Are you ready for our practice today?`,
+        openingHe: 'היי! את/ה מוכן/ה לאימון שלנו היום?',
+        steps: [
+          {
+            bot: 'What is your favorite skill to practice?',
+            he: 'איזו מיומנות את/ה הכי אוהב/ת לתרגל?',
+            suggestions: ['I love scoring goals.', 'I like passing the ball.', 'I enjoy running fast.'],
+          },
+          {
+            bot: 'That sounds great! How often do you play?',
+            he: 'זה נשמע נהדר! באיזו תדירות את/ה משחק/ת?',
+            suggestions: ['I play three times a week.', 'I practice every day.', 'I usually play on weekends.'],
+          },
+          {
+            bot: 'Awesome! Let\'s do our best and have fun!',
+            he: 'מעולה! בוא נעשה את המיטב ונהנה!',
+            suggestions: ['Let\'s do it!', 'I am ready to win.', 'Teamwork makes the dream work!'],
+          },
+        ],
+        more: ['Do you have a favorite player?', 'What makes a great team?'],
+      },
+    },
+    {
+      title: `${topic2} and The Natural World`,
+      he: `${topic2} ועולם הטבע המרתק`,
+      lead: `ביחידה זו נחקור את עולם ה-${topic2}, נלמד שמות תואר להשוואה, ונפתח יכולת תיאור עשירה.`,
+      icon: '🦁',
+      canDo: [`לתאר חיות וסביבה הקשורים ל-${topic2}`, 'להשתמש בהשוואות (Comparative)', 'להבין עובדות מדעיות פשוטות'],
+      fact: 'בטבע ישנם מיליוני מינים ייחודיים עם מנגנוני הסוואה והישרדות מרהיבים.',
+      rules: [
+        {
+          title: 'השוואת שמות תואר (Comparatives)',
+          short: 'short adj + er than | more + long adj than',
+          formula: 'Subject + is + adj-er / more adj + than + Object',
+          body: 'כדי להשוות בין שני דברים, מוסיפים er לשמות תואר קצרים (faster than) או more לשמות תואר ארוכים (more dangerous than).',
+          examples: [
+            { en: 'The cheetah is faster than the lion.', he: 'הברדלס מהיר יותר מהאריה.' },
+            { en: 'The ocean is deeper than the lake.', he: 'האוקיינוס עמוק יותר מהאגם.' },
+          ],
+          mistake: 'He is <b>more fast</b>. → He is <b>faster</b>.',
+          hook: 'מילה קצרה מקבלת er, מילה ארוכה מקבלת more לפנייה!',
+        },
+      ],
+      words: [
+        { en: 'nature', he: 'טבע', pron: 'נייצ\'ר', ex: 'Nature is full of wonders.', exHe: 'הטבע מלא פלאים.' },
+        { en: 'wild', he: 'פראי / בר', pron: 'וואילד', ex: 'Many wild animals live here.', exHe: 'בעלי חיים רבים ממין בר חיים כאן.' },
+        { en: 'forest', he: 'יער', pron: 'פורסט', ex: 'The forest is quiet and green.', exHe: 'היער שקט וירוק.' },
+        { en: 'strong', he: 'חזק', pron: 'סטרונג', ex: 'Bears are very strong.', exHe: 'דובים הם חזקים מאוד.' },
+        { en: 'faster', he: 'מהיר יותר', pron: 'פאסטר', ex: 'Cheetahs are faster than wolves.', exHe: 'ברדלסים מהירים יותר מזאבים.' },
+        { en: 'habitat', he: 'סביבת מחיה', pron: 'הביטט', ex: 'We must protect their habitat.', exHe: 'עלינו להגן על סביבת המחיה שלהם.' },
+        { en: 'discover', he: 'לגלות', pron: 'דיסקוור', ex: 'Scientists discover new species.', exHe: 'מדענים מגלים מינים חדשים.' },
+        { en: 'amazing', he: 'מדהים', pron: 'אמייזינג', ex: 'This is an amazing place.', exHe: 'זה מקום מדהים.' },
+      ],
+      reading: {
+        title: `The Wonders of ${topic2}`,
+        passage: `The natural world is full of incredible creatures and places. In the deep forest and open savannas, animals communicate and adapt to their environment. Some animals are faster than cars, while others have brilliant camouflage. Protecting nature allows all of us to thrive.`,
+        vocabulary: [
+          { en: 'incredible', he: 'לא ייאמן' },
+          { en: 'creatures', he: 'יצורים' },
+          { en: 'communicate', he: 'מתקשרים' },
+          { en: 'environment', he: 'סביבה' },
+          { en: 'camouflage', he: 'הסוואה' },
+          { en: 'protecting', he: 'הגנה' },
+        ],
+        questions: [
+          {
+            q: 'Where do wild animals communicate and adapt?',
+            options: ['In forests and savannas', 'Only in supermarkets', 'On the moon', 'Inside a garage'],
+            answer: 'In forests and savannas',
+            why: 'הטקסט מציין: In the deep forest and open savannas, animals communicate.',
+          },
+          {
+            q: 'Why is camouflage useful for animals in nature?',
+            options: ['To adapt and survive', 'To buy tickets', 'To cook meals', 'To watch movies'],
+            answer: 'To adapt and survive',
+            why: 'הסוואה עוזרת לחיות להסתגל ולהישרד בטבע.',
+          },
+        ],
+      },
+      grammar: [
+        {
+          type: 'mcq',
+          ruleIndex: 0,
+          q: 'בחרו בהשוואה הנכונה: "An elephant is ___ than a wolf."',
+          opts: ['bigger', 'more big', 'biggest', 'big'],
+          ans: 'bigger',
+          why: 'big הוא תואר קצר ולכן מוסיפים לו er (ומכפילים את ה-g: bigger).',
+          hint: 'תואר קצר מקבל סיומת er.',
+        },
+        {
+          type: 'gap',
+          ruleIndex: 0,
+          q: 'השלימו את מילת ההשוואה החסרה:',
+          sentence: 'A falcon flies ___ than an owl.',
+          ans: 'faster',
+          why: 'fast הופך ל-faster בהשוואה.',
+          hint: 'הוסיפו er ל-fast.',
+        },
+        {
+          type: 'scr',
+          ruleIndex: 0,
+          q: 'סדרו את המשפט התקין:',
+          sentence: 'Nature is more beautiful than cities',
+          ans: 'Nature is more beautiful than cities',
+          why: 'beautiful הוא תואר ארוך שמקבל more.',
+          hint: 'התחילו ב-Nature.',
+        },
+        {
+          type: 'type',
+          ruleIndex: 0,
+          q: 'השלימו את המילה החסרה: "He is taller ___ his brother."',
+          ans: ['than', 'Than'],
+          why: 'אחרי תואר השוואה באה המילה than ("מ-").',
+          hint: 'המילה היא than.',
+        },
+      ],
+      scenario: {
+        title: `Exploring ${topic2}`,
+        en: `A Conversation about ${topic2}`,
+        who: 'Maya',
+        role: 'מדריכת טבע',
+        desc: `שיחה מרתקת על חיות, טבע ותגליות.`,
+        focus: 'Comparatives and descriptive words',
+        opening: `Welcome to our nature station! What is your favorite wild animal?`,
+        openingHe: 'ברוך/ה הבא/ה לתחנת הטבע! מהי החיה הפראית האהובה עליך?',
+        steps: [
+          {
+            bot: 'Why do you find that animal so fascinating?',
+            he: 'למה את/ה מוצא/ת את החיה הזו כל כך מרתקת?',
+            suggestions: ['Because it is very fast.', 'Because it is strong and brave.', 'Because it has amazing camouflage.'],
+          },
+          {
+            bot: 'Did you know that many wild animals travel in family groups?',
+            he: 'האם ידעת שחיות בר רבות נודדות בקבוצות משפחתיות?',
+            suggestions: ['Yes, like wolves and lions!', 'That is very smart of them.', 'I love learning new animal facts.'],
+          },
+          {
+            bot: 'Nature always teaches us something new every day.',
+            he: 'הטבע תמיד מלמד אותנו משהו חדש בכל יום.',
+            suggestions: ['I completely agree.', 'I want to explore more.', 'Thank you for sharing!'],
+          },
+        ],
+        more: ['Which animal would you like to see in the wild?', 'How can we protect our planet?'],
+      },
+    },
+    {
+      title: `${topic3} and Inspiring Discoveries`,
+      he: `${topic3} ותגליות מעוררות השראה`,
+      lead: `ביחידה זו נלמד לדבר על העבר (Past Simple), נרחיב את אוצר המילים ונספר על הישגים ותגליות.`,
+      icon: '🔬',
+      canDo: ['לספר על אירועים והצלחות בעבר', 'להשתמש בפעלים בעבר (רגילים ויוצאי דופן)', 'לקרוא טקסט מדעי פשוט'],
+      fact: 'חשיבה סקרנית וניסויים מובילים לתגליות הגדולות ביותר של האנושות.',
+      rules: [
+        {
+          title: 'זמן עבר פשוט (Past Simple)',
+          short: 'verb + ed (regular) | irregular forms (went, saw, won)',
+          formula: 'Subject + Verb(past) + Time expression',
+          body: 'בזמן עבר מספרים על פעולה שהסתיימה. פעלים רגילים מקבלים ed (worked, played), ולפעלים יוצאי דופן יש צורה ייחודית (went, made, found).',
+          examples: [
+            { en: 'Yesterday, the team won the trophy.', he: 'אתמול הקבוצה זכתה בגביע.' },
+            { en: 'The scientist discovered a new cure.', he: 'המדען גילה תרופה חדשה.' },
+          ],
+          mistake: 'Yesterday I <b>go</b> to school. → Yesterday I <b>went</b> to school.',
+          hook: 'פעולות שהסתיימו אתמול או בעבר דורשות פועל בעבר!',
+        },
+      ],
+      words: [
+        { en: 'science', he: 'מדע', pron: 'סאיינס', ex: 'Science explains how things work.', exHe: 'המדע מסביר כיצד דברים פועלים.' },
+        { en: 'discovery', he: 'תגלית', pron: 'דיסקוורי', ex: 'They celebrated a great discovery.', exHe: 'הם חגגו תגלית גדולה.' },
+        { en: 'invented', he: 'המציא / הומצא', pron: 'אינוונטד', ex: 'He invented a useful tool.', exHe: 'הוא המציא כלי שימושי.' },
+        { en: 'curious', he: 'סקרן', pron: 'קיוריוס', ex: 'Curious minds ask questions.', exHe: 'מוחות סקרנים שואלים שאלות.' },
+        { en: 'learned', he: 'למד בעבר', pron: 'לרנד', ex: 'We learned fascinating facts.', exHe: 'למדנו עובדות מרתקות.' },
+        { en: 'success', he: 'הצלחה', pron: 'סקסס', ex: 'Hard work brings success.', exHe: 'עבודה קשה מביאה הצלחה.' },
+        { en: 'planet', he: 'כוכב לכת', pron: 'פלאנט', ex: 'Earth is our home planet.', exHe: 'כדור הארץ הוא כוכב הבית שלנו.' },
+        { en: 'experiment', he: 'ניסוי', pron: 'אקספרימנט', ex: 'The experiment was a success.', exHe: 'הניסוי היה הצלחה.' },
+      ],
+      reading: {
+        title: `The Joy of Exploration in ${topic3}`,
+        passage: `Throughout history, human curiosity transformed our world. Last year, innovative researchers studied distant galaxies and ocean depths. They built advanced telescopes and uncovered ancient secrets. When people collaborate with passion, breakthrough ideas become reality.`,
+        vocabulary: [
+          { en: 'throughout', he: 'לאורך' },
+          { en: 'curiosity', he: 'סקרנות' },
+          { en: 'transformed', he: 'שינתה' },
+          { en: 'galaxies', he: 'גלקסיות' },
+          { en: 'collaborate', he: 'משתפים פעולה' },
+          { en: 'breakthrough', he: 'פריצת דרך' },
+        ],
+        questions: [
+          {
+            q: 'What transformed our world throughout history?',
+            options: ['Human curiosity', 'Sleeping all day', 'Cold weather', 'Losing things'],
+            answer: 'Human curiosity',
+            why: 'הטקסט מציין: human curiosity transformed our world.',
+          },
+          {
+            q: 'What happens when people collaborate with passion?',
+            options: ['Breakthrough ideas become reality', 'Nothing works', 'Everyone forgets everything', 'They stop practicing'],
+            answer: 'Breakthrough ideas become reality',
+            why: 'שיתוף פעולה עם תשוקה הופך רעיונות פורצי דרך למציאות.',
+          },
+        ],
+      },
+      grammar: [
+        {
+          type: 'mcq',
+          ruleIndex: 0,
+          q: 'בחרו בפועל העבר הנכון: "Last week, we ___ an exciting documentary."',
+          opts: ['watched', 'watch', 'watching', 'watches'],
+          ans: 'watched',
+          why: 'Last week מציין עבר, ולכן הפועל הרגיל מקבל ed.',
+          hint: 'הוסיפו ed לצורת העבר.',
+        },
+        {
+          type: 'gap',
+          ruleIndex: 0,
+          q: 'השלימו את צורת העבר של הפועל go:',
+          sentence: 'Yesterday, I ___ to the science museum.',
+          ans: 'went',
+          why: 'העבר של הפועל go הוא went.',
+          hint: 'צורת עבר יוצאת דופן המתחילה ב-w.',
+        },
+        {
+          type: 'scr',
+          ruleIndex: 0,
+          q: 'סדרו את המשפט בעבר:',
+          sentence: 'They discovered a new planet yesterday',
+          ans: 'They discovered a new planet yesterday',
+          why: 'סדר מילים תקין: נושא, פועל בעבר, מושא ותיאור זמן בסוף.',
+          hint: 'התחילו ב-They.',
+        },
+        {
+          type: 'type',
+          ruleIndex: 0,
+          q: 'מהי צורת העבר של הפועל see? "I ___ (see) a shooting star."',
+          ans: ['saw', 'Saw'],
+          why: 'see הופך ל-saw בעבר.',
+          hint: 'המילה היא saw.',
+        },
+      ],
+      scenario: {
+        title: `Talking about ${topic3}`,
+        en: `Exploring Great Ideas in ${topic3}`,
+        who: 'Daniel',
+        role: 'חוקר סקרן',
+        desc: `שיחה על טכנולוגיה, מדע ורעיונות חדשים.`,
+        focus: 'Past simple and achievements',
+        opening: `Hi! Did you read about the new space mission yesterday?`,
+        openingHe: 'היי! שמעת על משימת החלל החדשה אתמול?',
+        steps: [
+          {
+            bot: 'What is the most interesting thing you learned recently?',
+            he: 'מה הדבר הכי מעניין שלמדת לאחרונה?',
+            suggestions: ['I learned about planets.', 'I discovered how animals communicate.', 'I read about great inventors.'],
+          },
+          {
+            bot: 'That is really inspiring! Would you like to build your own project?',
+            he: 'זה ממש מעורר השראה! היית רוצה לבנות פרויקט משלך?',
+            suggestions: ['Yes, definitely!', 'I am already planning one.', 'I want to try with friends.'],
+          },
+          {
+            bot: 'Great inventors started just like that – with curiosity and practice!',
+            he: 'ממציאים גדולים התחילו בדיוק ככה – עם סקרנות ואימון!',
+            suggestions: ['Thank you, Daniel!', 'I will keep asking questions.', 'Let\'s create something awesome!'],
+          },
+        ],
+        more: ['What is your favorite invention?', 'If you could travel anywhere in time, where would you go?'],
+      },
+    },
+    {
+      title: `${topic4} and Future Goals`,
+      he: `${topic4} ומבט אל המטרות בעתיד`,
+      lead: `ביחידה המסכמת נשלב את כל המיומנויות, נלמד לדבר על תוכניות לעתיד וניישם את האנגלית בביטחון.`,
+      icon: '🌟',
+      canDo: ['לדבר על מטרות ותוכניות לעתיד', 'לחבר בין משפטים עם מילות קישור (because, so, and)', 'לנהל שיחה שוטפת ובטוחה'],
+      fact: 'הצבת יעדים ברורים ותרגול יומיומי בונים ביטחון דיבור אמיתי.',
+      rules: [
+        {
+          title: 'דיבור על העתיד (Future with be going to & will)',
+          short: 'am / is / are + going to + verb | will + verb',
+          formula: 'Subject + is/are/am going to + verb',
+          body: 'כדי לתאר תוכנית או כוונה לעתיד, משתמשים ב-be going to ובפועל במקור, או ב-will להחלטה מהירה.',
+          examples: [
+            { en: 'I am going to achieve my goals.', he: 'אני הולך להשיג את המטרות שלי.' },
+            { en: 'We will celebrate together tomorrow.', he: 'אנחנו נחגוג יחד מחר.' },
+          ],
+          mistake: 'I going to win. → I <b>am</b> going to win.',
+          hook: 'אל תשכחו את פועל העזר: am / is / are לפני going to!',
+        },
+      ],
+      words: [
+        { en: 'future', he: 'עתיד', pron: 'פיוצ\'ר', ex: 'The future is full of opportunities.', exHe: 'העתיד מלא הזדמנויות.' },
+        { en: 'goal', he: 'מטרה / יעד', pron: 'גול', ex: 'My goal is to speak fluently.', exHe: 'המטרה שלי היא לדבר בשטף.' },
+        { en: 'confident', he: 'בעל ביטחון', pron: 'קונפידנט', ex: 'I feel more confident now.', exHe: 'אני מרגיש בטוח יותר עכשיו.' },
+        { en: 'achieve', he: 'להשיג / להגשים', pron: 'אצ\'יב', ex: 'You can achieve great things.', exHe: 'את/ה יכול/ה להשיג דברים גדולים.' },
+        { en: 'tomorrow', he: 'מחר', pron: 'טומורו', ex: 'Tomorrow brings a fresh start.', exHe: 'מחר מביא התחלה רעננה.' },
+        { en: 'journey', he: 'מסע', pron: 'ג\'רני', ex: 'Learning English is an exciting journey.', exHe: 'לימוד אנגלית הוא מסע מרגש.' },
+        { en: 'proud', he: 'גאה', pron: 'פראוד', ex: 'I am proud of my progress.', exHe: 'אני גאה בהתקדמות שלי.' },
+        { en: 'practice', he: 'להתאמן / לתרגל', pron: 'פרקטיס', ex: 'I practice English every day.', exHe: 'אני מתרגל אנגלית בכל יום.' },
+      ],
+      reading: {
+        title: `The Journey Towards Success`,
+        passage: `Every great achievement begins with a single step and consistent practice. When you connect language learning to the things you truly love, every word becomes meaningful. Tomorrow is full of new possibilities to speak, connect, and excel. Be proud of how far you have already come.`,
+        vocabulary: [
+          { en: 'achievement', he: 'הישג' },
+          { en: 'consistent', he: 'עקבי' },
+          { en: 'meaningful', he: 'בעל משמעות' },
+          { en: 'possibilities', he: 'אפשרויות' },
+          { en: 'excel', he: 'להצטיין' },
+          { en: 'journey', he: 'מסע' },
+        ],
+        questions: [
+          {
+            q: 'How does every great achievement begin?',
+            options: ['With a single step and consistent practice', 'By quitting early', 'With no effort', 'By forgetting goals'],
+            answer: 'With a single step and consistent practice',
+            why: 'הפסקה פותחת במשפט: Every great achievement begins with a single step.',
+          },
+          {
+            q: 'What makes language learning truly meaningful?',
+            options: ['Connecting it to the things you love', 'Memorizing phone numbers', 'Ignoring mistakes', 'Never speaking'],
+            answer: 'Connecting it to the things you love',
+            why: 'כאשר מחברים למידה לדברים שאוהבים, כל מילה מקבלת משמעות.',
+          },
+        ],
+      },
+      grammar: [
+        {
+          type: 'mcq',
+          ruleIndex: 0,
+          q: 'בחרו בניסוח העתיד הנכון: "Tomorrow, I ___ practice English with my friends."',
+          opts: ['am going to', 'going to', 'is going to', 'was going to'],
+          ans: 'am going to',
+          why: 'עם I משתמשים ב-am going to.',
+          hint: 'זכרו: I am going to.',
+        },
+        {
+          type: 'gap',
+          ruleIndex: 0,
+          q: 'השלימו את פועל העזר החסר:',
+          sentence: 'We ___ going to achieve our goals.',
+          ans: 'are',
+          why: 'עם We פועל העזר הוא are.',
+          hint: 'We are going to.',
+        },
+        {
+          type: 'scr',
+          ruleIndex: 0,
+          q: 'סדרו את המשפט לעתיד:',
+          sentence: 'I will speak English with confidence',
+          ans: 'I will speak English with confidence',
+          why: 'סדר מילים תקין: נושא, will, פועל במקור, מושא ותיאור.',
+          hint: 'התחילו ב-I.',
+        },
+        {
+          type: 'type',
+          ruleIndex: 0,
+          q: 'השלימו את המילה: "She ___ (will) succeed in her exam."',
+          ans: ['will', 'Will'],
+          why: 'will מציין עתיד ונשאר ללא שינוי בכל הגופים.',
+          hint: 'המילה היא will.',
+        },
+      ],
+      scenario: {
+        title: 'Looking Towards The Future',
+        en: 'Setting Future Learning Goals',
+        who: 'Coach Emma',
+        role: 'מאמנת אישית',
+        desc: 'שיחת סיכום והצבת מטרות לעתיד.',
+        focus: 'Future plans and confidence',
+        opening: `Congratulations on completing this diagnostic phase! How are you feeling about your English?`,
+        openingHe: 'כל הכבוד על השלמת שלב האבחון! איך את/ה מרגיש/ה לגבי האנגלית שלך?',
+        steps: [
+          {
+            bot: 'What is your main goal for the coming month?',
+            he: 'מה המטרה העיקרית שלך לחודש הקרוב?',
+            suggestions: ['I want to speak with more confidence.', 'I want to learn 50 new words.', 'I want to read English stories easily.'],
+          },
+          {
+            bot: 'That is a fantastic goal! How are you going to practice?',
+            he: 'זו מטרה פנטסטית! איך את/ה הולך/ת לתרגל?',
+            suggestions: ['I will practice every day for 10 minutes.', 'I will chat with the AI coach.', 'I will read topics I love.'],
+          },
+          {
+            bot: 'I believe in you! Let\'s start your exciting journey right now!',
+            he: 'אני מאמינה בך! בוא נתחיל את המסע המרגש שלך כבר עכשיו!',
+            suggestions: ['I am ready!', 'Let\'s begin!', 'Thank you, Coach Emma!'],
+          },
+        ],
+        more: ['Where in the world would you like to travel?', 'What is your favorite English word?'],
+      },
+    },
+  ];
+
+  return {
+    id: courseId,
+    title: `מסלול אישי מותאם: אנגלית עם ${topic1} ו-${topic2}`,
+    level,
+    learnerGender: student.gender,
+    units,
+  };
+}
+
+export async function buildPersonalizedOnboardingCurriculum(student, assessmentResults = {}, req = null) {
+  const learningLanguage = student.learningLanguage || 'English';
+  const explanationLanguage = student.uiLanguage === 'es' ? 'Spanish' : student.uiLanguage === 'en' ? 'English' : 'Hebrew';
+  const profilePrompt = learnerProfilePrompt(student);
+  const prompt = `Initial diagnostic placement curriculum for new learner ${student.username}.
+Diagnosed CEFR Level: ${student.level} (${student.levelStage}).
+Learner gender: ${student.gender}.
+Favorite passions & interests: ${(student.interests || []).join(', ')}.
+Diagnostic Assessment Results:
+- Vocabulary Score: ${assessmentResults?.scores?.vocab ?? 3}/3
+- Reading Comprehension: ${assessmentResults?.scores?.reading ?? 2}/2
+- Sentence Building: ${assessmentResults?.scores?.sentence ?? 2}/2
+- Verb Tenses & Conjugation: ${assessmentResults?.scores?.verb ?? 2}/3
+Key focus areas: Build vocabulary around interests, reinforce verb conjugations and tenses, and practice natural sentence structure.`;
+
+  try {
+    const systemPrompt = `You are a professional ${learningLanguage}-course designer for a learner whose native language is ${student.nativeLanguage || 'Hebrew'}. Build a complete, safe, age-appropriate learning-app curriculum. Follow the learner profile and teacher's requested CEFR level and topics closely. Address the learner respectfully, using appropriate gendered forms when the language supports them. Use the learner's interests for examples, vocabulary, reading passages, questions, and scenarios. The course level must exactly match the learner's current CEFR level (${student.level}). Scaffold four units from secure core skills toward more demanding tasks at that level; if a target level is provided, only the final unit may include supported stretch tasks approaching it. For B1/B2 learners, use connected texts, useful less-common vocabulary, inference and opinion questions, and real-world contexts rather than beginner drills. Rotate the interests and mix them with other everyday contexts. Return exactly one valid JSON object, no markdown and no HTML. All displayed text must be plain text. Each unit must teach clear grammar tied to its vocabulary and produce valid exercises at the requested level. Avoid repeating topics or questions across units. Use ${explanationLanguage} for all instructions, explanations, translations, and interface-facing text; use ${learningLanguage} for examples, answers, reading passages, and conversation.\n\nReturn this schema exactly:\n{"title":"short course title in ${explanationLanguage}","level":"exact learner CEFR level: Pre-A1, A1, A1+, A2, B1, B1+, B2, C1, or C2","units":[{"title":"${learningLanguage} unit title","he":"unit title in ${explanationLanguage}","lead":"description in ${explanationLanguage}","icon":"one emoji","canDo":["2-5 learning outcomes in ${explanationLanguage}"],"fact":"short accurate fact in ${explanationLanguage} related to topic","rules":[{"title":"rule title in ${explanationLanguage}","short":"brief formula summary in ${explanationLanguage}","formula":"plain-text grammar formula","body":"clear explanation in ${explanationLanguage}","examples":[{"en":"${learningLanguage} example","he":"${explanationLanguage} translation"},{"en":"${learningLanguage} example","he":"${explanationLanguage} translation"}],"mistake":"common mistake and correction in ${explanationLanguage}","hook":"memorable short tip in ${explanationLanguage}"}],"words":[{"en":"one ${learningLanguage} word or short phrase","he":"${explanationLanguage} meaning","pron":"optional pronunciation hint","ex":"${learningLanguage} example containing the word","exHe":"${explanationLanguage} translation of example"}],"reading":{"title":"short reading title in ${explanationLanguage}","passage":"${learningLanguage} passage of 50-100 words at this learner's CEFR level, tied to the unit topic and learner interests","vocabulary":[{"en":"single ${learningLanguage} word used in passage","he":"${explanationLanguage} meaning"},{"en":"another useful word from passage","he":"${explanationLanguage} meaning"},{"en":"third word","he":"meaning"},{"en":"fourth word","he":"meaning"},{"en":"fifth word","he":"meaning"},{"en":"sixth word","he":"meaning"}],"questions":[{"q":"question in ${explanationLanguage} or ${learningLanguage}","options":["option 1","option 2","option 3"],"answer":"exactly one option","why":"short explanation in ${explanationLanguage}"},{"q":"another question about the passage","options":["option 1","option 2","option 3"],"answer":"exactly one option","why":"short explanation in ${explanationLanguage}"}]},"grammar":[{"type":"mcq|type|scr|gap","ruleIndex":0,"q":"instruction/question in ${explanationLanguage} with ${learningLanguage} as needed","opts":["option 1","option 2","option 3"],"ans":"exact correct option, or array/string answer for type/scr/gap","sentence":"required for scr/gap; scr is the correct word order and gap contains exactly one ___","why":"short explanation in ${explanationLanguage}","hint":"short hint in ${explanationLanguage}"}],"scenario":{"title":"short conversation scenario title in ${explanationLanguage}","en":"${learningLanguage} title","who":"conversation partner name","role":"partner role in ${explanationLanguage}","desc":"scenario description in ${explanationLanguage}","focus":"${learningLanguage} grammar focus","opening":"${learningLanguage} opening without assuming learner name","openingHe":"${explanationLanguage} translation","steps":[{"bot":"${learningLanguage} follow-up","he":"${explanationLanguage} translation","suggestions":["three short ${learningLanguage} response examples"]},{"bot":"${learningLanguage} follow-up","he":"${explanationLanguage} translation","suggestions":["three short ${learningLanguage} response examples"]},{"bot":"${learningLanguage} follow-up","he":"${explanationLanguage} translation","suggestions":["three short ${learningLanguage} response examples"]}],"more":["three additional ${learningLanguage} questions"]}}]}\n\nRequirements: exactly four units; 1-3 rules, 6-12 vocabulary items, 50-100 words of reading per unit, at least 6 vocabulary translations used in each passage, 2-4 reading comprehension questions, and 4-8 grammar exercises per unit. MCQ has 3-4 options and ans must exactly equal one of its options. Every exercise ruleIndex refers to an existing rule. Gap has one ___ blank. Scrambling answer is the correct sentence. Use only these exercise types: mcq, type, scr, gap.`;
+
+    const responsePayload = await executeAiCompletion([
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: `${profilePrompt}\nTeacher instructions: ${prompt}` },
+    ], {
+      temperature: 0.3,
+      max_tokens: 4500,
+      timeout: 40_000,
+    }, req);
+
+    const content = responsePayload?.choices?.[0]?.message?.content;
+    if (content) {
+      const parsed = parseCurriculumResponse(content);
+      const curriculum = validateGeneratedCurriculum(parsed, prompt);
+      if (curriculum.level === student.level) {
+        curriculum.learnerGender = student.gender;
+        return curriculum;
+      }
+    }
+  } catch (err) {
+    console.warn('[signup curriculum] AI generation fallback triggered:', err.message);
+  }
+
+  // Fallback to high-quality synthesized course matching interests & level
+  return buildSynthesizedCurriculum(student, assessmentResults);
+}
+
 export async function handleSignup(req, res) {
-  return fail(res, 403, 'יצירת חשבונות פתוחה אינה זמינה');
+  const {
+    username,
+    displayName,
+    password,
+    gender,
+    nativeLanguage,
+    uiLanguage,
+    learningLanguage,
+    interests,
+    customInterest,
+    assessment,
+  } = req.body || {};
+
+  const trimmedUser = String(username || '').trim();
+  if (!trimmedUser || trimmedUser.length < 2 || trimmedUser.length > 30) {
+    return fail(res, 400, 'שם המשתמש חייב להכיל בין 2 ל-30 תווים');
+  }
+  if (!/^[\p{L}\p{N}_ -]+$/u.test(trimmedUser)) {
+    return fail(res, 400, 'שם המשתמש מכיל תווים לא חוקיים');
+  }
+
+  try {
+    requireAuthSecret();
+
+    const existing = await findStudentByUsername(trimmedUser);
+    if (existing) {
+      return fail(res, 409, 'שם משתמש זה כבר תפוס במערכת. אנא בחרו שם אחר או התחברו.');
+    }
+
+    if (!password || String(password).length < 6) {
+      return fail(res, 400, 'הסיסמה חייבת להכיל 6 תווים לפחות');
+    }
+
+    const cleanGender = gender === 'female' ? 'female' : 'male';
+    const rawInterests = Array.isArray(interests) ? interests : [];
+    if (customInterest && typeof customInterest === 'string' && customInterest.trim()) {
+      rawInterests.push(customInterest.trim());
+    }
+    const cleanInterests = [...new Set(rawInterests.map((i) => String(i).trim()).filter(Boolean))].slice(0, 8);
+    if (cleanInterests.length === 0) {
+      cleanInterests.push('חיות וטבע', 'עובדות מעניינות');
+    }
+
+    // Determine CEFR level based on diagnostic assessment scores
+    const assessmentScores = assessment?.scores || {};
+    const totalScore = Number(assessmentScores.total) ?? 0;
+    let level = 'A1';
+    let levelStage = 'שלב A1 התחלתי';
+    if (totalScore >= 10) {
+      level = 'B2';
+      levelStage = 'שלב B2 מתקדם';
+    } else if (totalScore >= 8) {
+      level = 'B1';
+      levelStage = 'שלב B1 עצמאי';
+    } else if (totalScore >= 6) {
+      level = 'A2';
+      levelStage = 'שלב A2 בינוני';
+    } else if (totalScore >= 4) {
+      level = 'A1+';
+      levelStage = 'שלב A1+ מבוסס';
+    }
+
+    const studentKey = 'STU_' + Date.now().toString(36).toUpperCase() + '_' + crypto.randomBytes(3).toString('hex').toUpperCase();
+
+    const student = {
+      username: trimmedUser,
+      displayName: String(displayName || trimmedUser).trim().slice(0, 40),
+      key: studentKey,
+      level,
+      targetLevel: nextCefrLevel(level),
+      levelStage,
+      gender: cleanGender,
+      nativeLanguage: nativeLanguage || 'Hebrew',
+      uiLanguage: uiLanguage || 'he',
+      learningLanguage: learningLanguage || 'English',
+      interests: cleanInterests,
+      createdAt: new Date().toISOString(),
+    };
+
+    const curriculum = await buildPersonalizedOnboardingCurriculum(student, assessment, req);
+
+    const authVersion = 1;
+    const account = {
+      passwordHash: hashPassword(password),
+      activated: true,
+      authVersion,
+      level,
+      targetLevel: student.targetLevel,
+      levelStage,
+      moduleStage: 1,
+      curriculum,
+      curriculumPrompt: `אבחון רמה: ${level} (${levelStage}), תחומי עניין: ${cleanInterests.join(', ')}`,
+      assessmentResults: {
+        scores: assessmentScores,
+        answers: assessment?.answers || {},
+        completedAt: new Date().toISOString(),
+      },
+      createdAt: new Date().toISOString(),
+    };
+
+    await setStudentRecord(student.key, account);
+    await saveCustomStudent(student);
+
+    const token = signToken(student.key, authVersion);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      token,
+      user: learnerProfile(effectiveStudent(student, account)),
+      curriculum: curriculumMeta(curriculum),
+      level: student.level,
+      storage: activeStorage(),
+    });
+  } catch (e) {
+    fail(res, e.status || 500, `יצירת המשתמש נכשלה: ${e.message}`);
+  }
 }
 
 export async function handleLogin(req, res) {
   const { username, password } = req.body || {};
-  const student = studentByUsername(username);
+  const student = await findStudentByUsername(username);
   if (!student || !password) return fail(res, 401, 'שם המשתמש או הסיסמה שגויים');
 
   try {
@@ -733,7 +1451,7 @@ export async function handleLogin(req, res) {
 
 export async function handleActivateStudent(req, res) {
   const { username, code, password } = req.body || {};
-  const student = studentByUsername(username);
+  const student = await findStudentByUsername(username);
   if (!student || !password) return fail(res, 400, 'יש לבחור תלמיד ולהזין סיסמה חדשה');
   if (String(password).length < 6) return fail(res, 400, 'הסיסמה חייבת להכיל 6 תווים לפחות');
 
@@ -786,7 +1504,7 @@ export async function handleStudentChangePassword(req, res) {
     return fail(res, 400, 'הסיסמה החדשה חייבת להכיל 6 תווים לפחות');
   }
   try {
-    const student = STUDENTS.find((s) => s.key === caller.id);
+    const student = await findStudentByKey(caller.id);
     if (!student) return fail(res, 404, 'תלמיד לא נמצא');
     const record = await getStudentRecord(student.key);
     if (record?.passwordHash && (!currentPassword || !verifyPassword(currentPassword, record.passwordHash))) {
@@ -1553,7 +2271,7 @@ export async function handleGetCurriculum(req, res) {
 export async function handleAdvanceModuleStage(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller) return fail(res, 401, 'נדרשת התחברות');
-  const baseStudent = STUDENTS.find((candidate) => candidate.key === caller.id);
+  const baseStudent = await findStudentByKey(caller.id);
   if (!baseStudent) return fail(res, 404, 'תלמיד לא נמצא');
   try {
     const account = await getStudentRecord(baseStudent.key) || { activated: true, authVersion: 0 };
@@ -1591,7 +2309,7 @@ export async function handleAdvanceModuleStage(req, res) {
 
 export async function handleAdminAdvanceModuleStage(req, res) {
   if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
-  const baseStudent = STUDENTS.find((candidate) => candidate.key === req.params.key);
+  const baseStudent = await findStudentByKey(req.params.key);
   if (!baseStudent) return fail(res, 404, 'תלמיד לא נמצא');
   try {
     const account = await getStudentRecord(baseStudent.key) || { activated: false, authVersion: 0 };
@@ -1627,7 +2345,7 @@ export async function handleAdminAdvanceModuleStage(req, res) {
 
 export async function handleAdminCurriculumReports(req, res) {
   if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
-  const student = STUDENTS.find((candidate) => candidate.key === req.params.key);
+  const student = await findStudentByKey(req.params.key);
   if (!student) return fail(res, 404, 'תלמיד לא נמצא');
   try {
     const account = await getStudentRecord(student.key);
@@ -1640,7 +2358,7 @@ export async function handleAdminCurriculumReports(req, res) {
 
 export async function handleAdminApproveNextCurriculum(req, res) {
   if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
-  const baseStudent = STUDENTS.find((candidate) => candidate.key === req.params.key);
+  const baseStudent = await findStudentByKey(req.params.key);
   if (!baseStudent) return fail(res, 404, 'תלמיד לא נמצא');
   try {
     const account = await getStudentRecord(baseStudent.key);
@@ -1670,7 +2388,7 @@ export async function handleAdminApproveNextCurriculum(req, res) {
 
 export async function handleAdminGenerateCurriculum(req, res) {
   if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
-  const baseStudent = STUDENTS.find((candidate) => candidate.key === req.params.key);
+  const baseStudent = await findStudentByKey(req.params.key);
   if (!baseStudent) return fail(res, 404, 'תלמיד לא נמצא');
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
   if (prompt.length < 10 || prompt.length > 5000) {
@@ -1803,7 +2521,7 @@ export async function handleAdminStudents(req, res) {
   const todayIsoDate = new Date().toISOString().slice(0, 10);
   try {
     const students = [];
-    for (const baseStudent of STUDENTS) {
+    for (const baseStudent of (await getAllStudents())) {
       try {
         const account = await getStudentRecord(baseStudent.key);
         const student = effectiveStudent(baseStudent, account);
@@ -2033,7 +2751,7 @@ export async function handleAdminStudents(req, res) {
 
 export async function handleAdminImpersonateStudent(req, res) {
   if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
-  const baseStudent = STUDENTS.find((candidate) => candidate.key === req.params.key);
+  const baseStudent = await findStudentByKey(req.params.key);
   if (!baseStudent) return fail(res, 404, 'תלמיד לא נמצא');
 
   try {
@@ -2060,7 +2778,7 @@ export async function handleAdminImpersonateStudent(req, res) {
 export async function handleAdminResetCode(req, res) {
   if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
   res.setHeader('Cache-Control', 'no-store');
-  const student = STUDENTS.find((candidate) => candidate.key === req.params.key);
+  const student = await findStudentByKey(req.params.key);
   if (!student) return fail(res, 404, 'תלמיד לא נמצא');
   try {
     requireAuthSecret();
@@ -2151,7 +2869,7 @@ export async function handleSaveProgress(req, res) {
     }
 
     const examBest = Math.max(Number(stamped.exam?.best) || 0, Number(stamped.exam?.last?.score) || 0);
-    const baseStudent = STUDENTS.find((entry) => entry.key === caller.id);
+    const baseStudent = await findStudentByKey(caller.id);
     const account = await getStudentRecord(caller.id);
     if (examBest >= 80 && account?.pendingNextCurriculum && baseStudent) {
       const promoted = await promotePendingNextCurriculum(caller.id, baseStudent, account, newRecord, 'exam-80');

@@ -2313,17 +2313,23 @@ function applyStudentTheme(account){
 
   if(u === 'הדר' || k === 'HADAR'){
     theme = 'hadar'; icon = '🌍';
-  }else if(u === 'בארי' || k === 'BARRY' || interests.includes('כדורגל')){
+  }else if(u === 'בארי' || k === 'BARRY' || interests.some(i => typeof i === 'string' && (i.includes('כדורגל') || i.includes('ספורט')))){
     theme = 'barry'; icon = '⚽';
-  }else if(u === 'מעיין' || k === 'MAAYAN' || interests.includes('פוקימון')){
+  }else if(interests.some(i => typeof i === 'string' && (i.includes('מדע') || i.includes('חלל')))){
+    theme = 'hadar'; icon = '🚀';
+  }else if(interests.some(i => typeof i === 'string' && i.includes('גיימינג'))){
+    theme = 'barry'; icon = '🎮';
+  }else if(interests.some(i => typeof i === 'string' && (i.includes('חיות') || i.includes('טבע')))){
+    theme = 'maayan'; icon = '🐾';
+  }else if(u === 'מעיין' || k === 'MAAYAN' || interests.some(i => typeof i === 'string' && i.includes('פוקימון'))){
     theme = 'maayan'; icon = '⚡';
   }else if(u === 'יולי' || k === 'YULI' || account.uiLanguage === 'es'){
     theme = 'yuli'; icon = '✨';
   }else if(u === 'אביב' || k === 'AVIV' || account.learningLanguage === 'French'){
     theme = 'aviv'; icon = '🗼';
-  }else if(u === 'מיה' || k === 'MIA'){
+  }else if(u === 'מיה' || k === 'MIA' || interests.some(i => typeof i === 'string' && i.includes('אמנות'))){
     theme = 'mia'; icon = '🎨';
-  }else if(u === 'גפן' || k === 'GEFEN' || u === 'שקד' || k === 'SHAKED' || interests.includes('ריקוד')){
+  }else if(u === 'גפן' || k === 'GEFEN' || u === 'שקד' || k === 'SHAKED' || interests.some(i => typeof i === 'string' && i.includes('ריקוד'))){
     theme = ''; icon = '💃';
   }
 
@@ -2345,15 +2351,47 @@ function clearStudentIdentity(){
   const brand=$('#app-name'); if(brand) brand.textContent='Lamda';
   personalizeVisibleText(document.body);
 }
+
+function getKnownStudentNames(){
+  let custom = [];
+  try {
+    custom = JSON.parse(localStorage.getItem('gefen_known_students') || '[]');
+  } catch {}
+  const list = [...STUDENT_NAMES];
+  for (const n of custom) {
+    if (n && typeof n === 'string' && !list.includes(n)) list.push(n);
+  }
+  const curr = window.apiSync?.user?.()?.username;
+  if (curr && !list.includes(curr)) list.push(curr);
+  return list;
+}
+
+function rememberKnownStudent(username){
+  if (!username || typeof username !== 'string') return;
+  try {
+    const list = JSON.parse(localStorage.getItem('gefen_known_students') || '[]');
+    if (!list.includes(username)) {
+      list.push(username);
+      localStorage.setItem('gefen_known_students', JSON.stringify(list));
+    }
+  } catch {}
+}
+
 function openStudentLogin(message=''){
-  const currentUser=$('#student-username')?.value||window.apiSync?.user?.()?.username||STUDENT_NAMES[0];
-  const options=STUDENT_NAMES.map(name=>`<option value="${escA(name)}" ${name===currentUser?'selected':''}>${esc(studentDisplayName(name))}</option>`).join('');
+  const known = getKnownStudentNames();
+  const currentUser=$('#student-username')?.value||window.apiSync?.user?.()?.username||known[0];
+  const options=known.map(name=>`<option value="${escA(name)}" ${name===currentUser?'selected':''}>${esc(studentDisplayName(name))}</option>`).join('');
   openModal(`<div class="auth-modal">
     <div class="auth-head">
       <h3>👋 כניסה לתלמידים</h3>
       <p class="small muted">יש לבחור שם משתמש ולהקליד סיסמה.</p>
     </div>
     ${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}
+    <div style="margin-bottom:14px; text-align:center;">
+      <button type="button" class="btn primary-outline wide" style="padding:10px 14px; font-weight:700; border:2px dashed var(--primary, #6366f1); border-radius:12px;" data-act="student-signup-open">
+        ✨ משתמש חדש? הרשמה ומבדק רמה אישי
+      </button>
+    </div>
     <form class="auth-form" data-submit-act="student-login" novalidate>
       <div class="auth-fields">
         <div class="field"><label for="student-username">שם משתמש</label><select id="student-username" name="username">${options}</select></div>
@@ -2377,8 +2415,9 @@ function openStudentLogin(message=''){
   setTimeout(()=>$('#student-password')?.focus(),0);
 }
 function openPasswordSetup(message=''){
-  const username=$('#activation-username')?.value||$('#student-username')?.value||STUDENT_NAMES[0];
-  const options=STUDENT_NAMES.map(name=>`<option value="${escA(name)}" ${name===username?'selected':''}>${esc(studentDisplayName(name))}</option>`).join('');
+  const known = getKnownStudentNames();
+  const username=$('#activation-username')?.value||$('#student-username')?.value||known[0];
+  const options=known.map(name=>`<option value="${escA(name)}" ${name===username?'selected':''}>${esc(studentDisplayName(name))}</option>`).join('');
   openModal(`<div class="auth-modal">
     <div class="auth-head">
       <h3>🔐 הגדרת סיסמה</h3>
@@ -2455,6 +2494,7 @@ async function submitStudentLogin(){
   try{
     toast('מתחבר...');
     const account=await window.apiSync.login(username,password);
+    rememberKnownStudent(username);
     await loadStudentAccount(account);
     closeModal();
     render();
@@ -2462,6 +2502,534 @@ async function submitStudentLogin(){
     toast(`${CURRENT_LEARNER_GENDER==='male'?'ברוך הבא':'ברוכה הבאה'}, ${account.username} ✓`);
   }catch(e){
     openStudentLogin(e.status===401?'שם המשתמש או הסיסמה שגויים.':'לא הצלחתי להתחבר. יש לבדוק חיבור ולנסות שוב.');
+  }
+}
+
+const ONBOARDING_INTEREST_OPTIONS = [
+  { id: 'football', label: 'כדורגל וספורט', icon: '⚽' },
+  { id: 'animals', label: 'טבע וחיות', icon: '🐾' },
+  { id: 'science', label: 'מדע וחלל', icon: '🚀' },
+  { id: 'gaming', label: 'גיימינג וטכנולוגיה', icon: '🎮' },
+  { id: 'music', label: 'מוזיקה ושירים', icon: '🎵' },
+  { id: 'movies', label: 'סרטים וקולנוע', icon: '🎬' },
+  { id: 'cooking', label: 'בישול ואוכל', icon: '🍕' },
+  { id: 'travel', label: 'טיולים בעולם', icon: '✈️' },
+  { id: 'art', label: 'אמנות וציור', icon: '🎨' }
+];
+
+const PLACEMENT_QUESTIONS = [
+  // אוצר מילים (3 שאלות)
+  {
+    id: 'v1',
+    category: 'vocab',
+    categoryName: 'אוצר מילים',
+    question: 'מה הפירוש המדויק ביותר של המילה <strong>enormous</strong>?',
+    options: [
+      { text: 'very big (ענק / גדול מאוד)', value: 'very big' },
+      { text: 'tiny (זעיר וקטן)', value: 'tiny' },
+      { text: 'dangerous (מסוכן)', value: 'dangerous' },
+      { text: 'boring (משעמם)', value: 'boring' }
+    ]
+  },
+  {
+    id: 'v2',
+    category: 'vocab',
+    categoryName: 'אוצר מילים',
+    question: 'איזו מילה פירושה באנגלית <strong>עתיק / קדום מאוד</strong>?',
+    options: [
+      { text: 'ancient', value: 'very old' },
+      { text: 'modern', value: 'modern' },
+      { text: 'friendly', value: 'friendly' },
+      { text: 'broken', value: 'broken' }
+    ]
+  },
+  {
+    id: 'v3',
+    category: 'vocab',
+    categoryName: 'אוצר מילים',
+    question: 'אם מישהו מתואר כ-<strong>reluctant</strong> לבצע פעולה מסוימת, מה זה אומר?',
+    options: [
+      { text: 'He is unwilling or hesitant (מהסס / מסויג ולא שש לעשות זאת)', value: 'unwilling' },
+      { text: 'He is enthusiastic and excited (נלהב ושמח)', value: 'excited' },
+      { text: 'He is completely confident (בטוח בעצמו לחלוטין)', value: 'confident' },
+      { text: 'He is angry and furious (זועם וכועס)', value: 'angry' }
+    ]
+  },
+
+  // הבנת הנקרא (2 שאלות)
+  {
+    id: 'r1',
+    category: 'reading',
+    categoryName: 'הבנת הנקרא',
+    passage: 'Maya loves observing marine animals. Yesterday, while diving in the Red Sea, she noticed that dolphins communicate using specific clicks and whistles when they hunt together.',
+    question: 'לפי הקטע, מתי הדולפינים משתמשים בשריקות ונקישות כדי לתקשר?',
+    options: [
+      { text: 'When they hunt together (כאשר הם צדים יחד)', value: 'correct' },
+      { text: 'Only when they sleep (רק כשהם ישנים במים)', value: 'wrong1' },
+      { text: 'When they are in deep danger (כשהם בסכנה גדולה)', value: 'wrong2' },
+      { text: 'When tourists swim near them (כשתיירים שוחים בסביבתם)', value: 'wrong3' }
+    ]
+  },
+  {
+    id: 'r2',
+    category: 'reading',
+    categoryName: 'הבנת הנקרא',
+    passage: 'Although electric cars produce zero emissions during driving, scientists emphasize that their battery production requires rare minerals and significant energy consumption.',
+    question: 'מה מדגישים המדענים לגבי מכוניות חשמליות?',
+    options: [
+      { text: 'Battery production requires rare minerals and lots of energy (ייצור הסוללות דורש מינרלים נדירים והרבה אנרגיה)', value: 'correct' },
+      { text: 'Electric cars are unsafe on roads (הן אינן בטוחות לנסיעה בכביש)', value: 'wrong1' },
+      { text: 'They produce exhaust smoke while driving (הן פולטות עשן בזמן הנסיעה)', value: 'wrong2' },
+      { text: 'They will soon replace all trains and airplanes (הן יחליפו בקרוב את כל המטוסים והרכבות)', value: 'wrong3' }
+    ]
+  },
+
+  // הרכבת משפטים (2 שאלות)
+  {
+    id: 's1',
+    category: 'sentence',
+    categoryName: 'הרכבת משפטים',
+    question: 'איזה משפט מנוסח בסדר המילים הנכון והטבעי ביותר באנגלית?',
+    options: [
+      { text: 'She usually drinks warm tea before going to sleep.', value: 'correct' },
+      { text: 'Usually she tea warm drinks before to sleep.', value: 'wrong1' },
+      { text: 'She drinks before going to sleep warm tea usually.', value: 'wrong2' },
+      { text: 'Drinks she warm tea usually before sleeping.', value: 'wrong3' }
+    ]
+  },
+  {
+    id: 's2',
+    category: 'sentence',
+    categoryName: 'הרכבת משפטים',
+    question: 'איך שואלים בצורה הדקדוקית הנכונה: "לאן הם נסעו בקיץ האחרון?"',
+    options: [
+      { text: 'Where did they go last summer?', value: 'correct' },
+      { text: 'Where they went last summer?', value: 'wrong1' },
+      { text: 'Where did they went last summer?', value: 'wrong2' },
+      { text: 'Where were they go last summer?', value: 'wrong3' }
+    ]
+  },
+
+  // הטיית פעלים וזמנים (3 שאלות)
+  {
+    id: 'g1',
+    category: 'verb',
+    categoryName: 'הטיית פעלים ודקדוק',
+    question: 'השלימו את הפועל המתאים לפעולה שהתרחשה בעבר: "Last night, Daniel ___ to a great concert."',
+    options: [
+      { text: 'went', value: 'went' },
+      { text: 'goes', value: 'goes' },
+      { text: 'go', value: 'go' },
+      { text: 'has gone', value: 'has gone' }
+    ]
+  },
+  {
+    id: 'g2',
+    category: 'verb',
+    categoryName: 'הטיית פעלים ודקדוק',
+    question: 'השלימו לפעולה שהחלה בעבר ונמשכת עד עכשיו: "Emma ___ in London for five years, and she still lives there."',
+    options: [
+      { text: 'has lived', value: 'has lived' },
+      { text: 'lived', value: 'lived' },
+      { text: 'lives', value: 'lives' },
+      { text: 'had lived', value: 'had lived' }
+    ]
+  },
+  {
+    id: 'g3',
+    category: 'verb',
+    categoryName: 'הטיית פעלים ודקדוק',
+    question: 'השלימו לביטוי תוכנית עתידית מוגדרת: "Next month, we ___ to Japan."',
+    options: [
+      { text: 'will travel', value: 'will travel' },
+      { text: 'traveled', value: 'traveled' },
+      { text: 'are travel', value: 'are travel' },
+      { text: 'travels', value: 'travels' }
+    ]
+  }
+];
+
+let ONBOARDING_STATE = {
+  step: 1,
+  name: '',
+  username: '',
+  password: '',
+  confirmPassword: '',
+  gender: 'female',
+  interests: ['כדורגל וספורט', 'טבע וחיות'],
+  quizIndex: 0,
+  answers: {},
+  submitting: false,
+  error: ''
+};
+
+function resetOnboardingState(){
+  ONBOARDING_STATE = {
+    step: 1,
+    name: '',
+    username: '',
+    password: '',
+    confirmPassword: '',
+    gender: 'female',
+    interests: ['כדורגל וספורט', 'טבע וחיות'],
+    quizIndex: 0,
+    answers: {},
+    submitting: false,
+    error: ''
+  };
+}
+
+function calculatePlacementScores(answers){
+  let vocab = 0;
+  let reading = 0;
+  let sentence = 0;
+  let verb = 0;
+
+  if (answers.v1 === 'very big') vocab++;
+  if (answers.v2 === 'very old') vocab++;
+  if (answers.v3 === 'unwilling') vocab++;
+
+  if (answers.r1 === 'correct') reading++;
+  if (answers.r2 === 'correct') reading++;
+
+  if (answers.s1 === 'correct') sentence++;
+  if (answers.s2 === 'correct') sentence++;
+
+  if (answers.g1 === 'went') verb++;
+  if (answers.g2 === 'has lived') verb++;
+  if (answers.g3 === 'will travel') verb++;
+
+  const total = vocab + reading + sentence + verb;
+  let level = 'A1';
+  let levelLabel = 'A1 (מתחיל ראשוני)';
+  if (total >= 10) { level = 'B2'; levelLabel = 'B2 (מתקדם עצמאי)'; }
+  else if (total >= 8) { level = 'B1'; levelLabel = 'B1 (עצמאי)'; }
+  else if (total >= 6) { level = 'A2'; levelLabel = 'A2 (בסיסי מתקדם)'; }
+  else if (total >= 4) { level = 'A1+'; levelLabel = 'A1+ (בסיסי מבוסס)'; }
+
+  return { vocab, reading, sentence, verb, total, level, levelLabel };
+}
+
+function openStudentSignup(){
+  resetOnboardingState();
+  renderOnboardingModal();
+}
+
+function renderOnboardingModal(){
+  const st = ONBOARDING_STATE;
+  let bodyHtml = '';
+
+  const stepPills = `
+    <div class="onboarding-steps" style="display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 16px 0;">
+      <div class="onboarding-step-pill ${st.step === 1 ? 'active' : ''}" style="padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; background:${st.step === 1 ? 'var(--primary, #6366f1)' : 'var(--surface-sunken, #f1f5f9)'}; color:${st.step === 1 ? '#fff' : 'var(--muted, #64748b)'};">1. פרטים</div>
+      <div class="onboarding-step-pill ${st.step === 2 ? 'active' : ''}" style="padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; background:${st.step === 2 ? 'var(--primary, #6366f1)' : 'var(--surface-sunken, #f1f5f9)'}; color:${st.step === 2 ? '#fff' : 'var(--muted, #64748b)'};">2. תחומי עניין</div>
+      <div class="onboarding-step-pill ${st.step === 3 ? 'active' : ''}" style="padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; background:${st.step === 3 ? 'var(--primary, #6366f1)' : 'var(--surface-sunken, #f1f5f9)'}; color:${st.step === 3 ? '#fff' : 'var(--muted, #64748b)'};">3. מבדק רמה (${Math.min(st.quizIndex + 1, 10)}/10)</div>
+      <div class="onboarding-step-pill ${st.step === 4 ? 'active' : ''}" style="padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; background:${st.step === 4 ? 'var(--primary, #6366f1)' : 'var(--surface-sunken, #f1f5f9)'}; color:${st.step === 4 ? '#fff' : 'var(--muted, #64748b)'};">4. לומדה אישית</div>
+    </div>
+  `;
+
+  if (st.step === 1) {
+    bodyHtml = `
+      <div class="auth-head">
+        <h3>✨ הרשמת תלמיד חדש</h3>
+        <p class="small muted">הגדירו שם וסיסמה אישית, ולאחר מכן נעבור למבדק רמה קצר להפקת לומדה אישית.</p>
+      </div>
+      ${stepPills}
+      ${st.error ? `<div class="auth-error" role="alert">${esc(st.error)}</div>` : ''}
+      <form class="auth-form" onsubmit="event.preventDefault();" novalidate>
+        <div class="auth-fields">
+          <div class="field">
+            <label for="onboard-name">שם התלמיד / הכינוי</label>
+            <input id="onboard-name" type="text" value="${escA(st.name)}" placeholder="למשל: דניאל או Daniel" autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="onboard-username">שם משתמש לכניסה (אותיות או עברית)</label>
+            <input id="onboard-username" type="text" value="${escA(st.username)}" placeholder="למשל: daniel10" autocomplete="username">
+          </div>
+          <div class="field">
+            <label for="onboard-password">סיסמה אישית (לפחות 6 תווים)</label>
+            <input id="onboard-password" type="password" value="${escA(st.password)}" placeholder="בחרו סיסמה אישית" autocomplete="new-password">
+          </div>
+          <div class="field">
+            <label for="onboard-password-confirm">אימות סיסמה</label>
+            <input id="onboard-password-confirm" type="password" value="${escA(st.confirmPassword)}" placeholder="הקלידו את הסיסמה שוב" autocomplete="new-password">
+          </div>
+          <div class="field">
+            <label>פנייה מועדפת במערכת</label>
+            <div style="display:flex; gap:10px; margin-top:4px;">
+              <button type="button" class="btn ${st.gender === 'male' ? 'primary' : 'ghost'} wide" data-act="onboard-set-gender" data-gender="male">בן 👦</button>
+              <button type="button" class="btn ${st.gender === 'female' ? 'primary' : 'ghost'} wide" data-act="onboard-set-gender" data-gender="female">בת 👧</button>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn primary wide auth-submit" data-act="onboarding-next-details" style="margin-top:14px; font-weight:700;">
+          המשך לבחירת תחומי עניין ←
+        </button>
+      </form>
+      <div class="auth-divider"><span>כבר רשומים?</span></div>
+      <div class="auth-secondary">
+        <button type="button" class="btn ghost wide" data-act="student-login-open">כניסה עם משתמש קיים</button>
+      </div>
+    `;
+  } else if (st.step === 2) {
+    const interestItems = ONBOARDING_INTEREST_OPTIONS.map(opt => {
+      const isSelected = st.interests.includes(opt.label) || st.interests.includes(opt.id);
+      return `
+        <button type="button" class="onboarding-interest-btn ${isSelected ? 'selected' : ''}" data-act="onboarding-toggle-interest" data-interest="${escA(opt.label)}" style="display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:12px; border:2px solid ${isSelected ? 'var(--primary, #6366f1)' : 'var(--border, #e2e8f0)'}; background:${isSelected ? 'rgba(99,102,241,0.08)' : 'var(--surface, #fff)'}; cursor:pointer; font-weight:${isSelected ? '700' : '500'};">
+          <span style="font-size:1.3rem;">${opt.icon}</span>
+          <span>${esc(opt.label)}</span>
+        </button>
+      `;
+    }).join('');
+
+    bodyHtml = `
+      <div class="auth-head">
+        <h3>🎯 מה מעניין אותך בחיים?</h3>
+        <p class="small muted">בחרו נושא אחד או יותר. הלומדה האישית, הטקסטים והתרגילים ישלבו את תחומי העניין האהובים עליכם!</p>
+      </div>
+      ${stepPills}
+      ${st.error ? `<div class="auth-error" role="alert">${esc(st.error)}</div>` : ''}
+      <div class="onboarding-interest-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin:16px 0;">
+        ${interestItems}
+      </div>
+      <div style="display:flex; gap:10px; margin-top:14px;">
+        <button type="button" class="btn ghost" data-act="onboarding-back-to-details">← חזרה</button>
+        <button type="button" class="btn primary wide" data-act="onboarding-next-interests" style="font-weight:700;">
+          המשך למבדק רמה קצר (10 שאלות) ←
+        </button>
+      </div>
+    `;
+  } else if (st.step === 3) {
+    const q = PLACEMENT_QUESTIONS[st.quizIndex];
+    const selectedVal = st.answers[q.id];
+    const isAnswered = Boolean(selectedVal);
+
+    const optionsHtml = q.options.map(opt => {
+      const isSelected = selectedVal === opt.value;
+      return `
+        <button type="button" class="btn ${isSelected ? 'primary' : 'ghost'} quiz-opt-btn" data-act="onboarding-answer-quiz" data-qid="${escA(q.id)}" data-val="${escA(opt.value)}" style="justify-content:flex-start; text-align:right; padding:12px 14px; font-size:0.95rem; line-height:1.4;">
+          <span class="quiz-opt-indicator" style="margin-left:8px; font-size:1.1rem;">${isSelected ? '●' : '○'}</span>
+          <span>${esc(opt.text)}</span>
+        </button>
+      `;
+    }).join('');
+
+    const categoryBadge = `<span style="display:inline-block; padding:3px 10px; border-radius:999px; background:var(--surface-sunken, #f1f5f9); color:var(--primary, #4f46e5); font-size:0.85rem; font-weight:700; margin-bottom:8px;">${q.categoryName}</span>`;
+
+    bodyHtml = `
+      <div class="auth-head">
+        <h3>📝 מבדק רמה דיאגנוסטי</h3>
+        <p class="small muted">השאלון בודק אוצר מילים, הבנת הנקרא, מבנה משפט והטיות פעלים כדי לבנות לך לומדה מדויקת.</p>
+      </div>
+      ${stepPills}
+      <div class="diagnostic-box" style="margin-top:14px;">
+        ${categoryBadge}
+        ${q.passage ? `<div class="passage-preview" style="margin-bottom:12px; padding:12px; border-radius:10px; background:rgba(99,102,241,0.06); border-right:4px solid var(--primary, #6366f1); font-size:0.95rem; line-height:1.5;">📖 <strong>קטע קריאה:</strong><br>${esc(q.passage)}</div>` : ''}
+        <h4 style="margin:8px 0 14px 0; font-size:1.05rem; line-height:1.4;">${q.question}</h4>
+        <div class="quiz-options-list" style="display:flex; flex-direction:column; gap:8px;">
+          ${optionsHtml}
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
+        ${st.quizIndex > 0 ? `<button type="button" class="btn ghost" data-act="onboarding-prev-quiz">← שאלה קודמת</button>` : `<div></div>`}
+        <button type="button" class="btn ${isAnswered ? 'primary' : 'ghost'} ${!isAnswered ? 'disabled' : ''}" data-act="onboarding-next-quiz" ${!isAnswered ? 'disabled' : ''} style="font-weight:700;">
+          ${st.quizIndex < PLACEMENT_QUESTIONS.length - 1 ? 'לשאלה הבאה ←' : 'סיום מבדק וסיכום ✨'}
+        </button>
+      </div>
+    `;
+  } else if (st.step === 4) {
+    const scores = calculatePlacementScores(st.answers);
+
+    if (st.submitting) {
+      bodyHtml = `
+        <div class="auth-head" style="text-align:center; padding:30px 10px;">
+          <div class="spinner" style="width:48px; height:48px; margin:0 auto 16px auto; border-width:4px;"></div>
+          <h3>✨ מייצר לומדה מותאמת אישית...</h3>
+          <p class="small muted" style="max-width:380px; margin:8px auto 0 auto; line-height:1.6;">
+            מערכת ה-AI מרכיבה עבורך 4 יחידות לימוד מותאמות ברמת <strong>${esc(scores.level)}</strong>, סביב <strong>${esc(st.interests.join(', '))}</strong> עם כללי דקדוק, קטעי קריאה ותרגילים אינטראקטיביים!
+          </p>
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <div class="auth-head">
+          <h3>🎉 תוצאות המבדק והלומדה האישית</h3>
+          <p class="small muted">הניתוח הסתיים בהצלחה! הנה תמונת המצב הפדגוגית שלך והרמה שהותאמה עבורך:</p>
+        </div>
+        ${stepPills}
+        ${st.error ? `<div class="auth-error" role="alert">${esc(st.error)}</div>` : ''}
+
+        <div class="level-banner" style="margin:14px 0; padding:14px; border-radius:12px; background:linear-gradient(135deg, rgba(99,102,241,0.15), rgba(168,85,247,0.15)); border:1px solid var(--primary, #6366f1); text-align:center;">
+          <div style="font-size:0.9rem; color:var(--muted, #64748b);">רמת הלמידה שהותאמה עבורך</div>
+          <div style="font-size:1.6rem; font-weight:800; color:var(--primary, #6366f1); margin:4px 0;">${esc(scores.levelLabel)}</div>
+          <div style="font-size:0.85rem; color:var(--fg, #1e293b);">ציון כולל: ${scores.total} מתוך 10 שאלות</div>
+        </div>
+
+        <div class="diagnostic-summary-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-bottom:14px;">
+          <div class="diagnostic-score-item" style="padding:10px; border-radius:10px; background:var(--surface-sunken, #f8fafc); text-align:center; border:1px solid var(--border, #e2e8f0);">
+            <div style="font-size:0.8rem; color:var(--muted, #64748b);">אוצר מילים</div>
+            <div style="font-size:1.2rem; font-weight:700;">${scores.vocab} / 3</div>
+          </div>
+          <div class="diagnostic-score-item" style="padding:10px; border-radius:10px; background:var(--surface-sunken, #f8fafc); text-align:center; border:1px solid var(--border, #e2e8f0);">
+            <div style="font-size:0.8rem; color:var(--muted, #64748b);">הבנת הנקרא</div>
+            <div style="font-size:1.2rem; font-weight:700;">${scores.reading} / 2</div>
+          </div>
+          <div class="diagnostic-score-item" style="padding:10px; border-radius:10px; background:var(--surface-sunken, #f8fafc); text-align:center; border:1px solid var(--border, #e2e8f0);">
+            <div style="font-size:0.8rem; color:var(--muted, #64748b);">מבנה משפט</div>
+            <div style="font-size:1.2rem; font-weight:700;">${scores.sentence} / 2</div>
+          </div>
+          <div class="diagnostic-score-item" style="padding:10px; border-radius:10px; background:var(--surface-sunken, #f8fafc); text-align:center; border:1px solid var(--border, #e2e8f0);">
+            <div style="font-size:0.8rem; color:var(--muted, #64748b);">הטיות פעלים</div>
+            <div style="font-size:1.2rem; font-weight:700;">${scores.verb} / 3</div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:16px; font-size:0.9rem; line-height:1.5;">
+          <strong>🎯 נושאי העניין הנבחרים ללומדה:</strong><br>
+          <span style="color:var(--primary, #6366f1); font-weight:600;">${esc(st.interests.join(' · '))}</span>
+        </div>
+
+        <button type="button" class="btn primary wide" data-act="onboarding-submit-registration" style="padding:14px; font-size:1.1rem; font-weight:800; border-radius:12px; box-shadow:0 4px 14px rgba(99,102,241,0.4);">
+          🚀 יצירת הלומדה המותאמת אישית שלי והתחלת למידה!
+        </button>
+      `;
+    }
+  }
+
+  openModal(`<div class="auth-modal onboarding-modal">${bodyHtml}</div>`);
+}
+
+function handleOnboardingNextDetails(){
+  const nameInput = $('#onboard-name')?.value?.trim();
+  const usernameInput = $('#onboard-username')?.value?.trim();
+  const passwordInput = $('#onboard-password')?.value;
+  const confirmInput = $('#onboard-password-confirm')?.value;
+
+  if (!usernameInput) {
+    ONBOARDING_STATE.error = 'יש להזין שם משתמש לכניסה.';
+    renderOnboardingModal();
+    return;
+  }
+  if (!passwordInput || passwordInput.length < 6) {
+    ONBOARDING_STATE.error = 'הסיסמה חייבת להכיל 6 תווים לפחות.';
+    renderOnboardingModal();
+    return;
+  }
+  if (passwordInput !== confirmInput) {
+    ONBOARDING_STATE.error = 'הסיסמאות אינן תואמות.';
+    renderOnboardingModal();
+    return;
+  }
+
+  ONBOARDING_STATE.name = nameInput || usernameInput;
+  ONBOARDING_STATE.username = usernameInput;
+  ONBOARDING_STATE.password = passwordInput;
+  ONBOARDING_STATE.confirmPassword = confirmInput;
+  ONBOARDING_STATE.error = '';
+  ONBOARDING_STATE.step = 2;
+  renderOnboardingModal();
+}
+
+function handleOnboardingToggleInterest(interest){
+  if (!interest) return;
+  const idx = ONBOARDING_STATE.interests.indexOf(interest);
+  if (idx >= 0) {
+    if (ONBOARDING_STATE.interests.length > 1) {
+      ONBOARDING_STATE.interests.splice(idx, 1);
+    } else {
+      toast('יש לבחור לפחות תחום עניין אחד 🙂');
+    }
+  } else {
+    ONBOARDING_STATE.interests.push(interest);
+  }
+  renderOnboardingModal();
+}
+
+function handleOnboardingNextInterests(){
+  if (!ONBOARDING_STATE.interests || ONBOARDING_STATE.interests.length === 0) {
+    ONBOARDING_STATE.error = 'יש לבחור לפחות תחום עניין אחד.';
+    renderOnboardingModal();
+    return;
+  }
+  ONBOARDING_STATE.error = '';
+  ONBOARDING_STATE.step = 3;
+  ONBOARDING_STATE.quizIndex = 0;
+  renderOnboardingModal();
+}
+
+function handleOnboardingAnswerQuiz(qid, val){
+  ONBOARDING_STATE.answers[qid] = val;
+  renderOnboardingModal();
+  setTimeout(() => {
+    if (ONBOARDING_STATE.step === 3 && ONBOARDING_STATE.answers[qid] === val) {
+      if (ONBOARDING_STATE.quizIndex < PLACEMENT_QUESTIONS.length - 1) {
+        ONBOARDING_STATE.quizIndex++;
+        renderOnboardingModal();
+      } else {
+        ONBOARDING_STATE.step = 4;
+        renderOnboardingModal();
+      }
+    }
+  }, 260);
+}
+
+function handleOnboardingNextQuiz(){
+  const q = PLACEMENT_QUESTIONS[ONBOARDING_STATE.quizIndex];
+  if (!ONBOARDING_STATE.answers[q.id]) {
+    toast('יש לבחור תשובה כדי להמשיך 🙂');
+    return;
+  }
+  if (ONBOARDING_STATE.quizIndex < PLACEMENT_QUESTIONS.length - 1) {
+    ONBOARDING_STATE.quizIndex++;
+  } else {
+    ONBOARDING_STATE.step = 4;
+  }
+  renderOnboardingModal();
+}
+
+function handleOnboardingPrevQuiz(){
+  if (ONBOARDING_STATE.quizIndex > 0) {
+    ONBOARDING_STATE.quizIndex--;
+    renderOnboardingModal();
+  }
+}
+
+async function handleOnboardingSubmitRegistration(){
+  if (ONBOARDING_STATE.submitting) return;
+  ONBOARDING_STATE.submitting = true;
+  ONBOARDING_STATE.error = '';
+  renderOnboardingModal();
+
+  const scores = calculatePlacementScores(ONBOARDING_STATE.answers);
+  const payload = {
+    username: ONBOARDING_STATE.username,
+    password: ONBOARDING_STATE.password,
+    displayName: ONBOARDING_STATE.name,
+    gender: ONBOARDING_STATE.gender,
+    interests: ONBOARDING_STATE.interests,
+    assessment: {
+      vocabScore: scores.vocab,
+      readingScore: scores.reading,
+      sentenceScore: scores.sentence,
+      verbScore: scores.verb,
+      totalScore: scores.total,
+      level: scores.level,
+      answers: ONBOARDING_STATE.answers
+    }
+  };
+
+  try {
+    const result = await window.apiSync.signup(payload);
+    rememberKnownStudent(ONBOARDING_STATE.username);
+    await loadStudentAccount(result.user);
+    closeModal();
+    render();
+    updateHeader();
+    toast(`🎉 ברוך/ה הבא/ה ${result.user.displayName || result.user.username}! הלומדה האישית שלך מוכנה`);
+  } catch (err) {
+    ONBOARDING_STATE.submitting = false;
+    ONBOARDING_STATE.error = err.message || 'אירעה שגיאה ביצירת המשתמש. יש לבדוק חיבור ולנסות שוב.';
+    renderOnboardingModal();
   }
 }
 function logoutStudent(){
@@ -7119,6 +7687,22 @@ function handleGlobalClick(e){
     case 'student-login': submitStudentLogin(); break;
     case 'nav-back': goBack(); break;
     case 'student-login-open': openStudentLogin(); break;
+    case 'student-signup-open': openStudentSignup(); break;
+    case 'onboard-set-gender':
+      ONBOARDING_STATE.gender = act.dataset.gender || 'female';
+      renderOnboardingModal();
+      break;
+    case 'onboarding-next-details': handleOnboardingNextDetails(); break;
+    case 'onboarding-back-to-details':
+      ONBOARDING_STATE.step = 1;
+      renderOnboardingModal();
+      break;
+    case 'onboarding-toggle-interest': handleOnboardingToggleInterest(act.dataset.interest); break;
+    case 'onboarding-next-interests': handleOnboardingNextInterests(); break;
+    case 'onboarding-answer-quiz': handleOnboardingAnswerQuiz(act.dataset.qid, act.dataset.val); break;
+    case 'onboarding-prev-quiz': handleOnboardingPrevQuiz(); break;
+    case 'onboarding-next-quiz': handleOnboardingNextQuiz(); break;
+    case 'onboarding-submit-registration': handleOnboardingSubmitRegistration(); break;
     case 'password-setup-open': openPasswordSetup(); break;
     case 'password-setup': submitPasswordSetup(); break;
     case 'student-logout': logoutStudent(); break;
