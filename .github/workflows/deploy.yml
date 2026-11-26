@@ -37,7 +37,17 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 pages project list | tee /tmp/pages-projects.txt
+          if ! npx --yes wrangler@4 pages project list > /tmp/pages-projects.txt 2>&1; then
+            cat /tmp/pages-projects.txt
+            {
+              echo '### Cloudflare Pages: project list failed'
+              echo '```'
+              tail -40 /tmp/pages-projects.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          cat /tmp/pages-projects.txt
           if grep -F "gefen-ai-app" /tmp/pages-projects.txt; then
             echo "Pages project 'gefen-ai-app' already exists."
           else
@@ -49,4 +59,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 pages deploy public --project-name gefen-ai-app --branch main
+          if ! npx --yes wrangler@4 pages deploy public --project-name gefen-ai-app --branch main 2>&1 | tee /tmp/deploy.log; then
+            {
+              echo '### Cloudflare Pages: deploy failed'
+              echo '```'
+              tail -40 /tmp/deploy.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
