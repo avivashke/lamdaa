@@ -23,9 +23,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '882b65d31198c7e0aeff0f63491e3ec5' }}
-          command: pages deploy public --project-name=gefen-ai-app --commit-dirty=true
+      - name: Create Pages project (if needed) and Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '882b65d31198c7e0aeff0f63491e3ec5' }}
+        run: |
+          echo "Checking / creating Cloudflare Pages project 'gefen-ai-app'..."
+          npx --yes wrangler pages project create gefen-ai-app --production-branch main || true
+          
+          echo "Deploying public assets and Pages functions..."
+          npx --yes wrangler pages deploy public --project-name gefen-ai-app --branch main

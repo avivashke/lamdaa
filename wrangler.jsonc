@@ -15,11 +15,5 @@
     "ADMIN_SESSION_SECRET": "lamda-admin-session-secret-default-key-at-least-32-chars",
     "AUTH_TOKEN_SECRET": "gefen-auth-token-fallback-secret-at-least-32-chars",
     "NODE_ENV": "production"
-  },
-  "kv_namespaces": [
-    {
-      "binding": "GEFEN_KV",
-      "id": "gefen_kv"
-    }
-  ]
+  }
 }
