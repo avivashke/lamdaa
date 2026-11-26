@@ -38,7 +38,7 @@ export async function callApp(app, request, env, context) {
   }
   headers.cookie = headers.cookie || '';
 
-  const rawBody = method === 'GET' || method === 'HEAD' ? null : await request.text();
+  const rawBody = method === 'GET' || method === 'HEAD' ? '' : await request.text();
 
   const req = {
     method,
@@ -61,15 +61,25 @@ export async function callApp(app, request, env, context) {
   };
   req.connection = req.socket;
 
+  // express.json() only skips its own stream read when `req._body` is set, and
+  // it decides to read based on Content-Length rather than on the body content.
+  // A browser POST with `Content-Type: application/json` and an empty body
+  // (e.g. the admin "impersonate" / "reset code" buttons) therefore reached the
+  // parser with no stream to consume and crashed the Worker. Always mark the
+  // body as consumed and parse what is there.
   const contentType = (headers['content-type'] || '').toLowerCase();
-  if (rawBody && contentType.includes('application/json')) {
+  if (contentType.includes('application/json')) {
     try {
       req.body = rawBody.length ? JSON.parse(rawBody) : {};
     } catch {
       req.body = {};
     }
-    req._body = true;
+  } else if (contentType.includes('application/x-www-form-urlencoded')) {
+    req.body = Object.fromEntries(new URLSearchParams(rawBody).entries());
+  } else {
+    req.body = {};
   }
+  req._body = true;
 
   let settle;
   const done = new Promise((resolve) => { settle = resolve; });
