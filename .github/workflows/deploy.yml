@@ -30,21 +30,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # No account ID is passed in: Wrangler reads it from the API token, so a
-      # stale CLOUDFLARE_ACCOUNT_ID secret can no longer break the deploy.
+      # CLOUDFLARE_ACCOUNT_ID must be passed explicitly: the API token is
+      # account-scoped, so Wrangler cannot discover the account itself.
+      # Account IDs are public identifiers, not secrets.
       - name: Create Pages project if missing
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 336d17d353652ba6ddab4320d52b35dc
         run: |
           set -euo pipefail
-          if ! npx --yes wrangler@4 pages project list > /tmp/pages-projects.txt 2>&1; then
-            cat /tmp/pages-projects.txt
-            tail -12 /tmp/pages-projects.txt | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
-            exit 1
-          fi
-          cat /tmp/pages-projects.txt
+          npx --yes wrangler@4 pages project list | tee /tmp/pages-projects.txt
           if grep -F "gefen-ai-app" /tmp/pages-projects.txt; then
             echo "Pages project 'gefen-ai-app' already exists."
           else
@@ -54,6 +49,5 @@ jobs:
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          npx --yes wrangler@4 pages deploy public --project-name gefen-ai-app --branch main
+          CLOUDFLARE_ACCOUNT_ID: 336d17d353652ba6ddab4320d52b35dc
+        run: npx --yes wrangler@4 pages deploy public --project-name gefen-ai-app --branch main
