@@ -29,6 +29,78 @@ export function setCloudflareKvStore(store) {
 
 export function setCloudflareD1(db) {
   cloudflareD1 = db;
+  d1SchemaReady = null;
+}
+
+let d1SchemaReady = null;
+
+async function d1Ready() {
+  if (!cloudflareD1) return false;
+  if (!d1SchemaReady) {
+    d1SchemaReady = cloudflareD1
+      .prepare('CREATE TABLE IF NOT EXISTS gefen_storage (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated TEXT, updated_at TEXT NOT NULL)')
+      .run()
+      .then(() => true)
+      .catch((e) => {
+        console.warn('[storage] D1 schema init failed:', e.message);
+        d1SchemaReady = null;
+        return false;
+      });
+  }
+  return d1SchemaReady;
+}
+
+async function d1Get(key) {
+  if (!(await d1Ready())) return null;
+  try {
+    const row = await cloudflareD1.prepare('SELECT value FROM gefen_storage WHERE key = ?').bind(key).first();
+    if (!row || typeof row.value !== 'string') return null;
+    return JSON.parse(row.value);
+  } catch (e) {
+    console.warn('[storage] D1 get failed:', e.message);
+    return null;
+  }
+}
+
+async function d1Set(key, value) {
+  if (!(await d1Ready())) return false;
+  try {
+    await cloudflareD1
+      .prepare(
+        `INSERT INTO gefen_storage (key, value, updated, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated = excluded.updated, updated_at = excluded.updated_at`,
+      )
+      .bind(key, JSON.stringify(value), recordUpdated(value), new Date().toISOString())
+      .run();
+    return true;
+  } catch (e) {
+    console.warn('[storage] D1 set failed:', e.message);
+    return false;
+  }
+}
+
+async function d1CompareAndSet(key, record, expectedUpdated) {
+  if (!(await d1Ready())) return false;
+  try {
+    const result = await cloudflareD1
+      .prepare(
+        `INSERT INTO gefen_storage (key, value, updated, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated = excluded.updated, updated_at = excluded.updated_at
+         WHERE gefen_storage.updated IS ?`,
+      )
+      .bind(key, JSON.stringify(record), recordUpdated(record), new Date().toISOString(), expectedUpdated ?? null)
+      .run();
+    return Number(result?.meta?.changes ?? 0) > 0;
+  } catch (e) {
+    console.warn('[storage] D1 compareAndSet failed:', e.message);
+    return false;
+  }
+}
+
+function recordUpdated(value) {
+  if (!value || typeof value !== 'object') return null;
+  const updated = value.updated;
+  return updated === undefined || updated === null ? null : String(updated);
 }
 
 async function cloudflareKvGet(key) {
@@ -174,14 +246,15 @@ async function getBlobStore() {
 }
 
 export function activeStorage() {
-  if (cloudflareKvStore || CLOUDFLARE_KV_REST_ENABLED) return 'cloudflare-kv';
   if (cloudflareD1) return 'cloudflare-d1';
+  if (cloudflareKvStore || CLOUDFLARE_KV_REST_ENABLED) return 'cloudflare-kv';
   if (SUPABASE_ENABLED) return 'supabase';
   if (NETLIFY_RUNTIME && !blobStoreFailed) return 'netlify-blobs';
   return 'local';
 }
 
 async function getRecord(file, key) {
+  if (cloudflareD1) return d1Get(key);
   if (cloudflareKvStore || CLOUDFLARE_KV_REST_ENABLED) {
     try {
       const data = await cloudflareKvGet(key);
@@ -216,6 +289,7 @@ async function getRecord(file, key) {
 }
 
 async function setRecord(file, key, value) {
+  if (cloudflareD1 && await d1Set(key, value)) return;
   if (cloudflareKvStore || CLOUDFLARE_KV_REST_ENABLED) {
     try {
       await cloudflareKvSet(key, value);
@@ -271,6 +345,7 @@ export function getProgressRecord(studentKey) {
 
 export async function compareAndSetProgressRecord(studentKey, record, expectedUpdated) {
   const key = `progress:${studentKey}`;
+  if (cloudflareD1) return d1CompareAndSet(key, record, expectedUpdated);
   if (cloudflareKvStore || CLOUDFLARE_KV_REST_ENABLED) {
     try {
       const current = await cloudflareKvGet(key);

@@ -6,6 +6,13 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gefen-ai-app",
+      "database_id": "0f008593-5005-4569-8bf4-a58b5e7e87c5"
+    }
+  ],
   "vars": {
     "AI_PROXY_URL": "https://gefen-ai.avivashke95.workers.dev",
     "ADMIN_USERNAME": "avivashke95@gmail.com",
