@@ -1,7 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "gefen-ai-app",
-  "account_id": "882b65d31198c7e0aeff0f63491e3ec5",
   "pages_build_output_dir": "public",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": [
