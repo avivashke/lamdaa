@@ -15,6 +15,75 @@ const SUPABASE_URL = process.env.SUPABASE_URL?.trim();
 const SUPABASE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '').trim();
 const SUPABASE_ENABLED = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
+const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+const CLOUDFLARE_KV_NAMESPACE_ID = process.env.CLOUDFLARE_KV_NAMESPACE_ID?.trim();
+const CLOUDFLARE_API_TOKEN = (process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_AUTH_TOKEN || '').trim();
+const CLOUDFLARE_KV_REST_ENABLED = Boolean(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_KV_NAMESPACE_ID && CLOUDFLARE_API_TOKEN);
+
+let cloudflareKvStore = null;
+let cloudflareD1 = null;
+
+export function setCloudflareKvStore(store) {
+  cloudflareKvStore = store;
+}
+
+export function setCloudflareD1(db) {
+  cloudflareD1 = db;
+}
+
+async function cloudflareKvGet(key) {
+  if (cloudflareKvStore) {
+    try {
+      const val = await cloudflareKvStore.get(key, 'json');
+      return val !== null && val !== undefined ? val : null;
+    } catch (e) {
+      console.warn('[storage] Cloudflare KV binding get error:', e.message);
+    }
+  }
+  if (CLOUDFLARE_KV_REST_ENABLED) {
+    try {
+      const url = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces/${CLOUDFLARE_KV_NAMESPACE_ID}/values/${encodeURIComponent(key)}`;
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${CLOUDFLARE_API_TOKEN}` },
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (e) {
+      console.warn('[storage] Cloudflare KV REST get error:', e.message);
+    }
+  }
+  return null;
+}
+
+async function cloudflareKvSet(key, value) {
+  if (cloudflareKvStore) {
+    try {
+      await cloudflareKvStore.put(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      console.warn('[storage] Cloudflare KV binding put error:', e.message);
+    }
+  }
+  if (CLOUDFLARE_KV_REST_ENABLED) {
+    try {
+      const url = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces/${CLOUDFLARE_KV_NAMESPACE_ID}/values/${encodeURIComponent(key)}`;
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${CLOUDFLARE_API_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(value),
+      });
+      return res.ok;
+    } catch (e) {
+      console.warn('[storage] Cloudflare KV REST put error:', e.message);
+    }
+  }
+  return false;
+}
+
 let blobStorePromise = null;
 
 async function supabaseGet(key) {
@@ -105,12 +174,22 @@ async function getBlobStore() {
 }
 
 export function activeStorage() {
+  if (cloudflareKvStore || CLOUDFLARE_KV_REST_ENABLED) return 'cloudflare-kv';
+  if (cloudflareD1) return 'cloudflare-d1';
   if (SUPABASE_ENABLED) return 'supabase';
   if (NETLIFY_RUNTIME && !blobStoreFailed) return 'netlify-blobs';
   return 'local';
 }
 
 async function getRecord(file, key) {
+  if (cloudflareKvStore || CLOUDFLARE_KV_REST_ENABLED) {
+    try {
+      const data = await cloudflareKvGet(key);
+      if (data !== null && data !== undefined) return data;
+    } catch (e) {
+      console.warn('[storage] Cloudflare KV get failed:', e.message);
+    }
+  }
   if (SUPABASE_ENABLED) {
     try {
       const data = await supabaseGet(key);
@@ -137,6 +216,13 @@ async function getRecord(file, key) {
 }
 
 async function setRecord(file, key, value) {
+  if (cloudflareKvStore || CLOUDFLARE_KV_REST_ENABLED) {
+    try {
+      await cloudflareKvSet(key, value);
+    } catch (e) {
+      console.warn('[storage] Cloudflare KV set failed:', e.message);
+    }
+  }
   if (SUPABASE_ENABLED) {
     try {
       await supabaseSet(key, value);
@@ -185,6 +271,16 @@ export function getProgressRecord(studentKey) {
 
 export async function compareAndSetProgressRecord(studentKey, record, expectedUpdated) {
   const key = `progress:${studentKey}`;
+  if (cloudflareKvStore || CLOUDFLARE_KV_REST_ENABLED) {
+    try {
+      const current = await cloudflareKvGet(key);
+      if ((current?.updated ?? null) !== (expectedUpdated ?? null)) return false;
+      await cloudflareKvSet(key, record);
+      return true;
+    } catch (e) {
+      console.warn('[storage] Cloudflare KV compareAndSet failed:', e.message);
+    }
+  }
   if (SUPABASE_ENABLED) {
     try {
       const current = await supabaseGet(key);

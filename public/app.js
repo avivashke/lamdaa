@@ -5948,35 +5948,50 @@ function renderAdminAiModels(){
   if(ADMIN_AI_BUSY&&!ADMIN_AI_MODELS) return '<p class="small muted">טוען הגדרות AI…</p>';
   if(!ADMIN_AI_MODELS) return `<p class="small muted">${esc(ADMIN_AI_ERROR||'הגדרות המודלים עדיין לא נטענו.')}</p>`;
   const providers=ADMIN_AI_MODELS.providers||[];
-  const activeOptions=providers.map(provider=>`<option value="${escA(provider.id)}" ${ADMIN_AI_MODELS.activeProviderId===provider.id?'selected':''}>${esc(provider.name)} · ${esc(provider.model)}</option>`).join('');
-  const rows=providers.map(provider=>`<article class="card section" data-admin-model-provider="${escA(provider.id)}">
+  const activeOptions=providers.map(provider=>`<option value="${escA(provider.id)}" ${ADMIN_AI_MODELS.activeProviderId===provider.id?'selected':''}>${esc(provider.name)} · ${esc(provider.model)}${provider.isFree?' (חינמי)':''}</option>`).join('');
+  const rows=providers.map(provider=>{
+    const isFree = Boolean(provider.isFree || provider.apiUrl?.includes('pollinations.ai') || provider.apiUrl?.includes('workers.dev'));
+    return `<article class="card section" data-admin-model-provider="${escA(provider.id)}" data-is-free="${isFree}">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+      <b style="font-size:0.95rem">${esc(provider.name)}</b>
+      ${isFree?'<span class="tag success" style="font-size:0.75rem">✨ מודל חינמי (ללא מפתח)</span>':''}
+    </div>
     <div class="grid two">
       <div class="field"><label>שם לתצוגה</label><input data-model-name value="${escA(provider.name)}" maxlength="80"></div>
-      <div class="field"><label>סוג ספק</label><select data-model-kind><option value="groq" ${provider.kind==='groq'?'selected':''}>Groq</option><option value="openai-compatible" ${provider.kind==='openai-compatible'?'selected':''}>OpenAI-compatible</option></select></div>
+      <div class="field"><label>סוג ספק</label><select data-model-kind><option value="groq" ${provider.kind==='groq'?'selected':''}>Groq</option><option value="openai-compatible" ${provider.kind==='openai-compatible'?'selected':''}>OpenAI-compatible</option><option value="worker" ${provider.kind==='worker'?'selected':''}>Cloudflare Worker</option></select></div>
     </div>
-    <div class="field"><label>כתובת API</label><input data-model-url class="ltr" type="url" value="${escA(provider.apiUrl)}" placeholder="https://api.groq.com/openai/v1/chat/completions"><div class="help">אפשר להזין כתובת בסיסית או כתובת מלאה של chat/completions.</div></div>
+    <div class="field"><label>כתובת API</label><input data-model-url class="ltr" type="url" value="${escA(provider.apiUrl)}" placeholder="https://api.groq.com/openai/v1/chat/completions"><div class="help">אפשר להזין כתובת בסיסית, שרת OpenAI-compatible, או כתובת Worker.</div></div>
     <div class="grid two">
       <div class="field"><label>מזהה מודל</label><input data-model-name-id class="ltr" value="${escA(provider.model)}" maxlength="160"></div>
-      <div class="field"><label>מפתח API ${provider.hasApiKey?'(מוגדר; השאר ריק כדי לשמור אותו)':''}</label><input data-model-key class="ltr" type="password" autocomplete="new-password" spellcheck="false" placeholder="${provider.hasApiKey?'•••••••• (מוגדר)':'הדבק מפתח API'}"></div>
+      <div class="field"><label>מפתח API ${provider.hasApiKey?'(מוגדר; השאר ריק כדי לשמור אותו)':isFree?'(אופציונלי - חינמי)':''}</label><input data-model-key class="ltr" type="password" autocomplete="new-password" spellcheck="false" placeholder="${provider.hasApiKey?'•••••••• (מוגדר)':isFree?'מודל חינמי - לא נדרש מפתח':'הדבק מפתח API'}"></div>
     </div>
     <div class="row" style="margin-top:10px">
-      <button class="btn xs ghost" data-act="admin-test-ai-model" data-id="${escA(provider.id)}" ${provider.hasApiKey?'':'disabled'}>בדיקת חיבור</button>
+      <button class="btn xs ghost" data-act="admin-test-ai-model" data-id="${escA(provider.id)}">בדיקת חיבור</button>
       <button class="btn xs danger" data-act="admin-remove-ai-model" data-id="${escA(provider.id)}">הסרת מודל</button>
-      ${provider.hasApiKey?'<span class="tiny muted">המפתח מוצפן ונשאר בשרת</span>':''}
+      ${provider.hasApiKey?'<span class="tiny muted">המפתח מוצפן ונשאר בשרת</span>':isFree?'<span class="tiny muted">ספק חינמי פתוח לשימוש</span>':''}
     </div>
-  </article>`).join('');
+  </article>`;
+  }).join('');
   const fallback=ADMIN_AI_MODELS.envFallback?.enabled
-    ? `<p class="tiny muted">אם לא יוגדרו מודלים כאן, האפליקציה תמשיך להשתמש בהגדרת השרת: ${esc(ADMIN_AI_MODELS.envFallback.label)} · ${esc(ADMIN_AI_MODELS.envFallback.model)}.</p>`
-    : '<p class="tiny muted">לא מוגדר מודל חלופי בשרת. צריך להוסיף כאן לפחות מודל אחד כדי להפעיל את המאמנת.</p>';
+    ? `<p class="tiny muted">אם לא יוגדרו מודלים כאן, האפליקציה תשתמש ברשת בריכת ה-AI החינמית בשרת: ${esc(ADMIN_AI_MODELS.envFallback.label)} · ${esc(ADMIN_AI_MODELS.envFallback.model)}.</p>`
+    : '<p class="tiny muted">מוגדרת בריכת מודלים חינמית עם מנגנון Failover אוטומטי (Cloudflare Worker & Pollinations AI).</p>';
   return `<div class="card section">
-    <h2 style="font-size:1.05rem">🤖 מודלים למאמנת AI</h2>
-    <p class="small muted">אביב מגדיר את ספקי Groq או OpenAI-compatible ואת המודל הפעיל. כל התלמידים משתמשים במודל הפעיל; מפתחות ה-API נשמרים מוצפנים בשרת ולא נשלחים לדפדפני התלמידים.</p>
+    <h2 style="font-size:1.05rem">🤖 מודלים למאמנת AI ובריכת שירותים</h2>
+    <p class="small muted">אביב מגדיר את ספקי ה-AI והמודל הפעיל. המערכת כוללת רשת Failover אוטומטית בין שרתי Cloudflare ו-Pollinations המבטיחה זמינות תמידית ללא צורך במפתח בתשלום.</p>
     ${fallback}
-    ${providers.length?`<div class="field"><label for="admin-ai-active">מודל פעיל לכל התלמידים</label><select id="admin-ai-active">${activeOptions}</select></div>`:'<p class="tiny muted">עדיין לא הוגדרו מודלים אישיים.</p>'}
+    <div style="background:var(--bg-card);border:1px dashed var(--border);border-radius:10px;padding:12px;margin:12px 0">
+      <div style="font-weight:600;font-size:0.85rem;margin-bottom:6px">⚡ הוספת מודל חינמי מומלץ בלחיצה אחת:</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="cloudflare-gefen-ai">🌐 Cloudflare Worker (gefen-ai)</button>
+        <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="pollinations-fast">⚡ Pollinations Fast (חינמי מהיר)</button>
+        <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="pollinations-reasoning">🧠 Pollinations Reasoning (GPT-OSS-20B)</button>
+      </div>
+    </div>
+    ${providers.length?`<div class="field"><label for="admin-ai-active">מודל פעיל מועדף לכל התלמידים</label><select id="admin-ai-active">${activeOptions}</select></div>`:'<p class="tiny muted">עדיין לא הוגדרו מודלים אישיים (בריכת המודלים החינמית פעילה ברקע כברירת מחדל).</p>'}
     ${rows}
     ${ADMIN_AI_ERROR?`<div class="help">${esc(ADMIN_AI_ERROR)}</div>`:''}
     <div class="row">
-      <button class="btn sm ghost" data-act="admin-add-ai-model">הוסף מודל</button>
+      <button class="btn sm ghost" data-act="admin-add-ai-model">הוסף מודל מותאם אישית</button>
       <button class="btn sm primary" data-act="admin-save-ai-models" ${ADMIN_AI_BUSY?'disabled':''}>${ADMIN_AI_BUSY?'שומר…':'שמירת הגדרות המודלים'}</button>
     </div>
   </div>`;
@@ -6125,6 +6140,37 @@ async function loadAdminDashboard(){
     if(parts()[0]==='admin') render();
   }
 }
+function addAdminFreeAiPreset(presetKey){
+  if(!ADMIN_AI_MODELS) ADMIN_AI_MODELS={providers:[],activeProviderId:null,envFallback:{enabled:false}};
+  const presets={
+    'cloudflare-gefen-ai':{
+      id:'cloudflare-gefen-ai',name:'Cloudflare Worker (gefen-ai)',kind:'worker',
+      apiUrl:'https://gefen-ai.avivashke95.workers.dev/chat',model:'openai/gpt-oss-20b',
+      hasApiKey:false,isFree:true,
+    },
+    'pollinations-fast':{
+      id:'pollinations-fast',name:'Pollinations AI (חינמי מהיר)',kind:'openai-compatible',
+      apiUrl:'https://text.pollinations.ai/openai/chat/completions',model:'openai-fast',
+      hasApiKey:false,isFree:true,
+    },
+    'pollinations-reasoning':{
+      id:'pollinations-reasoning',name:'Pollinations Reasoning (GPT-OSS-20B)',kind:'openai-compatible',
+      apiUrl:'https://text.pollinations.ai/openai/chat/completions',model:'gpt-oss-20b',
+      hasApiKey:false,isFree:true,
+    },
+  };
+  const selected=presets[presetKey];
+  if(!selected) return;
+  if(!ADMIN_AI_MODELS.providers.some(p=>p.id===selected.id)){
+    ADMIN_AI_MODELS.providers.push({...selected});
+  }
+  if(!ADMIN_AI_MODELS.activeProviderId){
+    ADMIN_AI_MODELS.activeProviderId=selected.id;
+  }
+  ADMIN_AI_ERROR='';
+  render();
+  toast(`התווסף מודל חינמי: ${selected.name} ✓`);
+}
 function addAdminAiModel(){
   if(!ADMIN_AI_MODELS) ADMIN_AI_MODELS={providers:[],activeProviderId:null,envFallback:{enabled:false}};
   const id=window.crypto?.randomUUID?.()||`model-${Date.now()}`;
@@ -6155,6 +6201,7 @@ async function saveAdminAiModels(){
     apiUrl:row.querySelector('[data-model-url]').value,
     model:row.querySelector('[data-model-name-id]').value,
     apiKey:row.querySelector('[data-model-key]').value,
+    isFree:row.dataset.isFree==='true',
   }));
   const activeProviderId=$('#admin-ai-active')?.value||null;
   ADMIN_AI_BUSY=true; ADMIN_AI_ERROR=''; render();
@@ -6842,49 +6889,94 @@ function showVocabTooltip(anchor,word,translation='טוען תרגום…'){
   return tooltip;
 }
 function knownWordTranslation(word){
-  if(CURRENT_UI_LANGUAGE!=='he'&&!ACTIVE_CURRICULUM) return '';
-  const key=word.toLowerCase();
-  const found=wordByKey(key);
-  if(found&&found.he&&(CURRENT_UI_LANGUAGE==='he'||ACTIVE_CURRICULUM)) return found.he;
-  const learned=(S.chat&&S.chat.learned)||{};
-  const learnedKey=Object.keys(learned).find(k=>k.toLowerCase()===key);
-  if(learnedKey&&learned[learnedKey]) return learned[learnedKey];
-  for(const message of (S.chat&&S.chat.messages)||[]){
-    const match=(message.words||[]).find(w=>w.en&&w.en.toLowerCase()===key&&w.he);
-    if(match) return match.he;
+  const cleanWord = String(word || '').trim();
+  if (!cleanWord) return '';
+  if (window.GEFEN_DICTIONARY) {
+    const dictTrans = window.GEFEN_DICTIONARY.get(cleanWord, CURRENT_UI_LANGUAGE);
+    if (dictTrans) return dictTrans;
+  }
+  const key = cleanWord.toLowerCase();
+  const found = wordByKey(key);
+  if (found && (found.he || found.es) && (CURRENT_UI_LANGUAGE === 'he' || ACTIVE_CURRICULUM)) {
+    return CURRENT_UI_LANGUAGE === 'es' ? (found.es || found.he) : found.he;
+  }
+  const learned = (S.chat && S.chat.learned) || {};
+  const learnedKey = Object.keys(learned).find((k) => k.toLowerCase() === key);
+  if (learnedKey && learned[learnedKey]) return learned[learnedKey];
+  for (const message of (S.chat && S.chat.messages) || []) {
+    const match = (message.words || []).find((w) => w.en && w.en.toLowerCase() === key && (w.he || w.es));
+    if (match) return CURRENT_UI_LANGUAGE === 'es' ? (match.es || match.he) : match.he;
   }
   return '';
 }
 async function translateVocabWord(word){
-  const known=knownWordTranslation(word);
-  if(known) return known;
-  const translationLanguage=CURRENT_UI_LANGUAGE==='he'?'Hebrew':CURRENT_UI_LANGUAGE==='es'?'Spanish':'English';
-  const cacheKey=`${translationLanguage}:${word.toLowerCase()}`;
-  if(VOCAB_TRANSLATION_CACHE.has(cacheKey)) return VOCAB_TRANSLATION_CACHE.get(cacheKey);
-  if(!canUseAI()||!window.apiSync?.aiChat) return '';
-  const request=window.apiSync.aiChat([
-    {role:'system',content:`Translate the supplied ${CURRENT_LEARNER_PROFILE.learningLanguage||'English'} word or short phrase into natural ${translationLanguage}. Reply with only the translation; if it has several common meanings, give up to two concise meanings.`},
-    {role:'user',content:word}
-  ],{temperature:0,max_tokens:60}).then(data=>{
-    const translation=String(data.choices?.[0]?.message?.content||'').trim().replace(/^["'“”]+|["'“”]+$/g,'').slice(0,120);
-    if(!translation) throw new Error('Empty word translation');
-    VOCAB_TRANSLATION_CACHE.set(cacheKey,translation);
+  const cleanWord = String(word || '').replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '').trim();
+  if (!cleanWord) return '';
+  const known = knownWordTranslation(cleanWord);
+  if (known) return known;
+
+  const translationLanguage = CURRENT_UI_LANGUAGE === 'he' ? 'Hebrew' : CURRENT_UI_LANGUAGE === 'es' ? 'Spanish' : 'English';
+  const cacheKey = `${translationLanguage}:${cleanWord.toLowerCase()}`;
+  if (VOCAB_TRANSLATION_CACHE.has(cacheKey)) return VOCAB_TRANSLATION_CACHE.get(cacheKey);
+
+  const request = (async () => {
+    // 1. Try public translate-word endpoint (no auth required, uses resilient free AI failover pool)
+    try {
+      const res = await fetch('/api/ai/translate-word', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ word: cleanWord, targetLang: CURRENT_UI_LANGUAGE }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.result?.translation) {
+          const trans = String(data.result.translation).trim().replace(/^["'“”]+|["'“”]+$/g, '').slice(0, 120);
+          if (trans) return trans;
+        }
+      }
+    } catch {}
+
+    // 2. Fallback to student aiChat if authenticated
+    if (canUseAI() && window.apiSync?.aiChat) {
+      try {
+        const data = await window.apiSync.aiChat([
+          { role: 'system', content: `Translate the supplied ${CURRENT_LEARNER_PROFILE.learningLanguage || 'English'} word or short phrase into natural ${translationLanguage}. Reply with only the translation; if it has several common meanings, give up to two concise meanings.` },
+          { role: 'user', content: cleanWord },
+        ], { temperature: 0, max_tokens: 60 });
+        const trans = String(data.choices?.[0]?.message?.content || data.choices?.[0]?.message?.reasoning || '').trim().replace(/^["'“”]+|["'“”]+$/g, '').slice(0, 120);
+        if (trans) return trans;
+      } catch {}
+    }
+
+    throw new Error('Translation not found');
+  })().then((translation) => {
+    VOCAB_TRANSLATION_CACHE.set(cacheKey, translation);
     return translation;
-  }).catch(error=>{
+  }).catch((error) => {
     VOCAB_TRANSLATION_CACHE.delete(cacheKey);
     throw error;
   });
-  VOCAB_TRANSLATION_CACHE.set(cacheKey,request);
+
+  VOCAB_TRANSLATION_CACHE.set(cacheKey, request);
   return request;
 }
 async function showWordTranslation(anchor,word){
-  const tooltip=showVocabTooltip(anchor,word,localizedText('טוען תרגום…'));
-  try{
-    const translation=await translateVocabWord(word);
-    if(tooltip.isConnected) tooltip.querySelector('.vocab-tooltip-translation').textContent=
-      translation||localizedText(PUBLIC_AI_STATUS.enabled?'התחברי כדי לתרגם מילים חדשות':'המילה לא נמצאה במילון המקומי');
-  }catch(error){
-    if(tooltip.isConnected) tooltip.querySelector('.vocab-tooltip-translation').textContent=localizedText('התרגום לא זמין כרגע. נסי שוב.');
+  const cleanWord = String(word || '').replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '').trim();
+  const info = window.GEFEN_DICTIONARY?.getInfo(cleanWord);
+  const initialTrans = info ? (info[CURRENT_UI_LANGUAGE === 'es' ? 'es' : 'he'] || info.he) : localizedText('טוען תרגום…');
+  const tooltip = showVocabTooltip(anchor, cleanWord || word, initialTrans);
+  if (info) return; // Already resolved immediately via dictionary!
+
+  try {
+    const translation = await translateVocabWord(cleanWord || word);
+    if (tooltip.isConnected) {
+      tooltip.querySelector('.vocab-tooltip-translation').textContent =
+        translation || localizedText('המילה לא נמצאה במילון המקומי');
+    }
+  } catch (error) {
+    if (tooltip.isConnected) {
+      tooltip.querySelector('.vocab-tooltip-translation').textContent = localizedText('התרגום לא זמין כרגע. נסי שוב.');
+    }
   }
 }
 
@@ -7042,6 +7134,7 @@ function handleGlobalClick(e){
     case 'admin-advance-module': adminAdvanceStudentModule(act.dataset.key); break;
     case 'admin-refresh': ADMIN_STUDENTS=null; ADMIN_AI_MODELS=null; ADMIN_AI_ERROR=''; render(); loadAdminDashboard(); break;
     case 'admin-add-ai-model': addAdminAiModel(); break;
+    case 'admin-add-free-model': addAdminFreeAiPreset(act.dataset.preset); break;
     case 'admin-remove-ai-model': removeAdminAiModel(act.dataset.id); break;
     case 'admin-save-ai-models': saveAdminAiModels(); break;
     case 'admin-test-ai-model': testAdminAiModel(act.dataset.id,act); break;

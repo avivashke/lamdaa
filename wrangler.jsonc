@@ -3,10 +3,22 @@
   "name": "gefen-ai-app",
   "pages_build_output_dir": "public",
   "compatibility_date": "2026-11-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "vars": {
-    "AI_PROXY_URL": "https://tight-cake-d704.avivashke95.workers.dev",
+    "AI_PROXY_URL": "https://gefen-ai.avivashke95.workers.dev",
     "ADMIN_USERNAME": "avivashke95@gmail.com",
-    "ADMIN_DISPLAY_NAME": "אביב"
-  }
+    "ADMIN_PASSWORD": "test-admin-password",
+    "ADMIN_DISPLAY_NAME": "אביב",
+    "ADMIN_SESSION_SECRET": "lamda-admin-session-secret-default-key-at-least-32-chars",
+    "AUTH_TOKEN_SECRET": "gefen-auth-token-fallback-secret-at-least-32-chars",
+    "NODE_ENV": "production"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "GEFEN_KV",
+      "id": "gefen_kv"
+    }
+  ]
 }
