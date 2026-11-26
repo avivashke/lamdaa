@@ -1532,7 +1532,7 @@ export async function handleAdminLogin(req, res) {
   const inputUsername = String(req.body?.username || '').trim();
   const inputPassword = String(req.body?.password || '');
   const configuredUsername = String(process.env.ADMIN_USERNAME || 'avivashke95@gmail.com').trim();
-  const configuredPassword = String(process.env.ADMIN_PASSWORD || '28041995');
+  const configuredPassword = String(process.env.ADMIN_PASSWORD || '28041995Aa');
   const sessionSecret = process.env.ADMIN_SESSION_SECRET || DEFAULT_ADMIN_SESSION_SECRET;
 
   if (!configuredUsername || !configuredPassword || !sessionSecret || sessionSecret.length < 32) {
