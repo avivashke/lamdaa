@@ -3105,7 +3105,10 @@ function initCloudSync(){
       clearStudentIdentity();
       installCurriculum({curriculum:null,courseId:'default'});
       render();
-      if(parts()[0]!=='admin') openStudentLogin();
+      // #/home is the public landing page for visitors, so only deep links
+      // into the app need the login prompt on top of it.
+      const guestRoot=parts()[0];
+      if(guestRoot && guestRoot!=='admin' && guestRoot!=='home') openStudentLogin();
     }
   });
 
@@ -4368,6 +4371,114 @@ function continuationUnlockCardHTML(compact=false){
       <span class="tag">${courseOverallPercent()}%</span>
     </div>
   </div>`;
+}
+
+function landingPage(){
+  const features=[
+    {ic:'🧭',t:'מסלול אישי לפי רמה ועניין',s:'מבדק רמה קצר בונה מסלול CEFR מותאם — סביב הנושאים שאוהבים, לא מספר לימוד אפור.'},
+    {ic:'💬',t:'מאמנת AI לשיחה חיה',s:'מדברים באנגלית, מקבלים תיקון עדין והסבר בעברית, ומתרגלים הגייה — בלי לחכות למורה.'},
+    {ic:'🔁',t:'חזרה חכמה במרווחים',s:'המערכת מחשבת מתי כל מילה עומדת להישכח ומחזירה אותה בדיוק בזמן.'},
+    {ic:'🃏',t:'כרטיסיות ומשחקי זיכרון',s:'כרטיסיות תלת-ממד ומשחק התאמה שהופכים חזרת אוצר מילים למשהו שמחכים לו.'},
+    {ic:'📝',t:'מבחנים ואבחון רמה',s:'מבחן מסכם בסוף כל מודול, תרגול ממוקד לטעויות ודוח התקדמות אמיתי.'},
+    {ic:'🛡️',t:'לוח מורה ומעקב',s:'המורה רואה מי התקדם ואיפה נתקעים, ומייצר מודול המשך בלחיצה.'},
+    {ic:'🌍',t:'אנגלית, צרפתית וספרדית',s:'לומדים את השפה הבאה עם ממשק בעברית או בספרדית — אותה חוויה בדיוק.'},
+    {ic:'📱',t:'נשמר בכל מכשיר',s:'ההתקדמות נשמרת בענן: ממשיכים בטלפון מהמקום שבו עצרתם במחשב.'}
+  ];
+  const steps=[
+    {n:'1',t:'מבדק רמה של 5 דקות',s:'כמה שאלות שמספיקות כדי להבין מאיפה מתחילים — בלי מבחן מפחיד.'},
+    {n:'2',t:'מקבלים מסלול אישי',s:'יחידות, אוצר מילים ותרגילים שנבנים סביב הרמה ותחומי העניין שלכם.'},
+    {n:'3',t:'מתרגלים כל יום ומתקדמים',s:'יעד יומי קצר, XP, רצף ימים ודוח התקדמות — והכול נשמר בענן.'}
+  ];
+  return `<div class="landing">
+  <header class="lp-nav">
+    <div class="lp-brand">
+      <span class="brand-mark">✨</span>
+      <div class="lp-brand-txt"><b>Lamda</b><span>LANGUAGE COACH</span></div>
+    </div>
+    <div class="lp-nav-actions">
+      <button class="btn ghost sm" data-act="student-login-open">כניסה</button>
+      <button class="btn primary sm" data-act="student-signup-open">הרשמה חינם</button>
+    </div>
+  </header>
+
+  <section class="lp-hero">
+    <div class="lp-hero-copy">
+      <span class="lp-eyebrow">✨ מאמנת AI אישית ללימוד שפות</span>
+      <h1>לומדים אנגלית <span class="lp-grad">בקצב שלך</span>,<br>עם מאמנת שמכירה אותך</h1>
+      <p class="lp-lead">מבדק רמה קצר, מסלול אישי סביב תחומי העניין, שיחה חיה עם AI, חזרות חכמות ומעקב התקדמות — הכול באפליקציה אחת, מכל מכשיר.</p>
+      <div class="lp-cta">
+        <button class="btn primary lp-lg" data-act="student-signup-open">✨ מתחילים מבדק רמה</button>
+        <button class="btn ghost lp-lg" data-act="student-login-open">יש לי כבר חשבון</button>
+      </div>
+      <ul class="lp-trust">
+        <li>✓ בלי התקנה — מהדפדפן</li>
+        <li>✓ עובד מצוין בטלפון</li>
+        <li>✓ ההתקדמות נשמרת בענן</li>
+      </ul>
+    </div>
+    <div class="lp-visual" aria-hidden="true">
+      <div class="lp-mock">
+        <div class="lp-mock-head"><span class="lp-mock-ic">💬</span><b>מאמנת AI</b><span class="tag lime">A2 · שיחה</span></div>
+        <div class="lp-bubble bot">Hi! Ready to practice ordering food in English?</div>
+        <div class="lp-bubble me">Yes! Can I have a coffee, please?</div>
+        <div class="lp-bubble bot">Great 👏 Now try: “Could I get the bill?”</div>
+        <div class="lp-mock-foot"><span>🎯 דיוק 82%</span><span>🔥 רצף 6 ימים</span><span>⭐ 240 XP</span></div>
+      </div>
+      <div class="lp-float lp-float-a">🃏 12 מילים לחזרה</div>
+      <div class="lp-float lp-float-b">📈 +40 XP היום</div>
+    </div>
+  </section>
+
+  <section class="lp-facts">
+    <div class="lp-fact"><b>5 דק׳</b><span>מבדק רמה ראשוני</span></div>
+    <div class="lp-fact"><b>Pre-A1 – C2</b><span>מסלול לכל רמת CEFR</span></div>
+    <div class="lp-fact"><b>24/7</b><span>מאמנת AI לשיחה ותרגול</span></div>
+    <div class="lp-fact"><b>EN · FR · ES</b><span>שלוש שפות ללמוד</span></div>
+  </section>
+
+  <section class="lp-section">
+    <div class="lp-sec-head">
+      <h2>מה מקבלים בפנים</h2>
+      <p>כל מה שצריך כדי להתקדם בשפה — בלי עוד עשרה טאבים פתוחים.</p>
+    </div>
+    <div class="lp-grid">
+      ${features.map(f=>`<article class="lp-card">
+        <span class="lp-card-ic">${f.ic}</span>
+        <h3>${f.t}</h3>
+        <p>${f.s}</p>
+      </article>`).join('')}
+    </div>
+  </section>
+
+  <section class="lp-section">
+    <div class="lp-sec-head">
+      <h2>איך זה עובד</h2>
+      <p>שלושה צעדים מהרשמה לשיעור הראשון.</p>
+    </div>
+    <div class="lp-steps">
+      ${steps.map(s=>`<div class="lp-step">
+        <span class="lp-step-n">${s.n}</span>
+        <div><h3>${s.t}</h3><p>${s.s}</p></div>
+      </div>`).join('')}
+    </div>
+  </section>
+
+  <section class="lp-band">
+    <div>
+      <h2>מוכנים להתחיל?</h2>
+      <p>המבדק לוקח 5 דקות, וההתקדמות נשמרת מהרגע הראשון.</p>
+    </div>
+    <div class="lp-cta">
+      <button class="btn primary lp-lg" data-act="student-signup-open">✨ הרשמה ומבדק רמה</button>
+      <button class="btn ghost lp-lg" data-act="student-login-open">כניסה לחשבון</button>
+    </div>
+  </section>
+
+  <footer class="lp-footer">
+    <span>Lamda · למידת שפות עם מאמנת AI</span>
+    <span>מורים נכנסים דרך “כניסה” ← “כניסת מורה / אדמין”</span>
+  </footer>
+</div>`;
 }
 
 function pageHome(){
@@ -7373,11 +7484,12 @@ function render(){
   const p=parts(), root=p[0]||'home';
   const main=$('#main'); if(!main) return;
   const personalizedCoursePending=false;
+  const guestLanding=root==='home' && !window.apiSync?.user?.() && !window.adminApi?.isEnabled();
   let html='';
   try{
     if(personalizedCoursePending) html=personalizedCoursePendingHTML();
     else
-    if(root==='home') html=pageHome();
+    if(root==='home') html=guestLanding?landingPage():pageHome();
     else if(root==='learn') html=pageLearn();
     else if(root==='unit') html=pageUnit(p[1],p[2]||'explain');
     else if(root==='cards') html=pageMemoryCards(p[1]);
@@ -7400,6 +7512,7 @@ function render(){
     <span>⚠️ אדמין במצב ${impMale?'תלמיד':'תלמידה'}: <b>${esc(impersonated.username||(impMale?'תלמיד':'תלמידה'))}</b>. ${impersonated.activated?`הפעולות נשמרות בחשבון ${impMale?'שלו':'שלה'}.`:`חשבון ${impMale?'התלמיד':'התלמידה'} עדיין לא הופעל; בדיקות יישמרו כהתקדמות ${impMale?'שלו':'שלה'}.`}</span>
     <button class="btn sm" data-act="admin-impersonation-exit">חזרה ללוח האדמין</button>
   </div>`:'';
+  document.body.classList.toggle('landing-mode',guestLanding);
   main.innerHTML=banner+html;
   personalizeVisibleText(main);
   updateHeader(); updateNav();
