@@ -1,6 +1,6 @@
 export const STUDENTS = Object.freeze([
   { username: 'גפן', key: 'GEFEN', level: 'A1', levelStage: 'תחילת A1', gender: 'female', interests: ['ריקוד', 'חיות', 'טבע'] },
-  { username: 'בארי', key: 'BARRY', level: 'A2', targetLevel: 'B1', levelStage: 'מתקרב ל-B1', gender: 'male', interests: ['כדורגל', 'ספורט', 'חיות', 'טבע', 'מדע', 'עובדות מעניינות', 'העולם'] },
+  { username: 'בארי', displayName: 'Beeri', aliases: ['beeri', 'barry'], key: 'BARRY', level: 'A2', targetLevel: 'B1', levelStage: 'מתקרב ל-B1', gender: 'male', interests: ['כדורגל', 'ספורט', 'חיות', 'טבע', 'מדע', 'עובדות מעניינות', 'העולם'] },
   { username: 'שקד', key: 'SHAKED', level: 'A1', levelStage: 'תחילת A1', gender: 'female', interests: ['ריקוד', 'חיות', 'טבע'] },
   { username: 'מעיין', key: 'MAAYAN', level: 'A1', levelStage: 'תחילת A1', gender: 'male', interests: ['פוקימון', 'דברים מצחיקים', 'הומור', 'הרפתקאות'] },
   { username: 'הדר', key: 'HADAR', level: 'A2', targetLevel: 'B1', levelStage: 'מתקרב ל-B1', gender: 'male', interests: ['ספורט', 'עובדות מעניינות', 'מדע', 'טבע', 'העולם'] },

@@ -1357,7 +1357,7 @@ function defaultScenariosForProfile(){
         id:'barry-football', icon:'⚽', title:'המשחק על האליפות', en:'The Championship Match',
         who:'Coach Leo', role:'מאמן כדורגל', level, focus:'Past Simple & Match tactics', unit:'u1',
         desc:'המאמן ליאו מנתח איתך את הניצחון הגדול במשחק הגמר והשער המכריע.',
-        opening:'What an incredible match today, Barry! You scored the winning goal in the final minute. How did you feel when the ball hit the net?',
+        opening:'What an incredible match today, Beeri! You scored the winning goal in the final minute. How did you feel when the ball hit the net?',
         openingHe:'איזה משחק מדהים היום, בארי! הבקעת את שער הניצחון בדקה האחרונה. איך הרגשת כשהכדור פגע ברשת?',
         startWords:[{en:'stadium',he:'אצטדיון'},{en:'score',he:'להבקיע'}],
         steps:[
@@ -1372,7 +1372,7 @@ function defaultScenariosForProfile(){
         id:'barry-safari', icon:'🦁', title:'מסע ספארי בעקבות טורפים', en:'Wild Safari Expedition',
         who:'Ranger Alex', role:'חוקר חיות בר וספארי', level, focus:'Comparatives & Animal Superpowers', unit:'u2',
         desc:'הריינג\'ר אלכס לוקח אותך לגילוי כוחות-העל המדהימים של טורפי הסוואנה.',
-        opening:'Welcome to the savannah research base, Barry! Look through your binoculars—a cheetah is resting under that acacia tree. Did you know it is the fastest land animal on Earth?',
+        opening:'Welcome to the savannah research base, Beeri! Look through your binoculars—a cheetah is resting under that acacia tree. Did you know it is the fastest land animal on Earth?',
         openingHe:'ברוך הבא לתחנת המחקר בסוואנה, בארי! הסתכל במשקפת—ברדלס נח מתחת לעץ השיטה. ידעת שהוא חיית היבשה המהירה ביותר בכדור הארץ?',
         startWords:[{en:'predator',he:'טורף'},{en:'cheetah',he:'ברדלס'}],
         steps:[
@@ -1387,13 +1387,13 @@ function defaultScenariosForProfile(){
         id:'barry-science', icon:'🔬', title:'מעבדת מדע וחלל', en:'Space Facts & Science Lab',
         who:'Dr. Noah', role:'חוקר חלל ואסטרופיזיקאי', level, focus:'Modals & Mind-blowing Facts', unit:'u4',
         desc:'ד"ר נח עורך איתך ניסויים ומגלה עובדות מדעיות מפתיעות על החלל.',
-        opening:'Hello Barry! Welcome to the astrophysics laboratory. Here is a mind-blowing fact: one single day on planet Venus is longer than its entire year! Can you guess why that happens?',
+        opening:'Hello Beeri! Welcome to the astrophysics laboratory. Here is a mind-blowing fact: one single day on planet Venus is longer than its entire year! Can you guess why that happens?',
         openingHe:'שלום בארי! ברוך הבא למעבדת האסטרופיזיקה. הנה עובדה שתפוצץ לך את המוח: יום אחד בכוכב הלכת נוגה ארוך יותר מכל השנה שלו! אתה יכול לנחש למה זה קורה?',
         startWords:[{en:'galaxy',he:'גלקסיה'},{en:'gravity',he:'כוח כבידה'}],
         steps:[
           {bot:'Venus rotates backwards and spins extremely slowly! What happens to gravity when an astronaut walks on the Moon?',he:'נוגה מסתובב לאחור ומסתובב לאט בצורה קיצונית! מה קורה לכוח הכבידה כשאסטרונאוט הולך על הירח?',suggestions:['The Moon has weaker gravity, so you can jump six times higher!','There is less mass on the Moon, so gravity is much lighter than on Earth.','Astronauts almost float because gravitational pull is lower.']},
           {bot:'Brilliant scientific thinking! What do you think would happen if we sent a robotic rover inside a black hole?',he:'חשיבה מדעית מבריקה! מה לדעתך יקרה אם נשלח רכב מחקר רובוטי לתוך חור שחור?',suggestions:['Gravity must be so intense that even light cannot escape it.','The rover might lose radio contact because space and time bend.','Scientists believe matter stretches like spaghetti near the center!']},
-          {bot:'You have the mind of a true scientist, Barry. If you could design your own science experiment, what would you test?',he:'יש לך מוח של מדען אמיתי, בארי. אם היית יכול לתכנן ניסוי מדעי משלך, מה היית בודק?',suggestions:['I would test how plants grow in zero gravity aboard the space station.','I would build a magnetic levitation train that travels with zero friction.','I would explore deep ocean trenches to discover new glowing organisms.']}
+          {bot:'You have the mind of a true scientist, Beeri. If you could design your own science experiment, what would you test?',he:'יש לך מוח של מדען אמיתי, בארי. אם היית יכול לתכנן ניסוי מדעי משלך, מה היית בודק?',suggestions:['I would test how plants grow in zero gravity aboard the space station.','I would build a magnetic levitation train that travels with zero friction.','I would explore deep ocean trenches to discover new glowing organisms.']}
         ],
         more:['How many stars do you think exist in our galaxy?','Why is Mars called the Red Planet?','Can solar energy power an entire space base on Mars?'],
         words:[{en:'universe',he:'יקום'},{en:'experiment',he:'ניסוי'},{en:'discover',he:'לגלות'}]
@@ -1402,13 +1402,13 @@ function defaultScenariosForProfile(){
         id:'barry-world', icon:'🌍', title:'שיאים ועובדות מדהימות בעולם', en:'Amazing World & Earth Facts',
         who:'Explorer Sam', role:'חוקר פלאי עולם ומדע', level, focus:'First Conditional & World Facts', unit:'u3',
         desc:'סאם לוקח אותך למסע סביב העולם בין הרי געש, אוקיינוסים עמוקים ועובדות שיאים מפתיעות.',
-        opening:'Welcome aboard the world exploration ship, Barry! Here is a wild fact: over eighty percent of Earth’s oceans are still unexplored! If you could explore any extreme place on Earth, where would we go first?',
+        opening:'Welcome aboard the world exploration ship, Beeri! Here is a wild fact: over eighty percent of Earth’s oceans are still unexplored! If you could explore any extreme place on Earth, where would we go first?',
         openingHe:'ברוך הבא לספינת המחקר העולמית שלנו, בארי! הנה עובדה מטורפת: מעל שמונים אחוזים מהאוקיינוסים בכדור הארץ עדיין לא נחקרו! אם היית יכול לחקור כל מקום קיצוני בעולם, לאן היינו נוסעים קודם?',
         startWords:[{en:'expedition',he:'משלחת מחקר'},{en:'volcano',he:'הר געש'}],
         steps:[
           {bot:'Awesome destination! What surprising nature or science fact about our planet blows your mind the most?',he:'יעד אדיר! איזו עובדה מפתיעה על הטבע או המדע בכדור הארץ הכי מפוצצת לך את המוח?',suggestions:['Underwater volcanoes form entire new islands in the middle of the ocean!','The Mariana Trench is deeper than Mount Everest is tall.','Lightning is five times hotter than the surface of the Sun!']},
           {bot:'That is an unforgettable fact! If we pack our scientific expedition gear tomorrow, what tools are we going to bring?',he:'זו עובדה בלתי נשכחת! אם נארוז מחר את ציוד משלחת המחקר שלנו, אילו כלים אנחנו הולכים להביא?',suggestions:['We are going to bring deep-sea cameras and heat-proof sensors.','We should pack a drone to map the rainforest and volcano crater.','We will need strong flashlights and waterproof notebooks.']},
-          {bot:'You are ready to lead a real National Geographic expedition, Barry! Which sport or outdoor challenge would you combine with world travel?',he:'אתה מוכן להוביל משלחת אמיתית של נשיונל ג\'יאוגרפיק, בארי! איזה ספורט או אתגר שטח היית משלב עם מסע בעולם?',suggestions:['I would climb giant glaciers and play football with local teams in every country!','Scuba diving near coral reefs to spot rare ocean predators would be epic.','Running a trail race near waterfalls and mountains sounds awesome.']}
+          {bot:'You are ready to lead a real National Geographic expedition, Beeri! Which sport or outdoor challenge would you combine with world travel?',he:'אתה מוכן להוביל משלחת אמיתית של נשיונל ג\'יאוגרפיק, בארי! איזה ספורט או אתגר שטח היית משלב עם מסע בעולם?',suggestions:['I would climb giant glaciers and play football with local teams in every country!','Scuba diving near coral reefs to spot rare ocean predators would be epic.','Running a trail race near waterfalls and mountains sounds awesome.']}
         ],
         more:['Which continent has the wildest weather on Earth?','Why do glaciers slowly shape whole mountain valleys?','What is the coolest world record you know?'],
         words:[{en:'glacier',he:'קרחון'},{en:'ocean',he:'אוקיינוס'},{en:'explore',he:'לחקור'}]
