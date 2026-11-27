@@ -1644,16 +1644,26 @@ export function buildParentProgressReport(student, account, progressRecord) {
     'B2': 'רמה מתקדמת — ניואנסים לשוניים, דיון מורכב והבנה מעמיקה',
   };
   const pedSummary = levelDescMap[level] || `רמה ${level} · שלב ${stage}`;
-  const langLabel = ({
+  const langLabelsMap = {
     English: 'אנגלית',
     Spanish: 'ספרדית',
     French: 'צרפתית',
     'Palestinian Arabic': 'ערבית מדוברת (פלסטינית עירונית)',
-  })[student.learningLanguage || 'English'] || (student.learningLanguage || 'אנגלית');
+  };
+  const primaryLang = state.activeLanguage || student.learningLanguage || 'English';
+  const studiedLangs = new Set([primaryLang]);
+  if (state.langProfiles && typeof state.langProfiles === 'object') {
+    for (const [langId, prof] of Object.entries(state.langProfiles)) {
+      if (prof && ((prof.prog && Object.keys(prof.prog).length > 0) || (prof.words && Object.keys(prof.words).length > 0))) {
+        studiedLangs.add(langId);
+      }
+    }
+  }
+  const langLabel = Array.from(studiedLangs).map((l) => langLabelsMap[l] || l).join(' + ');
 
   const lines = [
     `📊 *דוח התקדמות פדגוגי — ${heName}${name !== heName ? ` (${name})` : ''}*`,
-    `📚 שפה: ${langLabel} | רמה פדגוגית נוכחית: *${level}* (שלב ${stage})`,
+    `📚 ${studiedLangs.size > 1 ? 'שפות בתרגול' : 'שפה'}: ${langLabel} | רמה פדגוגית נוכחית: *${level}* (שלב ${stage})`,
     `🎯 משמעות הרמה: ${pedSummary}`,
     '',
     `⏱️ *זמן שימוש באפליקציה:* ${estimatedMinutes} דקות סה״כ${todayMinutes ? ` (${todayMinutes} דק׳ היום)` : ''}`,

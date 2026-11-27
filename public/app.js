@@ -1654,6 +1654,8 @@ function freshState(){
     review:{lastDate:'', doneToday:0, queue:[], idx:0, results:[]},
     chat:{scenario:'', messages:[], history:[], localTurn:0, sessionStart:0, learned:{}, sessions:0},
     adaptive:{mistakes:[], discoveredInterests:[], customExercises:[], boosters:[], lastBooster:null, lastAdaptedAt:null, answersSinceAdapt:0},
+    activeLanguage:'',
+    langProfiles:{},
     last:{route:'#/home',unit:'u1'}
   };
 }
@@ -2490,16 +2492,33 @@ async function submitForgotPasswordRequest(){
     openPasswordSetup(e.message||'שליחת בקשת האיפוס נכשלה. נסו שוב.', 'reset');
   }
 }
+let PRIMARY_ASSIGNED_CURRICULUM=null;
+let PRIMARY_LEARNING_LANGUAGE='English';
 async function loadStudentAccount(account){
   S=freshState();
   loadState();
   S.name=account.username;
   S.settings.level=account.level||'A1';
+  PRIMARY_LEARNING_LANGUAGE=account.learningLanguage||'English';
+  PRIMARY_ASSIGNED_CURRICULUM=null;
   setStudentIdentity(account);
   try{
     const assigned=await window.apiSync.curriculum();
-    installCurriculum(assigned,true);
+    PRIMARY_ASSIGNED_CURRICULUM=assigned;
     const result=await window.apiSync.load();
+    const savedLang=S.activeLanguage||S.settings?.learningLanguage||'';
+    const isValidSavedLang=savedLang && LEARNING_LANGUAGE_OPTIONS.some(l=>l.id===savedLang);
+    const activeLang=isValidSavedLang?savedLang:PRIMARY_LEARNING_LANGUAGE;
+    CURRENT_LEARNER_PROFILE.learningLanguage=activeLang;
+    S.activeLanguage=activeLang;
+    S.settings.learningLanguage=activeLang;
+    if(activeLang===PRIMARY_LEARNING_LANGUAGE){
+      installCurriculum(assigned,true);
+    }else{
+      installCurriculum({curriculum:null, courseId:`lang-${activeLang.toLowerCase().replace(/\s+/g,'-')}`, moduleStage:1}, true);
+    }
+    snapshotActiveLanguageToProfile(activeLang);
+    VOICE=findBestVoice(learningSpeechLocale());
     S.courseId=CURRENT_COURSE_ID;
     S.courseSnapshot=courseSnapshot();
     if(!result.data){ S.updated_at=new Date().toISOString(); saveNow(); await window.apiSync.flush(); }
@@ -3735,15 +3754,132 @@ function pageAccessibility(){
     </div>
   </div>`;
 }
+function ensureLangProfiles(){
+  if(!S.langProfiles || typeof S.langProfiles!=='object') S.langProfiles={};
+  return S.langProfiles;
+}
+function snapshotActiveLanguageToProfile(lang){
+  const target=lang||CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English';
+  const profiles=ensureLangProfiles();
+  try{
+    profiles[target]={
+      prog: JSON.parse(JSON.stringify(S.prog||{})),
+      words: JSON.parse(JSON.stringify(S.words||{})),
+      rules: JSON.parse(JSON.stringify(S.rules||{})),
+      unitPos: JSON.parse(JSON.stringify(S.unitPos||{})),
+      seen: JSON.parse(JSON.stringify(S.seen||{intro:{},units:{}})),
+      chat: JSON.parse(JSON.stringify(S.chat||{scenario:'',messages:[],history:[],localTurn:0,sessionStart:0,learned:{},sessions:0})),
+      courseId: S.courseId||CURRENT_COURSE_ID||'',
+      updatedAt: new Date().toISOString(),
+    };
+  }catch{}
+}
+function restoreLanguageFromProfile(lang){
+  const profiles=ensureLangProfiles();
+  const saved=profiles[lang];
+  if(saved && typeof saved==='object'){
+    S.prog=JSON.parse(JSON.stringify(saved.prog||{}));
+    S.words=JSON.parse(JSON.stringify(saved.words||{}));
+    S.rules=JSON.parse(JSON.stringify(saved.rules||{}));
+    S.unitPos=JSON.parse(JSON.stringify(saved.unitPos||{}));
+    S.seen=JSON.parse(JSON.stringify(saved.seen||{intro:{},units:{}}));
+    S.chat=JSON.parse(JSON.stringify(saved.chat||{scenario:'',messages:[],history:[],localTurn:0,sessionStart:0,learned:{},sessions:0}));
+  }else{
+    S.prog={};
+    S.words={};
+    S.rules={};
+    S.unitPos={};
+    S.seen={intro:{},units:{}};
+    S.chat={scenario:'',messages:[],history:[],localTurn:0,sessionStart:0,learned:{},sessions:0};
+    snapshotActiveLanguageToProfile(lang);
+  }
+}
+function getLanguageProgressSummary(lang){
+  const activeLang=CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English';
+  const isActive=activeLang===lang;
+  const src=isActive?S:(S.langProfiles?.[lang]||null);
+  const solved=src?.prog?Object.values(src.prog).filter(p=>p&&p.correct>0).length:0;
+  const words=src?.words?Object.keys(src.words).length:0;
+  return { isActive, solved, words, started: isActive || solved>0 || words>0 };
+}
+function renderHomeLanguagesStrip(){
+  const activeLang=CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English';
+  return `<section class="lang-hub-card" aria-label="בחירת שפת לימוד">
+    <div class="lang-hub-head">
+      <b>🌍 השפות שלי — ניתן ללמוד כמה שפות באותו חשבון</b>
+      <span class="tiny muted">ההתקדמות בכל שפה נשמרת בנפרד</span>
+    </div>
+    <div class="lang-hub-grid" role="radiogroup" aria-label="שפות לימוד זמינות">
+      ${LEARNING_LANGUAGE_OPTIONS.map(l=>{
+        const info=getLanguageProgressSummary(l.id);
+        const statusText=info.isActive
+          ? (info.solved>0?`✓ פעיל · ${info.solved} תרגילים`:'✓ שפה פעילה')
+          : (info.solved>0?`${info.solved} תרגילים · המשך`:'+ התחל לתרגל');
+        return `<button type="button" class="lang-hub-pill ${activeLang===l.id?'active':''}" data-act="switch-learning-lang" data-lang="${escA(l.id)}" role="radio" aria-checked="${activeLang===l.id}">
+          <span class="flag" aria-hidden="true">${l.flag}</span>
+          <span class="meta">
+            <strong>${esc(l.label)}</strong>
+            <span>${esc(statusText)}</span>
+          </span>
+        </button>`;
+      }).join('')}
+    </div>
+  </section>`;
+}
+function openLanguageSwitcherModal(){
+  const activeLang=CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English';
+  openModal(`<button class="x" data-close>✕</button>
+    <h3>🌍 השפות שלי — בחר שפת לימוד</h3>
+    <p class="small muted" style="margin-bottom:10px">אפשר לעבור בחופשיות בין כמה שפות בתוך המשתמש שלך. אוצר המילים, התרגילים והשיחות של כל שפה נשמרים בנפרד, וה-XP והרצף נצברים יחד!</p>
+    <div class="lang-pick-grid" role="radiogroup" aria-label="בחירת שפת לימוד">
+      ${LEARNING_LANGUAGE_OPTIONS.map(l=>{
+        const info=getLanguageProgressSummary(l.id);
+        const badge=info.isActive
+          ? '✓ שפה פעילה כרגע'
+          : (info.solved>0||info.words>0 ? `${info.solved} תרגילים · ${info.words} מילים` : 'לחץ כדי להתחיל ללמוד');
+        return `<button type="button" class="lang-pick-card ${activeLang===l.id?'active':''}" data-act="switch-learning-lang" data-lang="${escA(l.id)}" role="radio" aria-checked="${activeLang===l.id}">
+          <span class="lang-pick-flag" aria-hidden="true">${l.flag}</span>
+          <span class="lang-pick-meta">
+            <b>${esc(l.label)}</b>
+            <small>${esc(l.sub)}</small>
+            <small style="color:${info.isActive?'var(--lime)':'var(--cyan)'};font-weight:700">${esc(badge)}</small>
+          </span>
+        </button>`;
+      }).join('')}
+    </div>`);
+}
 function switchLearningLanguage(lang){
   if(!lang) return;
+  const prevLang=CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English';
+  snapshotActiveLanguageToProfile(prevLang);
+  if(lang===prevLang){
+    updateHeader();
+    render();
+    return;
+  }
   CURRENT_LEARNER_PROFILE.learningLanguage=lang;
+  S.activeLanguage=lang;
   if(S&&S.settings) S.settings.learningLanguage=lang;
+  restoreLanguageFromProfile(lang);
   VOICE=findBestVoice(learningSpeechLocale());
-  installCurriculum({curriculum:null, courseId:`lang-${lang.toLowerCase().replace(/\s+/g,'-')}`}, true);
+  if(lang===PRIMARY_LEARNING_LANGUAGE && PRIMARY_ASSIGNED_CURRICULUM){
+    installCurriculum(PRIMARY_ASSIGNED_CURRICULUM, true);
+  }else{
+    installCurriculum({curriculum:null, courseId:`lang-${lang.toLowerCase().replace(/\s+/g,'-')}`, moduleStage:1}, true);
+  }
+  snapshotActiveLanguageToProfile(lang);
+  S.courseId=CURRENT_COURSE_ID;
+  S.courseSnapshot=courseSnapshot();
+  if(typeof QS!=='undefined') QS=null;
   saveNow();
-  render();
-  toast(`🌍 שפת הלימוד עודכנה: ${learningLanguageLabel(lang)}`);
+  if(cloudReady()) cloudPush();
+  updateHeader();
+  if(parts()[0]==='unit'){
+    go('#/home');
+  }else{
+    render();
+  }
+  toast(`🌍 עברת ללימוד ${learningLanguageLabel(lang)} · ההתקדמות בכל שפה נשמרת בנפרד ✓`);
 }
 function speakBtn(text,label){
   return `<button class="iconbtn" data-say="${escA(text)}" aria-label="השמעת ${escA(label||text)}" title="השמעה">🔊</button>`;
@@ -4234,6 +4370,15 @@ function updateHeader(){
   const sidebarName=$('#sidebar-name'); if(sidebarName) sidebarName.textContent=S.name||'תלמידה';
   const sidebarXp=$('#sidebar-xp'); if(sidebarXp) sidebarXp.textContent=S.xp||0;
   const sidebarStreak=$('#sidebar-streak'); if(sidebarStreak) sidebarStreak.textContent=S.streak||0;
+
+  // Update active learning language indicator in topbar & sidebar
+  const activeLangId=CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English';
+  const langMeta=LEARNING_LANGUAGE_OPTIONS.find(l=>l.id===activeLangId)||LEARNING_LANGUAGE_OPTIONS[0];
+  if(langMeta){
+    const tf=$('#topbar-lang-flag'); if(tf) tf.textContent=langMeta.flag;
+    const tn=$('#topbar-lang-name'); if(tn) tn.textContent=langMeta.label;
+    const sl=$('#sidebar-lang-label'); if(sl) sl.textContent=langMeta.label;
+  }
 }
 function checkBadges(){
   ACHIEVEMENTS.forEach(b=>{
@@ -4733,13 +4878,12 @@ function pageHome(){
   const allDone=allUnitsCompleted();
   const u=nextUnit();
   const word=ALL_WORD_LIST[dayIndex()%ALL_WORD_LIST.length] || ALL_WORD_LIST[0];
-  const isFrenchLearning=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
+  const activeLangId=CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English';
+  const activeLangMeta=LEARNING_LANGUAGE_OPTIONS.find(l=>l.id===activeLangId)||LEARNING_LANGUAGE_OPTIONS[0];
   const isSpanishUI=CURRENT_UI_LANGUAGE==='es';
   const practiceHeading=isSpanishUI
     ?'¿Lista para avanzar hoy?'
-    :isFrenchLearning
-      ?'ממשיכים להתקדם בצרפתית!'
-      :(CURRENT_LEARNER_GENDER==='male'?'ממשיכים להתקדם היום!':'ממשיכים להתקדם היום!');
+    :`ממשיכים להתקדם ב${activeLangMeta.label}!`;
   const chatTaskTitle=isSpanishUI?'Conversación con tu coach':'שיחה קצרה עם המאמנת';
   const reviewDone=S.review.doneToday||0;
   const tasks=[
@@ -4754,11 +4898,12 @@ function pageHome(){
     : `שלב ${CURRENT_MODULE_STAGE} · ${S.settings.level||CURRENT_LEARNER_PROFILE.level||'A1'}`;
 
   return `<div class="page home-condensed">
-    <section class="hero hero-clean">
+    ${renderHomeLanguagesStrip()}
+    <section class="hero hero-clean" style="margin-top:12px">
       <div class="hero-top">
         <div style="flex:1;min-width:220px">
           <div class="row" style="gap:6px;margin-bottom:6px">
-            <span class="tag lime">⚡ ${esc(stageBadge)}</span>
+            <span class="tag lime">${activeLangMeta.flag} ${esc(activeLangMeta.label)} · ${esc(stageBadge)}</span>
             <span class="tag gold">🔥 ${S.streak||1} ימים</span>
             <span class="tag">רמה ${li.lvl}</span>
           </div>
@@ -9041,6 +9186,9 @@ function handleGlobalClick(e){
     case 'onboard-set-gender':
       ONBOARDING_STATE.gender = act.dataset.gender || 'female';
       renderOnboardingModal();
+      break;
+    case 'lang-switcher-open':
+      openLanguageSwitcherModal();
       break;
     case 'switch-learning-lang':
       closeModal();
