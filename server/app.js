@@ -1783,11 +1783,10 @@ export async function handleStudentRequestReset(req, res) {
 }
 
 export async function handleAdminGetWhatsAppReports(req, res) {
-  const admin = requireAdminCaller(req, res);
-  if (!admin) return;
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
   try {
     const cfg = await loadWhatsAppConfig();
-    const allStudents = await listAllStudents();
+    const allStudents = await getAllStudents();
     const items = await Promise.all(allStudents.map(async (student) => {
       const [account, progress] = await Promise.all([
         getStudentRecord(student.key),
@@ -1828,10 +1827,10 @@ export async function handleAdminGetWhatsAppReports(req, res) {
 
 export async function handleStudentGetParentPhones(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
-  if (!caller || caller.role !== 'student') return fail(res, 401, 'יש להתחבר תחילה');
+  if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
   try {
     const cfg = await loadWhatsAppConfig();
-    const stCfg = cfg.students[caller.student.key] || {};
+    const stCfg = cfg.students[caller.id] || {};
     const phones = Array.isArray(stCfg.parentPhones)
       ? [stCfg.parentPhones[0] || '', stCfg.parentPhones[1] || '', stCfg.parentPhones[2] || '']
       : ['', '', ''];
@@ -1844,14 +1843,14 @@ export async function handleStudentGetParentPhones(req, res) {
 
 export async function handleStudentSaveParentPhones(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
-  if (!caller || caller.role !== 'student') return fail(res, 401, 'יש להתחבר תחילה');
+  if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
   try {
     const raw = Array.isArray(req.body?.parentPhones) ? req.body.parentPhones : [];
     const cleaned = raw.slice(0, 3).map((p) => normalizeWhatsAppPhone(p));
     const phones = [cleaned[0] || '', cleaned[1] || '', cleaned[2] || ''];
     const cfg = await loadWhatsAppConfig();
-    const prev = cfg.students[caller.student.key] || {};
-    cfg.students[caller.student.key] = {
+    const prev = cfg.students[caller.id] || {};
+    cfg.students[caller.id] = {
       ...prev,
       parentPhones: phones,
       reportFrequency: prev.reportFrequency || 'weekly',
@@ -1865,8 +1864,7 @@ export async function handleStudentSaveParentPhones(req, res) {
 }
 
 export async function handleAdminSaveWhatsAppReports(req, res) {
-  const admin = requireAdminCaller(req, res);
-  if (!admin) return;
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
   try {
     const body = req.body || {};
     const cfg = await loadWhatsAppConfig();
@@ -1901,8 +1899,7 @@ export async function handleAdminSaveWhatsAppReports(req, res) {
 }
 
 export async function handleAdminMarkReportSent(req, res) {
-  const admin = requireAdminCaller(req, res);
-  if (!admin) return;
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
   const student = await findStudentByKey(req.params.key);
   if (!student) return fail(res, 404, 'תלמיד לא נמצא');
   try {
