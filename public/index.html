@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+<a href="#main" class="skip-link">דלג לתוכן הראשי</a>
 <div id="app">
   <aside class="sidebar" id="sidebar" aria-label="תפריט ראשי">
     <div class="sidebar-header">
@@ -26,6 +27,7 @@
     <nav class="sidebar-nav">
       <a class="nav-item" data-nav="home" href="#/home"><span class="ic">🏠</span><span>בית</span></a>
       <a class="nav-item" data-nav="learn" href="#/learn"><span class="ic">📚</span><span>מסלול</span></a>
+      <a class="nav-item" data-nav="reading" href="#/reading"><span class="ic">📖</span><span>הבנת הנקרא</span></a>
       <a class="nav-item" data-nav="cards" href="#/cards"><span class="ic">🃏</span><span>כרטיסיות</span></a>
       <a class="nav-item" data-nav="review" href="#/review"><span class="ic">🔁</span><span>חזרה</span><span class="badge hide" id="nav-dot-review"></span></a>
       <a class="nav-item" data-nav="chat" href="#/chat"><span class="ic">💬</span><span>מאמנת AI</span></a>
@@ -36,11 +38,12 @@
       <div class="sidebar-user">
         <div class="avatar">✨</div>
         <div class="sidebar-user-info">
-          <div class="sidebar-user-name" id="sidebar-name">תלמיד</div>
+          <div class="sidebar-user-name" id="sidebar-name">תלמיד/ה</div>
           <div class="sidebar-user-stats" id="sidebar-stats"><b id="sidebar-xp">0</b> XP · <b id="sidebar-streak">0</b> ימים</div>
         </div>
       </div>
-      <button class="sidebar-btn" data-act="settings" title="הגדרות">⚙️ הגדרות</button>
+      <button class="sidebar-btn" data-act="toggle-color-mode" id="btn-color-mode" title="החלף מצב בהיר/כהה">🌓 מצב תצוגה</button>
+      <button class="sidebar-btn" data-act="settings" title="הגדרות ונגישות">⚙️ הגדרות ונגישות</button>
       <button class="sidebar-btn" data-act="toggle-sound" title="צליל">🔊 צליל</button>
     </div>
   </aside>
@@ -69,6 +72,7 @@
       <nav class="top-nav-bar" id="top-nav-bar" aria-label="ניווט ראשי">
         <button class="top-nav-tab" data-nav="home"><span class="ic">🏠</span><span>בית</span></button>
         <button class="top-nav-tab" data-nav="learn"><span class="ic">📚</span><span>מסלול</span></button>
+        <button class="top-nav-tab" data-nav="reading"><span class="ic">📖</span><span>קריאה</span></button>
         <button class="top-nav-tab" data-nav="cards"><span class="ic">🃏</span><span>כרטיסיות</span></button>
         <button class="top-nav-tab" data-nav="review"><span class="ic">🔁</span><span>חזרה</span><span class="badge hide" id="nav-dot-review-top"></span></button>
         <button class="top-nav-tab" data-nav="chat"><span class="ic">💬</span><span>שיחה</span></button>
@@ -78,7 +82,7 @@
     </div>
   </header>
 
-  <main id="main" class="main"></main>
+  <main id="main" class="main" tabindex="-1"></main>
 </div>
 <div id="overlay" class="overlay" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>

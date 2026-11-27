@@ -1629,12 +1629,12 @@ const FACTS = [
 
 function freshState(){
   return {
-    v:1, name:'תלמידה', courseId:'default', courseSnapshot:null,
+    v:1, name:'תלמיד/ה', courseId:'default', courseSnapshot:null,
     xp:0, streak:0, lastDay:'', activeDays:{},
     daily:{date:todayKey(), xp:0, answers:0, reviews:0, chats:0},
-    settings:{sound:true, ttsRate:.9, autoSpeak:false, showTr:true, fontScale:1, goal:60, correction:'balanced', level:'A1'},
+    settings:{sound:true, ttsRate:.9, autoSpeak:false, showTr:true, fontScale:1, colorMode:'dark', highContrast:false, readingSpacing:false, goal:60, correction:'balanced', level:'A1'},
     prog:{}, words:{}, rules:{}, unitPos:{}, seen:{intro:{},units:{}},
-    stats:{answers:0, correct:0, streak:0, bestStreak:0, reviews:0, chats:0, speak:0, speakScore:0, bySkill:{vocab:{a:0,c:0},grammar:{a:0,c:0},listening:{a:0,c:0}}},
+    stats:{answers:0, correct:0, streak:0, bestStreak:0, reviews:0, chats:0, speak:0, speakScore:0, bySkill:{vocab:{a:0,c:0},grammar:{a:0,c:0},reading:{a:0,c:0},listening:{a:0,c:0}}},
     badges:{}, exam:{last:null, best:0, attempts:0, active:null},
     review:{lastDate:'', doneToday:0, queue:[], idx:0, results:[]},
     chat:{scenario:'', messages:[], history:[], localTurn:0, sessionStart:0, learned:{}, sessions:0},
@@ -3512,8 +3512,21 @@ function setChatMicState(listening){
   btn.title=listening?'לחצי כדי לעצור':'דברי למיקרופון';
 }
 function applyFontScale(){
-  const f=(S.settings&&S.settings.fontScale)||1;
-  document.documentElement.style.setProperty('--fs', f);
+  const st=(S&&S.settings)||{};
+  const f=st.fontScale||1;
+  const root=document.documentElement;
+  root.style.setProperty('--fs', f);
+  const mode=st.colorMode==='light'?'light':'dark';
+  if(mode==='light') root.setAttribute('data-color-mode','light');
+  else root.removeAttribute('data-color-mode');
+  if(st.highContrast) root.setAttribute('data-contrast','high');
+  else root.removeAttribute('data-contrast');
+  if(st.readingSpacing) root.setAttribute('data-reading-spacing','true');
+  else root.removeAttribute('data-reading-spacing');
+  const metaTheme=document.querySelector('meta[name="theme-color"]');
+  if(metaTheme) metaTheme.setAttribute('content', mode==='light'?'#f4f7fb':'#0b1220');
+  const modeBtn=$('#btn-color-mode');
+  if(modeBtn) modeBtn.textContent=mode==='light'?'🌙 מצב כהה':'☀️ מצב בהיר';
 }
 function speakBtn(text,label){
   return `<button class="iconbtn" data-say="${escA(text)}" aria-label="השמעת ${escA(label||text)}" title="השמעה">🔊</button>`;
@@ -3581,12 +3594,16 @@ function wordTranslation(word,vocabulary=[]){
   if(entry?.he&&CURRENT_UI_LANGUAGE==='he') return entry.he;
   return CURRENT_UI_LANGUAGE==='he'?COMMON_WORD_TRANSLATIONS[key]||'תרגום לא זמין':'';
 }
-function clickableEnglish(text,vocabulary=[]){
+function clickableEnglish(text,vocabulary=[],opts={}){
+  const vocabSet=opts.highlightVocab
+    ? new Set((vocabulary||[]).flatMap(v=>String(v.en||'').toLowerCase().split(/\s+/)).filter(w=>w.length>2))
+    : null;
   return String(text||'').match(/[\p{L}]+(?:['’][\p{L}]+)*|[^\p{L}]+/gu)?.map(part=>{
     if(!/^[\p{L}]/u.test(part)) return esc(part);
     const translation=wordTranslation(part,vocabulary);
     const label=translation?`${part}: ${translation}; ${localizedText('השמעה')}`:`${localizedText('תרגום')}: ${part}`;
-    return `<button type="button" class="tap-word" data-word-audio="${escA(part)}" data-word-translation="${escA(translation)}" aria-label="${escA(label)}">${esc(part)}</button>`;
+    const hl=vocabSet && (vocabSet.has(part.toLowerCase()) || vocabSet.has(part.toLowerCase().replace(/s$/,''))) ? ' vocab-hl' : '';
+    return `<button type="button" class="tap-word${hl}" data-word-audio="${escA(part)}" data-word-translation="${escA(translation)}" aria-label="${escA(label)}">${esc(part)}</button>`;
   }).join('')||'';
 }
 function clickableQuestionHTML(html,opts={}){
@@ -4602,6 +4619,10 @@ function pageHome(){
           </div>
         </div>`:''}
         <div class="quick-actions-grid" style="margin-top:12px">
+          <button class="quick-tile" data-go="#/reading">
+            <span class="ic">📖</span>
+            <span><b>הבנת הנקרא</b><small>קטעי קריאה עם שמע ושאלות</small></span>
+          </button>
           <button class="quick-tile" data-go="#/review">
             <span class="ic">🔁</span>
             <span><b>חזרה חכמה</b><small>${ds.due?`${ds.due} מילים ממתינות`:'הכל מעודכן ✓'}</small></span>
@@ -4613,10 +4634,6 @@ function pageHome(){
           <button class="quick-tile" data-act="adaptive-generate-open">
             <span class="ic">🧠</span>
             <span><b>חיזוק AI אישי</b><small>תרגול ממוקד לטעויות שלך</small></span>
-          </button>
-          <button class="quick-tile" data-go="#/learn">
-            <span class="ic">🗺️</span>
-            <span><b>כל היחידות</b><small>${completedUnitsCount}/${UNITS.length} הושלמו</small></span>
           </button>
         </div>
       </div>
@@ -4705,7 +4722,7 @@ function pageUnit(unitId, section){
   S.last.unit=u.id;
   save();
   const pct=unitPct(u), done=unitDoneCount(u);
-  const tabs=[['explain','📖 הסבר'],['words','📚 מילים'],['practice','✏️ תרגול'],['chat','💬 שיחה']];
+  const tabs=[['explain','📖 הסבר'],['words','📚 מילים'],['reading','📖 קריאה'],['practice','✏️ תרגול'],['chat','💬 שיחה']];
   const sc=SCENARIOS.find(s=>s.unit===u.id);
   let inner='';
   if(section==='explain'){
@@ -4725,11 +4742,14 @@ function pageUnit(unitId, section){
         </div>
       </details>`).join('')}
       <div class="card" style="margin-top:14px"><div class="section-head"><h2>💡 עובדה שתדביק אותך</h2></div><div class="fact">${u.fact}</div></div>
-      <button class="btn primary wide" style="margin-top:14px" data-go="#/unit/${u.id}/practice">▶ ${done?'המשיכי לתרגל':'בואי נתרגל את היחידה'}</button>`;
+      <div class="row" style="margin-top:14px;gap:8px">
+        <button class="btn primary" style="flex:1" data-go="#/unit/${u.id}/practice">▶ ${done?'המשך לתרגל':'לתרגול היחידה'}</button>
+        <button class="btn ghost" style="flex:1" data-go="#/unit/${u.id}/reading">📖 הבנת הנקרא של היחידה</button>
+      </div>`;
   }else if(section==='words'){
     inner=`<div class="card">
       <div class="section-head"><h2>📚 ${u.words.length} מילות מפתח</h2><span class="tag">${u.cefr}</span></div>
-      <p class="tiny muted" style="margin-bottom:6px">לחצי 🔊 לשמוע. כל מילה שנפגוש בתרגול נכנסת אוטומטית למעגל החזרות.</p>
+      <p class="tiny muted" style="margin-bottom:6px">לחץ 🔊 לשמוע. כל מילה שנפגוש בתרגול נכנסת אוטומטית למעגל החזרות.</p>
       ${u.words.map(w=>`<div class="word">
         <div class="word-main">
           <div><span class="en word-en">${w.en}</span>${w.pron?`<span class="pron"> · ${w.pron}</span>`:''}<span class="word-he">${w.he}</span></div>
@@ -4741,8 +4761,11 @@ function pageUnit(unitId, section){
     </div>
     <div class="row" style="margin-top:12px;gap:8px">
       <button class="btn primary" style="flex:1" data-go="#/cards?unit=${u.id}">🃏 כרטיסיות תלת-ממדיות</button>
-      <button class="btn ghost" style="flex:1" data-go="#/unit/${u.id}/practice">✏️ תרגול בהקשר</button>
+      <button class="btn ghost" style="flex:1" data-go="#/unit/${u.id}/reading">📖 הבנת הנקרא</button>
     </div>`;
+  }else if(section==='reading'){
+    const entry=unitReadingEntry(u);
+    inner=`<div id="reading-studio-host">${readingStudioShellHTML(entry, {inUnit:true, unitId:u.id})}</div>`;
   }else if(section==='practice'){
     inner=`<div id="practice-host">${practiceHTML(u)}</div>`;
   }else{
@@ -4831,10 +4854,114 @@ function mountUnitPractice(u){
   const idx=clamp(S.unitPos[u.id]||0,0,u.exercises.length-1);
   mountExercise(host,u.exercises[idx],{scope:'unit',unitId:u.id,index:idx,total:u.exercises.length});
 }
+function replaceBlanksWithSlots(html){
+  return String(html||'').replace(/_{3,}/g,'<span class="blank" data-blank-slot role="status" aria-live="polite" aria-label="מילה חסרה">______</span>');
+}
+function updateBlankSlots(text, state){
+  const slots=$$('.ex-card [data-blank-slot]');
+  if(!slots.length) return;
+  const val=String(text||'').trim();
+  slots.forEach(slot=>{
+    slot.classList.remove('typing','filled','correct','wrong');
+    if(!val){
+      slot.textContent='______';
+      slot.setAttribute('aria-label','מילה חסרה');
+      return;
+    }
+    slot.textContent=val;
+    if(state==='typing'){
+      slot.classList.add('typing');
+      slot.setAttribute('aria-label',`מילה שהוקלדה: ${val}`);
+    }else if(state==='correct'){
+      slot.classList.add('filled','correct');
+      slot.setAttribute('aria-label',`תשובה נכונה שהושלמה: ${val}`);
+    }else if(state==='wrong'){
+      slot.classList.add('filled','wrong');
+      slot.setAttribute('aria-label',`בחירה שגויה: ${val}`);
+    }
+  });
+}
+function buildGapWordBank(ex){
+  if(!ex || ex.t!=='gap') return [];
+  const accepted=([].concat(ex.ans||[])).filter(Boolean);
+  const target=String(accepted[0]||'').trim();
+  if(!target) return [];
+  if(Array.isArray(ex.opts) && ex.opts.length>=2){
+    return shuffle([...new Set(ex.opts.map(x=>String(x).trim()).filter(Boolean))]);
+  }
+  const lower=target.toLowerCase();
+  const commonDistractors={
+    than:['then','that','with'],
+    did:['do','does','was'],
+    does:['do','did','is'],
+    do:['does','did','are'],
+    is:['are','am','was'],
+    are:['is','am','were'],
+    was:['were','is','did'],
+    were:['was','are','did'],
+    have:['has','had','having'],
+    has:['have','had','is'],
+    might:['must','will','can'],
+    will:['would','can','did'],
+    use:['uses','used','using'],
+    que:['de','comme','qui'],
+    de:['des','du','le'],
+    as:['ai','a','est'],
+    travailler:['travaille','travaillé','travaillons'],
+    voudrais:['veux','voulais','voudrai']
+  };
+  const pool=[];
+  if(commonDistractors[lower]){
+    pool.push(...commonDistractors[lower]);
+  }
+  const sameUnit=UNITS.find(u=>u.id===ex.unit);
+  const wordCandidates=[
+    ...(sameUnit?.words||[]).map(w=>w.en),
+    ...ALL_WORD_LIST.map(w=>w.en)
+  ].filter(w=>w && w.toLowerCase()!==lower && !/\s{2,}/.test(w));
+  const picks=shuffle(wordCandidates);
+  for(const w of picks){
+    if(pool.length>=3) break;
+    if(!pool.some(p=>p.toLowerCase()===w.toLowerCase())) pool.push(w);
+  }
+  return shuffle([target, ...pool.slice(0,3)]);
+}
+function pickGapChip(word, chipEl){
+  if(!QS || QS.answered || QS.ex.t!=='gap') return;
+  const val=String(word||'').trim();
+  if(!val) return;
+  const inp=$('#answer-input');
+  if(inp) inp.value=val;
+  QS.typed=val;
+  const res=compareAnswer(val, currentAccepted());
+  QS.near=res.near;
+  if(res.ok){
+    if(chipEl) chipEl.classList.add('correct');
+    updateBlankSlots(currentAccepted()[0]||val, 'correct');
+    finalize(true, val);
+  }else{
+    QS.attempts++;
+    if(chipEl){
+      chipEl.classList.add('wrong');
+      chipEl.disabled=true;
+    }
+    updateBlankSlots(val, 'wrong');
+    beep(false);
+    setTimeout(()=>{
+      if(QS && !QS.answered){
+        if(inp && inp.value===val){ inp.value=''; QS.typed=''; }
+        updateBlankSlots('', 'empty');
+      }
+    }, 650);
+  }
+}
 function bindExerciseControls(){
   const inp=$('#answer-input');
   if(inp){
-    inp.addEventListener('input',e=>{QS.typed=e.target.value;});
+    inp.addEventListener('input',e=>{
+      QS.typed=e.target.value;
+      updateBlankSlots(QS.typed, QS.typed.trim()?'typing':'empty');
+    });
     inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); checkTyped(); } });
     if(window.matchMedia && window.matchMedia('(pointer: fine)').matches){
       setTimeout(()=>{ if(document.activeElement!==inp && !inp.disabled) inp.focus(); },40);
@@ -4842,12 +4969,15 @@ function bindExerciseControls(){
   }
 }
 function mountExercise(host,ex,ctx){
-  QS={ex,ctx,attempts:0,hint:0,answered:false,tokens:null,zone:[],typed:'',choice:null,revealed:false};
+  QS={ex,ctx,attempts:0,hint:0,answered:false,tokens:null,zone:[],typed:'',choice:null,revealed:false,gapBank:null};
   if(ex.t==='scr'){
     const words=String(ex.sentence||'').trim().split(/\s+/).filter(Boolean);
     let sh=shuffle(words);
     if(words.length>2){ let tries=0; while(sh.join(' ')===words.join(' ')&&tries++<10) sh=shuffle(words); }
     QS.tokens=sh.map((w,i)=>({w,id:i,used:false}));
+  }
+  if(ex.t==='gap'){
+    QS.gapBank=buildGapWordBank(ex);
   }
   host.innerHTML=exerciseCardHTML();
   personalizeVisibleText(host);
@@ -4861,12 +4991,12 @@ function exerciseCardHTML(){
   const u=UNITS.find(x=>x.id===ex.unit)||{};
   const isEs=CURRENT_UI_LANGUAGE==='es';
   const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
-  const badge = ctx.scope==='review'?'🔁 חזרה':ctx.scope==='exam'?'📝 מבחן':ctx.scope==='drill'?'🎯 תרגול':`${u.icon||'📘'} יחידה ${u.n||''}`;
+  const badge = ctx.scope==='review'?'🔁 חזרה':ctx.scope==='exam'?'📝 מבחן':ctx.scope==='drill'?'🎯 תרגול':ctx.scope==='reading'?'📖 הבנת הנקרא':`${u.icon||'📘'} יחידה ${u.n||''}`;
   const skillTag = ex.skill==='grammar'?'דקדוק':ex.skill==='listening'?'שמיעה':ex.skill==='reading'?'הבנת הנקרא':'אוצר מילים';
   let body='';
   const disabled=QS.answered?'disabled':'';
   const typePlaceholder=isEs?'Escribe en inglés…':isFr?'הקלד בצרפתית…':'הקלד באנגלית…';
-  const gapPlaceholder=isEs?'Escribe la palabra que falta…':'הקלד את המילה החסרה…';
+  const gapPlaceholder=isEs?'Escribe la palabra que falta…':'או הקלד את המילה החסרה…';
   const renderOpt=(o,i)=>{
     const isHeOpt=/[\u0590-\u05FF]/.test(String(o||''));
     const hasLatin=/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(String(o||''));
@@ -4879,25 +5009,33 @@ function exerciseCardHTML(){
   };
   if(ex.t==='readmcq'){
     const reading=ex.reading||{};
-    body=`<section class="reading-passage" aria-label="קטע קריאה">
+    const passageBlock=ctx.hidePassage?'':`<section class="reading-passage" aria-label="קטע קריאה">
         <div class="reading-head">
           <div class="reading-title">📖 ${esc(reading.title||'קטע קריאה')}</div>
           ${reading.passage?`<button class="btn xs ghost" type="button" data-say="${escA(reading.passage)}">🔊 ${isEs?'Escuchar texto':'האזנה לקטע'}</button>`:''}
         </div>
         <div class="reading-text">${clickableEnglish(reading.passage||'',reading.vocabulary)}</div>
-        <div class="tiny muted" style="margin-top:8px">${isEs?'Toca cualquier palabra para escucharla y ver su traducción.':'לחצי על מילה כדי לשמוע אותה ולראות את התרגום.'}</div>
-      </section>
+        <div class="tiny muted" style="margin-top:8px">${isEs?'Toca cualquier palabra para escucharla y ver su traducción.':'לחץ על כל מילה כדי לשמוע אותה ולראות את התרגום.'}</div>
+      </section>`;
+    body=`${passageBlock}
       <div class="opts">${ex.opts.map(renderOpt).join('')}</div>`;
   }else if(ex.t==='mcq'||ex.t==='listenmcq'){
     body = `${ex.t==='listenmcq'?`<button class="listen-big" data-act="listen">🔊 ${isEs?'Escuchar de nuevo':'השמע שוב'}</button>`:''}
       <div class="opts">${ex.opts.map(renderOpt).join('')}</div>`;
   }else if(ex.t==='gap'){
     const sentence=String(ex.sentence||'___');
-    body=`<div class="ex-sentence">${sentence.split('___').map((part,i,arr)=>clickableQuestionHTML(esc(part),{audioOnly:true,forceAllLatin:true})+(i<arr.length-1?'<span class="blank">______</span>':'')).join('')}</div>
-      <input class="txt" id="answer-input" placeholder="${gapPlaceholder}" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false">`;
+    const gapChips=(QS.gapBank&&QS.gapBank.length)?`<div class="gap-bank-wrap">
+        <div class="gap-bank-label"><span>🧩 ${isEs?'Toca la palabra correcta para insertarla:':'לחץ על המילה הנכונה כדי לשתול אותה בשדה החסר:'}</span></div>
+        <div class="gap-bank" role="group" aria-label="בנק מילים להשלמה">
+          ${QS.gapBank.map(w=>`<button type="button" class="gap-chip" data-gap-chip="${escA(w)}" ${disabled}>${esc(w)}</button>`).join('')}
+        </div>
+      </div>`:'';
+    body=`<div class="ex-sentence">${sentence.split(/_{3,}/).map((part,i,arr)=>clickableQuestionHTML(esc(part),{audioOnly:true,forceAllLatin:true})+(i<arr.length-1?'<span class="blank" data-blank-slot role="status" aria-live="polite" aria-label="מילה חסרה">______</span>':'')).join('')}</div>
+      ${gapChips}
+      <input class="txt" id="answer-input" placeholder="${gapPlaceholder}" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="הקלד את המילה החסרה">`;
   }else if(ex.t==='type'||ex.t==='listen'){
     body=`${ex.t==='listen'?`<button class="listen-big" data-act="listen">🔊 ${isEs?'Escuchar':'השמע'}</button>`:''}
-      <input class="txt" id="answer-input" placeholder="${typePlaceholder}" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false">`;
+      <input class="txt" id="answer-input" placeholder="${typePlaceholder}" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="שדה תשובה">`;
   }else if(ex.t==='scr'){
     const placeholderText=isEs?'Pulsa las palabras en orden…':'בחר מילים לפי הסדר הנכון…';
     body=`<div class="scr-zone ${QS.zone.length?'has-tokens':''}" id="scr-zone">${QS.zone.length?QS.zone.map(id=>{const t=QS.tokens.find(x=>x.id===id);return `<button class="tok in-zone" data-act="unpick" data-id="${id}">${esc(t.w)}</button>`}).join(''):`<span class="scr-placeholder">${placeholderText}</span>`}</div>
@@ -4915,11 +5053,14 @@ function exerciseCardHTML(){
          ${ex.rule?`<button class="btn sm ghost" data-act="rule" data-rule="${ex.rule}">📘 הכלל</button>`:''}`);
   const ruleObj = ex.rule ? RULE_MAP[ex.rule] : null;
   const streakPill = (S.stats?.streak||0)>=2 && !isExam ? `<span class="tag gold">🔥 רצף ${S.stats.streak}</span>` : '';
-  const questionHtml = clickableQuestionHTML(ex.q,{audioOnly:true});
+  const questionHtml = replaceBlanksWithSlots(clickableQuestionHTML(ex.q,{audioOnly:true}));
   const hasAudioWords = questionHtml.includes('data-word-audio') || body.includes('data-audio-only');
   const audioHint = hasAudioWords
-    ? `<div class="ex-audio-tip">🔊 ${isEs?'Toca cualquier palabra en inglés para escucharla.':isFr?'לחץ על כל מילה בצרפתית בשאלה כדי לשמוע אותה.':'לחצי על כל מילה באנגלית בשאלה כדי לשמוע אותה.'}</div>`
+    ? `<div class="ex-audio-tip">🔊 ${isEs?'Toca cualquier palabra en inglés para escucharla.':isFr?'לחץ על כל מילה בצרפתית בשאלה כדי לשמוע אותה.':'לחץ על כל מילה באנגלית בשאלה כדי לשמוע אותה.'}</div>`
     : '';
+  const kbdHint = choiceType
+    ? `<div class="kbd-hint" aria-hidden="true"><span>מקלדת:</span> <kbd>1</kbd>–<kbd>${Math.min(4,(ex.opts||[]).length||4)}</kbd> לבחירה · <kbd>Enter</kbd> להבא${!isExam?' · <kbd>H</kbd> לרמז':''}</div>`
+    : `<div class="kbd-hint" aria-hidden="true"><span>מקלדת:</span> <kbd>Enter</kbd> לבדיקה / להבא</div>`;
   return `<div class="ex-shell">
     <div class="ex-top">
       <span class="tag">${badge}</span><span class="tag lime">${skillTag}</span>${streakPill}
@@ -4928,13 +5069,14 @@ function exerciseCardHTML(){
     </div>
     <div class="ex-progress"><i style="width:${ctx.total?Math.round(((ctx.index+(QS.answered?1:0))/ctx.total)*100):0}%"></i></div>
     <div class="ex-card">
-      <div class="ex-num">${ctx.scope==='exam'?'שאלת מבחן':ctx.scope==='review'?'כרטיס חזרה':'תרגיל'} ${ctx.index+1}${ctx.total?' / '+ctx.total:''}</div>
+      <div class="ex-num">${ctx.scope==='exam'?'שאלת מבחן':ctx.scope==='review'?'כרטיס חזרה':ctx.scope==='reading'?'שאלת הבנת הנקרא':'תרגיל'} ${ctx.index+1}${ctx.total?' / '+ctx.total:''}</div>
       <div class="ex-q">${questionHtml}</div>
       ${audioHint}
       ${body}
       <div id="hint-slot"></div>
       <div class="ex-actions">${actions}</div>
       <div id="fb-slot" aria-live="polite"></div>
+      ${kbdHint}
     </div>
   </div>`;
 }
@@ -4984,12 +5126,25 @@ function finalize(ok, given){
       else b.classList.add('dim');
     });
   }
+  if(ex.t==='gap'){
+    $$('[data-gap-chip]').forEach(c=>{
+      c.disabled=true;
+      if(optionMatchesAnswer(c.dataset.gapChip, currentAccepted()[0])) c.classList.add('correct');
+    });
+  }
+  const accepted=currentAccepted();
+  if(ok){
+    updateBlankSlots(accepted[0]||given, 'correct');
+  }else if(given){
+    updateBlankSlots(given, 'wrong');
+  }
   const inp=$('#answer-input'); if(inp) inp.disabled=true;
   const bar=$('.ex-progress i');
   if(bar && QS.ctx.total){ bar.style.width=Math.round(((QS.ctx.index+1)/QS.ctx.total)*100)+'%'; }
   if(QS.ctx.scope==='review' && typeof reviewAnswered==='function') reviewAnswered(ok);
   if(QS.ctx.scope==='exam' && typeof examAnswered==='function') examAnswered(ok);
   if(QS.ctx.scope==='drill' && typeof drillAnswered==='function') drillAnswered(ok);
+  if(QS.ctx.scope==='reading' && typeof readingQuestionAnswered==='function') readingQuestionAnswered(ok);
   showFeedback(ok,gain);
   save();
 }
@@ -5004,20 +5159,24 @@ function showFeedback(ok,gain){
   const ex=QS.ex, slot=$('#fb-slot'); if(!slot) return;
   const accepted=currentAccepted();
   const isEs=CURRENT_UI_LANGUAGE==='es';
-  const fullGapSentence=ex.t==='gap'&&ex.sentence&&accepted[0]?ex.sentence.replace('___',accepted[0]):'';
-  const speakTarget=fullGapSentence || accepted.find(a=>/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(String(a))) || (ex.audio||ex.word||'');
+  const fullGapSentence=ex.t==='gap'&&ex.sentence&&accepted[0]?ex.sentence.replace(/_{3,}/,accepted[0]):'';
+  const fullQBlankSentence=(!fullGapSentence && /_{3,}/.test(String(ex.q||'')) && accepted[0])
+    ? String(ex.q).replace(/^[^A-Za-zÀ-ÖØ-öø-ÿ_]*:\s*/,'').replace(/\s*\([^)]*[\u0590-\u05FF][^)]*\)\s*/g,' ').replace(/_{3,}/,accepted[0]).trim()
+    : '';
+  const fullCompleted = fullGapSentence || (/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(fullQBlankSentence) && !/[\u0590-\u05FF]/.test(fullQBlankSentence) ? fullQBlankSentence : '');
+  const speakTarget=fullCompleted || accepted.find(a=>/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(String(a))) || (ex.audio||ex.word||'');
   const speakAnswerBtn=speakTarget?`<button class="btn xs ghost" type="button" data-say="${escA(speakTarget)}">🔊 ${isEs?'Escuchar':'השמע תשובה'}</button>`:'';
-  const answerLine=fullGapSentence
-    ? `<span class="en">${clickableEnglish(fullGapSentence)}</span>`
+  const answerLine=fullCompleted
+    ? `<span class="en">${clickableEnglish(fullCompleted)}</span>`
     : accepted.map(a=>/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(String(a))?`<span class="en">${clickableEnglish(a)}</span>`:`<span>${esc(a)}</span>`).join(' / ');
   const clickableAnswers=ok
-    ? (fullGapSentence ? clickableEnglish(fullGapSentence) : accepted.filter(answer=>/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(String(answer))).map(answer=>clickableEnglish(answer)).join(' / '))
+    ? (fullCompleted ? clickableEnglish(fullCompleted) : accepted.filter(answer=>/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(String(answer))).map(answer=>clickableEnglish(answer)).join(' / '))
     : '';
   const ruleObj=ex.rule?RULE_MAP[ex.rule]:null;
   const ruleBtn=(ruleObj&&QS.ctx.scope!=='exam')?`<button class="btn xs ghost" data-act="rule" data-rule="${ex.rule}">📘 פתח את הכלל</button>`:'';
-  const nextLabel=QS.ctx.scope==='exam'?'לשאלה הבאה ←':'הבא ←';
+  const nextLabel=QS.ctx.scope==='exam'?'לשאלה הבאה ←':QS.ctx.scope==='reading'&&QS.ctx.index+1>=QS.ctx.total?'סיום הקטע ✓':'הבא ←';
   const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
-  const tapAnswerTip=isEs?'Toca una palabra para escucharla y ver su significado.':isFr?'לחץ על מילה בצרפתית כדי לשמוע אותה ולראות את התרגום.':'לחצי על מילה באנגלית כדי לשמוע אותה ולראות את התרגום.';
+  const tapAnswerTip=isEs?'Toca una palabra para escucharla y ver su significado.':isFr?'לחץ על מילה בצרפתית כדי לשמוע אותה ולראות את התרגום.':'לחץ על מילה באנגלית כדי לשמוע אותה ולראות את התרגום.';
   const whyHtml=ex.why?clickableQuestionHTML(ex.why,{audioOnly:false}):'';
   if(ok){
     slot.innerHTML=`<div class="fb ok">
@@ -5041,7 +5200,7 @@ function showFeedback(ok,gain){
       <div class="answer-line">${answerLine}</div>
       ${whyHtml?`<div class="why">${whyHtml}</div>`:''}
       ${ruleObj?.hook?`<div class="fb-tip">💡 <b>${isEs?'Truco para recordar:':'טיפ לזכור:'}</b> ${ruleObj.hook}</div>`:''}
-      <div class="row" style="margin-top:10px">${ruleBtn}<button class="btn sm ghost" data-act="retry">🔄 נסי שוב</button><button class="btn sm primary" data-act="next">${nextLabel}</button></div>
+      <div class="row" style="margin-top:10px">${ruleBtn}<button class="btn sm ghost" data-act="retry">🔄 נסה שוב</button><button class="btn sm primary" data-act="next">${nextLabel}</button></div>
     </div>`;
   }
   personalizeVisibleText(slot);
@@ -5051,7 +5210,7 @@ function checkCurrent(){
   if(!QS||QS.answered) return;
   if(QS.ex.t==='scr'){
     const val=(QS.zone||[]).map(id=>{const t=QS.tokens.find(x=>x.id===id);return t?t.w:''}).join(' ');
-    if(!val.trim()){ toast('בחרי מילים כדי לבנות משפט 🙂'); return; }
+    if(!val.trim()){ toast('בחר מילים כדי לבנות משפט 🙂'); return; }
     const res=compareAnswer(val,currentAccepted());
     QS.near=res.near;
     if(res.ok) finalize(true,val);
@@ -5065,7 +5224,7 @@ function checkTyped(){
   if(QS.ex.t==='scr'){ checkCurrent(); return; }
   const input=$('#answer-input'); const val=input?input.value:'';
   QS.typed=val;
-  if(!val.trim()){ toast('כתבי תשובה קודם 🙂'); return; }
+  if(!val.trim()){ toast('כתוב תשובה קודם 🙂'); return; }
   const res=compareAnswer(val,currentAccepted());
   QS.near=res.near;
   if(res.ok) finalize(true,val);
@@ -5154,6 +5313,345 @@ function openRule(ruleId){
     </div>
     <button class="btn primary wide" style="margin-top:12px" data-close>הבנתי, חזרה לתרגיל</button>`);
 }
+
+/* ================= reading comprehension hub & studio ================= */
+const EXTRA_READINGS=[
+  {
+    id:'lib-science-museum',
+    level:'A1',
+    icon:'🔬',
+    topic:'מדע וטכנולוגיה',
+    title:'A Morning at the Science Museum',
+    heTitle:'בוקר במוזיאון המדע',
+    passage:'On Saturday morning, Tom and Maya visit the city science museum. First, they walk into the space room and look at a giant model of Earth. A friendly guide shows them how rockets fly into space. Next, they try a robot game where they give short commands on a screen. The small blue robot turns left, moves forward, and picks up a yellow ball. Before they go home, they buy two postcards at the museum shop. Both friends agree it is the best weekend trip.',
+    vocabulary:[
+      {en:'museum',he:'מוזיאון'},{en:'giant',he:'ענק'},{en:'guide',he:'מדריך/ה'},
+      {en:'rockets',he:'רקטות / טילים'},{en:'commands',he:'פקודות'},{en:'postcards',he:'גלויות'}
+    ],
+    questions:[
+      {q:'מה תום ומאיה רואים קודם בחדר החלל?',opts:['דגם ענק של כדור הארץ','רובוט כחול','חנות מזכרות','סרט על כוכבים'],ans:'דגם ענק של כדור הארץ',why:'בקטע כתוב: "First, they walk into the space room and look at a giant model of Earth."'},
+      {q:'מה הרובוט הכחול מרים במשחק?',opts:['כדור צהוב','גלויה','טיל קטן','מסך'],ans:'כדור צהוב',why:'בקטע כתוב: "The small blue robot turns left, moves forward, and picks up a yellow ball."'},
+      {q:'מה פירוש המילה "commands" בהקשר של הקטע?',opts:['פקודות / הוראות','שאלות','ציורים','שירים'],ans:'פקודות / הוראות',why:'במשחק הרובוט הם נותנים פקודות קצרות על המסך (short commands) כדי להזיז את הרובוט.'}
+    ]
+  },
+  {
+    id:'lib-smart-bike',
+    level:'A1',
+    icon:'🚲',
+    topic:'יומיום ותחבורה',
+    title:'The New Bicycle Path',
+    heTitle:'שביל האופניים החדש',
+    passage:'Every morning, Amir rides his bicycle to school along a new green path near the park. The path is safe because cars cannot drive there. Along the way, Amir passes tall trees, a small bakery, and a busy bus stop. He always wears a helmet and rings his bell when he sees people walking. Riding to school takes only twelve minutes, and Amir feels awake and ready to learn when he arrives.',
+    vocabulary:[
+      {en:'path',he:'שביל'},{en:'safe',he:'בטוח'},{en:'bakery',he:'מאפייה'},
+      {en:'helmet',he:'קסדה'},{en:'rings',he:'מצלצל'},{en:'awake',he:'ערני'}
+    ],
+    questions:[
+      {q:'למה שביל האופניים בטוח?',opts:['כי מכוניות לא יכולות לנסוע שם','כי הוא קצר מאוד','כי יש בו רמזורים','כי הוא פתוח רק בבוקר'],ans:'כי מכוניות לא יכולות לנסוע שם',why:'בקטע כתוב: "The path is safe because cars cannot drive there."'},
+      {q:'כמה זמן לוקחת הרכיבה של אמיר לבית הספר?',opts:['12 דקות','20 דקות','10 דקות','15 דקות'],ans:'12 דקות',why:'בקטע כתוב: "Riding to school takes only twelve minutes."'},
+      {q:'איך אמיר מרגיש כשהוא מגיע לבית הספר?',opts:['ערני ומוכן ללמוד','עייף ורעב','מאחר לשיעור','קר לו'],ans:'ערני ומוכן ללמוד',why:'בקטע כתוב: "Amir feels awake and ready to learn when he arrives."'}
+    ]
+  },
+  {
+    id:'lib-astronaut-sleep',
+    level:'A2',
+    icon:'🚀',
+    topic:'חלל וגילויים',
+    title:'How Astronauts Sleep in Space',
+    heTitle:'איך אסטרונאוטים ישנים בחלל?',
+    passage:'Sleeping in space is very different from sleeping on Earth. Inside the International Space Station, there is almost no gravity, so people and objects float in the air. Astronauts do not use regular beds or pillows. Instead, they zip themselves into lightweight sleeping bags attached to the wall of a small cabin. Because the station orbits Earth sixteen times a day, astronauts see sixteen sunrises every twenty-four hours! To rest properly, they wear eye masks and follow a strict sleep schedule.',
+    vocabulary:[
+      {en:'gravity',he:'כוח משיכה'},{en:'float',he:'לרחף'},{en:'lightweight',he:'קל משקל'},
+      {en:'attached',he:'מחובר'},{en:'orbits',he:'מקיף במסלול'},{en:'schedule',he:'לוח זמנים'}
+    ],
+    questions:[
+      {q:'למה אסטרונאוטים מחברים את שק השינה לקיר?',opts:['כדי שלא ירחפו באוויר בגלל היעדר כוח משיכה','כדי לחסוך בחשמל','כי הקיר חם יותר','כי אין רצפה בתחנה'],ans:'כדי שלא ירחפו באוויר בגלל היעדר כוח משיכה',why:'בקטע מוסבר שכמעט אין כוח משיכה ולכן אנשים וחפצים מרחפים.'},
+      {q:'כמה זריחות רואים אסטרונאוטים ביממה בתחנת החלל?',opts:['16 זריחות','זריחה אחת','8 זריחות','24 זריחות'],ans:'16 זריחות',why:'בקטע כתוב: "astronauts see sixteen sunrises every twenty-four hours!"'},
+      {q:'מה עוזר לאסטרונאוטים לישון היטב למרות הזריחות התכופות?',opts:['כיסוי עיניים ולוח זמנים קבוע','מיטות מיוחדות וכריות','מוזיקה שקטה','כיבוי המנועים'],ans:'כיסוי עיניים ולוח זמנים קבוע',why:'בקטע כתוב: "they wear eye masks and follow a strict sleep schedule."'}
+    ]
+  },
+  {
+    id:'lib-night-market',
+    level:'A2',
+    icon:'🏮',
+    topic:'תרבות ואוכל בעולם',
+    title:'Evening at the Night Market',
+    heTitle:'ערב בשוק הלילה',
+    passage:'When the sun goes down in Taipei, narrow streets transform into colorful night markets. Hundreds of small stalls light up with warm lanterns, and the air fills with the smell of grilled corn, fresh mango, and warm dumplings. Families, students, and travelers walk slowly from stall to stall, sharing small plates of food so everyone can taste more dishes. Many vendors have cooked the same family recipe for thirty years, and they happily explain their ingredients to curious visitors.',
+    vocabulary:[
+      {en:'narrow',he:'צר'},{en:'transform',he:'משתנים / הופכים'},{en:'stalls',he:'דוכנים'},
+      {en:'lanterns',he:'פנסים'},{en:'vendors',he:'מוכרים / רוכלים'},{en:'ingredients',he:'מרכיבים'}
+    ],
+    questions:[
+      {q:'למה מבקרים בשוק הלילה חולקים מנות קטנות?',opts:['כדי שכולם יוכלו לטעום יותר מאכלים','כי האוכל יקר מדי','כי אסור לקנות מנה שלמה','כי אין מקומות ישיבה'],ans:'כדי שכולם יוכלו לטעום יותר מאכלים',why:'בקטע כתוב: "sharing small plates of food so everyone can taste more dishes."'},
+      {q:'מה מיוחד במתכונים של רבים מהמוכרים בשוק?',opts:['הם מכינים את אותו מתכון משפחתי כבר 30 שנה','הם משנים תפריט כל שעה','הם מוכרים רק קינוחים','הם משתמשים ברובוטים'],ans:'הם מכינים את אותו מתכון משפחתי כבר 30 שנה',why:'בקטע כתוב: "Many vendors have cooked the same family recipe for thirty years."'},
+      {q:'מה פירוש המילה "transform" במשפט הראשון?',opts:['הופכים / משתנים','נסגרים','מתרוקנים','נעלמים'],ans:'הופכים / משתנים',why:'עם שקיעת השמש, הרחובות הצרים הופכים (transform into) לשווקי לילה צבעוניים.'}
+    ]
+  },
+  {
+    id:'lib-no-screens',
+    level:'B1',
+    icon:'🌿',
+    topic:'חברה והרגלים',
+    title:'A Weekend Without Screens',
+    heTitle:'סוף שבוע בלי מסכים',
+    passage:'Last month, a group of eighth-grade students decided to run a simple experiment: forty-eight hours without phones, tablets, or video games. On Friday evening, several participants admitted they kept reaching for their pockets by habit. By Saturday afternoon, however, the mood shifted completely. Students cooked lunch with their families, finished books they had ignored for months, and met outside for a long basketball game. When they returned to class on Sunday, almost everyone noticed the same surprising result—not only did they feel calmer, but time actually seemed to move more slowly.',
+    vocabulary:[
+      {en:'experiment',he:'ניסוי'},{en:'participants',he:'משתתפים'},{en:'admitted',he:'הודו'},
+      {en:'habit',he:'הרגל'},{en:'shifted',he:'השתנה'},{en:'calmer',he:'רגועים יותר'}
+    ],
+    questions:[
+      {q:'מה קרה ביום שישי בערב בתחילת הניסוי?',opts:['כמה משתתפים שלחו יד לכיס מתוך הרגל','כולם פרשו מהניסוי','הם שיחקו כדורסל כל הערב','הם קראו שני ספרים'],ans:'כמה משתתפים שלחו יד לכיס מתוך הרגל',why:'בקטע כתוב: "several participants admitted they kept reaching for their pockets by habit."'},
+      {q:'איזו תוצאה מפתיעה רוב התלמידים ציינו ביום ראשון?',opts:['הם הרגישו רגועים יותר והזמן הרגיש איטי יותר','הם השתעממו כל סוף השבוע','הם שכחו להכין שיעורים','הם ישנו פחות טוב'],ans:'הם הרגישו רגועים יותר והזמן הרגיש איטי יותר',why:'בקטע כתוב: "not only did they feel calmer, but time actually seemed to move more slowly."'},
+      {q:'מה הרעיון המרכזי של הקטע?',opts:['הפסקה ממסכים יכולה לשפר רוגע, קשרים ותחושת זמן','טלפונים מועילים רק בלימודים','משחקי וידאו עדיפים על ספורט','אי אפשר להסתדר בלי מסכים'],ans:'הפסקה ממסכים יכולה לשפר רוגע, קשרים ותחושת זמן',why:'הקטע מראה איך 48 שעות בלי מסכים הובילו לפעילות משותפת, קריאה, רוגע ותחושת זמן טובה יותר.'}
+    ]
+  },
+  {
+    id:'lib-young-inventor',
+    level:'B1',
+    icon:'💡',
+    topic:'יזמות וחדשנות',
+    title:'Turning Plastic Waste into Bricks',
+    heTitle:'להפוך פסולת פלסטיק ללבני בנייה',
+    passage:'In many growing cities, plastic waste creates a serious environmental challenge. Instead of waiting for someone else to solve the problem, a young engineer named Nzambi Matee started testing ways to recycle discarded plastic bags and bottles in her backyard. After months of trial and error, she built a compact machine that mixes melted plastic with sand and presses it into sturdy paving bricks. The recycled bricks are lighter than concrete, last longer, and cost less to produce. Today, her workshop recycles tons of plastic every week and proves that creative engineering can protect both communities and nature.',
+    vocabulary:[
+      {en:'challenge',he:'אתגר'},{en:'discarded',he:'מושלך / שנזרק'},{en:'trial and error',he:'ניסוי וטעייה'},
+      {en:'compact',he:'קומפקטי'},{en:'sturdy',he:'חזק / יציב'},{en:'concrete',he:'בטון'}
+    ],
+    questions:[
+      {q:'ממה עשויות הלבנים הממוחזרות שפיתחה נזמבי מטי?',opts:['פלסטיק מותך מעורבב עם חול','בטון וזכוכית','נייר ממוחזר ועץ','מתכת ואבן'],ans:'פלסטיק מותך מעורבב עם חול',why:'בקטע כתוב: "a compact machine that mixes melted plastic with sand and presses it into sturdy paving bricks."'},
+      {q:'מהו יתרון של הלבנים הממוחזרות לעומת בטון?',opts:['הן קלות יותר, עמידות יותר וזולות יותר לייצור','הן שקופות','הן נמסות בגשם','לוקח שנה לייצר אותן'],ans:'הן קלות יותר, עמידות יותר וזולות יותר לייצור',why:'בקטע כתוב: "The recycled bricks are lighter than concrete, last longer, and cost less to produce."'},
+      {q:'מה המשמעות של הביטוי "trial and error" בקטע?',opts:['ניסוי וטעייה עד שמצליחים','טעות חד-פעמית','קנייה של מכונה מוכנה','עבודה בלי תכנון'],ans:'ניסוי וטעייה עד שמצליחים',why:'"trial and error" מתאר תהליך של בדיקה, תיקון ושיפור חוזר עד להגעה לפתרון עובד.'}
+    ]
+  }
+];
+
+let READING_UI={filter:'all', activeId:'', qIdx:0, highlightVocab:false, largeText:false, rate:null};
+
+function unitReadingEntry(u){
+  const r=u.reading||fallbackReading(u);
+  const questions=(r.questions||[]).map((q,i)=>({
+    t:'readmcq',
+    id:`${u.id}.r${i+1}`,
+    unit:u.id,
+    skill:'reading',
+    q:q.q,
+    opts:q.opts||q.options||[],
+    ans:q.ans||q.answer,
+    why:q.why||'',
+    reading:r
+  }));
+  return {
+    id:`unit-${u.id}`,
+    unitId:u.id,
+    source:'unit',
+    level:u.cefr||S.settings.level||'A1',
+    icon:u.icon||'📖',
+    topic:`יחידה ${u.n} · ${u.he}`,
+    title:r.title||u.title,
+    heTitle:`יחידה ${u.n}: ${u.he}`,
+    passage:r.passage||'',
+    vocabulary:r.vocabulary||(u.words||[]).slice(0,6).map(w=>({en:w.en,he:w.he})),
+    questions
+  };
+}
+function allReadingPassages(){
+  const unitEntries=UNITS.map(unitReadingEntry).filter(e=>e.passage&&e.questions.length);
+  const libEntries=EXTRA_READINGS.map(r=>({
+    ...r,
+    source:'library',
+    questions:(r.questions||[]).map((q,i)=>({
+      t:'readmcq',
+      id:`read.${r.id}.q${i+1}`,
+      unit:'',
+      skill:'reading',
+      q:q.q,
+      opts:q.opts||[],
+      ans:q.ans,
+      why:q.why||'',
+      reading:r
+    }))
+  }));
+  return [...unitEntries, ...libEntries];
+}
+function readingDoneCount(entry){
+  return (entry.questions||[]).filter(q=>S.prog[q.id]?.correct>0).length;
+}
+function readingStudioShellHTML(entry, opts={}){
+  if(!entry) return `<div class="card center"><p class="muted">לא נמצא קטע קריאה.</p><button class="btn primary" data-go="#/reading">לכל קטעי הקריאה</button></div>`;
+  const wordsCount=String(entry.passage||'').trim().split(/\s+/).filter(Boolean).length;
+  const estMin=Math.max(1,Math.ceil(wordsCount/90));
+  const doneCount=readingDoneCount(entry);
+  const totalQ=entry.questions.length;
+  const qIdx=clamp(READING_UI.qIdx||0, 0, Math.max(0,totalQ-1));
+  const rate=READING_UI.rate||S.settings.ttsRate||0.95;
+  const vocabList=(entry.vocabulary||[]).slice(0,10);
+  return `<div class="reading-studio" data-reading-id="${escA(entry.id)}">
+    <section class="reading-passage ${READING_UI.largeText?'large-reading':''}" aria-label="קטע קריאה">
+      <div class="reading-head">
+        <div>
+          <div class="row" style="gap:6px;margin-bottom:4px">
+            <span class="tag lime">${esc(entry.level||'A1')}</span>
+            <span class="tag">${esc(entry.icon||'📖')} ${esc(entry.topic||'הבנת הנקרא')}</span>
+            <span class="tiny muted">${wordsCount} מילים · ~${estMin} דק׳ קריאה</span>
+          </div>
+          <div class="reading-title">${esc(entry.title)}</div>
+          ${entry.heTitle&&entry.heTitle!==entry.title?`<div class="tiny muted">${esc(entry.heTitle)}</div>`:''}
+        </div>
+        <span class="tag ${doneCount===totalQ&&totalQ>0?'lime':''}">${doneCount}/${totalQ} שאלות נכונות</span>
+      </div>
+      <div class="reading-toolbar" role="toolbar" aria-label="כלי קריאה והאזנה">
+        <button class="btn xs primary" type="button" data-act="reading-speak" data-reading-id="${escA(entry.id)}">🔊 האזנה לקטע</button>
+        <button class="btn xs ghost" type="button" data-act="reading-stop">⏹ עצירה</button>
+        <button class="chip ${Math.abs(rate-0.78)<0.06?'active':''}" type="button" data-act="reading-rate" data-rate="0.78" title="קצב איטי">🐢 0.78×</button>
+        <button class="chip ${Math.abs(rate-0.95)<0.06?'active':''}" type="button" data-act="reading-rate" data-rate="0.95" title="קצב רגיל">▶ 0.95×</button>
+        <button class="chip ${Math.abs(rate-1.1)<0.06?'active':''}" type="button" data-act="reading-rate" data-rate="1.1" title="קצב שוטף">⚡ 1.1×</button>
+        <button class="chip ${READING_UI.highlightVocab?'active':''}" type="button" data-act="reading-toggle-hl">✨ הדגש מילות מפתח</button>
+        <button class="chip ${READING_UI.largeText?'active':''}" type="button" data-act="reading-toggle-size">🔤 טקסט מוגדל</button>
+      </div>
+      <div class="reading-text" id="reading-passage-text">${clickableEnglish(entry.passage||'', vocabList, {highlightVocab:READING_UI.highlightVocab})}</div>
+      <div class="tiny muted" style="margin-top:10px">💡 לחץ על כל מילה באנגלית בקטע כדי לשמוע הגייה ולראות תרגום מיידי.</div>
+      ${vocabList.length?`<details style="margin-top:10px" ${doneCount===0?'open':''}>
+        <summary class="small" style="cursor:pointer;font-weight:700;color:var(--cyan)">📚 אוצר מילים לקטע (${vocabList.length} מילים — לחץ לשמיעה)</summary>
+        <div class="reading-vocab-strip">
+          ${vocabList.map(v=>`<button type="button" class="reading-vocab-chip" data-say="${escA(v.en)}" aria-label="${escA(v.en+': '+v.he)}"><b>${esc(v.en)}</b><span>${esc(v.he)}</span><span>🔊</span></button>`).join('')}
+        </div>
+      </details>`:''}
+    </section>
+
+    <div class="card flat" style="margin:12px 0">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+        <b class="small">🎯 שאלות הבנת הנקרא</b>
+        <span class="tiny muted">שאלה ${qIdx+1} מתוך ${totalQ}</span>
+      </div>
+      <div class="reading-q-progress" role="tablist" aria-label="מעבר בין שאלות הקטע">
+        ${entry.questions.map((q,i)=>{
+          const p=S.prog[q.id];
+          const cls=i===qIdx?'active':p?.correct>0?'done':p?.wrong>0?'wrong':'';
+          return `<button type="button" class="reading-q-pill ${cls}" data-act="reading-jump" data-idx="${i}" aria-label="שאלה ${i+1}">${p?.correct>0?'✓':i+1}</button>`;
+        }).join('')}
+      </div>
+    </div>
+    <div id="ex-host"></div>
+    ${opts.inUnit?`<div class="row" style="margin-top:12px;gap:8px">
+      <button class="btn primary" style="flex:1" data-go="#/unit/${opts.unitId}/practice">✏️ לתרגול המלא של היחידה</button>
+      <button class="btn ghost" data-go="#/reading">📖 לכל קטעי הקריאה</button>
+    </div>`:''}
+  </div>`;
+}
+function pageReading(readingId){
+  const list=allReadingPassages();
+  if(readingId){
+    const entry=list.find(r=>r.id===readingId);
+    if(!entry){ go('#/reading'); return ''; }
+    if(READING_UI.activeId!==entry.id){
+      READING_UI.activeId=entry.id;
+      const firstUndone=entry.questions.findIndex(q=>!(S.prog[q.id]?.correct>0));
+      READING_UI.qIdx=firstUndone>=0?firstUndone:0;
+    }
+    return `<div class="page">
+      <div class="page-head">
+        <button class="back" data-go="#/reading" aria-label="חזרה למרכז הבנת הנקרא">→</button>
+        <div>
+          <div class="unit-kicker">הבנת הנקרא · ${esc(entry.level||'A1')}</div>
+          <h1 class="page-title">${esc(entry.heTitle||entry.title)}</h1>
+        </div>
+      </div>
+      <div id="reading-studio-host">${readingStudioShellHTML(entry,{inUnit:false})}</div>
+    </div>`;
+  }
+  const f=READING_UI.filter||'all';
+  const filtered=list.filter(r=>{
+    if(f==='all') return true;
+    if(f==='units') return r.source==='unit';
+    return String(r.level||'').toUpperCase().startsWith(f);
+  });
+  const totalQ=list.reduce((s,r)=>s+r.questions.length,0);
+  const doneQ=list.reduce((s,r)=>s+readingDoneCount(r),0);
+  const completedPassages=list.filter(r=>r.questions.length>0 && readingDoneCount(r)===r.questions.length).length;
+  return `<div class="page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">📖 הבנת הנקרא</h1>
+        <p class="page-sub">קטעי קריאה מדורגים עם הקראה בקצב מותאם, תרגום מיידי בלחיצה על כל מילה ושאלות הבנה.</p>
+      </div>
+      <span class="tag lime" style="margin-inline-start:auto">${completedPassages}/${list.length} קטעים הושלמו</span>
+    </div>
+    <div class="card flat" style="margin-bottom:12px">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <span class="small"><b>התקדמות בהבנת הנקרא:</b> ${doneQ} מתוך ${totalQ} שאלות נכונות</span>
+        <span class="tiny muted">${totalQ?Math.round(doneQ/totalQ*100):0}%</span>
+      </div>
+      <div class="bar" style="margin-top:8px"><i style="width:${totalQ?Math.round(doneQ/totalQ*100):0}%"></i></div>
+    </div>
+    <div class="row" role="tablist" aria-label="סינון קטעי קריאה">
+      ${[['all','הכל ('+list.length+')'],['units','📚 מהיחידות שלי'],['A1','🌱 A1 מתחילים'],['A2','🚀 A2 בסיסי'],['B1','⭐ B1 מתקדם']].map(([k,lbl])=>`<button type="button" class="chip ${f===k?'active':''}" data-act="reading-filter" data-filter="${k}">${lbl}</button>`).join('')}
+    </div>
+    <div class="reading-hub-grid">
+      ${filtered.map(r=>{
+        const dc=readingDoneCount(r), tq=r.questions.length, done=tq>0&&dc===tq;
+        const wc=String(r.passage||'').trim().split(/\s+/).filter(Boolean).length;
+        return `<article class="reading-card ${done?'done':''}">
+          <div class="row" style="justify-content:space-between">
+            <span class="tag ${done?'lime':''}">${esc(r.icon||'📖')} ${esc(r.level||'A1')}</span>
+            <span class="tiny muted">${done?'✓ הושלם':`${dc}/${tq} שאלות`}</span>
+          </div>
+          <div>
+            <div class="reading-card-title">${esc(r.heTitle||r.title)}</div>
+            <div class="tiny muted en" style="margin-top:2px">${esc(r.title)}</div>
+          </div>
+          <p class="reading-card-preview">${esc(r.passage)}</p>
+          <div class="row" style="justify-content:space-between;align-items:center;margin-top:auto">
+            <span class="tiny muted">${wc} מילים · ${tq} שאלות</span>
+            <button class="btn sm ${done?'ghost':'primary'}" data-go="#/reading/${escA(r.id)}">${done?'קרא שוב':'▶ התחל קריאה'}</button>
+          </div>
+        </article>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+function mountReadingPractice(readingId){
+  const list=allReadingPassages();
+  const entry=list.find(r=>r.id===readingId);
+  const host=$('#ex-host');
+  if(!entry || !host || !entry.questions.length) return;
+  if(READING_UI.activeId!==entry.id){
+    READING_UI.activeId=entry.id;
+    const firstUndone=entry.questions.findIndex(q=>!(S.prog[q.id]?.correct>0));
+    READING_UI.qIdx=firstUndone>=0?firstUndone:0;
+  }
+  const idx=clamp(READING_UI.qIdx||0, 0, entry.questions.length-1);
+  READING_UI.qIdx=idx;
+  mountExercise(host, entry.questions[idx], {scope:'reading', readingId:entry.id, index:idx, total:entry.questions.length, hidePassage:true});
+}
+function readingQuestionAnswered(ok){
+  const pills=$$('.reading-q-pill');
+  const pill=pills[READING_UI.qIdx];
+  if(pill){
+    pill.classList.remove('active','wrong','done');
+    pill.classList.add(ok?'done':'wrong');
+    if(ok) pill.textContent='✓';
+  }
+}
+function nextReadingQuestion(){
+  const list=allReadingPassages();
+  const entry=list.find(r=>r.id===READING_UI.activeId);
+  if(!entry) return;
+  if(READING_UI.qIdx+1 < entry.questions.length){
+    READING_UI.qIdx++;
+    render();
+  }else{
+    toast('🎉 כל הכבוד! סיימת את כל שאלות הבנת הנקרא של הקטע!');
+    const nextIdx=list.findIndex(r=>r.id===entry.id)+1;
+    if(nextIdx>0 && nextIdx<list.length && location.hash.startsWith('#/reading/')){
+      READING_UI.qIdx=0;
+      go('#/reading/'+list[nextIdx].id);
+    }else{
+      render();
+    }
+  }
+}
+
 /* ============================================================
    BEERI ENGLISH COACH — core 2: review, stats, exam, settings, router
    ============================================================ */
@@ -7284,14 +7782,22 @@ function openSettings(){
       <div class="field"><label>יעד יומי (XP)</label><input type="number" id="set-goal" min="10" max="300" step="10" value="${S.settings.goal}"></div>
       <div class="grid two">
         <div class="field"><label>גודל טקסט</label><select id="set-fs">${[['.92','קטן'],['1','רגיל'],['1.1','גדול'],['1.2','גדול מאוד']].map(([v,l])=>`<option value="${v}" ${String(S.settings.fontScale)===v?'selected':''}>${l}</option>`).join('')}</select></div>
-        <div class="field"><label>מהירות השמעה</label><select id="set-rate">${[['0.82','איטי (0.82×)'],['0.95','טבעי (0.95×)'],['1.08','שוטף (1.08×)']].map(([v,l])=>`<option value="${v}" ${Math.abs((S.settings.ttsRate||0.95)-Number(v))<0.06?'selected':''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label>מהירות השמעה</label><select id="set-rate">${[['0.78','איטי (0.78×)'],['0.95','טבעי (0.95×)'],['1.08','שוטף (1.08×)']].map(([v,l])=>`<option value="${v}" ${Math.abs((S.settings.ttsRate||0.95)-Number(v))<0.06?'selected':''}>${l}</option>`).join('')}</select></div>
+      </div>
+      <div class="field"><label>מצב תצוגה</label><select id="set-color-mode">
+        <option value="dark" ${(S.settings.colorMode||'dark')==='dark'?'selected':''}>🌙 כהה (יוניסקס ברירת מחדל)</option>
+        <option value="light" ${S.settings.colorMode==='light'?'selected':''}>☀️ בהיר (קריאה מוארת)</option>
+      </select></div>
+      <div class="field"><label>♿ נגישות וקריאה</label>
+        <label class="radio-opt"><input type="checkbox" id="set-high-contrast" ${S.settings.highContrast?'checked':''}> <span><b>ניגודיות גבוהה</b><span>צבעים ומסגרות חדות יותר להקלה על העיניים</span></span></label>
+        <label class="radio-opt" style="margin-top:6px"><input type="checkbox" id="set-reading-spacing" ${S.settings.readingSpacing?'checked':''}> <span><b>ריווח מוגדל לקריאה</b><span>מרווח אותיות ושורות נוח יותר לקריאה ממושכת</span></span></label>
       </div>
       <div class="field"><label>צלילי משוב</label><label class="radio-opt"><input type="checkbox" id="set-sound" ${S.settings.sound?'checked':''}> <span><b>הפעל צלילים</b><span>צליל קצר לתשובה נכונה/שגויה</span></span></label></div>
       <div class="field"><label>תרגום אוטומטי בשיחה</label><label class="radio-opt"><input type="checkbox" id="set-tr" ${S.settings.showTr?'checked':''}> <span><b>הצג תרגום לעברית</b><span>אפשר להסתיר בכל הודעה בנפרד</span></span></label></div>
       <div class="field"><label class="radio-opt"><input type="checkbox" id="set-autospeak" ${S.settings.autoSpeak?'checked':''}> <span><b>הקראה אוטומטית של תשובות המאמנת</b><span>המאמנת תקריא כל תשובה בקול טבעי</span></span></label></div>
 
       <div class="divider"></div>
-      <div class="row"><button type="submit" class="btn primary" style="flex:1">שמרי הגדרות</button><button type="button" class="btn ghost" data-close>סגור</button></div>
+      <div class="row"><button type="submit" class="btn primary" style="flex:1">שמור הגדרות</button><button type="button" class="btn ghost" data-close>סגור</button></div>
     </form>
     <div class="row" style="margin-top:12px"><button type="button" class="btn sm ghost" data-act="export">⬇️ ייצוא גיבוי</button><button type="button" class="btn sm ghost" data-act="import-file">⬆️ ייבוא</button><button type="button" class="btn sm ghost" data-act="backup-link">🔗 קישור המשך</button></div>
     <div class="row" style="margin-top:10px"><button type="button" class="btn sm danger" data-act="reset-all">🔄 איפוס כל ההתקדמות</button></div>`);
@@ -7300,6 +7806,9 @@ function readSettings(){
   S.settings.goal=clamp(Number($('#set-goal').value)||60,10,300);
   S.settings.fontScale=Number($('#set-fs').value)||1;
   S.settings.ttsRate=Number($('#set-rate').value)||0.95;
+  S.settings.colorMode=$('#set-color-mode')?.value==='light'?'light':'dark';
+  S.settings.highContrast=!!$('#set-high-contrast')?.checked;
+  S.settings.readingSpacing=!!$('#set-reading-spacing')?.checked;
   S.settings.sound=$('#set-sound').checked;
   S.settings.showTr=$('#set-tr').checked;
   S.settings.autoSpeak=$('#set-autospeak').checked;
@@ -7422,7 +7931,7 @@ function handleHashChange(){
 }
 function updateNav(){
   const p=parts(), root=p[0]||'home';
-  const map={home:'home',learn:'learn',unit:'learn',cards:'cards',review:'review',drill:'review',exam:'review',speak:'review',chat:'chat',stats:'stats',admin:'admin'};
+  const map={home:'home',learn:'learn',unit:'learn',reading:'reading',cards:'cards',review:'review',drill:'review',exam:'review',speak:'review',chat:'chat',stats:'stats',admin:'admin'};
   const activeNav=map[root]||'home';
   $$('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.nav===activeNav));
   $$('.top-nav-tab').forEach(b=>b.classList.toggle('active',b.dataset.nav===activeNav));
@@ -7491,6 +8000,7 @@ function render(){
     else
     if(root==='home') html=guestLanding?landingPage():pageHome();
     else if(root==='learn') html=pageLearn();
+    else if(root==='reading') html=pageReading(p[1]||'');
     else if(root==='unit') html=pageUnit(p[1],p[2]||'explain');
     else if(root==='cards') html=pageMemoryCards(p[1]);
     else if(root==='review') html=p[1]==='session'?pageReviewSession():reviewOverviewHTML();
@@ -7504,7 +8014,7 @@ function render(){
     else html=pageHome();
   }catch(e){
     console.error(e);
-    html=`<div class="page"><div class="card"><h3>משהו נתקע 🙂</h3><p class="small muted">נסי לרענן. השגיאה לא מוחקת את ההתקדמות.</p><button class="btn primary" data-go="#/home">לבית</button></div></div>`;
+    html=`<div class="page"><div class="card"><h3>משהו נתקע 🙂</h3><p class="small muted">נסה לרענן. השגיאה לא מוחקת את ההתקדמות.</p><button class="btn primary" data-go="#/home">לבית</button></div></div>`;
   }
   const impersonated=window.adminApi?.impersonatingStudent?.();
   const impMale=impersonated?.gender==='male';
@@ -7518,6 +8028,8 @@ function render(){
   updateHeader(); updateNav();
   if(!personalizedCoursePending){
     if(root==='unit' && p[2]==='practice'){ const u=UNITS.find(x=>x.id===p[1]); if(u) mountUnitPractice(u); }
+    if(root==='unit' && p[2]==='reading'){ const u=UNITS.find(x=>x.id===p[1]); if(u) mountReadingPractice(`unit-${u.id}`); }
+    if(root==='reading' && p[1]){ mountReadingPractice(p[1]); }
     if(root==='cards') mountCards();
     if(root==='review' && p[1]==='session' && !S.review.finished) mountReview();
     if(root==='drill') mountDrill();
@@ -7741,6 +8253,8 @@ function handleGlobalClick(e){
 
   const opt=e.target.closest('[data-opt]');
   if(opt && QS && !QS.answered){ chooseOption(opt.dataset.opt); return; }
+  const gapChip=e.target.closest('[data-gap-chip]');
+  if(gapChip && QS && !QS.answered){ pickGapChip(gapChip.dataset.gapChip, gapChip); return; }
   const act=e.target.closest('[data-act]');
   if(!act) return;
   const a=act.dataset.act;
@@ -7850,7 +8364,45 @@ function handleGlobalClick(e){
       if(QS.ctx.scope==='review') nextReview();
       else if(QS.ctx.scope==='drill') nextDrill();
       else if(QS.ctx.scope==='exam') nextExam();
+      else if(QS.ctx.scope==='reading') nextReadingQuestion();
       else nextInUnit();
+      break;
+    case 'reading-filter':
+      READING_UI.filter=act.dataset.filter||'all';
+      render();
+      break;
+    case 'reading-speak': {
+      const entry=allReadingPassages().find(r=>r.id===(act.dataset.readingId||READING_UI.activeId));
+      if(entry?.passage) speak(entry.passage, READING_UI.rate||S.settings.ttsRate||0.95);
+      break;
+    }
+    case 'reading-stop':
+      try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(_){}
+      break;
+    case 'reading-rate': {
+      READING_UI.rate=Number(act.dataset.rate)||0.95;
+      S.settings.ttsRate=READING_UI.rate;
+      save();
+      render();
+      break;
+    }
+    case 'reading-toggle-hl':
+      READING_UI.highlightVocab=!READING_UI.highlightVocab;
+      render();
+      break;
+    case 'reading-toggle-size':
+      READING_UI.largeText=!READING_UI.largeText;
+      render();
+      break;
+    case 'reading-jump':
+      READING_UI.qIdx=Number(act.dataset.idx)||0;
+      render();
+      break;
+    case 'toggle-color-mode':
+      S.settings.colorMode=(S.settings.colorMode==='light')?'dark':'light';
+      applyFontScale();
+      saveNow();
+      toast(S.settings.colorMode==='light'?'☀️ מצב בהיר פעיל':'🌙 מצב כהה פעיל');
       break;
     case 'retry': retryQuestion(); break;
     case 'listen': if(QS){ const src=QS.ex.audio||QS.ex.ans[0]; speak(src); } break;
@@ -7886,6 +8438,32 @@ function handleGlobalClick(e){
     default: if(typeof handleChatAction==='function') handleChatAction(a,act);
   }
 }
+document.addEventListener('keydown', e=>{
+  if(!QS || !$('.ex-card')) return;
+  const ov=$('#overlay');
+  if(ov && !ov.hidden) return;
+  const tag=(e.target&&e.target.tagName)||'';
+  const typing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.target?.isContentEditable;
+  if(QS.answered){
+    if(e.key==='Enter' && !typing){
+      e.preventDefault();
+      const nextBtn=$('.ex-card [data-act="next"]');
+      if(nextBtn) nextBtn.click();
+    }
+    return;
+  }
+  if(typing) return;
+  if(isChoiceExercise(QS.ex) && /^[1-4]$/.test(e.key)){
+    const idx=Number(e.key)-1;
+    const opts=$$('.ex-card [data-opt]:not(:disabled)');
+    if(opts[idx]){ e.preventDefault(); chooseOption(opts[idx].dataset.opt); }
+  }else if((e.key==='h'||e.key==='H') && QS.ctx.scope!=='exam'){
+    e.preventDefault(); showHint();
+  }else if(e.key==='r'||e.key==='R'){
+    const src=QS.ex.audio||(QS.ex.t==='listenmcq'?QS.ex.ans?.[0]:'');
+    if(src){ e.preventDefault(); speak(src); }
+  }
+});
 function openUnitRules(u){
   openModal(`<button class="x" data-close>✕</button><h3>📖 כללי ${u.he}</h3>
     <p class="small muted">${u.lead}</p>
