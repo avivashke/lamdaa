@@ -1,11 +1,60 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Lamdaa Logo">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d152a"/>
+      <stop offset="55%" stop-color="#141e3c"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="brainL" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#2dd4bf"/>
-      <stop offset="100%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="brainR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#c084fc"/>
+    </linearGradient>
+    <linearGradient id="lambdaGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#a5f3fc"/>
+    </linearGradient>
+    <linearGradient id="sparkGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
     </linearGradient>
   </defs>
-  <rect width="100" height="100" rx="24" fill="#0b1220"/>
-  <rect x="6" y="6" width="88" height="88" rx="20" fill="url(#g)" opacity="0.2"/>
-  <path d="M50 22 L72 76 L61 76 L50 47 L39 76 L28 76 Z" fill="url(#g)"/>
+
+  <!-- Squircle badge -->
+  <rect width="100" height="100" rx="24" fill="url(#bgGrad)"/>
+  <rect x="2.5" y="2.5" width="95" height="95" rx="22" fill="none" stroke="url(#brainL)" stroke-opacity="0.35" stroke-width="2"/>
+
+  <!-- Stylized Brain Left Hemisphere (Language & Logic) -->
+  <path d="M47 26 C35 23, 23 30, 21 41 C15 44, 14 55, 20 61 C20 71, 30 78, 41 76 C44 76, 46 74, 47 71"
+        fill="none" stroke="url(#brainL)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Left neural folds & synapse -->
+  <path d="M27 42 C32 41, 36 44, 37 49" fill="none" stroke="#2dd4bf" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+  <path d="M24 58 C29 56, 33 58, 36 62" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="28" cy="36" r="2.6" fill="#2dd4bf"/>
+  <circle cx="23" cy="51" r="2.3" fill="#38bdf8"/>
+
+  <!-- Stylized Brain Right Hemisphere (Creativity & Speech) -->
+  <path d="M53 26 C65 23, 77 30, 79 41 C85 44, 86 55, 80 61 C80 71, 70 78, 59 76 C56 76, 54 74, 53 71"
+        fill="none" stroke="url(#brainR)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Right neural folds & synapse -->
+  <path d="M73 42 C68 41, 64 44, 63 49" fill="none" stroke="#a5b4fc" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+  <path d="M76 58 C71 56, 67 58, 64 62" fill="none" stroke="#c084fc" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="72" cy="36" r="2.6" fill="#a5b4fc"/>
+  <circle cx="77" cy="51" r="2.3" fill="#c084fc"/>
+
+  <!-- Multilingual Letter Glyphs inside hemispheres -->
+  <text x="29.5" y="54" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="13" fill="#99f6e4" text-anchor="middle">A</text>
+  <text x="70.5" y="54" font-family="Heebo, Arial, sans-serif" font-weight="900" font-size="14" fill="#ddd6fe" text-anchor="middle">א</text>
+
+  <!-- Central Iconic Lambda (Λ) + Open Book Base -->
+  <path d="M50 28 L66 74 L57.5 74 L50 51.5 L42.5 74 L34 74 Z" fill="url(#lambdaGrad)"/>
+  <!-- Open-book learning base curve -->
+  <path d="M31 82 Q41 78 50 82 Q59 78 69 82" fill="none" stroke="url(#sparkGrad)" stroke-width="3.2" stroke-linecap="round"/>
+
+  <!-- Spark of Insight above peak -->
+  <path d="M50 10 L52.2 16.2 L58.4 18.4 L52.2 20.6 L50 26.8 L47.8 20.6 L41.6 18.4 L47.8 16.2 Z" fill="url(#sparkGrad)"/>
 </svg>

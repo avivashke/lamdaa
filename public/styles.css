@@ -154,10 +154,11 @@ a{color:var(--cyan)}
 .topbar-in{max-width:1060px;margin:0 auto;display:flex;align-items:center;gap:10px}
 .brand{display:flex;align-items:center;gap:9px;min-width:0}
 .brand-mark{
-  width:38px;height:38px;border-radius:13px;display:grid;place-items:center;font-size:1.25rem;
-  background:linear-gradient(140deg,var(--lime),var(--cyan));color:var(--ink);
-  box-shadow:0 8px 22px -10px rgba(var(--primary-rgb),.8);flex:none;
+  width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
+  background:transparent;overflow:hidden;padding:0;
+  box-shadow:0 8px 22px -10px rgba(var(--primary-rgb),.65);flex:none;
 }
+.brand-logo-img{width:100%;height:100%;display:block;object-fit:cover}
 .brand-txt{line-height:1.1;min-width:0}
 .brand-txt b{font-size:1rem;letter-spacing:.2px;display:block;white-space:nowrap}
 .brand-txt span{font-size:.68rem;color:var(--mu);letter-spacing:1.4px;text-transform:uppercase}

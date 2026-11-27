@@ -2319,7 +2319,6 @@ function setStudentIdentity(account){
 function applyStudentTheme(account){
   if(!account){
     delete document.documentElement.dataset.theme;
-    $$('.brand-mark').forEach(el=>el.textContent='✨');
     $$('.sidebar-user .avatar').forEach(el=>el.textContent='✨');
     return;
   }
@@ -2353,7 +2352,6 @@ function applyStudentTheme(account){
   if(theme) document.documentElement.dataset.theme = theme;
   else delete document.documentElement.dataset.theme;
 
-  $$('.brand-mark').forEach(el=>el.textContent=icon);
   $$('.sidebar-user .avatar').forEach(el=>el.textContent=icon);
 }
 function clearStudentIdentity(){
@@ -5004,7 +5002,7 @@ function landingPage(){
   return `<div class="landing">
   <header class="lp-nav" role="banner">
     <div class="lp-brand">
-      <span class="brand-mark" aria-hidden="true">✨</span>
+      <span class="brand-mark" aria-hidden="true"><img src="/favicon.svg" alt="" class="brand-logo-img"></span>
       <div class="lp-brand-txt"><b>Lamdaa</b><span>LANGUAGE COACH</span></div>
     </div>
     <nav class="lp-nav-actions" aria-label="פעולות ראשיות">
