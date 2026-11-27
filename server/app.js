@@ -3812,6 +3812,30 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/ai/gemini-stream', handleGeminiStream);
   app.post('/api/ai/adaptive-booster', handleAdaptiveBooster);
   app.post('/api/ai/translate-word', handleTranslateWord);
+  app.get('/api/tts', async (req, res) => {
+    const allowed = new Set(['ar', 'en', 'es', 'fr', 'he']);
+    const rawLang = String(req.query?.lang || 'ar').toLowerCase().split('-')[0];
+    const lang = allowed.has(rawLang) ? rawLang : 'ar';
+    const text = String(req.query?.text || '').trim().slice(0, 220);
+    if (!text) return fail(res, 400, 'Missing text');
+    try {
+      const ttsUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(lang)}&q=${encodeURIComponent(text)}`;
+      const upstream = await fetch(ttsUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; LamdaCoach/1.0)',
+          Referer: 'https://translate.google.com/',
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!upstream.ok) return fail(res, 502, 'TTS upstream error');
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(buf);
+    } catch (e) {
+      fail(res, 502, `TTS failed: ${e.message}`);
+    }
+  });
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 

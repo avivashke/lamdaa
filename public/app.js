@@ -1741,9 +1741,9 @@ function cloudPush(force){
   persistLocal();
   window.apiSync.save(S, {force:!!force});
 }
-const STUDENT_NAMES=['גפן','בארי','שקד','מעיין','הדר','מיה','יולי','אביב'];
+const STUDENT_NAMES=['גפן','בארי','שקד','מעיין','הדר','מיה','יולי','אביב','מילא'];
 function studentDisplayName(username){
-  return username==='יולי'?'Yuli':username==='אביב'?'Aviv':username;
+  return username==='יולי'?'Yuli':username==='אביב'?'Aviv':username==='מילא'?'מילא (Mila)':username;
 }
 let TEACHER_WHATSAPP='';
 let CURRENT_LEARNER_GENDER='female';
@@ -3392,47 +3392,106 @@ function updateChatSpeakButtons(){
     btn.classList.toggle('hide',!active);
   });
 }
+let ACTIVE_TTS_AUDIO=null;
 function stopSpeaking(){
   SPEAKING_TOKEN++;
   SPEAKING_CHAT_INDEX=null;
   clearInterval(SPEAK_KEEPALIVE); SPEAK_KEEPALIVE=null;
   clearTimeout(SPEAK_CHUNK_TIMER); SPEAK_CHUNK_TIMER=null;
+  if(ACTIVE_TTS_AUDIO){
+    try{ ACTIVE_TTS_AUDIO.pause(); ACTIVE_TTS_AUDIO.src=''; }catch(e){}
+    ACTIVE_TTS_AUDIO=null;
+  }
   try{
     if('speechSynthesis' in window) speechSynthesis.cancel();
   }catch(e){}
   updateChatSpeakButtons();
 }
+function playServerTtsChunks(chunks, langPrefix, rate, token, finishAll, startIdx=0){
+  let idx=startIdx;
+  const playNext=()=>{
+    if(SPEAKING_TOKEN!==token) return;
+    if(idx>=chunks.length){ finishAll(true); return; }
+    const textPart=chunks[idx].slice(0,210);
+    const url=`/api/tts?lang=${encodeURIComponent(langPrefix||'ar')}&text=${encodeURIComponent(textPart)}`;
+    const audio=new Audio(url);
+    ACTIVE_TTS_AUDIO=audio;
+    try{ audio.playbackRate=clamp(rate||0.95, 0.7, 1.3); }catch(e){}
+    audio.onended=()=>{
+      if(SPEAKING_TOKEN!==token) return;
+      ACTIVE_TTS_AUDIO=null;
+      idx++;
+      if(idx>=chunks.length) finishAll(true);
+      else SPEAK_CHUNK_TIMER=setTimeout(playNext, 110);
+    };
+    audio.onerror=()=>{
+      if(SPEAKING_TOKEN!==token) return;
+      ACTIVE_TTS_AUDIO=null;
+      finishAll(false);
+    };
+    audio.play().catch(()=>{
+      if(SPEAKING_TOKEN!==token) return;
+      ACTIVE_TTS_AUDIO=null;
+      finishAll(false);
+    });
+  };
+  playNext();
+}
 function speak(text, rate, options={}){
-  if(!('speechSynthesis' in window)){ toast('הדפדפן לא תומך בהשמעה'); return; }
   try{
     const token=++SPEAKING_TOKEN;
     clearInterval(SPEAK_KEEPALIVE); SPEAK_KEEPALIVE=null;
     clearTimeout(SPEAK_CHUNK_TIMER); SPEAK_CHUNK_TIMER=null;
-    speechSynthesis.cancel();
+    if(ACTIVE_TTS_AUDIO){
+      try{ ACTIVE_TTS_AUDIO.pause(); ACTIVE_TTS_AUDIO.src=''; }catch(e){}
+      ACTIVE_TTS_AUDIO=null;
+    }
+    if('speechSynthesis' in window) speechSynthesis.cancel();
     SPEAKING_CHAT_INDEX=Number.isInteger(options.chatIndex)?options.chatIndex:null;
     updateChatSpeakButtons();
 
-    const chunks = splitSpeechChunks(text);
+    const rawText=String(text||'');
+    const hasArabic=/[\u0600-\u06FF]/.test(rawText);
+    // If Arabic text also includes Hebrew transliteration in parentheses, strip Hebrew so TTS speaks pure Arabic
+    const preparedText=hasArabic
+      ? rawText.replace(/\([^)]*[\u0590-\u05FF][^)]*\)/g,' ').replace(/[\u0590-\u05FF]+/g,' ').trim()
+      : rawText;
+
+    const chunks = splitSpeechChunks(preparedText);
     if(!chunks.length){
       SPEAKING_CHAT_INDEX=null;
       updateChatSpeakButtons();
       return;
     }
 
-    const locale = options.locale || learningSpeechLocale();
-    const voice = options.voice || findBestVoice(locale) || VOICE;
+    const locale = options.locale || (hasArabic ? 'ar-SA' : learningSpeechLocale());
+    const langPrefix = locale.replace('_','-').toLowerCase().split('-')[0];
+    const matchedVoice = options.voice || findBestVoice(locale);
+    const voiceMatchesLang = matchedVoice && (matchedVoice.lang||'').replace('_','-').toLowerCase().startsWith(langPrefix);
+    const voice = voiceMatchesLang ? matchedVoice : null;
     const neural = isNeuralVoice(voice);
-    const baseRate = Number(rate || S?.settings?.ttsRate || (neural ? 0.96 : 0.91));
+    const baseRate = Number(rate || S?.settings?.ttsRate || (neural ? 0.96 : 0.92));
     const finalRate = clamp(baseRate, 0.65, 1.25);
 
     const finishAll = (completed) => {
       if(SPEAKING_TOKEN !== token) return;
       clearInterval(SPEAK_KEEPALIVE); SPEAK_KEEPALIVE=null;
       clearTimeout(SPEAK_CHUNK_TIMER); SPEAK_CHUNK_TIMER=null;
+      if(ACTIVE_TTS_AUDIO){
+        try{ ACTIVE_TTS_AUDIO.pause(); }catch(e){}
+        ACTIVE_TTS_AUDIO=null;
+      }
       SPEAKING_CHAT_INDEX = null;
       updateChatSpeakButtons();
       if(completed && typeof options.onDone === 'function') options.onDone();
     };
+
+    // If no native voice for this language is installed (very common for Arabic) or speechSynthesis is unavailable,
+    // immediately stream crisp MP3 audio via /api/tts!
+    if(!('speechSynthesis' in window) || !voice){
+      playServerTtsChunks(chunks, langPrefix, finalRate, token, finishAll, 0);
+      return;
+    }
 
     // Prevent Chrome/Windows speechSynthesis 15-second pause bug
     SPEAK_KEEPALIVE = setInterval(() => {
@@ -3461,7 +3520,11 @@ function speak(text, rate, options={}){
         if(idx >= chunks.length) finishAll(true);
         else SPEAK_CHUNK_TIMER = setTimeout(speakNext, 125);
       };
-      u.onerror = () => finishAll(false);
+      u.onerror = () => {
+        if(SPEAKING_TOKEN !== token) return;
+        clearInterval(SPEAK_KEEPALIVE); SPEAK_KEEPALIVE=null;
+        playServerTtsChunks(chunks, langPrefix, finalRate, token, finishAll, idx);
+      };
       speechSynthesis.speak(u);
     };
     speakNext();
