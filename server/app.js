@@ -526,17 +526,20 @@ function adminTokenIsValid(authorization) {
   }
 }
 
-const AUTH_SECRET = process.env.AUTH_TOKEN_SECRET
-  || process.env.LOCAL_AUTH_SECRET
-  || (process.env.NODE_ENV !== 'production' && activeStorage() === 'local'
-    ? 'gefen-local-dev-secret-not-for-production'
-    : 'gefen-auth-token-fallback-secret-at-least-32-chars');
+function resolveAuthSecret() {
+  return process.env.AUTH_TOKEN_SECRET
+    || process.env.LOCAL_AUTH_SECRET
+    || (process.env.NODE_ENV !== 'production' && activeStorage() === 'local'
+      ? 'gefen-local-dev-secret-not-for-production'
+      : 'gefen-auth-token-fallback-secret-at-least-32-chars');
+}
 
 function requireAuthSecret() {
-  if (!AUTH_SECRET || AUTH_SECRET.length < 32) {
+  const secret = resolveAuthSecret();
+  if (!secret || secret.length < 32) {
     throw Object.assign(new Error('AUTH_TOKEN_SECRET must be configured with at least 32 characters'), { status: 503 });
   }
-  return AUTH_SECRET;
+  return secret;
 }
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
@@ -570,9 +573,10 @@ function signToken(studentKey, authVersion, { impersonatedByAdmin = false } = {}
 
 function verifyToken(token) {
   const parts = String(token).split('.');
-  if (parts.length !== 3 || !AUTH_SECRET || AUTH_SECRET.length < 32) return null;
+  const secret = resolveAuthSecret();
+  if (parts.length !== 3 || !secret || secret.length < 32) return null;
   const [payload, sig] = parts;
-  const expected = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+  const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
@@ -588,8 +592,9 @@ function verifyToken(token) {
 /** Resolve a student token against the persisted account record. */
 function isHmacToken(token) {
   const parts = String(token || '').split('.');
-  if (parts.length !== 3 || parts[2] !== 'sig' || !AUTH_SECRET || AUTH_SECRET.length < 32) return false;
-  const expected = crypto.createHmac('sha256', AUTH_SECRET).update(parts[0]).digest('base64url');
+  const secret = resolveAuthSecret();
+  if (parts.length !== 3 || parts[2] !== 'sig' || !secret || secret.length < 32) return false;
+  const expected = crypto.createHmac('sha256', secret).update(parts[0]).digest('base64url');
   const a = Buffer.from(parts[1]);
   const b = Buffer.from(expected);
   return a.length === b.length && crypto.timingSafeEqual(a, b);

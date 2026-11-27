@@ -289,7 +289,13 @@ async function getRecord(file, key) {
 }
 
 async function setRecord(file, key, value) {
-  if (cloudflareD1 && await d1Set(key, value)) return;
+  if (cloudflareD1) {
+    const ok = await d1Set(key, value);
+    if (!ok) {
+      throw Object.assign(new Error('שמירה למסד הנתונים (Cloudflare D1) נכשלה'), { status: 503 });
+    }
+    return;
+  }
   if (cloudflareKvStore || CLOUDFLARE_KV_REST_ENABLED) {
     try {
       await cloudflareKvSet(key, value);
@@ -323,12 +329,66 @@ async function setRecord(file, key, value) {
   }
 }
 
-export function getStudentRecord(studentKey) {
-  return getRecord(USERS_FILE, `student:${studentKey}`);
+export function getStudentCredentials(studentKey) {
+  return getRecord(USERS_FILE, `auth:${studentKey}`);
 }
 
-export function setStudentRecord(studentKey, record) {
-  return setRecord(USERS_FILE, `student:${studentKey}`, record);
+export function setStudentCredentials(studentKey, creds) {
+  return setRecord(USERS_FILE, `auth:${studentKey}`, creds);
+}
+
+export async function getStudentRecord(studentKey) {
+  const [record, creds] = await Promise.all([
+    getRecord(USERS_FILE, `student:${studentKey}`),
+    getStudentCredentials(studentKey),
+  ]);
+  if (!record && !creds) return null;
+  if (!record && creds?.passwordHash) {
+    return {
+      passwordHash: creds.passwordHash,
+      activated: Boolean(creds.activated ?? true),
+      authVersion: Number(creds.authVersion) || 1,
+      passwordUpdatedAt: creds.passwordUpdatedAt || creds.updatedAt || null,
+    };
+  }
+  if (record && !record.passwordHash && creds?.passwordHash) {
+    return {
+      ...record,
+      passwordHash: creds.passwordHash,
+      activated: Boolean(record.activated || creds.activated || true),
+      authVersion: Math.max(Number(record.authVersion) || 0, Number(creds.authVersion) || 1),
+      passwordUpdatedAt: record.passwordUpdatedAt || creds.passwordUpdatedAt || null,
+    };
+  }
+  return record;
+}
+
+export async function setStudentRecord(studentKey, record) {
+  const next = { ...(record || {}) };
+  // Never accidentally drop an existing passwordHash during curriculum/profile updates
+  if (!next.passwordHash) {
+    const existingCreds = await getStudentCredentials(studentKey);
+    if (existingCreds?.passwordHash) {
+      next.passwordHash = existingCreds.passwordHash;
+      next.activated = Boolean(next.activated || existingCreds.activated || true);
+      next.authVersion = Math.max(Number(next.authVersion) || 0, Number(existingCreds.authVersion) || 1);
+      if (!next.passwordUpdatedAt && existingCreds.passwordUpdatedAt) {
+        next.passwordUpdatedAt = existingCreds.passwordUpdatedAt;
+      }
+    }
+  }
+  await setRecord(USERS_FILE, `student:${studentKey}`, next);
+  // Mirror hashed credentials into the dedicated durable auth:<studentKey> vault
+  if (next.passwordHash) {
+    const nowIso = new Date().toISOString();
+    await setStudentCredentials(studentKey, {
+      passwordHash: next.passwordHash,
+      activated: Boolean(next.activated ?? true),
+      authVersion: Number(next.authVersion) || 1,
+      passwordUpdatedAt: next.passwordUpdatedAt || nowIso,
+      updatedAt: nowIso,
+    });
+  }
 }
 
 export function getAppSetting(settingKey) {
