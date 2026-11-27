@@ -2489,9 +2489,6 @@ async function submitForgotPasswordRequest(){
       ? `<div style="margin-top:8px"><a class="btn sm primary" href="${escA(res.whatsappUrl)}" target="_blank" rel="noopener">💬 פתיחת וואטסאפ למורה עכשיו</a></div>`
       : '';
     openPasswordSetup('', 'reset', `${esc(res?.message||'בקשת האיפוס נשלחה למורה! הזן/י כאן את קוד האימות שתקבל/י בוואטסאפ.')}${waLink}`);
-    if(res?.whatsappUrl){
-      try{ window.open(res.whatsappUrl, '_blank', 'noopener'); }catch{}
-    }
   }catch(e){
     openPasswordSetup(e.message||'שליחת בקשת האיפוס נכשלה. נסו שוב.', 'reset');
   }
@@ -4580,6 +4577,12 @@ function masteryDots(en){
 }
 
 /* ================= header / badges ================= */
+function setTopbarMore(open){
+  const bar=$('#topbar'), btn=$('#topbar-account-btn');
+  if(!bar) return;
+  bar.classList.toggle('more-open', Boolean(open));
+  if(btn) btn.setAttribute('aria-expanded', open?'true':'false');
+}
 function updateHeader(){
   const hs=$('#h-streak'), hx=$('#h-xp');
   if(hs) hs.textContent=S.streak||0;
@@ -7991,6 +7994,7 @@ function adminStudentCard(student){
       <button class="btn xs ghost" data-act="admin-edit-curriculum" data-key="${escA(student.key)}" data-mode="next">✨ הכנת מודול AI הבא</button>
       <button class="btn xs ghost" data-act="admin-view-reports" data-key="${escA(student.key)}">📊 דוחות (${student.completedModulesCount||0})</button>
       <button class="btn xs ghost" data-act="admin-reset-code" data-key="${escA(student.key)}">${student.activated?'קוד איפוס':'קוד הפעלה'}</button>
+      <button class="btn xs ghost" data-act="admin-set-password" data-key="${escA(student.key)}">🔑 קביעת סיסמה</button>
     </div>
     ${ADMIN_RESET_CODES[student.key]?`<div class="tiny" style="margin-top:7px;direction:ltr"><code>${esc(ADMIN_RESET_CODES[student.key])}</code> <button class="btn xs ghost" data-copy="${escA(ADMIN_RESET_CODES[student.key])}">העתקה</button></div>`:''}
   </article>`;
@@ -8144,8 +8148,9 @@ function renderAdminWhatsApp(){
                 <b>${esc(s.username)}</b> <span class="tiny muted">(${esc(s.displayName)})</span>
                 <div class="tiny muted">קוד אימות: <b dir="ltr" style="font-size:1.05rem;letter-spacing:1px">${esc(pr.code)}</b> · התבקש ${esc(formatRelativeTimeHe(pr.requestedAt))}${pr.studentPhone?` · טלפון: <span dir="ltr">${esc(pr.studentPhone)}</span>`:''}</div>
               </div>
-              <div class="row" style="gap:6px">
+              <div class="row" style="gap:6px;flex-wrap:wrap">
                 <a class="btn sm primary" href="${escA(waHref)}" target="_blank" rel="noopener">📲 שלח קוד בוואטסאפ</a>
+                ${pr.studentPhone?`<a class="btn sm" style="background:#2563eb;color:#fff;border:none" href="sms:${escA(pr.studentPhone)}?body=${encodeURIComponent(msg)}">✉️ שלח ב-SMS</a>`:''}
                 <button class="btn sm ghost" data-act="admin-wa-copy-code" data-code="${escA(pr.code)}" data-name="${escA(s.username)}">📋 העתק קוד</button>
               </div>
             </div>`;
@@ -8622,6 +8627,32 @@ async function issueStudentResetCode(key){
   }catch(error){
     ADMIN_ERROR=`יצירת קוד האיפוס נכשלה: ${error.message}`;
     render();
+  }
+}
+function openAdminSetPassword(key){
+  const student=ADMIN_STUDENTS?.find(item=>item.key===key);
+  if(!student) return;
+  openModal(`<h3>🔑 קביעת סיסמה — ${esc(student.username)}</h3>
+    <p class="small muted" style="margin-bottom:12px">אפשר לקבוע סיסמה חדשה בעצמך, בלי שליחת קוד בוואטסאפ או ב-SMS. מסרו את הסיסמה לתלמיד/ה והיא תיכנס איתה מיד.</p>
+    <div class="field"><label for="admin-set-password-input">סיסמה חדשה (6 תווים לפחות)</label><input id="admin-set-password-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="הקלידו סיסמה חדשה"></div>
+    <div class="row" style="margin-top:14px;gap:8px">
+      <button class="btn primary" style="flex:1" data-act="admin-set-password-save" data-key="${escA(student.key)}">💾 שמירת סיסמה</button>
+      <button class="btn ghost" data-close>ביטול</button>
+    </div>`);
+  setTimeout(()=>$('#admin-set-password-input')?.focus(),0);
+}
+async function saveAdminSetPassword(key){
+  const password=$('#admin-set-password-input')?.value?.trim()||'';
+  if(password.length<6){ toast('הסיסמה חייבת להכיל 6 תווים לפחות'); return; }
+  const btn=$('#overlay [data-act="admin-set-password-save"]');
+  if(btn){ btn.disabled=true; btn.textContent='שומר…'; }
+  try{
+    await window.adminApi.setPassword(key,password);
+    closeModal();
+    toast('הסיסמה עודכנה. אפשר למסור אותה לתלמיד/ה ✓');
+  }catch(error){
+    if(btn){ btn.disabled=false; btn.textContent='💾 שמירת סיסמה'; }
+    toast(`קביעת הסיסמה נכשלה: ${error.message}`);
   }
 }
 const CEFR_LEVEL_OPTIONS=['Pre-A1','A1','A1+','A2','B1','B1+','B2','C1','C2'];
@@ -9360,6 +9391,10 @@ async function showWordTranslation(anchor,word){
 
 /* ================= global events ================= */
 function handleGlobalClick(e){
+  const topbarBar=$('#topbar');
+  if(topbarBar?.classList.contains('more-open') && !e.target.closest('#topbar-account-btn')){
+    if(e.target.closest('#topbar .topbar-nav') || !e.target.closest('#topbar')) setTopbarMore(false);
+  }
   const resetLink=e.target.closest('[data-whatsapp-reset][aria-disabled="true"]');
   if(resetLink){ e.preventDefault(); toast('קישור הוואטסאפ עדיין לא הוגדר. פני למורה ישירות.'); return; }
   const readingWord=e.target.closest('[data-word-audio]');
@@ -9560,6 +9595,9 @@ function handleGlobalClick(e){
     case 'student-request-reset': submitForgotPasswordRequest(); break;
     case 'password-setup': submitPasswordSetup(); break;
     case 'student-logout': logoutStudent(); break;
+    case 'topbar-more-toggle': setTopbarMore(!$('#topbar')?.classList.contains('more-open')); break;
+    case 'admin-set-password': openAdminSetPassword(act.dataset.key); break;
+    case 'admin-set-password-save': saveAdminSetPassword(act.dataset.key); break;
     case 'admin-login': submitAdminLogin(); break;
     case 'admin-tab': ADMIN_TAB=act.dataset.tab||'progress'; render(); break;
     case 'admin-filter': ADMIN_FILTER=act.dataset.filter||'all'; render(); break;
@@ -9758,6 +9796,7 @@ function handleGlobalKeydown(e){
 
   if(e.key==='Escape'){
     if(modalOpen){ e.preventDefault(); closeModal(); return; }
+    if($('#topbar')?.classList.contains('more-open')){ setTopbarMore(false); return; }
     const sidebar=$('#sidebar'), sideOv=$('#sidebar-overlay');
     if(sidebar?.classList.contains('open')){
       sidebar.classList.remove('open');

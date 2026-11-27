@@ -331,6 +331,13 @@
     return adminRequest(`/admin/students/${encodeURIComponent(key)}/reset-code`, { method: 'POST' });
   }
 
+  function adminSetPassword(key, password) {
+    return adminRequest(`/admin/students/${encodeURIComponent(key)}/set-password`, {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    });
+  }
+
   function adminGenerateCurriculum(key, prompt, options = {}) {
     return adminRequest(`/admin/students/${encodeURIComponent(key)}/curriculum`, {
       method: 'POST',
@@ -555,6 +562,7 @@
     exitStudent: adminExitStudent,
     impersonatingStudent: adminImpersonatingStudent,
     issueResetCode: adminIssueResetCode,
+    setPassword: adminSetPassword,
     generateCurriculum: adminGenerateCurriculum,
     approveNextCurriculum: adminApproveNextCurriculum,
     advanceModuleStage: adminAdvanceModuleStage,

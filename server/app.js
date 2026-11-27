@@ -3269,6 +3269,39 @@ export async function handleAdminResetCode(req, res) {
   }
 }
 
+export async function handleAdminSetPassword(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
+  res.setHeader('Cache-Control', 'no-store');
+  const student = await findStudentByKey(req.params.key);
+  if (!student) return fail(res, 404, 'תלמיד לא נמצא');
+  const password = String(req.body?.password || '');
+  if (password.length < 6) return fail(res, 400, 'הסיסמה חייבת להכיל 6 תווים לפחות');
+  try {
+    requireAuthSecret();
+    const record = await getStudentRecord(student.key) || {};
+    const authVersion = (Number(record.authVersion) || 0) + 1;
+    await setStudentRecord(student.key, {
+      ...record,
+      passwordHash: hashPassword(password),
+      activated: true,
+      authVersion,
+      activationHash: '',
+      resetHash: '',
+      resetExpires: '',
+    });
+    try {
+      const waCfg = await loadWhatsAppConfig();
+      if (waCfg.pendingResets && waCfg.pendingResets[student.key]) {
+        delete waCfg.pendingResets[student.key];
+        await saveWhatsAppConfig(waCfg);
+      }
+    } catch {}
+    res.json({ ok: true, username: student.username });
+  } catch (e) {
+    fail(res, e.status || 500, `קביעת הסיסמה נכשלה: ${e.message}`);
+  }
+}
+
 export async function handleMe(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller) return fail(res, 401, 'לא מחובר');
@@ -3874,6 +3907,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.get('/api/admin/students', handleAdminStudents);
   app.post('/api/admin/students/:key/impersonate', handleAdminImpersonateStudent);
   app.post('/api/admin/students/:key/reset-code', handleAdminResetCode);
+  app.post('/api/admin/students/:key/set-password', handleAdminSetPassword);
   app.post('/api/admin/students/:key/curriculum', handleAdminGenerateCurriculum);
   app.post('/api/admin/students/:key/approve-next-curriculum', handleAdminApproveNextCurriculum);
   app.post('/api/admin/students/:key/advance-module', handleAdminAdvanceModuleStage);
