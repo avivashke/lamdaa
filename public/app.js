@@ -2307,8 +2307,8 @@ function setStudentIdentity(account){
   };
   document.documentElement.lang=CURRENT_UI_LANGUAGE;
   document.documentElement.dir=CURRENT_UI_LANGUAGE==='he'?'rtl':'ltr';
-  document.title=`Lamda – ${name}`;
-  const brand=$('#app-name'); if(brand) brand.textContent=`Lamda · ${name}`;
+  document.title=`Lamdaa – ${name}`;
+  const brand=$('#app-name'); if(brand) brand.textContent=`Lamdaa · ${name}`;
   applyStudentTheme(account);
   S.name=name;
   S.settings.level=account.level||S.settings.level||'A1';
@@ -2364,8 +2364,8 @@ function clearStudentIdentity(){
   document.documentElement.lang='he';
   document.documentElement.dir='rtl';
   S.name='תלמיד';
-  document.title='Lamda — English learning';
-  const brand=$('#app-name'); if(brand) brand.textContent='Lamda';
+  document.title='Lamdaa — English learning';
+  const brand=$('#app-name'); if(brand) brand.textContent='Lamdaa';
   personalizeVisibleText(document.body);
 }
 
@@ -3782,12 +3782,12 @@ function pageAccessibility(){
       <button class="back" data-go="#/home" aria-label="חזרה לדף הבית">→</button>
       <div>
         <div class="unit-kicker">תקן ישראלי ת״י 5568 · WCAG 2.1 AA</div>
-        <h1 class="page-title">♿ הצהרת נגישות — Lamda</h1>
+        <h1 class="page-title">♿ הצהרת נגישות — Lamdaa</h1>
       </div>
       <button type="button" class="btn sm primary" style="margin-inline-start:auto" data-act="a11y-open">פתח כלי נגישות</button>
     </div>
     <div class="card">
-      <p>אנו ב-<b>Lamda — Language Coach</b> רואים חשיבות עליונה במתן שירות שוויוני, מכבד, עצמאי ונגיש לכלל הלומדים והגולשים, לרבות אנשים עם מוגבלות, בהתאם לחוק שוויון זכויות לאנשים עם מוגבלות, תשנ״ח-1998 ותקנות שוויון זכויות לאנשים עם מוגבלות (התאמות נגישות לשירות), תשע״ג-2013.</p>
+      <p>אנו ב-<b>Lamdaa — Language Coach</b> רואים חשיבות עליונה במתן שירות שוויוני, מכבד, עצמאי ונגיש לכלל הלומדים והגולשים, לרבות אנשים עם מוגבלות, בהתאם לחוק שוויון זכויות לאנשים עם מוגבלות, תשנ״ח-1998 ותקנות שוויון זכויות לאנשים עם מוגבלות (התאמות נגישות לשירות), תשע״ג-2013.</p>
 
       <h2>1. רמת הנגישות באתר</h2>
       <p>האתר והאפליקציה עוצבו ופותחו בהתאם להנחיות התקן הישראלי <b>ת״י 5568</b> (המבוסס על הנחיות הנגישות הבינלאומיות <b>WCAG 2.1</b>) ברמת <b>AA</b>.</p>
@@ -4495,7 +4495,7 @@ function updateHeader(){
   const loginBtn=$('#topbar-login-btn');
   if(loginBtn) loginBtn.style.display=account?'none':'inline-flex';
   const topBrand=$('#topbar-brand-name');
-  if(topBrand) topBrand.textContent=account?(S.name||account.username||'Lamda'):'Lamda';
+  if(topBrand) topBrand.textContent=account?(S.name||account.username||'Lamdaa'):'Lamdaa';
 
   // Update sync indicator in topbar
   const syncInd=$('#topbar-sync-indicator');
@@ -4923,7 +4923,7 @@ function landingPage(){
   <header class="lp-nav" role="banner">
     <div class="lp-brand">
       <span class="brand-mark" aria-hidden="true">✨</span>
-      <div class="lp-brand-txt"><b>Lamda</b><span>LANGUAGE COACH</span></div>
+      <div class="lp-brand-txt"><b>Lamdaa</b><span>LANGUAGE COACH</span></div>
     </div>
     <nav class="lp-nav-actions" aria-label="פעולות ראשיות">
       <button type="button" class="btn ghost sm" data-act="a11y-open" aria-label="פתח תפריט נגישות">♿ נגישות</button>
@@ -5006,7 +5006,7 @@ function landingPage(){
   </section>
 
   <footer class="lp-footer" role="contentinfo">
-    <span>Lamda · למידת שפות עם מאמנת AI</span>
+    <span>Lamdaa · למידת שפות עם מאמנת AI</span>
     <div class="row" style="gap:12px">
       <a href="#/accessibility" data-go="#/accessibility">♿ הצהרת נגישות (ת״י 5568 AA)</a>
       <button type="button" class="btn xs ghost" data-act="a11y-open">התאמות נגישות</button>
@@ -8006,7 +8006,7 @@ function renderAdminWhatsApp(){
         <div style="display:flex;flex-direction:column;gap:8px">
           ${pendingResets.map(s=>{
             const pr=s.pendingReset;
-            const msg=`היי ${s.username}! קוד האימות שלך לאיפוס סיסמה ב-Lamda הוא: ${pr.code} (תקף ל-24 שעות).`;
+            const msg=`היי ${s.username}! קוד האימות שלך לאיפוס סיסמה ב-Lamdaa הוא: ${pr.code} (תקף ל-24 שעות).`;
             const waHref=pr.studentPhone
               ? `https://wa.me/${pr.studentPhone}?text=${encodeURIComponent(msg)}`
               : `https://wa.me/?text=${encodeURIComponent(msg)}`;
@@ -8691,7 +8691,7 @@ function pageExam(){
           ? `<button class="btn sm primary" style="margin-top:8px" data-act="advance-continuation-module">🚀 ${CURRENT_UI_LANGUAGE==='es'?'Abrir módulo siguiente':'פתח את מודול ההמשך עכשיו'}</button>`
           : `<button class="btn sm primary" style="margin-top:8px" data-go="#/learn">${CURRENT_UI_LANGUAGE==='es'?'Ir al nuevo módulo →':'למעבר למודול החדש ←'}</button>`}
       </div>`:''}
-      <div class="cert"><div class="seal">🥇</div><b>תעודת מבחן</b><span>Lamda · ${esc(S.name||'')} · ${new Date().toLocaleDateString('he-IL')} · ציון ${score}/100</span></div>
+      <div class="cert"><div class="seal">🥇</div><b>תעודת מבחן</b><span>Lamdaa · ${esc(S.name||'')} · ${new Date().toLocaleDateString('he-IL')} · ציון ${score}/100</span></div>
       <div class="row" style="justify-content:center;margin-top:14px"><button class="btn primary" data-act="start-exam">🔁 נסי שוב</button><button class="btn ghost" data-go="#/stats">📈 להתקדמות</button><button class="btn ghost" data-go="#/review">🔁 לחזרה</button></div>
     </div></div></div>`;
   }
@@ -9070,7 +9070,7 @@ function handleImportRoute(data){
     const obj=JSON.parse(json);
     PENDING_IMPORT=obj;
     openModal(`<button class="x" data-close>✕</button><h3>📥 ייבאי התקדמות?</h3>
-      <p class="small muted">מצאתי בקישור התקדמות של Lamda. לייבא אותה למכשיר הזה? הנתונים הנוכחיים יוחלפו (מפתח ה-API נשמר).</p>
+      <p class="small muted">מצאתי בקישור התקדמות של Lamdaa. לייבא אותה למכשיר הזה? הנתונים הנוכחיים יוחלפו (מפתח ה-API נשמר).</p>
       <div class="row" style="margin-top:12px"><button class="btn ghost" data-close>ביטול</button><button class="btn primary" data-act="confirm-import">ייבאי עכשיו</button></div>`);
     history.replaceState(null,'','#/home');
     render();

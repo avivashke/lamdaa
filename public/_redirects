@@ -1,2 +1,3 @@
+https://www.lamdaa.org/* https://lamdaa.org/:splat 301
 /api/* /api/:splat 200
 /* /index.html 200

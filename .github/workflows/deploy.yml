@@ -51,3 +51,44 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 336d17d353652ba6ddab4320d52b35dc
         run: npx --yes wrangler@4 pages deploy public --project-name gefen-ai-app --branch main
+
+      - name: Configure custom domain & DNS records for lamdaa.org
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 336d17d353652ba6ddab4320d52b35dc
+          PAGES_PROJECT: gefen-ai-app
+          PAGES_TARGET: gefen-ai-app.pages.dev
+        run: |
+          set -euo pipefail
+          auth="Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"
+
+          # 1. Bind custom domains (lamdaa.org & www.lamdaa.org) to Cloudflare Pages project
+          for domain in lamdaa.org www.lamdaa.org; do
+            echo "Ensuring Pages custom domain: ${domain}"
+            resp=$(curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/${PAGES_PROJECT}/domains" \
+              -H "${auth}" -H "Content-Type: application/json" \
+              --data "{\"name\":\"${domain}\"}" || true)
+            echo "${domain}: $(echo "${resp}" | jq -r '.success // "unknown"')"
+          done
+
+          # 2. Upsert proxied CNAME records in Cloudflare DNS zone for lamdaa.org (if token has Zone:DNS:Edit)
+          zone_id=$(curl -sS "https://api.cloudflare.com/client/v4/zones?name=lamdaa.org" \
+            -H "${auth}" -H "Content-Type: application/json" | jq -r '.result[0].id // empty' || true)
+
+          if [ -z "${zone_id}" ]; then
+            echo "Note: Could not read Cloudflare DNS zone for lamdaa.org (token may need Zone:Read + DNS:Edit). Add CNAME @ -> ${PAGES_TARGET} and CNAME www -> ${PAGES_TARGET} in Cloudflare Dashboard."
+            exit 0
+          fi
+
+          for record_name in lamdaa.org www.lamdaa.org; do
+            existing=$(curl -sS "https://api.cloudflare.com/client/v4/zones/${zone_id}/dns_records?type=CNAME&name=${record_name}" \
+              -H "${auth}" -H "Content-Type: application/json" | jq -r '.result[0].id // empty' || true)
+            payload="{\"type\":\"CNAME\",\"name\":\"${record_name}\",\"content\":\"${PAGES_TARGET}\",\"ttl\":1,\"proxied\":true}"
+            if [ -n "${existing}" ]; then
+              curl -sS -X PUT "https://api.cloudflare.com/client/v4/zones/${zone_id}/dns_records/${existing}" \
+                -H "${auth}" -H "Content-Type: application/json" --data "${payload}" | jq -r '"Updated CNAME '"${record_name}"': " + (.success|tostring)' || true
+            else
+              curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/${zone_id}/dns_records" \
+                -H "${auth}" -H "Content-Type: application/json" --data "${payload}" | jq -r '"Created CNAME '"${record_name}"': " + (.success|tostring)' || true
+            fi
+          done
