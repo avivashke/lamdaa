@@ -2494,6 +2494,56 @@ async function submitForgotPasswordRequest(){
 }
 let PRIMARY_ASSIGNED_CURRICULUM=null;
 let PRIMARY_LEARNING_LANGUAGE='English';
+let STUDENT_PARENT_PHONES=['','',''];
+let STUDENT_PARENT_PHONES_LOADED=false;
+async function refreshStudentParentPhones(){
+  if(!window.apiSync?.user?.() || !window.apiSync?.getParentPhones){
+    STUDENT_PARENT_PHONES=['','',''];
+    STUDENT_PARENT_PHONES_LOADED=false;
+    return;
+  }
+  try{
+    const res=await window.apiSync.getParentPhones();
+    const p=Array.isArray(res?.parentPhones)?res.parentPhones:['','',''];
+    STUDENT_PARENT_PHONES=[p[0]||'',p[1]||'',p[2]||''];
+    STUDENT_PARENT_PHONES_LOADED=true;
+    if(parts()[0]==='home') render();
+  }catch{
+    STUDENT_PARENT_PHONES_LOADED=false;
+  }
+}
+function openParentPhonesModal(){
+  const p=STUDENT_PARENT_PHONES||['','',''];
+  openModal(`<button class="x" data-close>✕</button>
+    <h3>👨‍👩‍👧‍👦 מספרי וואטסאפ של ההורים (אופציונלי)</h3>
+    <p class="small muted" style="margin-bottom:12px">הזינו עד 3 מספרי וואטסאפ כדי שההורים יוכלו לקבל דוחות התקדמות פדגוגיים. <b>זה לגמרי לא חובה</b> — אפשר גם לדלג ולהמשיך לתרגל מיד.</p>
+    <div class="auth-fields">
+      <div class="field"><label for="modal-parent-p1">וואטסאפ הורה 1</label><input id="modal-parent-p1" type="tel" dir="ltr" value="${escA(p[0]||'')}" placeholder="050-1234567"></div>
+      <div class="field"><label for="modal-parent-p2">וואטסאפ הורה 2 (אופציונלי)</label><input id="modal-parent-p2" type="tel" dir="ltr" value="${escA(p[1]||'')}" placeholder="052-1234567"></div>
+      <div class="field"><label for="modal-parent-p3">וואטסאפ הורה 3 (אופציונלי)</label><input id="modal-parent-p3" type="tel" dir="ltr" value="${escA(p[2]||'')}" placeholder="054-1234567"></div>
+    </div>
+    <div class="row" style="margin-top:14px;gap:8px">
+      <button type="button" class="btn primary" style="flex:1" data-act="save-parent-phones-modal">💾 שמור מספרי הורים</button>
+      <button type="button" class="btn ghost" data-act="dismiss-parent-prompt">אולי אחר כך</button>
+    </div>`);
+}
+async function saveStudentParentPhonesFrom(prefix, closeAfter=false){
+  if(!window.apiSync?.saveParentPhones) return;
+  const p1=$(`#${prefix}-p1`)?.value?.trim()||'';
+  const p2=$(`#${prefix}-p2`)?.value?.trim()||'';
+  const p3=$(`#${prefix}-p3`)?.value?.trim()||'';
+  try{
+    const res=await window.apiSync.saveParentPhones([p1,p2,p3]);
+    const saved=Array.isArray(res?.parentPhones)?res.parentPhones:[p1,p2,p3];
+    STUDENT_PARENT_PHONES=[saved[0]||'',saved[1]||'',saved[2]||''];
+    STUDENT_PARENT_PHONES_LOADED=true;
+    toast('מספרי הוואטסאפ של ההורים נשמרו ✓');
+    if(closeAfter) closeModal();
+    render();
+  }catch(e){
+    toast(`שמירת מספרי ההורים נכשלה: ${e.message}`);
+  }
+}
 async function loadStudentAccount(account){
   S=freshState();
   loadState();
@@ -2501,6 +2551,8 @@ async function loadStudentAccount(account){
   S.settings.level=account.level||'A1';
   PRIMARY_LEARNING_LANGUAGE=account.learningLanguage||'English';
   PRIMARY_ASSIGNED_CURRICULUM=null;
+  STUDENT_PARENT_PHONES=['','',''];
+  STUDENT_PARENT_PHONES_LOADED=false;
   setStudentIdentity(account);
   try{
     const assigned=await window.apiSync.curriculum();
@@ -2526,6 +2578,7 @@ async function loadStudentAccount(account){
       saveNow();
       await window.apiSync.flush();
     }
+    refreshStudentParentPhones();
   }catch(e){
     console.warn('[sync] progress load after login failed:',e.message);
     installCurriculum({curriculum:null,courseId:'default',moduleStage:account.moduleStage||1},true);
@@ -2885,6 +2938,15 @@ function renderOnboardingModal(){
               <button type="button" class="btn ${st.gender === 'female' ? 'primary' : 'ghost'} wide" data-act="onboard-set-gender" data-gender="female">בת 👧</button>
             </div>
           </div>
+          <details style="margin-top:6px;padding:10px 12px;border-radius:12px;background:var(--bg2);border:1px solid var(--line)">
+            <summary class="small" style="cursor:pointer;font-weight:700">👨‍👩‍👧‍👦 מספרי וואטסאפ של ההורים לדוחות התקדמות (אופציונלי — לא חובה)</summary>
+            <div class="tiny muted" style="margin:6px 0 8px">אפשר להוסיף עד 3 מספרים של הורים, או לדלג ולהוסיף בכל עת מההגדרות.</div>
+            <div style="display:grid;grid-template-columns:1fr;gap:8px">
+              <input id="onboard-p1" type="tel" dir="ltr" value="${escA((st.parentPhones||[])[0]||'')}" placeholder="וואטסאפ הורה 1 (למשל 050-1234567)">
+              <input id="onboard-p2" type="tel" dir="ltr" value="${escA((st.parentPhones||[])[1]||'')}" placeholder="וואטסאפ הורה 2 (אופציונלי)">
+              <input id="onboard-p3" type="tel" dir="ltr" value="${escA((st.parentPhones||[])[2]||'')}" placeholder="וואטסאפ הורה 3 (אופציונלי)">
+            </div>
+          </details>
         </div>
         <button type="button" class="btn primary wide auth-submit" data-act="onboarding-next-details" style="margin-top:14px; font-weight:700;">
           המשך לבחירת תחומי עניין ←
@@ -3031,6 +3093,11 @@ function handleOnboardingNextDetails(){
   ONBOARDING_STATE.username = usernameInput;
   ONBOARDING_STATE.password = passwordInput;
   ONBOARDING_STATE.confirmPassword = confirmInput;
+  ONBOARDING_STATE.parentPhones = [
+    $('#onboard-p1')?.value?.trim() || '',
+    $('#onboard-p2')?.value?.trim() || '',
+    $('#onboard-p3')?.value?.trim() || '',
+  ];
   ONBOARDING_STATE.error = '';
   ONBOARDING_STATE.step = 2;
   renderOnboardingModal();
@@ -3118,6 +3185,7 @@ async function handleOnboardingSubmitRegistration(){
     nativeLanguage: 'Hebrew',
     uiLanguage: 'he',
     interests: ONBOARDING_STATE.interests,
+    parentPhones: Array.isArray(ONBOARDING_STATE.parentPhones) ? ONBOARDING_STATE.parentPhones : [],
     assessment: {
       vocabScore: scores.vocab,
       readingScore: scores.reading,
@@ -5044,7 +5112,26 @@ function pageHome(){
     ? `${ACTIVE_CURRICULUM.level||S.settings.level}`
     : `שלב ${CURRENT_MODULE_STAGE} · ${S.settings.level||CURRENT_LEARNER_PROFILE.level||'A1'}`;
 
+  const showParentPrompt = Boolean(
+    window.apiSync?.user?.()
+    && STUDENT_PARENT_PHONES_LOADED
+    && !STUDENT_PARENT_PHONES.some(Boolean)
+    && !sessionStorage.getItem('lamda_parent_prompt_dismissed')
+  );
+
   return `<div class="page home-condensed">
+    ${showParentPrompt?`<div class="card flat" style="margin-bottom:10px;border:1.5px solid rgba(var(--primary-rgb),.38);background:rgba(var(--primary-rgb),.08);padding:11px 14px">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:200px">
+          <b class="small">👨‍👩‍👧‍👦 רוצים שההורים יקבלו דוח התקדמות בוואטסאפ?</b>
+          <div class="tiny muted">אפשר להוסיף עד 3 מספרי הורים (לא חובה — אפשר גם לדלג).</div>
+        </div>
+        <div class="row" style="gap:6px">
+          <button type="button" class="btn xs primary" data-act="open-parent-phones-modal">📲 הגדרת מספרי הורים</button>
+          <button type="button" class="btn xs ghost" data-act="dismiss-parent-prompt" aria-label="סגור הודעה">לא עכשיו ✕</button>
+        </div>
+      </div>
+    </div>`:''}
     ${renderHomeLanguagesStrip()}
     <section class="hero hero-clean" style="margin-top:12px">
       <div class="hero-top">
@@ -7991,8 +8078,9 @@ function renderAdminWhatsApp(){
           <input id="wa-webhook-url" type="url" dir="ltr" value="${escA(webhookUrl)}" placeholder="https://hook.eu1.make.com/...">
         </div>
       </div>
-      <div class="row" style="margin-top:12px;gap:8px;align-items:center">
+      <div class="row" style="margin-top:12px;gap:8px;align-items:center;flex-wrap:wrap">
         <button class="btn sm primary" data-act="admin-wa-save-global" ${ADMIN_WA_BUSY?'disabled':''}>${ADMIN_WA_BUSY?'שומר…':'💾 שמירת מספר המורה והגדרות'}</button>
+        <button class="btn sm" style="background:#16a34a;color:#fff;border:none" data-act="admin-wa-test-self">🧪 שלח לי טסט לוואטסאפ (התלמיד הכי פעיל)</button>
         ${teacherPhone?`<span class="tiny muted">מספר מוגדר: <b dir="ltr">${esc(teacherPhone)}</b></span>`:'<span class="tiny muted">טרם הוגדר מספר מורה</span>'}
       </div>
     </div>
@@ -8325,6 +8413,21 @@ function copyAdminWhatsAppReport(key){
   const item=(ADMIN_WA_DATA?.students||[]).find(s=>s.key===key);
   if(!item?.reportText) return;
   navigator.clipboard?.writeText(item.reportText).then(()=>toast('הדוח הועתק ללוח ✓')).catch(()=>toast('לא הצלחתי להעתיק'));
+}
+function sendAdminWhatsAppTestMostActive(){
+  const students=ADMIN_WA_DATA?.students||[];
+  if(!students.length){ toast('אין עדיין נתוני תלמידים.'); return; }
+  const sorted=students.slice().sort((a,b)=>{
+    const sa=(Number(a.metrics?.totalAnswers)||0)*10 + (Number(a.metrics?.estimatedMinutes)||0);
+    const sb=(Number(b.metrics?.totalAnswers)||0)*10 + (Number(b.metrics?.estimatedMinutes)||0);
+    return sb-sa;
+  });
+  const top=sorted[0];
+  const phone=String(ADMIN_WA_DATA?.teacherPhone||TEACHER_WHATSAPP||'972586735953').replace(/\D+/g,'');
+  const testHeader=`🧪 *דוח טסט — התלמיד הפעיל ביותר (${top.username})*\n\n`;
+  const url=`https://wa.me/${phone}?text=${encodeURIComponent(testHeader+(top.reportText||''))}`;
+  window.open(url, '_blank', 'noopener');
+  toast(`נפתח וואטסאפ עם דוח הטסט של ${top.username} ✓`);
 }
 function addAdminFreeAiPreset(presetKey){
   if(!ADMIN_AI_MODELS) ADMIN_AI_MODELS={providers:[],activeProviderId:null,envFallback:{enabled:false}};
@@ -8794,6 +8897,18 @@ function openSettings(){
         <span class="lang-pick-meta"><b>${esc(l.label)}</b><small>${esc(l.sub)}</small></span>
       </button>`).join('')}
     </div>
+
+    ${window.apiSync?.user?.()?`<div class="divider"></div>
+    <h3 style="font-size:1rem">👨‍👩‍👧‍👦 מספרי וואטסאפ של ההורים לדוחות התקדמות (אופציונלי)</h3>
+    <p class="tiny muted" style="margin:4px 0 8px">ניתן להזין עד 3 מספרי הורים (לא חובה). הדוחות יישלחו לפי התדירות שנקבעה על ידי המורה.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
+      <div class="field"><label for="set-parent-p1">הורה 1</label><input id="set-parent-p1" type="tel" dir="ltr" value="${escA((STUDENT_PARENT_PHONES||[])[0]||'')}" placeholder="050-1234567"></div>
+      <div class="field"><label for="set-parent-p2">הורה 2</label><input id="set-parent-p2" type="tel" dir="ltr" value="${escA((STUDENT_PARENT_PHONES||[])[1]||'')}" placeholder="052-1234567"></div>
+      <div class="field"><label for="set-parent-p3">הורה 3</label><input id="set-parent-p3" type="tel" dir="ltr" value="${escA((STUDENT_PARENT_PHONES||[])[2]||'')}" placeholder="054-1234567"></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button type="button" class="btn sm ghost" data-act="save-student-parent-phones">💾 שמור מספרי הורים</button>
+    </div>`:''}
 
     <div class="divider"></div>
     <form data-submit-act="save-settings">
@@ -9410,7 +9525,16 @@ function handleGlobalClick(e){
     }
     case 'admin-advance-module': adminAdvanceStudentModule(act.dataset.key); break;
     case 'admin-refresh': ADMIN_STUDENTS=null; ADMIN_AI_MODELS=null; ADMIN_AI_ERROR=''; ADMIN_WA_DATA=null; ADMIN_WA_ERROR=''; render(); loadAdminDashboard(); break;
+    case 'open-parent-phones-modal': openParentPhonesModal(); break;
+    case 'save-parent-phones-modal': saveStudentParentPhonesFrom('modal-parent', true); break;
+    case 'save-student-parent-phones': saveStudentParentPhonesFrom('set-parent', false); break;
+    case 'dismiss-parent-prompt':
+      try{ sessionStorage.setItem('lamda_parent_prompt_dismissed','1'); }catch{}
+      closeModal();
+      render();
+      break;
     case 'admin-wa-save-global': saveAdminWhatsAppGlobal(); break;
+    case 'admin-wa-test-self': sendAdminWhatsAppTestMostActive(); break;
     case 'admin-wa-save-student': saveAdminWhatsAppStudent(act.dataset.key); break;
     case 'admin-wa-toggle-preview': ADMIN_WA_PREVIEW[act.dataset.key]=!ADMIN_WA_PREVIEW[act.dataset.key]; render(); break;
     case 'admin-wa-send': sendAdminWhatsAppReport(act.dataset.key, act.dataset.phone); break;

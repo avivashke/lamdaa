@@ -1404,6 +1404,23 @@ export async function handleSignup(req, res) {
     await setStudentRecord(student.key, account);
     await saveCustomStudent(student);
 
+    // Optional parent WhatsApp numbers submitted during signup
+    if (Array.isArray(req.body?.parentPhones)) {
+      const cleanedPhones = req.body.parentPhones.slice(0, 3).map((p) => normalizeWhatsAppPhone(p));
+      if (cleanedPhones.some(Boolean)) {
+        try {
+          const waCfg = await loadWhatsAppConfig();
+          const prev = waCfg.students[student.key] || {};
+          waCfg.students[student.key] = {
+            ...prev,
+            parentPhones: [cleanedPhones[0] || '', cleanedPhones[1] || '', cleanedPhones[2] || ''],
+            reportFrequency: prev.reportFrequency || 'weekly',
+          };
+          await saveWhatsAppConfig(waCfg);
+        } catch {}
+      }
+    }
+
     const token = signToken(student.key, authVersion);
     res.setHeader('Cache-Control', 'no-store');
     res.json({
@@ -1806,6 +1823,44 @@ export async function handleAdminGetWhatsAppReports(req, res) {
     });
   } catch (e) {
     fail(res, e.status || 500, `טעינת הגדרות דוחות וואטסאפ נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleStudentGetParentPhones(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || caller.role !== 'student') return fail(res, 401, 'יש להתחבר תחילה');
+  try {
+    const cfg = await loadWhatsAppConfig();
+    const stCfg = cfg.students[caller.student.key] || {};
+    const phones = Array.isArray(stCfg.parentPhones)
+      ? [stCfg.parentPhones[0] || '', stCfg.parentPhones[1] || '', stCfg.parentPhones[2] || '']
+      : ['', '', ''];
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, parentPhones: phones, reportFrequency: stCfg.reportFrequency || 'weekly' });
+  } catch (e) {
+    fail(res, e.status || 500, `טעינת מספרי ההורים נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleStudentSaveParentPhones(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || caller.role !== 'student') return fail(res, 401, 'יש להתחבר תחילה');
+  try {
+    const raw = Array.isArray(req.body?.parentPhones) ? req.body.parentPhones : [];
+    const cleaned = raw.slice(0, 3).map((p) => normalizeWhatsAppPhone(p));
+    const phones = [cleaned[0] || '', cleaned[1] || '', cleaned[2] || ''];
+    const cfg = await loadWhatsAppConfig();
+    const prev = cfg.students[caller.student.key] || {};
+    cfg.students[caller.student.key] = {
+      ...prev,
+      parentPhones: phones,
+      reportFrequency: prev.reportFrequency || 'weekly',
+    };
+    await saveWhatsAppConfig(cfg);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, parentPhones: phones });
+  } catch (e) {
+    fail(res, e.status || 500, `שמירת מספרי ההורים נכשלה: ${e.message}`);
   }
 }
 
@@ -3786,6 +3841,8 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/auth/login', handleLogin);
   app.post('/api/auth/activate', handleActivateStudent);
   app.post('/api/auth/request-reset', handleStudentRequestReset);
+  app.get('/api/student/parent-phones', handleStudentGetParentPhones);
+  app.put('/api/student/parent-phones', handleStudentSaveParentPhones);
   app.post('/api/auth/change-password', handleStudentChangePassword);
   app.post('/api/auth/admin/login', handleAdminLogin);
   app.get('/api/admin/ai/models', handleAdminGetAiModels);

@@ -561,6 +561,11 @@
     curriculumReports: adminCurriculumReports,
   };
   window.apiSync.config = config;
+  window.apiSync.getParentPhones = () => apiRequest('/student/parent-phones');
+  window.apiSync.saveParentPhones = (parentPhones) => apiRequest('/student/parent-phones', {
+    method: 'PUT',
+    body: JSON.stringify({ parentPhones: Array.isArray(parentPhones) ? parentPhones : [] }),
+  });
 
   window.apiInit = init;
   window.apiLoadProgress = load;

@@ -92,3 +92,9 @@ jobs:
                 -H "${auth}" -H "Content-Type: application/json" --data "${payload}" | jq -r '"Created CNAME '"${record_name}"': " + (.success|tostring)' || true
             fi
           done
+
+          # 3. Ensure SSL/TLS is set to Full and Always Use HTTPS is enabled on lamdaa.org
+          curl -sS -X PATCH "https://api.cloudflare.com/client/v4/zones/${zone_id}/settings/ssl" \
+            -H "${auth}" -H "Content-Type: application/json" --data '{"value":"full"}' | jq -r '"SSL mode full: " + (.success|tostring)' || true
+          curl -sS -X PATCH "https://api.cloudflare.com/client/v4/zones/${zone_id}/settings/always_use_https" \
+            -H "${auth}" -H "Content-Type: application/json" --data '{"value":"on"}' | jq -r '"Always Use HTTPS on: " + (.success|tostring)' || true
