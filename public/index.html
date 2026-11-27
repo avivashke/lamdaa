@@ -43,7 +43,8 @@
         </div>
       </div>
       <button class="sidebar-btn" data-act="toggle-color-mode" id="btn-color-mode" title="החלף מצב בהיר/כהה">🌓 מצב תצוגה</button>
-      <button class="sidebar-btn" data-act="settings" title="הגדרות ונגישות">⚙️ הגדרות ונגישות</button>
+      <button class="sidebar-btn" data-act="a11y-open" title="תפריט נגישות (Alt+A)">♿ נגישות</button>
+      <button class="sidebar-btn" data-act="settings" title="הגדרות ונגישות">⚙️ הגדרות</button>
       <button class="sidebar-btn" data-act="toggle-sound" title="צליל">🔊 צליל</button>
     </div>
   </aside>
@@ -54,7 +55,7 @@
       <div class="topbar-row">
         <button class="menu-toggle" id="menu-toggle" aria-label="פתח תפריט" aria-expanded="false">☰</button>
         <div class="topbar-brand-mini">
-          <span class="brand-mark">✨</span>
+          <span class="brand-mark" aria-hidden="true">✨</span>
           <b class="brand-name" id="topbar-brand-name">Lamda</b>
         </div>
         <div class="topbar-nav">
@@ -64,32 +65,39 @@
           <button class="topbar-action danger" data-act="student-logout" aria-label="יציאה מהחשבון">🚪 <span class="hide-mobile">יציאה</span></button>
         </div>
         <div class="hstats">
-          <button class="hpill sync-indicator" id="topbar-sync-indicator" title="מצב סנכרון בענן" data-act="settings">☁️</button>
-          <div class="hpill streak" title="ימים ברצף">🔥 <b id="h-streak">0</b></div>
-          <div class="hpill" title="נקודות ניסיון">⭐ <b id="h-xp">0</b></div>
+          <button class="hpill sync-indicator" id="topbar-sync-indicator" title="מצב סנכרון בענן" aria-label="מצב סנכרון בענן" data-act="settings">☁️</button>
+          <div class="hpill streak" title="ימים ברצף" aria-label="ימים ברצף">🔥 <b id="h-streak">0</b></div>
+          <div class="hpill" title="נקודות ניסיון" aria-label="נקודות ניסיון">⭐ <b id="h-xp">0</b></div>
         </div>
       </div>
       <nav class="top-nav-bar" id="top-nav-bar" aria-label="ניווט ראשי">
-        <button class="top-nav-tab" data-nav="home"><span class="ic">🏠</span><span>בית</span></button>
-        <button class="top-nav-tab" data-nav="learn"><span class="ic">📚</span><span>מסלול</span></button>
-        <button class="top-nav-tab" data-nav="reading"><span class="ic">📖</span><span>קריאה</span></button>
-        <button class="top-nav-tab" data-nav="cards"><span class="ic">🃏</span><span>כרטיסיות</span></button>
-        <button class="top-nav-tab" data-nav="review"><span class="ic">🔁</span><span>חזרה</span><span class="badge hide" id="nav-dot-review-top"></span></button>
-        <button class="top-nav-tab" data-nav="chat"><span class="ic">💬</span><span>שיחה</span></button>
-        <button class="top-nav-tab" data-nav="stats"><span class="ic">📈</span><span>התקדמות</span></button>
-        <button class="top-nav-tab" data-nav="admin"><span class="ic">🛡️</span><span>מורה</span></button>
+        <button class="top-nav-tab" data-nav="home"><span class="ic" aria-hidden="true">🏠</span><span>בית</span></button>
+        <button class="top-nav-tab" data-nav="learn"><span class="ic" aria-hidden="true">📚</span><span>מסלול</span></button>
+        <button class="top-nav-tab" data-nav="reading"><span class="ic" aria-hidden="true">📖</span><span>קריאה</span></button>
+        <button class="top-nav-tab" data-nav="cards"><span class="ic" aria-hidden="true">🃏</span><span>כרטיסיות</span></button>
+        <button class="top-nav-tab" data-nav="review"><span class="ic" aria-hidden="true">🔁</span><span>חזרה</span><span class="badge hide" id="nav-dot-review-top"></span></button>
+        <button class="top-nav-tab" data-nav="chat"><span class="ic" aria-hidden="true">💬</span><span>שיחה</span></button>
+        <button class="top-nav-tab" data-nav="stats"><span class="ic" aria-hidden="true">📈</span><span>התקדמות</span></button>
+        <button class="top-nav-tab" data-nav="admin"><span class="ic" aria-hidden="true">🛡️</span><span>מורה</span></button>
       </nav>
     </div>
   </header>
 
   <main id="main" class="main" tabindex="-1"></main>
 </div>
+
+<button type="button" class="a11y-fab" id="a11y-fab" data-act="a11y-open" aria-label="פתח תפריט נגישות (Alt+A)" aria-haspopup="dialog" aria-expanded="false" title="נגישות (Alt+A)">
+  <span aria-hidden="true">♿</span>
+  <span class="a11y-fab-txt">נגישות</span>
+</button>
+
 <div id="overlay" class="overlay" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><div style="padding:30px;text-align:center">האפליקציה צריכה JavaScript. אנא הפעל אותו בדפדפן.</div></noscript>
 <script src="/api-sync.js" defer></script>
 <script src="/dictionary.js" defer></script>
 <script src="/continuation-modules.js" defer></script>
+<script src="/language-modules.js" defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>

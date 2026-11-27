@@ -224,6 +224,12 @@ function defaultUnitsForProfile(){
   const lang=CURRENT_LEARNER_PROFILE.learningLanguage||'English';
   const level=CURRENT_LEARNER_PROFILE.level||'A1';
   const ui=CURRENT_LEARNER_PROFILE.uiLanguage||'he';
+  if(lang==='Palestinian Arabic' && window.LAMDA_LANG_MODULES?.PALESTINIAN_ARABIC_UNITS){
+    return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.PALESTINIAN_ARABIC_UNITS));
+  }
+  if(lang==='Spanish' && window.LAMDA_LANG_MODULES?.SPANISH_HE_UNITS){
+    return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.SPANISH_HE_UNITS));
+  }
   if(lang==='French'){
     return [
       {
@@ -1267,6 +1273,12 @@ function defaultScenariosForProfile(){
   const lang=CURRENT_LEARNER_PROFILE.learningLanguage||'English';
   const level=CURRENT_LEARNER_PROFILE.level||'A1';
   const ui=CURRENT_LEARNER_PROFILE.uiLanguage||'he';
+  if(lang==='Palestinian Arabic' && window.LAMDA_LANG_MODULES?.PALESTINIAN_ARABIC_SCENARIOS){
+    return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.PALESTINIAN_ARABIC_SCENARIOS));
+  }
+  if(lang==='Spanish' && window.LAMDA_LANG_MODULES?.SPANISH_HE_SCENARIOS){
+    return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.SPANISH_HE_SCENARIOS));
+  }
   if(lang==='French'){
     return [
       {
@@ -2656,12 +2668,29 @@ let ONBOARDING_STATE = {
   password: '',
   confirmPassword: '',
   gender: 'female',
+  learningLanguage: 'English',
   interests: ['כדורגל וספורט', 'טבע וחיות'],
   quizIndex: 0,
   answers: {},
   submitting: false,
   error: ''
 };
+
+const LEARNING_LANGUAGE_OPTIONS = [
+  { id: 'English', flag: '🇬🇧', label: 'אנגלית', sub: 'English · A1–B2 + AI Coach' },
+  { id: 'Spanish', flag: '🇪🇸', label: 'ספרדית', sub: 'Español · דקדוק, קריאה ושיחה' },
+  { id: 'French', flag: '🇫🇷', label: 'צרפתית', sub: 'Français · שגרה, עבר ושיחה' },
+  { id: 'Palestinian Arabic', flag: '🗣️', label: 'ערבית מדוברת', sub: 'פלסטינית עירונית + בוט שיחתי' }
+];
+function learningLanguageLabel(lang){
+  const item = LEARNING_LANGUAGE_OPTIONS.find(l => l.id === lang);
+  return item ? `${item.flag} ${item.label}` : String(lang || 'אנגלית');
+}
+function activePlacementQuestions(){
+  const lang = ONBOARDING_STATE.learningLanguage || 'English';
+  const custom = window.LAMDA_LANG_MODULES?.PLACEMENT_BY_LANGUAGE?.[lang];
+  return (Array.isArray(custom) && custom.length) ? custom : PLACEMENT_QUESTIONS;
+}
 
 function resetOnboardingState(){
   ONBOARDING_STATE = {
@@ -2671,6 +2700,7 @@ function resetOnboardingState(){
     password: '',
     confirmPassword: '',
     gender: 'female',
+    learningLanguage: 'English',
     interests: ['כדורגל וספורט', 'טבע וחיות'],
     quizIndex: 0,
     answers: {},
@@ -2680,6 +2710,29 @@ function resetOnboardingState(){
 }
 
 function calculatePlacementScores(answers){
+  const lang = ONBOARDING_STATE.learningLanguage || 'English';
+  const questions = activePlacementQuestions();
+  if (lang !== 'English' && window.LAMDA_LANG_MODULES?.PLACEMENT_BY_LANGUAGE?.[lang]) {
+    let vocab = 0, reading = 0, sentence = 0, verb = 0, total = 0;
+    questions.forEach(q => {
+      if (answers[q.id] === 'correct') {
+        total++;
+        if (q.category === 'vocab') vocab++;
+        else if (q.category === 'reading') reading++;
+        else if (q.category === 'grammar') sentence++;
+        else verb++;
+      }
+    });
+    const maxQ = questions.length || 5;
+    const ratio = total / maxQ;
+    let level = 'A1';
+    let levelLabel = 'A1 (מתחיל ראשוני)';
+    if (ratio >= 0.9) { level = 'B1'; levelLabel = 'B1 (עצמאי)'; }
+    else if (ratio >= 0.6) { level = 'A2'; levelLabel = 'A2 (בסיסי מתקדם)'; }
+    else if (ratio >= 0.4) { level = 'A1+'; levelLabel = 'A1+ (בסיסי מבוסס)'; }
+    return { vocab, reading, sentence, verb, total, maxTotal: maxQ, level, levelLabel };
+  }
+
   let vocab = 0;
   let reading = 0;
   let sentence = 0;
@@ -2707,24 +2760,26 @@ function calculatePlacementScores(answers){
   else if (total >= 6) { level = 'A2'; levelLabel = 'A2 (בסיסי מתקדם)'; }
   else if (total >= 4) { level = 'A1+'; levelLabel = 'A1+ (בסיסי מבוסס)'; }
 
-  return { vocab, reading, sentence, verb, total, level, levelLabel };
+  return { vocab, reading, sentence, verb, total, maxTotal: 10, level, levelLabel };
 }
 
-function openStudentSignup(){
+function openStudentSignup(defaultLang){
   resetOnboardingState();
+  if (defaultLang) ONBOARDING_STATE.learningLanguage = defaultLang;
   renderOnboardingModal();
 }
 
 function renderOnboardingModal(){
   const st = ONBOARDING_STATE;
+  const quizQuestions = activePlacementQuestions();
   let bodyHtml = '';
 
   const stepPills = `
     <div class="onboarding-steps" style="display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 16px 0;">
-      <div class="onboarding-step-pill ${st.step === 1 ? 'active' : ''}" style="padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; background:${st.step === 1 ? 'var(--primary, #6366f1)' : 'var(--surface-sunken, #f1f5f9)'}; color:${st.step === 1 ? '#fff' : 'var(--muted, #64748b)'};">1. פרטים</div>
-      <div class="onboarding-step-pill ${st.step === 2 ? 'active' : ''}" style="padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; background:${st.step === 2 ? 'var(--primary, #6366f1)' : 'var(--surface-sunken, #f1f5f9)'}; color:${st.step === 2 ? '#fff' : 'var(--muted, #64748b)'};">2. תחומי עניין</div>
-      <div class="onboarding-step-pill ${st.step === 3 ? 'active' : ''}" style="padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; background:${st.step === 3 ? 'var(--primary, #6366f1)' : 'var(--surface-sunken, #f1f5f9)'}; color:${st.step === 3 ? '#fff' : 'var(--muted, #64748b)'};">3. מבדק רמה (${Math.min(st.quizIndex + 1, 10)}/10)</div>
-      <div class="onboarding-step-pill ${st.step === 4 ? 'active' : ''}" style="padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; background:${st.step === 4 ? 'var(--primary, #6366f1)' : 'var(--surface-sunken, #f1f5f9)'}; color:${st.step === 4 ? '#fff' : 'var(--muted, #64748b)'};">4. לומדה אישית</div>
+      <div class="onboarding-step-pill ${st.step === 1 ? 'active' : ''}" style="padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; background:${st.step === 1 ? 'var(--lime, #6366f1)' : 'var(--card2, #1a2b47)'}; color:${st.step === 1 ? 'var(--ink, #fff)' : 'var(--mu, #94a3b8)'};">1. פרטים ושפה</div>
+      <div class="onboarding-step-pill ${st.step === 2 ? 'active' : ''}" style="padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; background:${st.step === 2 ? 'var(--lime, #6366f1)' : 'var(--card2, #1a2b47)'}; color:${st.step === 2 ? 'var(--ink, #fff)' : 'var(--mu, #94a3b8)'};">2. תחומי עניין</div>
+      <div class="onboarding-step-pill ${st.step === 3 ? 'active' : ''}" style="padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; background:${st.step === 3 ? 'var(--lime, #6366f1)' : 'var(--card2, #1a2b47)'}; color:${st.step === 3 ? 'var(--ink, #fff)' : 'var(--mu, #94a3b8)'};">3. מבדק רמה (${Math.min(st.quizIndex + 1, quizQuestions.length)}/${quizQuestions.length})</div>
+      <div class="onboarding-step-pill ${st.step === 4 ? 'active' : ''}" style="padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; background:${st.step === 4 ? 'var(--lime, #6366f1)' : 'var(--card2, #1a2b47)'}; color:${st.step === 4 ? 'var(--ink, #fff)' : 'var(--mu, #94a3b8)'};">4. לומדה אישית</div>
     </div>
   `;
 
@@ -2732,12 +2787,23 @@ function renderOnboardingModal(){
     bodyHtml = `
       <div class="auth-head">
         <h3>✨ הרשמת תלמיד חדש</h3>
-        <p class="small muted">הגדירו שם וסיסמה אישית, ולאחר מכן נעבור למבדק רמה קצר להפקת לומדה אישית.</p>
+        <p class="small muted">בחרו את השפה שברצונכם ללמוד, הגדירו שם וסיסמה, ונבנה עבורכם מסלול חינוכי מותאם אישית.</p>
       </div>
       ${stepPills}
       ${st.error ? `<div class="auth-error" role="alert">${esc(st.error)}</div>` : ''}
       <form class="auth-form" onsubmit="event.preventDefault();" novalidate>
         <div class="auth-fields">
+          <div class="field">
+            <label>איזו שפה תרצו ללמוד?</label>
+            <div class="lang-pick-grid" role="radiogroup" aria-label="בחירת שפת לימוד">
+              ${LEARNING_LANGUAGE_OPTIONS.map(l => `
+                <button type="button" class="lang-pick-card ${st.learningLanguage === l.id ? 'active' : ''}" data-act="onboard-set-lang" data-lang="${escA(l.id)}" role="radio" aria-checked="${st.learningLanguage === l.id}">
+                  <span class="lang-pick-flag" aria-hidden="true">${l.flag}</span>
+                  <span class="lang-pick-meta"><b>${esc(l.label)}</b><small>${esc(l.sub)}</small></span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
           <div class="field">
             <label for="onboard-name">שם התלמיד / הכינוי</label>
             <input id="onboard-name" type="text" value="${escA(st.name)}" placeholder="למשל: דניאל או Daniel" autocomplete="name">
@@ -2795,12 +2861,12 @@ function renderOnboardingModal(){
       <div style="display:flex; gap:10px; margin-top:14px;">
         <button type="button" class="btn ghost" data-act="onboarding-back-to-details">← חזרה</button>
         <button type="button" class="btn primary wide" data-act="onboarding-next-interests" style="font-weight:700;">
-          המשך למבדק רמה קצר (10 שאלות) ←
+          המשך למבדק רמה קצר (${quizQuestions.length} שאלות) ←
         </button>
       </div>
     `;
   } else if (st.step === 3) {
-    const q = PLACEMENT_QUESTIONS[st.quizIndex];
+    const q = quizQuestions[st.quizIndex] || quizQuestions[0];
     const selectedVal = st.answers[q.id];
     const isAnswered = Boolean(selectedVal);
 
@@ -2808,23 +2874,23 @@ function renderOnboardingModal(){
       const isSelected = selectedVal === opt.value;
       return `
         <button type="button" class="btn ${isSelected ? 'primary' : 'ghost'} quiz-opt-btn" data-act="onboarding-answer-quiz" data-qid="${escA(q.id)}" data-val="${escA(opt.value)}" style="justify-content:flex-start; text-align:right; padding:12px 14px; font-size:0.95rem; line-height:1.4;">
-          <span class="quiz-opt-indicator" style="margin-left:8px; font-size:1.1rem;">${isSelected ? '●' : '○'}</span>
-          <span>${esc(opt.text)}</span>
+          <span class="quiz-opt-indicator" style="margin-left:8px; font-size:1.1rem;" aria-hidden="true">${isSelected ? '●' : '○'}</span>
+          <span>${esc(opt.text || opt.label || '')}</span>
         </button>
       `;
     }).join('');
 
-    const categoryBadge = `<span style="display:inline-block; padding:3px 10px; border-radius:999px; background:var(--surface-sunken, #f1f5f9); color:var(--primary, #4f46e5); font-size:0.85rem; font-weight:700; margin-bottom:8px;">${q.categoryName}</span>`;
+    const categoryBadge = `<span class="tag lime" style="margin-bottom:8px;display:inline-block;">${esc(q.categoryName || q.categoryLabel || learningLanguageLabel(st.learningLanguage))}</span>`;
 
     bodyHtml = `
       <div class="auth-head">
-        <h3>📝 מבדק רמה דיאגנוסטי</h3>
-        <p class="small muted">השאלון בודק אוצר מילים, הבנת הנקרא, מבנה משפט והטיות פעלים כדי לבנות לך לומדה מדויקת.</p>
+        <h3>📝 מבדק רמה דיאגנוסטי — ${esc(learningLanguageLabel(st.learningLanguage))}</h3>
+        <p class="small muted">השאלון בודק אוצר מילים, הבנת הנקרא ודקדוק כדי לבנות לך לומדה חינוכית מדויקת.</p>
       </div>
       ${stepPills}
       <div class="diagnostic-box" style="margin-top:14px;">
         ${categoryBadge}
-        ${q.passage ? `<div class="passage-preview" style="margin-bottom:12px; padding:12px; border-radius:10px; background:rgba(99,102,241,0.06); border-right:4px solid var(--primary, #6366f1); font-size:0.95rem; line-height:1.5;">📖 <strong>קטע קריאה:</strong><br>${esc(q.passage)}</div>` : ''}
+        ${q.passage ? `<div class="passage-preview" style="margin-bottom:12px; padding:12px; border-radius:10px; background:rgba(var(--primary-rgb),.08); border-right:4px solid var(--lime); font-size:0.95rem; line-height:1.6;">📖 <strong>קטע קריאה:</strong><br>${esc(q.passage)}</div>` : ''}
         <h4 style="margin:8px 0 14px 0; font-size:1.05rem; line-height:1.4;">${q.question}</h4>
         <div class="quiz-options-list" style="display:flex; flex-direction:column; gap:8px;">
           ${optionsHtml}
@@ -2833,20 +2899,21 @@ function renderOnboardingModal(){
       <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
         ${st.quizIndex > 0 ? `<button type="button" class="btn ghost" data-act="onboarding-prev-quiz">← שאלה קודמת</button>` : `<div></div>`}
         <button type="button" class="btn ${isAnswered ? 'primary' : 'ghost'} ${!isAnswered ? 'disabled' : ''}" data-act="onboarding-next-quiz" ${!isAnswered ? 'disabled' : ''} style="font-weight:700;">
-          ${st.quizIndex < PLACEMENT_QUESTIONS.length - 1 ? 'לשאלה הבאה ←' : 'סיום מבדק וסיכום ✨'}
+          ${st.quizIndex < quizQuestions.length - 1 ? 'לשאלה הבאה ←' : 'סיום מבדק וסיכום ✨'}
         </button>
       </div>
     `;
   } else if (st.step === 4) {
     const scores = calculatePlacementScores(st.answers);
+    const maxQ = scores.maxTotal || quizQuestions.length || 10;
 
     if (st.submitting) {
       bodyHtml = `
         <div class="auth-head" style="text-align:center; padding:30px 10px;">
           <div class="spinner" style="width:48px; height:48px; margin:0 auto 16px auto; border-width:4px;"></div>
-          <h3>✨ מייצר לומדה מותאמת אישית...</h3>
+          <h3>✨ מייצר לומדה מותאמת אישית (${esc(learningLanguageLabel(st.learningLanguage))})...</h3>
           <p class="small muted" style="max-width:380px; margin:8px auto 0 auto; line-height:1.6;">
-            מערכת ה-AI מרכיבה עבורך 4 יחידות לימוד מותאמות ברמת <strong>${esc(scores.level)}</strong>, סביב <strong>${esc(st.interests.join(', '))}</strong> עם כללי דקדוק, קטעי קריאה ותרגילים אינטראקטיביים!
+            המערכת מרכיבה עבורך 4 יחידות לימוד מותאמות ברמת <strong>${esc(scores.level)}</strong>, סביב <strong>${esc(st.interests.join(', '))}</strong> עם כללי דקדוק, קטעי קריאה ותרגילים אינטראקטיביים!
           </p>
         </div>
       `;
@@ -2859,38 +2926,19 @@ function renderOnboardingModal(){
         ${stepPills}
         ${st.error ? `<div class="auth-error" role="alert">${esc(st.error)}</div>` : ''}
 
-        <div class="level-banner" style="margin:14px 0; padding:14px; border-radius:12px; background:linear-gradient(135deg, rgba(99,102,241,0.15), rgba(168,85,247,0.15)); border:1px solid var(--primary, #6366f1); text-align:center;">
-          <div style="font-size:0.9rem; color:var(--muted, #64748b);">רמת הלמידה שהותאמה עבורך</div>
-          <div style="font-size:1.6rem; font-weight:800; color:var(--primary, #6366f1); margin:4px 0;">${esc(scores.levelLabel)}</div>
-          <div style="font-size:0.85rem; color:var(--fg, #1e293b);">ציון כולל: ${scores.total} מתוך 10 שאלות</div>
-        </div>
-
-        <div class="diagnostic-summary-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-bottom:14px;">
-          <div class="diagnostic-score-item" style="padding:10px; border-radius:10px; background:var(--surface-sunken, #f8fafc); text-align:center; border:1px solid var(--border, #e2e8f0);">
-            <div style="font-size:0.8rem; color:var(--muted, #64748b);">אוצר מילים</div>
-            <div style="font-size:1.2rem; font-weight:700;">${scores.vocab} / 3</div>
-          </div>
-          <div class="diagnostic-score-item" style="padding:10px; border-radius:10px; background:var(--surface-sunken, #f8fafc); text-align:center; border:1px solid var(--border, #e2e8f0);">
-            <div style="font-size:0.8rem; color:var(--muted, #64748b);">הבנת הנקרא</div>
-            <div style="font-size:1.2rem; font-weight:700;">${scores.reading} / 2</div>
-          </div>
-          <div class="diagnostic-score-item" style="padding:10px; border-radius:10px; background:var(--surface-sunken, #f8fafc); text-align:center; border:1px solid var(--border, #e2e8f0);">
-            <div style="font-size:0.8rem; color:var(--muted, #64748b);">מבנה משפט</div>
-            <div style="font-size:1.2rem; font-weight:700;">${scores.sentence} / 2</div>
-          </div>
-          <div class="diagnostic-score-item" style="padding:10px; border-radius:10px; background:var(--surface-sunken, #f8fafc); text-align:center; border:1px solid var(--border, #e2e8f0);">
-            <div style="font-size:0.8rem; color:var(--muted, #64748b);">הטיות פעלים</div>
-            <div style="font-size:1.2rem; font-weight:700;">${scores.verb} / 3</div>
-          </div>
+        <div class="level-banner" style="margin:14px 0; padding:14px; border-radius:12px; background:linear-gradient(135deg, rgba(var(--primary-rgb),.18), rgba(45,212,191,.12)); border:1px solid var(--lime); text-align:center;">
+          <div class="small muted">שפת לימוד: <b>${esc(learningLanguageLabel(st.learningLanguage))}</b></div>
+          <div style="font-size:1.5rem; font-weight:800; color:var(--lime); margin:4px 0;">${esc(scores.levelLabel)}</div>
+          <div class="small">ציון כולל: ${scores.total} מתוך ${maxQ} שאלות</div>
         </div>
 
         <div style="margin-bottom:16px; font-size:0.9rem; line-height:1.5;">
           <strong>🎯 נושאי העניין הנבחרים ללומדה:</strong><br>
-          <span style="color:var(--primary, #6366f1); font-weight:600;">${esc(st.interests.join(' · '))}</span>
+          <span style="color:var(--cyan); font-weight:600;">${esc(st.interests.join(' · '))}</span>
         </div>
 
-        <button type="button" class="btn primary wide" data-act="onboarding-submit-registration" style="padding:14px; font-size:1.1rem; font-weight:800; border-radius:12px; box-shadow:0 4px 14px rgba(99,102,241,0.4);">
-          🚀 יצירת הלומדה המותאמת אישית שלי והתחלת למידה!
+        <button type="button" class="btn primary wide" data-act="onboarding-submit-registration" style="padding:14px; font-size:1.05rem; font-weight:800; border-radius:12px;">
+          🚀 יצירת הלומדה שלי ב${esc(learningLanguageLabel(st.learningLanguage))} והתחלת למידה!
         </button>
       `;
     }
@@ -2958,11 +3006,12 @@ function handleOnboardingNextInterests(){
 }
 
 function handleOnboardingAnswerQuiz(qid, val){
+  const quizQuestions = activePlacementQuestions();
   ONBOARDING_STATE.answers[qid] = val;
   renderOnboardingModal();
   setTimeout(() => {
     if (ONBOARDING_STATE.step === 3 && ONBOARDING_STATE.answers[qid] === val) {
-      if (ONBOARDING_STATE.quizIndex < PLACEMENT_QUESTIONS.length - 1) {
+      if (ONBOARDING_STATE.quizIndex < quizQuestions.length - 1) {
         ONBOARDING_STATE.quizIndex++;
         renderOnboardingModal();
       } else {
@@ -2974,12 +3023,13 @@ function handleOnboardingAnswerQuiz(qid, val){
 }
 
 function handleOnboardingNextQuiz(){
-  const q = PLACEMENT_QUESTIONS[ONBOARDING_STATE.quizIndex];
-  if (!ONBOARDING_STATE.answers[q.id]) {
+  const quizQuestions = activePlacementQuestions();
+  const q = quizQuestions[ONBOARDING_STATE.quizIndex];
+  if (!q || !ONBOARDING_STATE.answers[q.id]) {
     toast('יש לבחור תשובה כדי להמשיך 🙂');
     return;
   }
-  if (ONBOARDING_STATE.quizIndex < PLACEMENT_QUESTIONS.length - 1) {
+  if (ONBOARDING_STATE.quizIndex < quizQuestions.length - 1) {
     ONBOARDING_STATE.quizIndex++;
   } else {
     ONBOARDING_STATE.step = 4;
@@ -3006,6 +3056,9 @@ async function handleOnboardingSubmitRegistration(){
     password: ONBOARDING_STATE.password,
     displayName: ONBOARDING_STATE.name,
     gender: ONBOARDING_STATE.gender,
+    learningLanguage: ONBOARDING_STATE.learningLanguage || 'English',
+    nativeLanguage: 'Hebrew',
+    uiLanguage: 'he',
     interests: ONBOARDING_STATE.interests,
     assessment: {
       vocabScore: scores.vocab,
@@ -3013,6 +3066,7 @@ async function handleOnboardingSubmitRegistration(){
       sentenceScore: scores.sentence,
       verbScore: scores.verb,
       totalScore: scores.total,
+      scores: { total: scores.total },
       level: scores.level,
       answers: ONBOARDING_STATE.answers
     }
@@ -3161,6 +3215,7 @@ function confetti(n=26){
 let VOICE=null, AC=null, SPEAKING_CHAT_INDEX=null, SPEAKING_TOKEN=0, SPEAK_KEEPALIVE=null, SPEAK_CHUNK_TIMER=null, VOICE_HANDS_FREE=false;
 function learningSpeechLocale(){
   const language=(CURRENT_LEARNER_PROFILE.learningLanguage||'English').toLowerCase();
+  if(language.includes('arabic')) return 'ar-JO';
   if(language.startsWith('french')) return 'fr-FR';
   if(language.startsWith('spanish')) return 'es-ES';
   if(language.startsWith('hebrew')) return 'he-IL';
@@ -3511,22 +3566,145 @@ function setChatMicState(listening){
   btn.setAttribute('aria-label',listening?'עצירת הקלטה':'קלט קולי');
   btn.title=listening?'לחצי כדי לעצור':'דברי למיקרופון';
 }
-function applyFontScale(){
+const A11Y_PREFS_KEY='lamda_a11y_v1';
+function loadA11yPrefs(){
+  try{
+    const raw=localStorage.getItem(A11Y_PREFS_KEY);
+    return raw?JSON.parse(raw):{};
+  }catch(_){ return {}; }
+}
+function saveA11yPrefs(patch){
+  const cur=loadA11yPrefs();
+  const next={...cur,...patch};
+  try{ localStorage.setItem(A11Y_PREFS_KEY, JSON.stringify(next)); }catch(_){}
+  if(S&&S.settings){
+    if(next.fontScale!=null) S.settings.fontScale=next.fontScale;
+    if(next.colorMode!=null) S.settings.colorMode=next.colorMode;
+    if(next.highContrast!=null) S.settings.highContrast=next.highContrast;
+    if(next.readingSpacing!=null) S.settings.readingSpacing=next.readingSpacing;
+    if(next.grayscale!=null) S.settings.grayscale=next.grayscale;
+    if(next.highlightLinks!=null) S.settings.highlightLinks=next.highlightLinks;
+    if(next.reduceMotion!=null) S.settings.reduceMotion=next.reduceMotion;
+  }
+  applyFontScale();
+  return next;
+}
+function activeA11yPrefs(){
+  const saved=loadA11yPrefs();
   const st=(S&&S.settings)||{};
-  const f=st.fontScale||1;
+  return {
+    fontScale: Number(saved.fontScale ?? st.fontScale ?? 1) || 1,
+    colorMode: (saved.colorMode ?? st.colorMode ?? 'dark')==='light'?'light':'dark',
+    highContrast: Boolean(saved.highContrast ?? st.highContrast),
+    readingSpacing: Boolean(saved.readingSpacing ?? st.readingSpacing),
+    grayscale: Boolean(saved.grayscale ?? st.grayscale),
+    highlightLinks: Boolean(saved.highlightLinks ?? st.highlightLinks),
+    reduceMotion: Boolean(saved.reduceMotion ?? st.reduceMotion)
+  };
+}
+function applyFontScale(){
+  const p=activeA11yPrefs();
   const root=document.documentElement;
-  root.style.setProperty('--fs', f);
-  const mode=st.colorMode==='light'?'light':'dark';
-  if(mode==='light') root.setAttribute('data-color-mode','light');
+  root.style.setProperty('--fs', clamp(p.fontScale, 0.85, 1.4));
+  if(p.colorMode==='light') root.setAttribute('data-color-mode','light');
   else root.removeAttribute('data-color-mode');
-  if(st.highContrast) root.setAttribute('data-contrast','high');
+  if(p.highContrast) root.setAttribute('data-contrast','high');
   else root.removeAttribute('data-contrast');
-  if(st.readingSpacing) root.setAttribute('data-reading-spacing','true');
+  if(p.readingSpacing) root.setAttribute('data-reading-spacing','true');
   else root.removeAttribute('data-reading-spacing');
+  if(p.grayscale) root.setAttribute('data-grayscale','true');
+  else root.removeAttribute('data-grayscale');
+  if(p.highlightLinks) root.setAttribute('data-highlight-links','true');
+  else root.removeAttribute('data-highlight-links');
+  if(p.reduceMotion) root.setAttribute('data-reduce-motion','true');
+  else root.removeAttribute('data-reduce-motion');
   const metaTheme=document.querySelector('meta[name="theme-color"]');
-  if(metaTheme) metaTheme.setAttribute('content', mode==='light'?'#f4f7fb':'#0b1220');
+  if(metaTheme) metaTheme.setAttribute('content', p.colorMode==='light'?'#f4f7fb':'#0b1220');
   const modeBtn=$('#btn-color-mode');
-  if(modeBtn) modeBtn.textContent=mode==='light'?'🌙 מצב כהה':'☀️ מצב בהיר';
+  if(modeBtn) modeBtn.textContent=p.colorMode==='light'?'🌙 מצב כהה':'☀️ מצב בהיר';
+}
+function openAccessibilityModal(){
+  const p=activeA11yPrefs();
+  const pct=Math.round(p.fontScale*100);
+  const toggleBtn=(key,icon,label,on)=>`<button type="button" class="a11y-toggle ${on?'active':''}" data-act="a11y-toggle" data-key="${key}" aria-pressed="${on}">
+    <span><span aria-hidden="true">${icon}</span> ${label}</span>
+    <span class="state">${on?'פעיל':'כבוי'}</span>
+  </button>`;
+  openModal(`<button class="x" data-close aria-label="סגור תפריט נגישות">✕</button>
+    <h3>♿ תפריט נגישות — תקן ישראלי ת״י 5568 (AA)</h3>
+    <p class="small muted">ההתאמות נשמרות אוטומטית בדפדפן ופועלות הן בדף הנחיתה והן בכל מסכי האפליקציה. קיצור מקלדת: <kbd>Alt+A</kbd>.</p>
+    <div class="a11y-font-bar">
+      <span class="small"><b>גודל טקסט:</b> ${pct}%</span>
+      <div class="row" style="gap:6px">
+        <button type="button" class="btn xs ghost" data-act="a11y-font" data-delta="-0.1" aria-label="הקטן טקסט">A-</button>
+        <button type="button" class="btn xs ghost" data-act="a11y-font" data-reset="1" aria-label="גודל טקסט רגיל">100%</button>
+        <button type="button" class="btn xs primary" data-act="a11y-font" data-delta="0.1" aria-label="הגדל טקסט">A+</button>
+      </div>
+    </div>
+    <div class="a11y-grid" role="group" aria-label="התאמות נגישות">
+      ${toggleBtn('highContrast','◐','ניגודיות גבוהה',p.highContrast)}
+      ${toggleBtn('colorModeLight','☀️','מצב בהיר',p.colorMode==='light')}
+      ${toggleBtn('readingSpacing','🔤','ריווח וגופן קריא',p.readingSpacing)}
+      ${toggleBtn('highlightLinks','🔗','הדגשת קישורים',p.highlightLinks)}
+      ${toggleBtn('grayscale','⬛','גווני אפור',p.grayscale)}
+      ${toggleBtn('reduceMotion','⏸️','עצירת אנימציות',p.reduceMotion)}
+    </div>
+    <div class="divider"></div>
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <button type="button" class="btn sm ghost" data-act="a11y-reset">🔄 איפוס נגישות</button>
+      <button type="button" class="btn sm primary" data-act="a11y-statement">📄 הצהרת נגישות מלאה</button>
+    </div>`);
+}
+function pageAccessibility(){
+  return `<div class="page a11y-statement">
+    <div class="page-head">
+      <button class="back" data-go="#/home" aria-label="חזרה לדף הבית">→</button>
+      <div>
+        <div class="unit-kicker">תקן ישראלי ת״י 5568 · WCAG 2.1 AA</div>
+        <h1 class="page-title">♿ הצהרת נגישות — Lamda</h1>
+      </div>
+      <button type="button" class="btn sm primary" style="margin-inline-start:auto" data-act="a11y-open">פתח כלי נגישות</button>
+    </div>
+    <div class="card">
+      <p>אנו ב-<b>Lamda — Language Coach</b> רואים חשיבות עליונה במתן שירות שוויוני, מכבד, עצמאי ונגיש לכלל הלומדים והגולשים, לרבות אנשים עם מוגבלות, בהתאם לחוק שוויון זכויות לאנשים עם מוגבלות, תשנ״ח-1998 ותקנות שוויון זכויות לאנשים עם מוגבלות (התאמות נגישות לשירות), תשע״ג-2013.</p>
+
+      <h2>1. רמת הנגישות באתר</h2>
+      <p>האתר והאפליקציה עוצבו ופותחו בהתאם להנחיות התקן הישראלי <b>ת״י 5568</b> (המבוסס על הנחיות הנגישות הבינלאומיות <b>WCAG 2.1</b>) ברמת <b>AA</b>.</p>
+
+      <h2>2. התאמות הנגישות שבוצעו באתר ובדף הנחיתה</h2>
+      <ul>
+        <li><b>תפריט נגישות זמין בכל עמוד (כפתור ♿ או קיצור Alt+A):</b> מאפשר הגדלה והקטנה של טקסט (85%–140%), מעבר למצב בהיר/כהה, מצב ניגודיות גבוהה, גווני אפור, הדגשת קישורים וכפתורים, ריווח מוגדל לקריאה ועצירת אנימציות והבהובים.</li>
+        <li><b>ניווט מלא באמצעות מקלדת:</b> קישור "דלג לתוכן הראשי" בראש העמוד, מיקוד מקלדת ברור (Focus Visible), וקיצורי מקלדת לתרגילים (1–4 לבחירה, Enter להבא, H לרמז, R להשמעה).</li>
+        <li><b>תמיכה בקוראי מסך וטכנולוגיות מסייעות:</b> מבנה כותרות היררכי, תגיות סמנטיות (header, nav, main, section, footer), מאפייני ARIA (aria-label, aria-live, aria-pressed, role="dialog"), והסתרת אייקונים דקורטיביים מקורא מסך.</li>
+        <li><b>תמיכה קולית ורב-חושית:</b> הקראת טקסטים ומילים עם שליטה במהירות ההקראה (איטי / טבעי / שוטף), תרגום מיידי בלחיצה, ותמיכה ב-<code>prefers-reduced-motion</code>.</li>
+        <li><b>יחסי ניגודיות צבעים:</b> פלטת צבעים יוניסקס עם ניגודיות העומדת בדרישות WCAG 2.1 AA, בנוסף למצב ניגודיות גבוהה ייעודי.</li>
+      </ul>
+
+      <h2>3. תאימות דפדפנים</h2>
+      <p>האתר נבדק ונמצא תואם לדפדפנים המודרניים הנפוצים (Chrome, Edge, Safari, Firefox) במחשב נייח, בטאבלט ובטלפון נייד (iOS ו-Android).</p>
+
+      <h2>4. סייגים לנגישות ושיפור מתמיד</h2>
+      <p>אנו ממשיכים לפעול לשיפור מתמיד של הנגישות בכל עדכון של המערכת. ייתכן שחלק מרכיבי צד שלישי (כגון קולות הקראה של מערכת ההפעלה) תלויים בהגדרות הדפדפן או המכשיר של המשתמש.</p>
+
+      <h2>5. פרטי רכז נגישות ודרכי פנייה</h2>
+      <p>נתקלתם בקושי בגלישה או בתקלת נגישות? נשמח מאוד לקבל פנייה ולטפל בה בהקדם (מענה ראשוני תוך עד 5 ימי עסקים):</p>
+      <ul>
+        <li><b>רכז נגישות:</b> אביב אשכנזי</li>
+        <li><b>דוא״ל לפניות נגישות:</b> <a href="mailto:avivashke95@gmail.com">avivashke95@gmail.com</a></li>
+      </ul>
+      <p class="tiny muted" style="margin-top:12px"><b>תאריך עדכון ההצהרה:</b> נובמבר 2026</p>
+    </div>
+  </div>`;
+}
+function switchLearningLanguage(lang){
+  if(!lang) return;
+  CURRENT_LEARNER_PROFILE.learningLanguage=lang;
+  if(S&&S.settings) S.settings.learningLanguage=lang;
+  VOICE=findBestVoice(learningSpeechLocale());
+  installCurriculum({curriculum:null, courseId:`lang-${lang.toLowerCase().replace(/\s+/g,'-')}`}, true);
+  saveNow();
+  render();
+  toast(`🌍 שפת הלימוד עודכנה: ${learningLanguageLabel(lang)}`);
 }
 function speakBtn(text,label){
   return `<button class="iconbtn" data-say="${escA(text)}" aria-label="השמעת ${escA(label||text)}" title="השמעה">🔊</button>`;
@@ -4393,106 +4571,111 @@ function continuationUnlockCardHTML(compact=false){
 function landingPage(){
   const features=[
     {ic:'🧭',t:'מסלול אישי לפי רמה ועניין',s:'מבדק רמה קצר בונה מסלול CEFR מותאם — סביב הנושאים שאוהבים, לא מספר לימוד אפור.'},
-    {ic:'💬',t:'מאמנת AI לשיחה חיה',s:'מדברים באנגלית, מקבלים תיקון עדין והסבר בעברית, ומתרגלים הגייה — בלי לחכות למורה.'},
+    {ic:'💬',t:'מאמנת AI לשיחה חיה',s:'מדברים בשפה שבחרתם, מקבלים תיקון עדין והסבר בעברית, ומתרגלים הגייה — בלי לחכות למורה.'},
+    {ic:'🗣️',t:'ערבית מדוברת פלסטינית עירונית',s:'מסלול שלם ובוט שיחתי ייעודי למדוברת עירונית (ירושלים, יפו, חיפה) עם תעתיק עברי, תרגום וכללי הגייה.'},
+    {ic:'📖',t:'הבנת הנקרא אינטראקטיבית',s:'קטעי קריאה מדורגים עם הקראה בקצב מותאם, תרגום מיידי בלחיצה על כל מילה ושאלות הבנה.'},
     {ic:'🔁',t:'חזרה חכמה במרווחים',s:'המערכת מחשבת מתי כל מילה עומדת להישכח ומחזירה אותה בדיוק בזמן.'},
     {ic:'🃏',t:'כרטיסיות ומשחקי זיכרון',s:'כרטיסיות תלת-ממד ומשחק התאמה שהופכים חזרת אוצר מילים למשהו שמחכים לו.'},
-    {ic:'📝',t:'מבחנים ואבחון רמה',s:'מבחן מסכם בסוף כל מודול, תרגול ממוקד לטעויות ודוח התקדמות אמיתי.'},
-    {ic:'🛡️',t:'לוח מורה ומעקב',s:'המורה רואה מי התקדם ואיפה נתקעים, ומייצר מודול המשך בלחיצה.'},
-    {ic:'🌍',t:'אנגלית, צרפתית וספרדית',s:'לומדים את השפה הבאה עם ממשק בעברית או בספרדית — אותה חוויה בדיוק.'},
-    {ic:'📱',t:'נשמר בכל מכשיר',s:'ההתקדמות נשמרת בענן: ממשיכים בטלפון מהמקום שבו עצרתם במחשב.'}
+    {ic:'🌍',t:'אנגלית, ספרדית, צרפתית וערבית',s:'בוחרים שפה כבר בהרשמה ומקבלים מסלול חינוכי, דקדוק ובוט שיחה מותאמים לשפה שנבחרה.'},
+    {ic:'♿',t:'נגישות מלאה לפי ת״י 5568',s:'ניווט מקלדת, מצב בהיר/כהה, ניגודיות גבוהה, הגדלת טקסט, עצירת אנימציות והצהרת נגישות תקנית.'}
   ];
   const steps=[
-    {n:'1',t:'מבדק רמה של 5 דקות',s:'כמה שאלות שמספיקות כדי להבין מאיפה מתחילים — בלי מבחן מפחיד.'},
-    {n:'2',t:'מקבלים מסלול אישי',s:'יחידות, אוצר מילים ותרגילים שנבנים סביב הרמה ותחומי העניין שלכם.'},
-    {n:'3',t:'מתרגלים כל יום ומתקדמים',s:'יעד יומי קצר, XP, רצף ימים ודוח התקדמות — והכול נשמר בענן.'}
+    {n:'1',t:'בוחרים שפה ועושים מבדק קצר',s:'אנגלית, ספרדית, צרפתית או ערבית מדוברת פלסטינית עירונית — עם מבדק התאמה קצר ולא מאיים.'},
+    {n:'2',t:'מקבלים מסלול חינוכי אישי',s:'יחידות, אוצר מילים, הבנת הנקרא ותרגילים שנבנים סביב הרמה ותחומי העניין שלכם.'},
+    {n:'3',t:'מתרגלים בשיחה ומתקדמים כל יום',s:'בוט שיחתי ייעודי, יעד יומי קצר, XP ודוח התקדמות — והכול נשמר בענן.'}
   ];
   return `<div class="landing">
-  <header class="lp-nav">
+  <header class="lp-nav" role="banner">
     <div class="lp-brand">
-      <span class="brand-mark">✨</span>
+      <span class="brand-mark" aria-hidden="true">✨</span>
       <div class="lp-brand-txt"><b>Lamda</b><span>LANGUAGE COACH</span></div>
     </div>
-    <div class="lp-nav-actions">
-      <button class="btn ghost sm" data-act="student-login-open">כניסה</button>
-      <button class="btn primary sm" data-act="student-signup-open">הרשמה חינם</button>
-    </div>
+    <nav class="lp-nav-actions" aria-label="פעולות ראשיות">
+      <button type="button" class="btn ghost sm" data-act="a11y-open" aria-label="פתח תפריט נגישות">♿ נגישות</button>
+      <button type="button" class="btn ghost sm" data-act="student-login-open">כניסה</button>
+      <button type="button" class="btn primary sm" data-act="student-signup-open">הרשמה חינם</button>
+    </nav>
   </header>
 
-  <section class="lp-hero">
+  <section class="lp-hero" aria-labelledby="lp-hero-title">
     <div class="lp-hero-copy">
       <span class="lp-eyebrow">✨ מאמנת AI אישית ללימוד שפות</span>
-      <h1>לומדים אנגלית <span class="lp-grad">בקצב שלך</span>,<br>עם מאמנת שמכירה אותך</h1>
-      <p class="lp-lead">מבדק רמה קצר, מסלול אישי סביב תחומי העניין, שיחה חיה עם AI, חזרות חכמות ומעקב התקדמות — הכול באפליקציה אחת, מכל מכשיר.</p>
+      <h1 id="lp-hero-title">לומדים שפות <span class="lp-grad">בקצב שלך</span>,<br>עם מאמנת שמכירה אותך</h1>
+      <p class="lp-lead">אנגלית, ספרדית, צרפתית וערבית מדוברת פלסטינית עירונית — מבדק רמה קצר, מסלול אישי, הבנת הנקרא ושיחה חיה עם בוט AI, מכל מכשיר.</p>
       <div class="lp-cta">
-        <button class="btn primary lp-lg" data-act="student-signup-open">✨ מתחילים מבדק רמה</button>
-        <button class="btn ghost lp-lg" data-act="student-login-open">יש לי כבר חשבון</button>
+        <button type="button" class="btn primary lp-lg" data-act="student-signup-open">✨ הרשמה ובחירת שפה</button>
+        <button type="button" class="btn ghost lp-lg" data-act="student-login-open">יש לי כבר חשבון</button>
       </div>
-      <ul class="lp-trust">
+      <ul class="lp-trust" aria-label="יתרונות מרכזיים">
         <li>✓ בלי התקנה — מהדפדפן</li>
-        <li>✓ עובד מצוין בטלפון</li>
+        <li>✓ נגיש לפי תקן ת״י 5568 (AA)</li>
         <li>✓ ההתקדמות נשמרת בענן</li>
       </ul>
     </div>
     <div class="lp-visual" aria-hidden="true">
       <div class="lp-mock">
-        <div class="lp-mock-head"><span class="lp-mock-ic">💬</span><b>מאמנת AI</b><span class="tag lime">A2 · שיחה</span></div>
-        <div class="lp-bubble bot">Hi! Ready to practice ordering food in English?</div>
-        <div class="lp-bubble me">Yes! Can I have a coffee, please?</div>
-        <div class="lp-bubble bot">Great 👏 Now try: “Could I get the bill?”</div>
-        <div class="lp-mock-foot"><span>🎯 דיוק 82%</span><span>🔥 רצף 6 ימים</span><span>⭐ 240 XP</span></div>
+        <div class="lp-mock-head"><span class="lp-mock-ic">💬</span><b>מאמנת AI</b><span class="tag lime">שיחה חיה · 4 שפות</span></div>
+        <div class="lp-bubble bot">أهلاً! شو بدّك تشرب اليوم؟ · Hi! Ready to practice?</div>
+        <div class="lp-bubble me">بدّي قهوة وسط لو سمحت ☕</div>
+        <div class="lp-bubble bot">على راسي! תעתיק: עַלַא רָאסִי — בשמחה!</div>
+        <div class="lp-mock-foot"><span>🎯 דיוק 86%</span><span>🔥 רצף 6 ימים</span><span>⭐ 240 XP</span></div>
       </div>
-      <div class="lp-float lp-float-a">🃏 12 מילים לחזרה</div>
-      <div class="lp-float lp-float-b">📈 +40 XP היום</div>
+      <div class="lp-float lp-float-a">📖 הבנת הנקרא + שמע</div>
+      <div class="lp-float lp-float-b">🗣️ מדוברת פלסטינית עירונית</div>
     </div>
   </section>
 
-  <section class="lp-facts">
-    <div class="lp-fact"><b>5 דק׳</b><span>מבדק רמה ראשוני</span></div>
-    <div class="lp-fact"><b>Pre-A1 – C2</b><span>מסלול לכל רמת CEFR</span></div>
-    <div class="lp-fact"><b>24/7</b><span>מאמנת AI לשיחה ותרגול</span></div>
-    <div class="lp-fact"><b>EN · FR · ES</b><span>שלוש שפות ללמוד</span></div>
+  <section class="lp-facts" aria-label="נתונים מרכזיים">
+    <div class="lp-fact"><b>4 שפות</b><span>אנגלית · ספרדית · צרפתית · ערבית מדוברת</span></div>
+    <div class="lp-fact"><b>Pre-A1 – C2</b><span>מסלול חינוכי לכל רמה</span></div>
+    <div class="lp-fact"><b>24/7</b><span>בוט שיחתי אישי ותרגול</span></div>
+    <div class="lp-fact"><b>ת״י 5568 AA</b><span>נגישות מלאה לפי התקן הישראלי</span></div>
   </section>
 
-  <section class="lp-section">
+  <section class="lp-section" aria-labelledby="lp-features-title">
     <div class="lp-sec-head">
-      <h2>מה מקבלים בפנים</h2>
-      <p>כל מה שצריך כדי להתקדם בשפה — בלי עוד עשרה טאבים פתוחים.</p>
+      <h2 id="lp-features-title">מה מקבלים בפנים</h2>
+      <p>כל מה שצריך כדי להתקדם בשפה — בצורה פדגוגית, נגישה ומותאמת אישית.</p>
     </div>
     <div class="lp-grid">
       ${features.map(f=>`<article class="lp-card">
-        <span class="lp-card-ic">${f.ic}</span>
+        <span class="lp-card-ic" aria-hidden="true">${f.ic}</span>
         <h3>${f.t}</h3>
         <p>${f.s}</p>
       </article>`).join('')}
     </div>
   </section>
 
-  <section class="lp-section">
+  <section class="lp-section" aria-labelledby="lp-steps-title">
     <div class="lp-sec-head">
-      <h2>איך זה עובד</h2>
+      <h2 id="lp-steps-title">איך זה עובד</h2>
       <p>שלושה צעדים מהרשמה לשיעור הראשון.</p>
     </div>
     <div class="lp-steps">
       ${steps.map(s=>`<div class="lp-step">
-        <span class="lp-step-n">${s.n}</span>
+        <span class="lp-step-n" aria-hidden="true">${s.n}</span>
         <div><h3>${s.t}</h3><p>${s.s}</p></div>
       </div>`).join('')}
     </div>
   </section>
 
-  <section class="lp-band">
+  <section class="lp-band" aria-labelledby="lp-cta-title">
     <div>
-      <h2>מוכנים להתחיל?</h2>
-      <p>המבדק לוקח 5 דקות, וההתקדמות נשמרת מהרגע הראשון.</p>
+      <h2 id="lp-cta-title">מוכנים להתחיל?</h2>
+      <p>בחרו שפה בהרשמה — אנגלית, ספרדית, צרפתית או ערבית מדוברת פלסטינית עירונית — וההתקדמות נשמרת מהרגע הראשון.</p>
     </div>
     <div class="lp-cta">
-      <button class="btn primary lp-lg" data-act="student-signup-open">✨ הרשמה ומבדק רמה</button>
-      <button class="btn ghost lp-lg" data-act="student-login-open">כניסה לחשבון</button>
+      <button type="button" class="btn primary lp-lg" data-act="student-signup-open">✨ הרשמה ובחירת שפה</button>
+      <button type="button" class="btn ghost lp-lg" data-act="student-login-open">כניסה לחשבון</button>
     </div>
   </section>
 
-  <footer class="lp-footer">
+  <footer class="lp-footer" role="contentinfo">
     <span>Lamda · למידת שפות עם מאמנת AI</span>
+    <div class="row" style="gap:12px">
+      <a href="#/accessibility" data-go="#/accessibility">♿ הצהרת נגישות (ת״י 5568 AA)</a>
+      <button type="button" class="btn xs ghost" data-act="a11y-open">התאמות נגישות</button>
+    </div>
     <span>מורים נכנסים דרך “כניסה” ← “כניסת מורה / אדמין”</span>
   </footer>
 </div>`;
@@ -7778,6 +7961,15 @@ function openSettings(){
     </div>
 
     <div class="divider"></div>
+    <h3 style="font-size:1rem">🌍 שפת לימוד פעילה</h3>
+    <div class="lang-pick-grid" style="margin-top:8px" role="radiogroup" aria-label="החלפת שפת לימוד">
+      ${LEARNING_LANGUAGE_OPTIONS.map(l=>`<button type="button" class="lang-pick-card ${(CURRENT_LEARNER_PROFILE.learningLanguage||'English')===l.id?'active':''}" data-act="switch-learning-lang" data-lang="${escA(l.id)}" role="radio" aria-checked="${(CURRENT_LEARNER_PROFILE.learningLanguage||'English')===l.id}">
+        <span class="lang-pick-flag" aria-hidden="true">${l.flag}</span>
+        <span class="lang-pick-meta"><b>${esc(l.label)}</b><small>${esc(l.sub)}</small></span>
+      </button>`).join('')}
+    </div>
+
+    <div class="divider"></div>
     <form data-submit-act="save-settings">
       <div class="field"><label>יעד יומי (XP)</label><input type="number" id="set-goal" min="10" max="300" step="10" value="${S.settings.goal}"></div>
       <div class="grid two">
@@ -7799,20 +7991,21 @@ function openSettings(){
       <div class="divider"></div>
       <div class="row"><button type="submit" class="btn primary" style="flex:1">שמור הגדרות</button><button type="button" class="btn ghost" data-close>סגור</button></div>
     </form>
-    <div class="row" style="margin-top:12px"><button type="button" class="btn sm ghost" data-act="export">⬇️ ייצוא גיבוי</button><button type="button" class="btn sm ghost" data-act="import-file">⬆️ ייבוא</button><button type="button" class="btn sm ghost" data-act="backup-link">🔗 קישור המשך</button></div>
+    <div class="row" style="margin-top:12px"><button type="button" class="btn sm ghost" data-act="a11y-statement">♿ הצהרת נגישות</button><button type="button" class="btn sm ghost" data-act="export">⬇️ ייצוא גיבוי</button><button type="button" class="btn sm ghost" data-act="import-file">⬆️ ייבוא</button><button type="button" class="btn sm ghost" data-act="backup-link">🔗 קישור המשך</button></div>
     <div class="row" style="margin-top:10px"><button type="button" class="btn sm danger" data-act="reset-all">🔄 איפוס כל ההתקדמות</button></div>`);
 }
 function readSettings(){
   S.settings.goal=clamp(Number($('#set-goal').value)||60,10,300);
-  S.settings.fontScale=Number($('#set-fs').value)||1;
+  const fs=Number($('#set-fs').value)||1;
+  const cm=$('#set-color-mode')?.value==='light'?'light':'dark';
+  const hc=!!$('#set-high-contrast')?.checked;
+  const rs=!!$('#set-reading-spacing')?.checked;
   S.settings.ttsRate=Number($('#set-rate').value)||0.95;
-  S.settings.colorMode=$('#set-color-mode')?.value==='light'?'light':'dark';
-  S.settings.highContrast=!!$('#set-high-contrast')?.checked;
-  S.settings.readingSpacing=!!$('#set-reading-spacing')?.checked;
   S.settings.sound=$('#set-sound').checked;
   S.settings.showTr=$('#set-tr').checked;
   S.settings.autoSpeak=$('#set-autospeak').checked;
-  applyFontScale(); saveNow(); closeModal(); toast('ההגדרות נשמרו ✓');
+  saveA11yPrefs({fontScale:fs,colorMode:cm,highContrast:hc,readingSpacing:rs});
+  saveNow(); closeModal(); toast('ההגדרות נשמרו ✓');
   if(location.hash.includes('/chat')) render();
 }
 function exportBackup(){
@@ -7999,6 +8192,7 @@ function render(){
     if(personalizedCoursePending) html=personalizedCoursePendingHTML();
     else
     if(root==='home') html=guestLanding?landingPage():pageHome();
+    else if(root==='accessibility') html=pageAccessibility();
     else if(root==='learn') html=pageLearn();
     else if(root==='reading') html=pageReading(p[1]||'');
     else if(root==='unit') html=pageUnit(p[1],p[2]||'explain');
@@ -8315,9 +8509,46 @@ function handleGlobalClick(e){
     case 'nav-back': goBack(); break;
     case 'student-login-open': openStudentLogin(); break;
     case 'student-signup-open': openStudentSignup(); break;
+    case 'onboard-set-lang':
+      ONBOARDING_STATE.learningLanguage = act.dataset.lang || 'English';
+      ONBOARDING_STATE.answers = {};
+      ONBOARDING_STATE.quizIndex = 0;
+      renderOnboardingModal();
+      break;
     case 'onboard-set-gender':
       ONBOARDING_STATE.gender = act.dataset.gender || 'female';
       renderOnboardingModal();
+      break;
+    case 'switch-learning-lang':
+      closeModal();
+      switchLearningLanguage(act.dataset.lang || 'English');
+      break;
+    case 'a11y-open':
+      openAccessibilityModal();
+      break;
+    case 'a11y-font': {
+      const cur=activeA11yPrefs().fontScale;
+      const next=act.dataset.reset ? 1 : clamp(Math.round((cur + Number(act.dataset.delta||0))*100)/100, 0.85, 1.4);
+      saveA11yPrefs({fontScale:next});
+      openAccessibilityModal();
+      break;
+    }
+    case 'a11y-toggle': {
+      const k=act.dataset.key;
+      const p=activeA11yPrefs();
+      if(k==='colorModeLight') saveA11yPrefs({colorMode:p.colorMode==='light'?'dark':'light'});
+      else if(k) saveA11yPrefs({[k]:!p[k]});
+      openAccessibilityModal();
+      break;
+    }
+    case 'a11y-reset':
+      saveA11yPrefs({fontScale:1,colorMode:'dark',highContrast:false,readingSpacing:false,grayscale:false,highlightLinks:false,reduceMotion:false});
+      openAccessibilityModal();
+      toast('♿ הגדרות הנגישות אופסו');
+      break;
+    case 'a11y-statement':
+      closeModal();
+      go('#/accessibility');
       break;
     case 'onboarding-next-details': handleOnboardingNextDetails(); break;
     case 'onboarding-back-to-details':
@@ -8398,12 +8629,13 @@ function handleGlobalClick(e){
       READING_UI.qIdx=Number(act.dataset.idx)||0;
       render();
       break;
-    case 'toggle-color-mode':
-      S.settings.colorMode=(S.settings.colorMode==='light')?'dark':'light';
-      applyFontScale();
+    case 'toggle-color-mode': {
+      const nextMode=(activeA11yPrefs().colorMode==='light')?'dark':'light';
+      saveA11yPrefs({colorMode:nextMode});
       saveNow();
-      toast(S.settings.colorMode==='light'?'☀️ מצב בהיר פעיל':'🌙 מצב כהה פעיל');
+      toast(nextMode==='light'?'☀️ מצב בהיר פעיל':'🌙 מצב כהה פעיל');
       break;
+    }
     case 'retry': retryQuestion(); break;
     case 'listen': if(QS){ const src=QS.ex.audio||QS.ex.ans[0]; speak(src); } break;
     case 'rule': e.stopPropagation(); openRule(act.dataset.rule); break;
@@ -8439,6 +8671,11 @@ function handleGlobalClick(e){
   }
 }
 document.addEventListener('keydown', e=>{
+  if(e.altKey && (e.key==='a'||e.key==='A'||e.key==='ש')){
+    e.preventDefault();
+    openAccessibilityModal();
+    return;
+  }
   if(!QS || !$('.ex-card')) return;
   const ov=$('#overlay');
   if(ov && !ov.hidden) return;
@@ -8946,6 +9183,12 @@ function buildSystemPrompt(sc){
     adaptiveSum.discoveredInterests.length?`Interests mentioned earlier: ${adaptiveSum.discoveredInterests.join(', ')}.`:''
   ].filter(Boolean).join(' ');
 
+  if(learningLanguage==='Palestinian Arabic' && window.LAMDA_LANG_MODULES?.buildPalestinianArabicSystemPrompt){
+    return window.LAMDA_LANG_MODULES.buildPalestinianArabicSystemPrompt(sc,{
+      level, style, target, learnerName, genderGuidance, learnerInterests
+    });
+  }
+
   return `You are ${sc.who}, a ${sc.role}, having a lively, intelligent, genuinely human ${learningLanguage} conversation with ${learnerName}.
 ${genderGuidance}
 Scenario: ${sc.title} — ${sc.desc}. Learner interests: ${learnerInterests}. ${levelTarget} ${adaptiveCoachingNotes}
@@ -9026,6 +9269,11 @@ function localCorrections(text){
 }
 function localCoachReply(text){
   const sc=scenarioById(S.chat.scenario)||SCENARIOS[SCENARIOS.length-1];
+  if(CURRENT_LEARNER_PROFILE.learningLanguage==='Palestinian Arabic' && window.LAMDA_LANG_MODULES?.localPalestinianArabicReply){
+    const res=window.LAMDA_LANG_MODULES.localPalestinianArabicReply(text, sc, S.chat.localTurn||0);
+    S.chat.localTurn=(S.chat.localTurn||0)+1;
+    return res;
+  }
   const lower=String(text||'').toLowerCase().trim();
   const hebrew=/[\u0590-\u05FF]/.test(text);
   const words=text.trim().split(/\s+/).filter(Boolean);
