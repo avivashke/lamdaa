@@ -823,7 +823,214 @@ Return ONLY one valid JSON object (no markdown fences):
     ]
   };
 
+  const PRE_A1_STARTER_UNITS = [
+    {
+      id: 'u1', n: 1, icon: '👋', color: 'cyan', cefr: 'Pre-A1',
+      title: 'Hello & Me',
+      he: 'שלום ואני — צעדים ראשונים באנגלית',
+      lead: 'מתחילים הכי בעדינות שאפשר! נלמד לומר שלום, להציג את השם שלנו, ולומר איך אנחנו מרגישים במשפטים קצרים ופשוטים.',
+      canDo: [
+        'להגיד שלום ולהציג את עצמי באנגלית (Hello! My name is...)',
+        'להשתמש במילות בסיס חמות (yes, no, please, thank you, happy)',
+        'לקרוא ולהקריא בקול 2 משפטים קצרים באנגלית'
+      ],
+      fact: 'המילה "Hello" היא אחת המילים הראשונות שלומדים בכל העולם — וכולם מבינים אותה!',
+      rules: [
+        {
+          id: 'pre-am',
+          title: 'אני = I am',
+          short: 'I am happy · My name is Mila',
+          formula: 'I am + שם / הרגשה → I am happy.\nMy name is + שם → My name is Mila.',
+          body: 'כדי לספר על עצמי באנגלית מתחילים ב-<b>I am</b> (אני), וכדי לומר איך קוראים לי אומרים <b>My name is</b>.',
+          examples: [
+            { en: 'Hello! I am happy.', he: 'שלום! אני שמחה.' },
+            { en: 'My name is Mila.', he: 'קוראים לי מילא.' }
+          ],
+          mistake: 'לא שוכחים את המילה <b>am</b> אחרי I: אומרים <b>I am happy</b>.',
+          hook: 'I הולכת תמיד יד ביד עם am!'
+        }
+      ],
+      words: [
+        { en: 'hello', he: 'שלום', pron: 'הֶ-לוֹ', ex: 'Hello! How are you?', exHe: 'שלום! מה שלומך?' },
+        { en: 'name', he: 'שם', pron: 'נֵיים', ex: 'My name is Mila.', exHe: 'קוראים לי מילא.' },
+        { en: 'happy', he: 'שמח / שמחה', pron: 'הֶ-פִּי', ex: 'I am happy today.', exHe: 'אני שמחה היום.' },
+        { en: 'good', he: 'טוב', pron: 'גוּד', ex: 'I am good, thank you!', exHe: 'אני בסדר, תודה!' },
+        { en: 'please', he: 'בבקשה', pron: 'פְּלִיז', ex: 'Water, please.', exHe: 'מים, בבקשה.' },
+        { en: 'thank you', he: 'תודה', pron: 'ת׳ֶנְק יוּ', ex: 'Thank you, friend!', exHe: 'תודה, חברה!' }
+      ],
+      reading: {
+        title: 'שלום! (Hello!)',
+        passage: 'Hello! My name is Mila. I am happy today. Good morning, Mom! Good morning, Dad! Thank you for the smile.',
+        vocabulary: [
+          { en: 'hello', he: 'שלום' }, { en: 'name', he: 'שם' }, { en: 'happy', he: 'שמחה' },
+          { en: 'today', he: 'היום' }, { en: 'smile', he: 'חיוך' }
+        ],
+        questions: [
+          { q: 'איך הילדה מרגישה היום לפי הקטע?', opts: ['שמחה (happy)', 'עייפה', 'רעבה'], ans: 'שמחה (happy)', why: 'בקטע כתוב: "I am happy today."' },
+          { q: 'מה פירוש "Thank you"?', opts: ['תודה', 'שלום', 'לילה טוב'], ans: 'תודה', why: 'Thank you = תודה.' }
+        ]
+      },
+      grammar: [
+        { t: 'mcq', id: 'u1.x1', skill: 'grammar', rule: 'pre-am', q: 'I ___ happy today.', opts: ['am', 'is', 'are'], ans: 'am', why: 'אחרי I תמיד שמים am: I am happy.', hint: 'I + am.' },
+        { t: 'mcq', id: 'u1.x2', skill: 'grammar', rule: 'pre-am', q: 'My name ___ Mila.', opts: ['is', 'am', 'are'], ans: 'is', why: 'My name = דבר אחד → is.', hint: 'שם אחד = is.' },
+        { t: 'gap', id: 'u1.x3', skill: 'vocab', rule: 'pre-am', q: 'השלימי את המילה "שמחה":', sentence: 'I am ___ today.', ans: ['happy'], opts: ['happy', 'name', 'hello', 'please'], why: 'happy = שמח / שמחה.', hint: 'מתחיל ב-h.' }
+      ]
+    },
+    {
+      id: 'u2', n: 2, icon: '🎨', color: 'gold', cefr: 'Pre-A1',
+      title: 'Colors & Numbers',
+      he: 'צבעים ומספרים',
+      lead: 'נכיר צבעים אהובים, מספרים ראשונים ואת ההבדל בין גדול (big) לקטן (small).',
+      canDo: [
+        'לזהות ולומר צבעים בסיסיים באנגלית',
+        'לספור 1 עד 5 באנגלית',
+        'לתאר חפץ פשוט עם "It is a..."'
+      ],
+      fact: 'באנגלית הצבע בא תמיד לפני החפץ: "a red ball" (ולא a ball red)!',
+      rules: [
+        {
+          id: 'pre-color-order',
+          title: 'צבע לפני החפץ: a red ball',
+          short: 'It is a + צבע + חפץ',
+          formula: 'It is a red ball. (זה כדור אדום)\nIt is a big sun. (זו שמש גדולה)',
+          body: 'באנגלית התואר (צבע או גודל) תמיד בא <b>לפני</b> שם העצם: <b>a blue star</b> (כוכב כחול).',
+          examples: [
+            { en: 'It is a red ball.', he: 'זה כדור אדום.' },
+            { en: 'I see a big yellow sun.', he: 'אני רואה שמש צהובה גדולה.' }
+          ],
+          mistake: 'לא אומרים "ball red" אלא <b>red ball</b>.',
+          hook: 'קודם הצבע, אחר כך החפץ!'
+        }
+      ],
+      words: [
+        { en: 'red', he: 'אדום', pron: 'רֶד', ex: 'It is a red apple.', exHe: 'זה תפוח אדום.' },
+        { en: 'blue', he: 'כחול', pron: 'בְּלוּ', ex: 'The sky is blue.', exHe: 'השמיים כחולים.' },
+        { en: 'green', he: 'ירוק', pron: 'גְרִין', ex: 'I see a green tree.', exHe: 'אני רואה עץ ירוק.' },
+        { en: 'yellow', he: 'צהוב', pron: 'יֶ-לוֹ', ex: 'The sun is yellow.', exHe: 'השמש צהובה.' },
+        { en: 'big', he: 'גדול', pron: 'בִּיג', ex: 'It is a big dog.', exHe: 'זה כלב גדול.' },
+        { en: 'small', he: 'קטן', pron: 'סְמוֹל', ex: 'It is a small cat.', exHe: 'זה חתול קטן.' }
+      ],
+      reading: {
+        title: 'ציור צבעוני (A Colorful Picture)',
+        passage: 'I draw a big yellow sun. I draw a green tree and a blue bird. Look! It is a small red flower. I love colors!',
+        vocabulary: [
+          { en: 'draw', he: 'מציירת' }, { en: 'sun', he: 'שמש' }, { en: 'tree', he: 'עץ' },
+          { en: 'bird', he: 'ציפור' }, { en: 'flower', he: 'פרח' }
+        ],
+        questions: [
+          { q: 'באיזה צבע הציפור בציור?', opts: ['כחול (blue)', 'אדום (red)', 'ירוק (green)'], ans: 'כחול (blue)', why: 'בקטע כתוב: "a blue bird".' },
+          { q: 'איך מתואר הפרח בקטע?', opts: ['פרח אדום קטן (small red flower)', 'פרח צהוב גדול', 'פרח כחול'], ans: 'פרח אדום קטן (small red flower)', why: 'בקטע כתוב: "It is a small red flower."' }
+        ]
+      },
+      grammar: [
+        { t: 'mcq', id: 'u2.x1', skill: 'grammar', rule: 'pre-color-order', q: 'איך אומרים "כדור אדום" באנגלית?', opts: ['a red ball', 'a ball red', 'red a ball'], ans: 'a red ball', why: 'באנגלית הצבע בא לפני החפץ: a red ball.', hint: 'קודם צבע, אז חפץ.' },
+        { t: 'gap', id: 'u2.x2', skill: 'vocab', rule: 'pre-color-order', q: 'השלימי את הצבע "כחול":', sentence: 'The sky is ___.', ans: ['blue'], opts: ['blue', 'red', 'big', 'cat'], why: 'blue = כחול.', hint: 'מתחיל ב-b.' }
+      ]
+    },
+    {
+      id: 'u3', n: 3, icon: '🐾', color: 'green', cefr: 'Pre-A1',
+      title: 'Animals & Family',
+      he: 'חיות ומשפחה',
+      lead: 'נלמד שמות של חיות אהובות ובני משפחה, ואיך אומרים "יש לי" (I have).',
+      canDo: [
+        'לומר שמות של חיות מוכרות (cat, dog, bird, fish)',
+        'לומר "יש לי..." באנגלית עם I have',
+        'לקרוא סיפור קצר על חיה אהובה'
+      ],
+      fact: 'המילה "cat" היא אחת המילים הקלות ביותר לקריאה באנגלית — כל אות נשמעת בדיוק כמו שהיא נראית: C-A-T!',
+      rules: [
+        {
+          id: 'pre-have',
+          title: 'יש לי = I have',
+          short: 'I have a cat · I have a friend',
+          formula: 'I have a + חיה / חפץ → I have a small dog.',
+          body: 'כדי לומר "יש לי" באנגלית אומרים <b>I have</b> ואז את מה שיש לי.',
+          examples: [
+            { en: 'I have a small cat.', he: 'יש לי חתול קטן.' },
+            { en: 'I love my mom and dad.', he: 'אני אוהבת את אמא ואבא שלי.' }
+          ],
+          mistake: 'עם I תמיד אומרים <b>I have</b> (ולא I has).',
+          hook: 'I have = יש לי!'
+        }
+      ],
+      words: [
+        { en: 'cat', he: 'חתול', pron: 'קֶאט', ex: 'I have a cute cat.', exHe: 'יש לי חתול חמוד.' },
+        { en: 'dog', he: 'כלב', pron: 'דוֹג', ex: 'The dog is happy.', exHe: 'הכלב שמח.' },
+        { en: 'bird', he: 'ציפור', pron: 'בֶּרְד', ex: 'Look at the small bird!', exHe: 'תראי את הציפור הקטנה!' },
+        { en: 'fish', he: 'דג', pron: 'פִישׁ', ex: 'The fish is in the water.', exHe: 'הדג במים.' },
+        { en: 'mom', he: 'אמא', pron: 'מָאם', ex: 'I love my mom.', exHe: 'אני אוהבת את אמא שלי.' },
+        { en: 'friend', he: 'חבר / חברה', pron: 'פְרֶנְד', ex: 'She is my best friend.', exHe: 'היא החברה הכי טובה שלי.' }
+      ],
+      reading: {
+        title: 'הכלב הקטן שלי (My Small Dog)',
+        passage: 'I have a small dog. His name is Max. Max is happy and fast. He loves my mom and my friend. We play in the park!',
+        vocabulary: [
+          { en: 'dog', he: 'כלב' }, { en: 'fast', he: 'מהיר' }, { en: 'play', he: 'משחקים' }, { en: 'park', he: 'פארק' }
+        ],
+        questions: [
+          { q: 'איך קוראים לכלב בקטע?', opts: ['Max', 'Mila', 'Cat'], ans: 'Max', why: 'בקטע כתוב: "His name is Max."' },
+          { q: 'איפה הם משחקים עם מקס?', opts: ['בפארק (in the park)', 'בים', 'בבית הספר'], ans: 'בפארק (in the park)', why: 'בקטע כתוב: "We play in the park!"' }
+        ]
+      },
+      grammar: [
+        { t: 'mcq', id: 'u3.x1', skill: 'grammar', rule: 'pre-have', q: 'I ___ a small cat.', opts: ['have', 'has', 'is'], ans: 'have', why: 'עם I תמיד משתמשים ב-have.', hint: 'I + have.' },
+        { t: 'gap', id: 'u3.x2', skill: 'vocab', rule: 'pre-have', q: 'השלימי את המילה "כלב":', sentence: 'I have a happy ___.', ans: ['dog'], opts: ['dog', 'sun', 'blue', 'red'], why: 'dog = כלב.', hint: '3 אותיות, מתחיל ב-d.' }
+      ]
+    },
+    {
+      id: 'u4', n: 4, icon: '🍎', color: 'purple', cefr: 'Pre-A1',
+      title: 'I Like to Play',
+      he: 'מה אני אוהבת לעשות',
+      lead: 'נלמד פעלים יומיומיים פשוטים (play, read, eat, drink) ונבנה משפטים עם "I like".',
+      canDo: [
+        'לומר מה אני אוהבת (I like apples / I like to play)',
+        'להשתמש בפעלים יומיומיים בסיסיים',
+        'להקריא קטע קצר על יום כיף'
+      ],
+      fact: 'עם רק 20 מילים בסיסיות כבר אפשר להרכיב עשרות משפטים אמיתיים באנגלית!',
+      rules: [
+        {
+          id: 'pre-like',
+          title: 'אני אוהבת = I like',
+          short: 'I like + דבר · I like to + פעולה',
+          formula: 'I like apples. (אני אוהבת תפוחים)\nI like to play. (אני אוהבת לשחק)',
+          body: 'כדי לספר מה את אוהבת אומרים <b>I like</b>. לפני פעולה (לשחק, לקרוא) מוסיפים <b>to</b>: <b>I like to read</b>.',
+          examples: [
+            { en: 'I like red apples.', he: 'אני אוהבת תפוחים אדומים.' },
+            { en: 'I like to play with my friends.', he: 'אני אוהבת לשחק עם חברים שלי.' }
+          ],
+          mistake: 'לפני פעולה שמים <b>to</b>: I like <b>to</b> play.',
+          hook: 'I like = אני אוהבת!'
+        }
+      ],
+      words: [
+        { en: 'play', he: 'לשחק', pron: 'פְּלֵיי', ex: 'I like to play games.', exHe: 'אני אוהבת לשחק משחקים.' },
+        { en: 'eat', he: 'לאכול', pron: 'אִיט', ex: 'I eat a sweet apple.', exHe: 'אני אוכלת תפוח מתוק.' },
+        { en: 'drink', he: 'לשתות', pron: 'דְרִינְק', ex: 'I drink cold water.', exHe: 'אני שותה מים קרים.' },
+        { en: 'read', he: 'לקרוא', pron: 'רִיד', ex: 'I read a good book.', exHe: 'אני קוראת ספר טוב.' },
+        { en: 'apple', he: 'תפוח', pron: 'אֶ-פֶּל', ex: 'I like red apples.', exHe: 'אני אוהבת תפוחים אדומים.' },
+        { en: 'book', he: 'ספר', pron: 'בּוּק', ex: 'This book is fun!', exHe: 'הספר הזה כיפי!' }
+      ],
+      reading: {
+        title: 'יום כיף (A Fun Day)',
+        passage: 'Today is a fun day! I eat a red apple and drink water. Then I read a good book. In the afternoon, I play with my friend. I am very happy!',
+        vocabulary: [
+          { en: 'fun', he: 'כיף' }, { en: 'apple', he: 'תפוח' }, { en: 'water', he: 'מים' }, { en: 'book', he: 'ספר' }
+        ],
+        questions: [
+          { q: 'מה הילדה אוכלת בקטע?', opts: ['תפוח אדום (a red apple)', 'עוגה', 'בננה'], ans: 'תפוח אדום (a red apple)', why: 'בקטע כתוב: "I eat a red apple".' },
+          { q: 'עם מי היא משחקת אחר הצהריים?', opts: ['עם חברה שלה (my friend)', 'עם החתול', 'לבד'], ans: 'עם חברה שלה (my friend)', why: 'בקטע כתוב: "I play with my friend."' }
+        ]
+      },
+      grammar: [
+        { t: 'mcq', id: 'u4.x1', skill: 'grammar', rule: 'pre-like', q: 'I ___ to play with my friends.', opts: ['like', 'likes', 'am'], ans: 'like', why: 'עם I אומרים like (בלי s).', hint: 'I + like.' },
+        { t: 'gap', id: 'u4.x2', skill: 'vocab', rule: 'pre-like', q: 'השלימי את המילה "ספר":', sentence: 'I read a good ___.', ans: ['book'], opts: ['book', 'dog', 'blue', 'hello'], why: 'book = ספר.', hint: 'מתחיל ב-b.' }
+      ]
+    }
+  ];
+
   global.LAMDA_LANG_MODULES = {
+    PRE_A1_STARTER_UNITS,
     PALESTINIAN_ARABIC_UNITS,
     PALESTINIAN_ARABIC_SCENARIOS,
     SPANISH_HE_UNITS,

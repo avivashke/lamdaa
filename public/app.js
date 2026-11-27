@@ -224,6 +224,9 @@ function defaultUnitsForProfile(){
   const lang=CURRENT_LEARNER_PROFILE.learningLanguage||'English';
   const level=CURRENT_LEARNER_PROFILE.level||'A1';
   const ui=CURRENT_LEARNER_PROFILE.uiLanguage||'he';
+  if(lang==='English' && level==='Pre-A1' && window.LAMDA_LANG_MODULES?.PRE_A1_STARTER_UNITS){
+    return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.PRE_A1_STARTER_UNITS));
+  }
   if(lang==='Palestinian Arabic' && window.LAMDA_LANG_MODULES?.PALESTINIAN_ARABIC_UNITS){
     return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.PALESTINIAN_ARABIC_UNITS));
   }
@@ -3776,13 +3779,17 @@ function clickableEnglish(text,vocabulary=[],opts={}){
   const vocabSet=opts.highlightVocab
     ? new Set((vocabulary||[]).flatMap(v=>String(v.en||'').toLowerCase().split(/\s+/)).filter(w=>w.length>2))
     : null;
-  return String(text||'').match(/[\p{L}]+(?:['’][\p{L}]+)*|[^\p{L}]+/gu)?.map(part=>{
+  const raw=String(text||'');
+  const isRtl=/[\u0590-\u06FF]/.test(raw) && !/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(raw);
+  const inner=raw.match(/[\p{L}]+(?:['’][\p{L}]+)*|[^\p{L}]+/gu)?.map(part=>{
     if(!/^[\p{L}]/u.test(part)) return esc(part);
     const translation=wordTranslation(part,vocabulary);
     const label=translation?`${part}: ${translation}; ${localizedText('השמעה')}`:`${localizedText('תרגום')}: ${part}`;
     const hl=vocabSet && (vocabSet.has(part.toLowerCase()) || vocabSet.has(part.toLowerCase().replace(/s$/,''))) ? ' vocab-hl' : '';
     return `<button type="button" class="tap-word${hl}" data-word-audio="${escA(part)}" data-word-translation="${escA(translation)}" aria-label="${escA(label)}">${esc(part)}</button>`;
   }).join('')||'';
+  if(!inner) return '';
+  return isRtl ? inner : `<span class="en-flow" dir="ltr">${inner}</span>`;
 }
 function clickableQuestionHTML(html,opts={}){
   const raw=String(html||'');
@@ -5000,6 +5007,200 @@ function pageUnit(unitId, section){
   </div>`;
 }
 
+/* ================= read-aloud warmup (pronunciation coach) ================= */
+let READ_ALOUD_STATE={unitId:'', listening:false, open:true, rec:null, results:{}};
+
+function unitReadAloudText(u){
+  if(!u) return '';
+  const passage=String(u.reading?.passage||'').trim();
+  if(passage){
+    const sentences=passage.match(/[^.!?؟]+[.!?؟]+/g)||[passage];
+    return sentences.slice(0,2).join(' ').trim();
+  }
+  const exs=(u.words||[]).map(w=>w.ex).filter(Boolean).slice(0,2);
+  return exs.join(' ').trim();
+}
+function raNormalizeWord(w){
+  return String(w||'').toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'');
+}
+function raEditDist(a,b){
+  const m=a.length, n=b.length;
+  const dp=Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i===0?j:j===0?i:0));
+  for(let i=1;i<=m;i++){
+    for(let j=1;j<=n;j++){
+      dp[i][j]=a[i-1]===b[j-1]?dp[i-1][j-1]:1+Math.min(dp[i-1][j],dp[i][j-1],dp[i-1][j-1]);
+    }
+  }
+  return dp[m][n];
+}
+function pronunciationTipForWord(word){
+  const w=raNormalizeWord(word);
+  if(!w) return 'האזן לדוגמה וחזור לאט וברור.';
+  if(/[\u0600-\u06FF]/.test(w)){
+    if(w.includes('ق')) return 'במדוברת פלסטינית עירונית האות ق נהגית כמו א׳ (אל״ף קלה).';
+    return 'הקשב להגייה בקול ונסה להדגיש את ההברה המרכזית.';
+  }
+  if(/^th|th/.test(w)) return 'שמים את קצה הלשון בעדינות בין השיניים כדי להגות th (ולא ס׳ או ד׳).';
+  if(/sh/.test(w)) return 'הצירוף sh נהגה כמו ש׳ רכה (שׁ).';
+  if(/ch/.test(w)) return 'הצירוף ch נהגה כמו צ׳ (צ׳יפס).';
+  if(/ph/.test(w)) return 'הצירוף ph נהגה כמו פ׳ רפה (פ).';
+  if(/oo/.test(w)) return 'הצירוף oo נהגה כתנועת אוּ עגולה וארוכה.';
+  if(/ee|ea/.test(w)) return 'הצירוף ee/ea נהגה כתנועת אִי ארוכה (כמו ב-"גיל").';
+  if(/ing$/.test(w)) return 'בסיומת ing מבטאים "אִינְג" רכה בלי להדגיש את ה-ג׳ בסוף.';
+  if(/^r|r/.test(w)) return 'האות r באנגלית היא ר׳ רכה — הלשון מתעגלת מעט אחורה בלי לגעת בחיך.';
+  if(/[aeiou][bcdfghjklmnpqrstvwxyz]e$/.test(w)) return 'ה-e בסוף המילה שקטה וגורמת לתנועה שלפניה להישמע ארוכה.';
+  if(/w/.test(w)) return 'האות w נהגית עם שפתיים עגולות ("ווּ") ולא כמו ו׳ רגילה.';
+  return 'חלק את המילה להברות, האזן לדוגמה 🔊 וחזור עליה לאט.';
+}
+function evaluateReadAloud(targetText, spokenText){
+  const targetTokens=String(targetText||'').trim().split(/\s+/).filter(Boolean);
+  const spokenNorm=String(spokenText||'').trim().split(/\s+/).map(raNormalizeWord).filter(Boolean);
+  const used=new Set();
+  const wordStates=targetTokens.map(raw=>{
+    const clean=raNormalizeWord(raw);
+    if(!clean) return {raw, clean, ok:true};
+    let matchedIdx=-1;
+    for(let i=0;i<spokenNorm.length;i++){
+      if(used.has(i)) continue;
+      const cand=spokenNorm[i];
+      const maxErr=clean.length<=3?0:clean.length<=6?1:2;
+      if(cand===clean || raEditDist(clean,cand)<=maxErr){
+        matchedIdx=i;
+        break;
+      }
+    }
+    if(matchedIdx>=0){ used.add(matchedIdx); return {raw, clean, ok:true}; }
+    return {raw, clean, ok:false};
+  });
+  const total=wordStates.filter(w=>w.clean).length||1;
+  const okCount=wordStates.filter(w=>w.clean && w.ok).length;
+  const score=Math.round((okCount/total)*100);
+  const missed=wordStates.filter(w=>w.clean && !w.ok).slice(0,4).map(w=>({
+    word:w.raw.replace(/[.,!?؟]+$/,''),
+    tip:pronunciationTipForWord(w.clean)
+  }));
+  const summary=score>=85
+    ? '🌟 הגייה נהדרת וברורה! אפשר להמשיך ישר לתרגילים.'
+    : score>=60
+      ? '👍 קריאה טובה מאוד! שים לב למילים המסומנות באדום ונסה להקריא שוב.'
+      : '💪 התחלה טובה! האזן לדוגמה 🔊, תרגל את המילים שלמטה ונסה שוב.';
+  return {score, spokenText, wordStates, missed, summary};
+}
+function readAloudWarmupHTML(u){
+  const text=unitReadAloudText(u);
+  if(!text) return '';
+  const res=READ_ALOUD_STATE.results[u.id]||null;
+  const isListening=READ_ALOUD_STATE.listening && READ_ALOUD_STATE.unitId===u.id;
+  const isRtl=/[\u0600-\u06FF]/.test(text);
+  const passageHtml=res
+    ? res.wordStates.map(w=>`<span class="ra-word ${w.ok?'ok':'miss'}">${esc(w.raw)}</span>`).join(' ')
+    : clickableEnglish(text, u.words||[]);
+  return `<section class="read-aloud-card" id="read-aloud-box" aria-label="תרגיל הקראה קצר למיקרופון">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div class="row" style="gap:6px">
+        <span class="tag lime">🎤 חימום קריאה בקול</span>
+        <b class="small">קרא בקול את הקטע הקצר לפני התרגילים</b>
+      </div>
+      <div class="row" style="gap:6px">
+        ${res?`<span class="tag ${res.score>=80?'lime':res.score>=60?'gold':''}">ציון: ${res.score}%</span>`:''}
+        <button type="button" class="btn xs ghost" data-act="ra-toggle">${READ_ALOUD_STATE.open?'▲ הסתר':'▼ פתח הקראה'}</button>
+      </div>
+    </div>
+    ${READ_ALOUD_STATE.open?`
+      <div class="ra-passage ${isRtl?'ra-rtl':''}">${passageHtml}</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn sm primary ra-mic-btn ${isListening?'recording':''}" data-act="ra-mic" data-unit="${escA(u.id)}">
+          ${isListening?'⏹ עצור הקלטה (מאזין…)':'🎤 הקרא למיקרופון'}
+        </button>
+        <button type="button" class="btn sm ghost" data-say="${escA(text)}">🔊 האזן לדוגמה</button>
+      </div>
+      ${res?`<div class="ra-result" aria-live="polite">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <b>ציון הגייה: ${res.score}/100</b>
+          <span class="tiny muted">שמעתי: "${esc(res.spokenText)}"</span>
+        </div>
+        <div class="small" style="margin-top:4px">${esc(res.summary)}</div>
+        ${res.missed.length?`<div class="ra-tips">
+          <div class="tiny muted" style="font-weight:700">💡 טיפים לשיפור ההגייה:</div>
+          ${res.missed.map(m=>`<div class="ra-tip-row">
+            <div><b class="en" style="color:var(--cyan)">${esc(m.word)}</b> — <span>${esc(m.tip)}</span></div>
+            <button type="button" class="btn xs ghost" data-say="${escA(m.word)}">🔊 שמע איך הוגים</button>
+          </div>`).join('')}
+        </div>`:''}
+      </div>`:`<div class="tiny muted" style="margin-top:6px">לחץ על 🎤 והקרא את הקטע בקול — תקבל ציון הגייה וטיפים מדויקים לשיפור.</div>`}
+    `:''}
+  </section>`;
+}
+function stopUnitReadAloud(){
+  try{ if(READ_ALOUD_STATE.rec) READ_ALOUD_STATE.rec.stop(); }catch(_){}
+  READ_ALOUD_STATE.rec=null;
+  READ_ALOUD_STATE.listening=false;
+}
+function startUnitReadAloud(unitId){
+  const u=UNITS.find(x=>x.id===unitId);
+  if(!u) return;
+  if(READ_ALOUD_STATE.listening){
+    stopUnitReadAloud();
+    refreshUnitReadAloudUI(u);
+    return;
+  }
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){
+    toast('הדפדפן הזה לא תומך בזיהוי דיבור. נסה Chrome או Safari מעודכן 🎤');
+    return;
+  }
+  const target=unitReadAloudText(u);
+  const rec=new SR();
+  rec.lang=learningSpeechLocale();
+  rec.interimResults=false;
+  rec.maxAlternatives=1;
+  READ_ALOUD_STATE.unitId=u.id;
+  READ_ALOUD_STATE.listening=true;
+  READ_ALOUD_STATE.rec=rec;
+  refreshUnitReadAloudUI(u);
+  rec.onresult=(ev)=>{
+    const spoken=ev.results?.[0]?.[0]?.transcript||'';
+    READ_ALOUD_STATE.listening=false;
+    READ_ALOUD_STATE.rec=null;
+    const evaluation=evaluateReadAloud(target, spoken);
+    const prevBest=READ_ALOUD_STATE.results[u.id]?.score||0;
+    READ_ALOUD_STATE.results[u.id]=evaluation;
+    if(evaluation.score>=70 && prevBest<70){
+      addXP(8, $('#read-aloud-box'));
+      beep(true);
+      save();
+    }
+    S.stats.speak=(S.stats.speak||0)+1;
+    S.stats.speakScore=(S.stats.speakScore||0)+evaluation.score;
+    refreshUnitReadAloudUI(u);
+  };
+  rec.onerror=(ev)=>{
+    READ_ALOUD_STATE.listening=false;
+    READ_ALOUD_STATE.rec=null;
+    toast(speechErrorMessage(ev?.error));
+    refreshUnitReadAloudUI(u);
+  };
+  rec.onend=()=>{
+    if(READ_ALOUD_STATE.listening){
+      READ_ALOUD_STATE.listening=false;
+      READ_ALOUD_STATE.rec=null;
+      refreshUnitReadAloudUI(u);
+    }
+  };
+  try{ rec.start(); }catch(e){
+    READ_ALOUD_STATE.listening=false;
+    toast('לא הצלחתי להפעיל את המיקרופון. בדוק הרשאות.');
+    refreshUnitReadAloudUI(u);
+  }
+}
+function refreshUnitReadAloudUI(u){
+  const box=$('#read-aloud-box');
+  if(!box || !u) return;
+  box.outerHTML=readAloudWarmupHTML(u);
+  const nextBox=$('#read-aloud-box');
+  if(nextBox) personalizeVisibleText(nextBox);
+}
+
 /* ================= exercise engine ================= */
 let QS=null;
 let PRACTICE_RULE_OPEN = true;
@@ -5012,7 +5213,8 @@ function practiceHTML(u){
   const done=unitDoneCount(u);
   const allDone=done===u.exercises.length;
   const activeRule = (ex && ex.rule ? RULE_MAP[ex.rule] : null) || (u.rules && u.rules[0]) || null;
-  return `<div class="card flat" style="margin-bottom:12px">
+  return `${readAloudWarmupHTML(u)}
+    <div class="card flat" style="margin-bottom:12px">
       <div class="row"><span class="tag">${u.icon} ${u.he}</span><span class="tag lime">${done}/${u.exercises.length} הושלמו</span>
       <button class="btn xs ghost" style="margin-inline-start:auto" data-act="toggle-map">מפה</button></div>
       <div class="ex-map ${S.seen.mapOpen?'':'hide'}" id="ex-map">${u.exercises.map((e,i)=>{
@@ -5023,7 +5225,7 @@ function practiceHTML(u){
     ${allDone && !S.seen.retryPractice ? `<div class="card center">
       <div style="font-size:2rem">🏁</div><h2 style="margin:6px 0">סיימת את היחידה!</h2>
       <p class="muted small">${unitCorrectCount(u)} מתוך ${u.exercises.length} נכונים. המילים נכנסו למעגל החזרה – שם הן יהפכו ליציבות.</p>
-      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-go="#/review">🔁 לחזרה החכמה</button><button class="btn ghost" data-act="re-practice">תרגלי שוב</button><button class="btn ghost" data-go="#/unit/${u.id}/chat">💬 שיחה</button></div>
+      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-go="#/review">🔁 לחזרה החכמה</button><button class="btn ghost" data-act="re-practice">תרגל שוב</button><button class="btn ghost" data-go="#/unit/${u.id}/chat">💬 שיחה</button></div>
     </div>` : `
       <div class="card linguistic-rule-guide">
         <div class="row" style="justify-content:space-between;align-items:center">
@@ -5378,13 +5580,14 @@ function showFeedback(ok,gain){
   const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
   const tapAnswerTip=isEs?'Toca una palabra para escucharla y ver su significado.':isFr?'לחץ על מילה בצרפתית כדי לשמוע אותה ולראות את התרגום.':'לחץ על מילה באנגלית כדי לשמוע אותה ולראות את התרגום.';
   const whyHtml=ex.why?clickableQuestionHTML(ex.why,{audioOnly:false}):'';
+  const hasLatinAnswer=Boolean(fullCompleted || accepted.some(a=>/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(String(a))));
   if(ok){
     slot.innerHTML=`<div class="fb ok">
       <div class="fb-head">
         <h4>✅ ${praise()} ${gain?`<span class="fb-xp">+${gain} XP</span>`:''}</h4>
         ${speakAnswerBtn}
       </div>
-      ${clickableAnswers?`<div class="answer-line">${clickableAnswers}</div><div class="tiny muted">${tapAnswerTip}</div>`:''}
+      ${clickableAnswers?`<div class="answer-line ${hasLatinAnswer?'ltr-line':''}">${clickableAnswers}</div><div class="tiny muted">${tapAnswerTip}</div>`:''}
       ${QS.near?`<div class="small" style="color:var(--gold);margin-top:4px">${isEs?'¡Casi perfecto! Fíjate en la ortografía:':'כמעט מושלם – שים לב לאיות המדויק:'} <span class="en"><b>${esc(accepted[0])}</b></span></div>`:''}
       ${whyHtml?`<div class="why">${whyHtml}</div>`:''}
       <div class="divider" style="margin:10px 0"></div>
@@ -5397,14 +5600,14 @@ function showFeedback(ok,gain){
         ${speakAnswerBtn}
       </div>
       <div class="small muted">${isEs?'Respuesta correcta:':'התשובה הנכונה:'}</div>
-      <div class="answer-line">${answerLine}</div>
+      <div class="answer-line ${hasLatinAnswer?'ltr-line':''}">${answerLine}</div>
       ${whyHtml?`<div class="why">${whyHtml}</div>`:''}
       ${ruleObj?.hook?`<div class="fb-tip">💡 <b>${isEs?'Truco para recordar:':'טיפ לזכור:'}</b> ${ruleObj.hook}</div>`:''}
       <div class="row" style="margin-top:10px">${ruleBtn}<button class="btn sm ghost" data-act="retry">🔄 נסה שוב</button><button class="btn sm primary" data-act="next">${nextLabel}</button></div>
     </div>`;
   }
   personalizeVisibleText(slot);
-  slot.scrollIntoView({behavior:'smooth',block:'center'});
+  slot.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 function checkCurrent(){
   if(!QS||QS.answered) return;
@@ -5482,19 +5685,38 @@ function retryQuestion(){
   mountExercise($('#ex-host'),ex,ctx);
   QS.attempts=attempts; QS.hint=hint;
 }
+function focusExerciseArea(){
+  const host=$('#ex-host');
+  if(host){
+    host.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+}
+function refreshUnitPracticeInPlace(u){
+  const ph=$('#practice-host');
+  if(!ph){ render(); return; }
+  ph.innerHTML=practiceHTML(u);
+  personalizeVisibleText(ph);
+  mountUnitPractice(u);
+  requestAnimationFrame(focusExerciseArea);
+}
 function nextInUnit(){
   const u=UNITS.find(x=>x.id===QS.ctx.unitId);
+  if(!u) return;
   let idx=QS.ctx.index+1;
   if(idx>=u.exercises.length){
-    S.unitPos[u.id]=u.exercises.length-1; save(); render();
+    S.unitPos[u.id]=u.exercises.length-1; save();
+    refreshUnitPracticeInPlace(u);
     toast('🏁 סיימת את היחידה! עכשיו לחזרה החכמה');
     return;
   }
-  S.unitPos[u.id]=idx; save(); render();
+  S.unitPos[u.id]=idx; save();
+  refreshUnitPracticeInPlace(u);
 }
 function jumpExercise(i){
   const u=UNITS.find(x=>x.id===QS.ctx.unitId);
-  S.unitPos[u.id]=clamp(Number(i),0,u.exercises.length-1); save(); render();
+  if(!u) return;
+  S.unitPos[u.id]=clamp(Number(i),0,u.exercises.length-1); save();
+  refreshUnitPracticeInPlace(u);
 }
 function openRule(ruleId){
   const r=RULE_MAP[ruleId];
@@ -5846,7 +6068,9 @@ function nextReadingQuestion(){
   if(!entry) return;
   if(READING_UI.qIdx+1 < entry.questions.length){
     READING_UI.qIdx++;
-    render();
+    mountReadingPractice(entry.id);
+    $$('.reading-q-pill').forEach((p,i)=>p.classList.toggle('active',i===READING_UI.qIdx));
+    requestAnimationFrame(focusExerciseArea);
   }else{
     toast('🎉 כל הכבוד! סיימת את כל שאלות הבנת הנקרא של הקטע!');
     const nextIdx=list.findIndex(r=>r.id===entry.id)+1;
@@ -8209,6 +8433,7 @@ function personalizedCoursePendingHTML(){
 function render(){
   clearInterval(examTimer);
   cleanupCardsTimers();
+  stopUnitReadAloud();
   const p=parts(), root=p[0]||'home';
   const main=$('#main'); if(!main) return;
   const personalizedCoursePending=false;
@@ -8653,8 +8878,19 @@ function handleGlobalClick(e){
       break;
     case 'reading-jump':
       READING_UI.qIdx=Number(act.dataset.idx)||0;
-      render();
+      mountReadingPractice(READING_UI.activeId);
+      $$('.reading-q-pill').forEach((p,i)=>p.classList.toggle('active',i===READING_UI.qIdx));
+      requestAnimationFrame(focusExerciseArea);
       break;
+    case 'ra-mic':
+      startUnitReadAloud(act.dataset.unit||QS?.ctx?.unitId||S.last?.unit);
+      break;
+    case 'ra-toggle': {
+      READ_ALOUD_STATE.open=!READ_ALOUD_STATE.open;
+      const u=UNITS.find(x=>x.id===(QS?.ctx?.unitId||S.last?.unit));
+      if(u) refreshUnitReadAloudUI(u);
+      break;
+    }
     case 'toggle-color-mode': {
       const nextMode=(activeA11yPrefs().colorMode==='light')?'dark':'light';
       saveA11yPrefs({colorMode:nextMode});

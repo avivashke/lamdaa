@@ -58,6 +58,7 @@ assert.deepEqual(
     { username: 'מיה', level: 'A1', targetLevel: undefined, gender: 'female', interests: [] },
     { username: 'יולי', level: 'B1', targetLevel: undefined, gender: 'female', interests: ['cocina', 'negocios', 'arquitectura', 'moda'] },
     { username: 'אביב', level: 'A2', targetLevel: undefined, gender: 'male', interests: [] },
+    { username: 'מילא', level: 'Pre-A1', targetLevel: 'A1', gender: 'female', interests: ['חיות', 'ציור ויצירה', 'משחקים', 'משפחה וחברים'] },
   ],
 );
 assert.equal(STUDENTS.find((student) => student.key === 'YULI')?.nativeLanguage, 'Spanish');
@@ -65,6 +66,8 @@ assert.equal(STUDENTS.find((student) => student.key === 'YULI')?.uiLanguage, 'es
 assert.equal(STUDENTS.find((student) => student.key === 'YULI')?.learningLanguage, 'English');
 assert.equal(STUDENTS.find((student) => student.key === 'AVIV')?.uiLanguage, 'he');
 assert.equal(STUDENTS.find((student) => student.key === 'AVIV')?.learningLanguage, 'French');
+assert.equal(STUDENTS.find((student) => student.key === 'MILA')?.level, 'Pre-A1');
+assert.equal(STUDENTS.find((student) => student.key === 'MILA')?.learningLanguage, 'English');
 
 function generatedCurriculum(title, level = 'A1') {
   const words = ['apple', 'book', 'chair', 'dance', 'egg', 'friend'].map((en) => ({

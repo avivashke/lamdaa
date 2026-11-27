@@ -7,9 +7,27 @@ export const STUDENTS = Object.freeze([
   { username: 'מיה', key: 'MIA', level: 'A1', levelStage: 'תחילת A1', gender: 'female', interests: [] },
   { username: 'יולי', displayName: 'Yuli', key: 'YULI', level: 'B1', levelStage: 'B1', gender: 'female', nativeLanguage: 'Spanish', uiLanguage: 'es', learningLanguage: 'English', interests: ['cocina', 'negocios', 'arquitectura', 'moda'] },
   { username: 'אביב', displayName: 'Aviv', key: 'AVIV', level: 'A2', levelStage: 'A2', gender: 'male', nativeLanguage: 'Hebrew', uiLanguage: 'he', learningLanguage: 'French', interests: [] },
+  {
+    username: 'מילא',
+    displayName: 'Mila',
+    aliases: ['mila'],
+    key: 'MILA',
+    level: 'Pre-A1',
+    targetLevel: 'A1',
+    levelStage: 'התחלת אנגלית (Pre-A1)',
+    gender: 'female',
+    nativeLanguage: 'Hebrew',
+    uiLanguage: 'he',
+    learningLanguage: 'English',
+    interests: ['חיות', 'ציור ויצירה', 'משחקים', 'משפחה וחברים'],
+  },
 ]);
 
 export function studentByUsername(username) {
   const normalized = String(username || '').trim().toLocaleLowerCase('he');
-  return STUDENTS.find((student) => student.username.toLocaleLowerCase('he') === normalized) || null;
+  return STUDENTS.find((student) => (
+    student.username.toLocaleLowerCase('he') === normalized
+    || (student.displayName && student.displayName.toLocaleLowerCase('he') === normalized)
+    || (Array.isArray(student.aliases) && student.aliases.some((a) => a.toLocaleLowerCase('he') === normalized))
+  )) || null;
 }
