@@ -452,6 +452,7 @@
     curriculum,
     advanceModuleStage,
     aiChat,
+    geminiChat,
     aiAdaptiveBooster,
     save,
     flush,

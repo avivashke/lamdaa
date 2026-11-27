@@ -4821,7 +4821,16 @@ function pageHome(){
         </div>
       </div>
     </div>
+    ${geminiNestedFor({moduleId:'home', title:'דף הבית — תרגול חופשי', subtitle:'שוחחו בחופשיות עם ג׳מיני בשפה שאתם לומדים', words:ALL_WORD_LIST.slice(0,8).map(w=>w.en)})}
   </div>`;
+}
+function geminiNestedFor(ctx){
+  if(!window.LamdaGemini?.renderNestedWidget) return '';
+  return window.LamdaGemini.renderNestedWidget({
+    learningLanguage: CURRENT_LEARNER_PROFILE.learningLanguage || 'English',
+    level: S.settings?.level || CURRENT_LEARNER_PROFILE.level || 'A1',
+    ...ctx
+  });
 }
 
 /* ================= path ================= */
@@ -4894,6 +4903,7 @@ function pageLearn(){
         </div>
       </div>
     </div>
+    ${geminiNestedFor({moduleId:`learn-stage-${CURRENT_MODULE_STAGE}`, title:`מסלול שלב ${CURRENT_MODULE_STAGE}`, subtitle:'שיחה חופשית עם ג׳מיני על כל היחידות במודול הנוכחי', words:ALL_WORD_LIST.slice(0,10).map(w=>w.en)})}
   </div>`;
 }
 
@@ -4980,6 +4990,13 @@ function pageUnit(unitId, section){
       ${tabs.map(([k,label])=>`<button data-go="#/unit/${u.id}/${k}" class="${section===k?'active':''}">${label}</button>`).join('')}
     </div>
     ${inner}
+    ${section==='reading'?'':geminiNestedFor({
+      moduleId:`unit-${u.id}`,
+      title:`יחידה ${u.n}: ${u.he}`,
+      subtitle:`שיחה חופשית עם ג׳מיני על "${u.he}" ומילות היחידה`,
+      words:(u.words||[]).map(w=>w.en),
+      rules:(u.rules||[]).map(r=>r.title)
+    })}
   </div>`;
 }
 
@@ -5720,6 +5737,13 @@ function readingStudioShellHTML(entry, opts={}){
       <button class="btn primary" style="flex:1" data-go="#/unit/${opts.unitId}/practice">✏️ לתרגול המלא של היחידה</button>
       <button class="btn ghost" data-go="#/reading">📖 לכל קטעי הקריאה</button>
     </div>`:''}
+    ${geminiNestedFor({
+      moduleId:`reading-${entry.id}`,
+      title:`הבנת הנקרא: ${entry.heTitle||entry.title}`,
+      subtitle:'שוחחו בחופשיות עם ג׳מיני על קטע הקריאה או שאלו על מילים בקטע',
+      words:(entry.vocabulary||[]).map(v=>v.en),
+      passage:entry.passage
+    })}
   </div>`;
 }
 function pageReading(readingId){
@@ -5958,9 +5982,10 @@ function reviewOverviewHTML(){
       <div class="section-head"><h2>🧠 למה דווקא במעגלים?</h2></div>
       <p class="small" style="color:#dbe4f0;line-height:1.8">כשאת פוגשת מילה שוב אחרי יום, ואז אחרי שלושה, ואז אחרי שבוע – המוח מבין שזה חשוב ושומר אותה. אם מפספסים חזרה, המילה חוזרת מהר יותר. במסלול הזה כל מילה שלך עוברת בין 5 תחנות: פוגשת → מזהה → כותבת → משתמשת → יציב. את לא צריכה לנהל כלום – המערכת מזכירה לך.</p>
       <div class="grid four" style="margin-top:12px">
-        ${[['1','פוגשת','בתרגיל'],['2','מזהה','בבחירה'],['3','כותבת','מהזיכרון'],['4','מיישם','בשיחה'],['5','יציב','חוזר רחוק']].map(([n,t,s])=>`<div class="stat-chip" style="text-align:center"><b>${n}</b> ${t}<div class="tiny muted">${s}</div></div>`).join('')}
+        ${[['1','פוגש','בתרגיל'],['2','מזהה','בבחירה'],['3','כותב','מהזיכרון'],['4','מיישם','בשיחה'],['5','יציב','חוזר רחוק']].map(([n,t,s])=>`<div class="stat-chip" style="text-align:center"><b>${n}</b> ${t}<div class="tiny muted">${s}</div></div>`).join('')}
       </div>
     </div>
+    ${geminiNestedFor({moduleId:'review', title:'חזרה חכמה — יישום מילים בשיחה', subtitle:'הפכו מילים מהחזרה החכמה לשיחה אמיתית עם ג׳מיני', words:ALL_WORD_LIST.slice(0,10).map(w=>w.en)})}
   </div>`;
 }
 function upcomingHTML(){
@@ -6634,6 +6659,7 @@ function pageMemoryCards(subroute){
       <div id="cards-main-view">
         ${CARDS_STATE.mode === 'flip' ? flashcardViewHTML() : matchGameHTML()}
       </div>
+      ${geminiNestedFor({moduleId:'cards', title:'כרטיסיות וזיכרון', subtitle:'תרגלו משפטים עם המילים מהכרטיסיות בשיחה חופשית עם ג׳מיני', words:ALL_WORD_LIST.slice(0,10).map(w=>w.en)})}
     </div>
   </div>`;
 }
@@ -8919,11 +8945,12 @@ function chatGalleryHTML(){
       ${canUseAI()?'':`<div class="row" style="margin-top:10px"><span class="tiny muted">${PUBLIC_AI_STATUS.enabled?'אחרי הכניסה, השיחה תשתמש במודל שקבע אביב.':'המאמנת המקומית מלמדת, אבל לא מבינה כל משפט.'}</span></div>`}
       <div class="divider"></div>
       <div class="row">
-        <span class="tiny muted">רמת שיחה: <b>${esc(S.settings.level)}</b> · נקבעת לפי חשבון התלמידה</span>
+        <span class="tiny muted">רמת שיחה: <b>${esc(S.settings.level)}</b> · ${esc(learningLanguageLabel(CURRENT_LEARNER_PROFILE.learningLanguage||'English'))}</span>
         <span class="tiny muted" style="margin-inline-start:auto">תיקון:</span>
         ${[['gentle','עדין'],['balanced','מאוזן'],['strict','קפדן']].map(([v,l])=>`<button class="chip ${S.settings.correction===v?'active':''}" data-set-corr="${v}">${l}</button>`).join('')}
       </div>
     </div>
+    ${geminiNestedFor({moduleId:'chat-direct-gemini', title:'שיחה חופשית ישירה עם ג׳מיני', subtitle:'שיחה פתוחה ומיידית ישירות מול Google Gemini', words:ALL_WORD_LIST.slice(0,8).map(w=>w.en)})}
 
     ${saved&&msgs.length>1?`<button class="continue section" data-go="#/chat/${saved.id}" style="width:100%">
       <span class="ic">${saved.icon}</span>

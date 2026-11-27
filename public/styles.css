@@ -2510,4 +2510,64 @@ html[data-reduce-motion="true"] *::after{
   color:var(--cyan);font-size:.74rem;font-weight:800;
 }
 
+/* ============ Nested Direct Gemini Conversational Widget ============ */
+.gemini-nested-card{
+  margin-top:16px;border-radius:var(--r2);
+  border:1.5px solid rgba(var(--primary-rgb),.38);
+  background:linear-gradient(155deg,rgba(var(--primary-rgb),.1),rgba(45,212,191,.06) 55%,var(--card));
+  overflow:hidden;box-shadow:0 12px 30px -18px rgba(0,0,0,.6);
+}
+.gemini-nested-toggle{
+  width:100%;display:flex;align-items:center;gap:10px;padding:13px 15px;
+  text-align:start;color:var(--tx);transition:background .15s ease;
+}
+.gemini-nested-toggle:hover{background:rgba(var(--primary-rgb),.08)}
+.gemini-spark{
+  width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;
+  font-size:1.1rem;font-weight:900;color:var(--ink);
+  background:linear-gradient(135deg,var(--cyan),var(--lime));
+}
+.gemini-nested-title{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.gemini-nested-title b{font-size:.94rem;font-weight:800}
+.gemini-nested-title small{font-size:.76rem;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gemini-chev{font-size:.82rem;color:var(--mu);margin-inline-start:4px}
+.gemini-nested-body{
+  padding:12px 14px 14px;border-top:1px solid var(--line);
+  background:var(--card);
+}
+.gemini-nested-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  margin-bottom:10px;
+}
+.gemini-key-box{
+  padding:10px 12px;border-radius:12px;margin-bottom:10px;
+  background:var(--card2);border:1px solid var(--line2);
+}
+.gemini-nested-msgs{
+  max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;
+  padding:10px;border-radius:13px;background:var(--bg2);border:1px solid var(--line);
+  margin-bottom:10px;
+}
+.gemini-empty{padding:6px 4px}
+.gemini-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.gemini-msg{
+  max-width:88%;padding:9px 12px;border-radius:14px;font-size:.88rem;line-height:1.65;
+}
+.gemini-msg.me{
+  align-self:flex-start;background:rgba(var(--primary-rgb),.22);
+  border:1px solid rgba(var(--primary-rgb),.45);color:var(--tx);
+}
+.gemini-msg.bot{
+  align-self:flex-end;background:var(--card2);
+  border:1px solid var(--line2);color:var(--tx);
+}
+.gemini-msg-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin-top:6px;padding-top:5px;border-top:1px solid rgba(255,255,255,.07);
+}
+html[data-color-mode="light"] .gemini-msg-foot{border-top-color:var(--line)}
+.gemini-nested-form{display:flex;gap:8px;align-items:center}
+.gemini-nested-form .txt{flex:1;margin:0}
+
+
 

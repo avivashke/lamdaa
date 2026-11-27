@@ -2927,6 +2927,110 @@ export async function handleAiChat(req, res) {
   }
 }
 
+export async function callGeminiDirect(messages, options = {}) {
+  const apiKey = String(options.apiKey || process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    throw settingError('לא הוגדר GEMINI_API_KEY בשרת', 503);
+  }
+  const models = options.model
+    ? [String(options.model).trim()]
+    : [String(process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim(), 'gemini-2.0-flash'];
+  const systemParts = [];
+  const contents = [];
+  for (const m of messages) {
+    if (!m || typeof m.content !== 'string') continue;
+    if (m.role === 'system') {
+      systemParts.push({ text: m.content });
+    } else {
+      contents.push({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }],
+      });
+    }
+  }
+  if (!contents.length) {
+    contents.push({ role: 'user', parts: [{ text: 'Hello' }] });
+  }
+  const temperature = Number.isFinite(options.temperature) ? Math.min(1.5, Math.max(0, options.temperature)) : 0.75;
+  const maxOutputTokens = Number.isFinite(options.max_tokens) ? Math.min(2048, Math.max(32, options.max_tokens)) : 900;
+  const body = {
+    contents,
+    generationConfig: { temperature, maxOutputTokens },
+  };
+  if (systemParts.length) {
+    body.system_instruction = { parts: systemParts };
+  }
+
+  let lastErr = null;
+  for (const model of [...new Set(models.filter(Boolean))]) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(options.timeout || 35_000),
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        lastErr = new Error(`Gemini HTTP ${response.status}: ${errText.slice(0, 140)}`);
+        continue;
+      }
+      const data = await response.json();
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const content = parts.map((p) => p?.text || '').join('').trim();
+      if (!content) {
+        lastErr = new Error('Gemini returned empty response');
+        continue;
+      }
+      return {
+        choices: [{ message: { role: 'assistant', content } }],
+        _provider: { id: 'gemini-direct', name: 'Google Gemini', model },
+      };
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('Gemini direct request failed');
+}
+
+export async function handleGeminiChat(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'יש להתחבר לחשבון תלמיד כדי להשתמש בשיחה עם ג׳מיני');
+  const { messages, temperature, max_tokens, model } = req.body || {};
+  if (!Array.isArray(messages) || !messages.length) return fail(res, 400, 'חסרות הודעות (messages)');
+  if (messages.length > 32 || messages.some((message) => (
+    !message
+    || !['system', 'user', 'assistant'].includes(message.role)
+    || typeof message.content !== 'string'
+    || message.content.length > 6000
+  ))) return fail(res, 400, 'הודעות השיחה אינן תקינות');
+
+  try {
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        const directPayload = await callGeminiDirect(messages, {
+          model,
+          temperature,
+          max_tokens,
+          timeout: 40_000,
+        });
+        return res.json(directPayload);
+      } catch (geminiErr) {
+        console.warn('[Gemini direct] Falling back to configured AI providers:', geminiErr.message);
+      }
+    }
+    const payload = await executeAiCompletion(messages, {
+      temperature,
+      max_tokens,
+      timeout: 45_000,
+    }, req);
+    res.json(payload);
+  } catch (e) {
+    fail(res, e.status || 503, `שירות ג׳מיני אינו זמין כרגע: ${e.message}`);
+  }
+}
+
 export async function handleTranslateWord(req, res) {
   const word = String(req.body?.word || '').trim();
   const targetLang = String(req.body?.targetLang || 'he').trim();
