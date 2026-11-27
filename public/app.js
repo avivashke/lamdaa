@@ -1646,10 +1646,10 @@ function freshState(){
   return {
     v:1, name:'תלמיד/ה', courseId:'default', courseSnapshot:null,
     xp:0, streak:0, lastDay:'', activeDays:{},
-    daily:{date:todayKey(), xp:0, answers:0, reviews:0, chats:0},
+    daily:{date:todayKey(), xp:0, answers:0, reviews:0, chats:0, minutes:0},
     settings:{sound:true, ttsRate:.9, autoSpeak:false, showTr:true, fontScale:1, colorMode:'dark', highContrast:false, readingSpacing:false, goal:60, correction:'balanced', level:'A1'},
     prog:{}, words:{}, rules:{}, unitPos:{}, seen:{intro:{},units:{}},
-    stats:{answers:0, correct:0, streak:0, bestStreak:0, reviews:0, chats:0, speak:0, speakScore:0, bySkill:{vocab:{a:0,c:0},grammar:{a:0,c:0},reading:{a:0,c:0},listening:{a:0,c:0}}},
+    stats:{answers:0, correct:0, streak:0, bestStreak:0, reviews:0, chats:0, speak:0, speakScore:0, totalMinutes:0, bySkill:{vocab:{a:0,c:0},grammar:{a:0,c:0},reading:{a:0,c:0},listening:{a:0,c:0}}},
     badges:{}, exam:{last:null, best:0, attempts:0, active:null},
     review:{lastDate:'', doneToday:0, queue:[], idx:0, results:[]},
     chat:{scenario:'', messages:[], history:[], localTurn:0, sessionStart:0, learned:{}, sessions:0},
@@ -2392,6 +2392,7 @@ function rememberKnownStudent(username){
   } catch {}
 }
 
+let PASSWORD_SETUP_MODE='create';
 function openStudentLogin(message=''){
   const known = getKnownStudentNames();
   const currentUser=$('#student-username')?.value||window.apiSync?.user?.()?.username||known[0];
@@ -2416,50 +2417,78 @@ function openStudentLogin(message=''){
     </form>
     <div class="auth-divider"><span>אפשרויות נוספות</span></div>
     <div class="auth-secondary">
-      <button type="button" class="btn ghost wide" data-act="password-setup-open">הגדרת סיסמה / איפוס עם קוד</button>
-      <a class="btn ghost wide" id="whatsapp-reset-link" data-whatsapp-reset data-username="${escA(currentUser)}" href="#" target="_blank" rel="noopener" aria-disabled="true">בקשת קוד איפוס בוואטסאפ</a>
+      <button type="button" class="btn ghost wide" data-act="password-setup-open" data-mode="create">🔑 יצירת סיסמה (פעם ראשונה — ללא קוד)</button>
+      <button type="button" class="btn ghost wide" data-act="password-setup-open" data-mode="reset">📲 שכחתי סיסמה / בקשת איפוס בוואטסאפ</button>
       <button type="button" class="btn ghost wide" data-go="#/admin">כניסת מורה / אדמין</button>
     </div>
     <p class="tiny muted auth-foot">ההתקדמות והרמה נשמרות בנפרד לכל תלמיד · אפשר ללחוץ Enter לאישור.</p>
   </div>`);
-  $('#student-username')?.addEventListener('change',event=>{
-    const link=$('#whatsapp-reset-link');
-    if(link){ link.dataset.username=event.target.value; refreshWhatsAppLinks(link.parentElement); }
-  });
-  refreshWhatsAppLinks($('#overlay'));
   setTimeout(()=>$('#student-password')?.focus(),0);
 }
-function openPasswordSetup(message=''){
+function openPasswordSetup(message='', mode, notice=''){
+  if(mode==='create'||mode==='reset') PASSWORD_SETUP_MODE=mode;
+  const isReset=PASSWORD_SETUP_MODE==='reset';
   const known = getKnownStudentNames();
   const username=$('#activation-username')?.value||$('#student-username')?.value||known[0];
+  const prevPhone=$('#reset-student-phone')?.value||'';
   const options=known.map(name=>`<option value="${escA(name)}" ${name===username?'selected':''}>${esc(studentDisplayName(name))}</option>`).join('');
   openModal(`<div class="auth-modal">
     <div class="auth-head">
-      <h3>🔐 הגדרת סיסמה</h3>
-      <p class="small muted">יש להזין את קוד ההפעלה מהמורה ולבחור סיסמה חדשה. לאיפוס, אפשר לבקש קוד חדש בוואטסאפ.</p>
+      <h3>${isReset?'📲 איפוס סיסמה שנשכחה':'🔑 יצירת סיסמה אישית'}</h3>
+      <p class="small muted">${isReset
+        ?'לחץ/י על בקשת קוד איפוס — תישלח בקשה לוואטסאפ של המורה ותקבל/י קוד אימות בן 6 ספרות ליצירת סיסמה חדשה.'
+        :'בפעם הראשונה פשוט בוחרים שם משתמש ויוצרים סיסמה אישית בקלות — ללא צורך בקוד אימות.'}</p>
+    </div>
+    <div class="seg" style="margin-bottom:12px">
+      <button type="button" class="${!isReset?'active':''}" data-act="password-mode-switch" data-mode="create">🔑 יצירת סיסמה</button>
+      <button type="button" class="${isReset?'active':''}" data-act="password-mode-switch" data-mode="reset">📲 שכחתי סיסמה</button>
     </div>
     ${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}
+    ${notice?`<div class="help" role="status" style="margin-bottom:10px">${notice}</div>`:''}
     <form class="auth-form" data-submit-act="password-setup" novalidate>
       <div class="auth-fields">
         <div class="field"><label for="activation-username">שם משתמש</label><select id="activation-username" name="username">${options}</select></div>
-        <div class="field"><label for="activation-code">קוד הפעלה / איפוס</label><input id="activation-code" name="code" autocomplete="one-time-code" placeholder="הדבקה או הקלדת קוד מהמורה"></div>
-        <div class="field"><label for="activation-password">סיסמה חדשה (8 תווים לפחות)</label><input id="activation-password" name="new-password" type="password" autocomplete="new-password" placeholder="לפחות 8 תווים"></div>
+        ${isReset?`
+          <div class="card" style="padding:10px 12px;margin:4px 0 6px;background:var(--bg2);border:1px solid var(--border)">
+            <div class="tiny muted" style="margin-bottom:6px">שלב 1 — קבלת קוד אימות מהוואטסאפ של המורה:</div>
+            <div class="field" style="margin-bottom:8px">
+              <label for="reset-student-phone">מספר הוואטסאפ שלך (אופציונלי — לקבלת הקוד מהר)</label>
+              <input id="reset-student-phone" name="student-phone" type="tel" dir="ltr" value="${escA(prevPhone)}" placeholder="050-1234567">
+            </div>
+            <button type="button" class="btn ghost wide" id="btn-request-reset" data-act="student-request-reset">📲 בקשת קוד איפוס בוואטסאפ מהמורה</button>
+          </div>
+          <div class="field"><label for="activation-code">שלב 2 — קוד אימות בן 6 ספרות שקיבלת בוואטסאפ</label><input id="activation-code" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="לדוגמה: 482910"></div>
+        `:''}
+        <div class="field"><label for="activation-password">סיסמה חדשה (6 תווים לפחות)</label><input id="activation-password" name="new-password" type="password" autocomplete="new-password" placeholder="לפחות 6 תווים"></div>
         <div class="field"><label for="activation-password-confirm">אימות סיסמה</label><input id="activation-password-confirm" name="confirm-password" type="password" autocomplete="new-password" placeholder="הקלדת הסיסמה שוב"></div>
       </div>
-      <button type="submit" class="btn primary wide auth-submit">שמירת הסיסמה</button>
+      <button type="submit" class="btn primary wide auth-submit">${isReset?'איפוס ושמירת סיסמה חדשה':'שמירת סיסמה וכניסה'}</button>
     </form>
     <div class="auth-divider"><span>או</span></div>
     <div class="auth-secondary">
-      <a class="btn ghost wide" data-whatsapp-reset data-username="${escA(username)}" href="#" target="_blank" rel="noopener" aria-disabled="true">בקשת קוד איפוס בוואטסאפ</a>
       <button type="button" class="btn ghost wide" data-act="student-login-open">חזרה לכניסה</button>
     </div>
   </div>`);
-  $('#activation-username')?.addEventListener('change',event=>{
-    const link=$('#overlay [data-whatsapp-reset]');
-    if(link){ link.dataset.username=event.target.value; refreshWhatsAppLinks($('#overlay')); }
-  });
-  refreshWhatsAppLinks($('#overlay'));
-  setTimeout(()=>$('#activation-code')?.focus(),0);
+  setTimeout(()=>$(isReset?'#activation-code':'#activation-password')?.focus(),0);
+}
+async function submitForgotPasswordRequest(){
+  const username=$('#activation-username')?.value;
+  const studentPhone=$('#reset-student-phone')?.value?.trim()||'';
+  if(!username){ openPasswordSetup('יש לבחור שם משתמש.', 'reset'); return; }
+  const btn=$('#btn-request-reset');
+  if(btn){ btn.disabled=true; btn.textContent='שולח בקשת איפוס…'; }
+  try{
+    const res=await window.apiSync.requestReset(username, studentPhone);
+    const waLink=res?.whatsappUrl
+      ? `<div style="margin-top:8px"><a class="btn sm primary" href="${escA(res.whatsappUrl)}" target="_blank" rel="noopener">💬 פתיחת וואטסאפ למורה עכשיו</a></div>`
+      : '';
+    openPasswordSetup('', 'reset', `${esc(res?.message||'בקשת האיפוס נשלחה למורה! הזן/י כאן את קוד האימות שתקבל/י בוואטסאפ.')}${waLink}`);
+    if(res?.whatsappUrl){
+      try{ window.open(res.whatsappUrl, '_blank', 'noopener'); }catch{}
+    }
+  }catch(e){
+    openPasswordSetup(e.message||'שליחת בקשת האיפוס נכשלה. נסו שוב.', 'reset');
+  }
 }
 async function loadStudentAccount(account){
   S=freshState();
@@ -2485,21 +2514,28 @@ async function loadStudentAccount(account){
   }
 }
 async function submitPasswordSetup(){
+  const isReset=PASSWORD_SETUP_MODE==='reset';
   const username=$('#activation-username')?.value;
-  const code=$('#activation-code')?.value?.trim();
+  const code=isReset?($('#activation-code')?.value?.trim()||''):'';
   const password=$('#activation-password')?.value||'';
   const confirmation=$('#activation-password-confirm')?.value||'';
-  if(password.length<8){ openPasswordSetup('הסיסמה חייבת להכיל 8 תווים לפחות.'); return; }
-  if(password!==confirmation){ openPasswordSetup('הסיסמאות אינן זהות.'); return; }
+  if(isReset && !code){ openPasswordSetup('יש להזין את קוד האימות שקיבלת מהמורה בוואטסאפ (או ללחוץ למעלה על בקשת קוד).', 'reset'); return; }
+  if(password.length<6){ openPasswordSetup('הסיסמה חייבת להכיל 6 תווים לפחות.', PASSWORD_SETUP_MODE); return; }
+  if(password!==confirmation){ openPasswordSetup('הסיסמאות אינן זהות.', PASSWORD_SETUP_MODE); return; }
   try{
     toast('שומר סיסמה...');
     const account=await window.apiSync.activate(username,code,password);
+    rememberKnownStudent(username);
     await loadStudentAccount(account);
     closeModal();
     render(); updateHeader();
     toast(`${CURRENT_LEARNER_GENDER==='male'?'הסיסמה נשמרה. ברוך הבא':'הסיסמה נשמרה. ברוכה הבאה'}, ${account.username} ✓`);
   }catch(e){
-    openPasswordSetup(e.status===401?'הקוד שגוי, נוצל או שפג תוקפו. יש לבקש קוד חדש מהמורה.':'לא הצלחתי לשמור את הסיסמה. יש לבדוק חיבור ולנסות שוב.');
+    if(!isReset && e.status===400 && String(e.message||'').includes('קוד')){
+      openPasswordSetup('לחשבון הזה כבר קיימת סיסמה. אם שכחת אותה, לחץ/י על בקשת קוד איפוס בוואטסאפ.', 'reset');
+      return;
+    }
+    openPasswordSetup(e.status===401?'קוד האימות שגוי, נוצל או שפג תוקפו. יש לבקש קוד חדש בוואטסאפ מהמורה.':(e.message||'לא הצלחתי לשמור את הסיסמה. יש לבדוק חיבור ולנסות שוב.'), PASSWORD_SETUP_MODE);
   }
 }
 async function submitStudentLogin(){
@@ -7366,6 +7402,20 @@ function pageStats(){
 let ADMIN_TAB='progress';
 let ADMIN_FILTER='all';
 let ADMIN_SORT='progress';
+let ADMIN_WA_DATA=null;
+let ADMIN_WA_BUSY=false;
+let ADMIN_WA_ERROR='';
+let ADMIN_WA_PREVIEW={};
+const WA_FREQUENCY_OPTIONS=[
+  ['session','לאחר כל סיום סשן באפליקציה'],
+  ['daily','יומי (פעם ביום)'],
+  ['every_2_days','כל יומיים'],
+  ['every_3_days','כל 3 ימים'],
+  ['every_4_days','כל 4 ימים'],
+  ['every_5_days','כל 5 ימים'],
+  ['every_6_days','כל 6 ימים'],
+  ['weekly','שבועי (כל 7 ימים)'],
+];
 function formatRelativeTimeHe(iso){
   if(!iso) return 'טרם התחיל/ה';
   const diffMs=Date.now()-Date.parse(iso);
@@ -7606,6 +7656,140 @@ function renderAdminAiModels(){
     </div>
   </div>`;
 }
+function renderAdminWhatsApp(){
+  if(!ADMIN_WA_DATA){
+    return `<div class="card section"><p class="small muted">${ADMIN_WA_ERROR?esc(ADMIN_WA_ERROR):'טוען הגדרות דוחות וואטסאפ להורים…'}</p></div>`;
+  }
+  const teacherPhone=ADMIN_WA_DATA.teacherPhone||'';
+  const webhookUrl=ADMIN_WA_DATA.webhookUrl||'';
+  const students=ADMIN_WA_DATA.students||[];
+  const pendingResets=students.filter(s=>s.pendingReset);
+  const dueCount=students.filter(s=>s.reportDue).length;
+
+  return `<div class="section">
+    ${ADMIN_WA_ERROR?`<div class="auth-error" role="alert" style="margin-bottom:12px">${esc(ADMIN_WA_ERROR)}</div>`:''}
+
+    <div class="card section">
+      <div class="section-head">
+        <h2>📱 מספר וואטסאפ של המורה לשליחת דוחות ואיפוס סיסמאות</h2>
+      </div>
+      <p class="small muted" style="margin-bottom:12px">
+        הגדר את מספר הוואטסאפ שלך (שממנו יישלחו הדוחות להורים וקודי האימות לתלמידים ששכחו סיסמה).
+        ניתן גם לחבר Webhook (אופציונלי, למשל Make / Zapier / WhatsApp Cloud API) לשליחה אוטומטית ברקע.
+      </p>
+      <div class="auth-fields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
+        <div class="field">
+          <label for="wa-teacher-phone">מספר הוואטסאפ שלי (השולח)</label>
+          <input id="wa-teacher-phone" type="tel" dir="ltr" value="${escA(teacherPhone)}" placeholder="050-1234567 או 972501234567">
+        </div>
+        <div class="field">
+          <label for="wa-webhook-url">כתובת Webhook לשליחה אוטומטית (אופציונלי)</label>
+          <input id="wa-webhook-url" type="url" dir="ltr" value="${escA(webhookUrl)}" placeholder="https://hook.eu1.make.com/...">
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px;gap:8px;align-items:center">
+        <button class="btn sm primary" data-act="admin-wa-save-global" ${ADMIN_WA_BUSY?'disabled':''}>${ADMIN_WA_BUSY?'שומר…':'💾 שמירת מספר המורה והגדרות'}</button>
+        ${teacherPhone?`<span class="tiny muted">מספר מוגדר: <b dir="ltr">${esc(teacherPhone)}</b></span>`:'<span class="tiny muted">טרם הוגדר מספר מורה</span>'}
+      </div>
+    </div>
+
+    ${pendingResets.length?`
+      <div class="card section" style="border:2px solid var(--warn,#f59e0b)">
+        <div class="section-head">
+          <h2>🔐 בקשות איפוס סיסמה ממתינות (${pendingResets.length})</h2>
+        </div>
+        <p class="small muted" style="margin-bottom:10px">תלמידים שלחצו על "שכחתי סיסמה". לחץ על הכפתור כדי לשלוח להם את קוד האימות ישירות מהוואטסאפ שלך:</p>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${pendingResets.map(s=>{
+            const pr=s.pendingReset;
+            const msg=`היי ${s.username}! קוד האימות שלך לאיפוס סיסמה ב-Lamda הוא: ${pr.code} (תקף ל-24 שעות).`;
+            const waHref=pr.studentPhone
+              ? `https://wa.me/${pr.studentPhone}?text=${encodeURIComponent(msg)}`
+              : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+            return `<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px;border-radius:10px;background:var(--bg2)">
+              <div>
+                <b>${esc(s.username)}</b> <span class="tiny muted">(${esc(s.displayName)})</span>
+                <div class="tiny muted">קוד אימות: <b dir="ltr" style="font-size:1.05rem;letter-spacing:1px">${esc(pr.code)}</b> · התבקש ${esc(formatRelativeTimeHe(pr.requestedAt))}${pr.studentPhone?` · טלפון: <span dir="ltr">${esc(pr.studentPhone)}</span>`:''}</div>
+              </div>
+              <div class="row" style="gap:6px">
+                <a class="btn sm primary" href="${escA(waHref)}" target="_blank" rel="noopener">📲 שלח קוד בוואטסאפ</a>
+                <button class="btn sm ghost" data-act="admin-wa-copy-code" data-code="${escA(pr.code)}" data-name="${escA(s.username)}">📋 העתק קוד</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `:''}
+
+    <div class="section-head" style="margin-top:16px">
+      <h2>👨‍👩‍👧‍👦 הגדרת דוחות וואטסאפ לפי תלמיד (${students.length})</h2>
+      ${dueCount?`<span class="pill" style="background:var(--warn,#f59e0b);color:#111;font-weight:700">🔔 ${dueCount} דוחות ממתינים לשליחה</span>`:''}
+    </div>
+    <p class="small muted" style="margin-bottom:12px">
+      לכל תלמיד ניתן להגדיר עד 3 מספרי וואטסאפ של הורים ותדירות שליחת דוח פדגוגי מלא (זמן שימוש, תרגילים, אוצר מילים, נושאים חזקים וחלשים, ורמה פדגוגית).
+    </p>
+
+    <div style="display:flex;flex-direction:column;gap:14px">
+      ${students.map(s=>{
+        const m=s.metrics||{};
+        const phones=s.parentPhones||['','',''];
+        const showPreview=!!ADMIN_WA_PREVIEW[s.key];
+        const configuredPhones=phones.map((p,i)=>({phone:p, idx:i+1})).filter(x=>x.phone);
+        return `<div class="card" id="wa-student-${escA(s.key)}">
+          <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+            <div>
+              <b style="font-size:1.05rem">${esc(s.username)}</b>
+              <span class="tiny muted">(${esc(s.displayName)} · רמה ${esc(s.level||'A1')})</span>
+            </div>
+            <div class="row" style="gap:6px;flex-wrap:wrap">
+              ${s.reportDue?'<span class="pill" style="background:var(--warn,#f59e0b);color:#111;font-weight:700">🔔 דוח ממתין לשליחה</span>':''}
+              <span class="tiny muted">${s.lastReportSentAt?`דוח אחרון: ${esc(formatRelativeTimeHe(s.lastReportSentAt))}`:'טרם נשלח דוח'}</span>
+            </div>
+          </div>
+
+          <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:8px 10px;border-radius:10px;background:var(--bg2);font-size:.85rem">
+            <span>⏱️ <b>${m.estimatedMinutes||0}</b> דק׳ (${m.todayMinutes||0} היום)</span>
+            <span>✏️ <b>${m.totalAnswers||0}</b> תרגילים (${m.accuracyPct||0}% דיוק)</span>
+            <span>🔤 שליטה באוצר מילים: <b>${m.vocabMasteryPct||0}%</b> (${m.masteredWordsCount||0} יציבות / ${m.practicingWordsCount||0} בתרגול)</span>
+            <span>🎯 רמה: <b>${esc(m.level||s.level||'A1')}</b> (שלב ${m.stage||1})</span>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px">
+            <div class="field">
+              <label for="wa-freq-${escA(s.key)}">תדירות שליחת דוח להורים</label>
+              <select id="wa-freq-${escA(s.key)}">
+                ${WA_FREQUENCY_OPTIONS.map(([val,lbl])=>`<option value="${val}" ${s.reportFrequency===val?'selected':''}>${lbl}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label for="wa-p1-${escA(s.key)}">וואטסאפ הורה 1</label>
+              <input id="wa-p1-${escA(s.key)}" type="tel" dir="ltr" value="${escA(phones[0]||'')}" placeholder="050-0000000">
+            </div>
+            <div class="field">
+              <label for="wa-p2-${escA(s.key)}">וואטסאפ הורה 2</label>
+              <input id="wa-p2-${escA(s.key)}" type="tel" dir="ltr" value="${escA(phones[1]||'')}" placeholder="052-0000000">
+            </div>
+            <div class="field">
+              <label for="wa-p3-${escA(s.key)}">וואטסאפ הורה 3</label>
+              <input id="wa-p3-${escA(s.key)}" type="tel" dir="ltr" value="${escA(phones[2]||'')}" placeholder="054-0000000">
+            </div>
+          </div>
+
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            <button class="btn sm primary" data-act="admin-wa-save-student" data-key="${escA(s.key)}" ${ADMIN_WA_BUSY?'disabled':''}>💾 שמור הגדרות</button>
+            <button class="btn sm ghost" data-act="admin-wa-toggle-preview" data-key="${escA(s.key)}">${showPreview?'🙈 הסתר דוח':'👁️ תצוגה מקדימה של הדוח'}</button>
+            <button class="btn sm ghost" data-act="admin-wa-copy" data-key="${escA(s.key)}">📋 העתק דוח</button>
+            ${configuredPhones.length
+              ? configuredPhones.map(x=>`<button class="btn sm" style="background:#16a34a;color:#fff;border:none" data-act="admin-wa-send" data-key="${escA(s.key)}" data-phone="${escA(x.phone)}">📲 שלח להורה ${x.idx}</button>`).join('')
+              : '<span class="tiny muted" style="align-self:center">הזן ושמור מספר הורה אחד לפחות לשליחה ב-1 קליק</span>'}
+          </div>
+
+          ${showPreview?`<pre style="margin-top:10px;padding:12px;border-radius:10px;background:var(--bg2);border:1px solid var(--border);white-space:pre-wrap;font-family:inherit;font-size:.86rem;line-height:1.55;direction:rtl">${esc(s.reportText||'')}</pre>`:''}
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
 function pageAdmin(){
   if(!window.adminApi?.isEnabled()){
     return `<div class="page">
@@ -7654,11 +7838,14 @@ function pageAdmin(){
     return (Number(b.overallPercent)||0)-(Number(a.overallPercent)||0)||(Number(b.xp)||0)-(Number(a.xp)||0);
   });
 
+  const waStudents=ADMIN_WA_DATA?.students||[];
+  const waAlertCount=waStudents.filter(s=>s.pendingReset||s.reportDue).length;
+
   return `<div class="page">
     <div class="page-head">
       <div>
         <h1 class="page-title">🛡️ דשבורד התקדמות · ${esc(adminName)}</h1>
-        <p class="page-sub">מעקב מלא אחרי התקדמות התלמידים, יחידות, דיוק ומודולי המשך.</p>
+        <p class="page-sub">מעקב מלא אחרי התקדמות התלמידים, יחידות, דיוק, דוחות וואטסאפ ומודולי המשך.</p>
       </div>
       <div class="row" style="margin-inline-start:auto">
         <button class="btn sm ghost" data-act="admin-refresh">🔄 רענון</button>
@@ -7670,10 +7857,11 @@ function pageAdmin(){
 
     <div class="seg" style="margin-top:6px">
       <button class="${ADMIN_TAB==='progress'?'active':''}" data-act="admin-tab" data-tab="progress">📊 התקדמות תלמידים (${allStudents.length})</button>
+      <button class="${ADMIN_TAB==='whatsapp'?'active':''}" data-act="admin-tab" data-tab="whatsapp">📱 דוחות להורים וואטסאפ${waAlertCount?` (${waAlertCount})`:''}</button>
       <button class="${ADMIN_TAB==='ai'?'active':''}" data-act="admin-tab" data-tab="ai">🤖 הגדרות מודלי AI</button>
     </div>
 
-    ${ADMIN_TAB==='ai'?renderAdminAiModels():`
+    ${ADMIN_TAB==='ai'?renderAdminAiModels():ADMIN_TAB==='whatsapp'?renderAdminWhatsApp():`
       ${ADMIN_LOADING&&!ADMIN_STUDENTS?'<div class="card"><p class="small muted">טוען נתוני התקדמות תלמידים…</p></div>':`
         <div class="admin-summary-grid">
           <div class="admin-summary-item"><b>${avgProgress}%</b><span>התקדמות ממוצעת</span></div>
@@ -7728,9 +7916,10 @@ async function loadAdminDashboard(){
   if(ADMIN_LOADING||!window.adminApi?.isEnabled()) return;
   ADMIN_LOADING=true; ADMIN_ERROR='';
   try{
-    const [studentsResult,modelsResult]=await Promise.allSettled([
+    const [studentsResult,modelsResult,waResult]=await Promise.allSettled([
       window.adminApi.students(),
       window.adminApi.aiModels(),
+      window.adminApi.getWhatsAppReports ? window.adminApi.getWhatsAppReports() : Promise.resolve(null),
     ]);
     if(studentsResult.status==='rejected') throw studentsResult.reason;
     ADMIN_STUDENTS=studentsResult.value.students||[];
@@ -7741,6 +7930,14 @@ async function loadAdminDashboard(){
       ADMIN_AI_MODELS=null;
       ADMIN_AI_ERROR=`טעינת מודלי ה-AI נכשלה: ${modelsResult.reason.message}`;
     }
+    if(waResult.status==='fulfilled' && waResult.value){
+      ADMIN_WA_DATA=waResult.value;
+      ADMIN_WA_ERROR='';
+      if(waResult.value.teacherPhone) TEACHER_WHATSAPP=waResult.value.teacherPhone;
+    }else if(waResult.status==='rejected'){
+      ADMIN_WA_DATA=null;
+      ADMIN_WA_ERROR=`טעינת הגדרות וואטסאפ נכשלה: ${waResult.reason.message}`;
+    }
   }catch(error){
     ADMIN_STUDENTS=[];
     ADMIN_ERROR=error.status===401?'פג תוקף החיבור. התחברי שוב.':`טעינת הנתונים נכשלה: ${error.message}`;
@@ -7749,6 +7946,81 @@ async function loadAdminDashboard(){
     ADMIN_LOADING=false;
     if(parts()[0]==='admin') render();
   }
+}
+async function refreshAdminWhatsApp(){
+  try{
+    ADMIN_WA_DATA=await window.adminApi.getWhatsAppReports();
+    ADMIN_WA_ERROR='';
+    if(ADMIN_WA_DATA?.teacherPhone) TEACHER_WHATSAPP=ADMIN_WA_DATA.teacherPhone;
+  }catch(e){
+    ADMIN_WA_ERROR=`טעינת דוחות וואטסאפ נכשלה: ${e.message}`;
+  }
+  render();
+}
+async function saveAdminWhatsAppGlobal(){
+  if(ADMIN_WA_BUSY) return;
+  const teacherPhone=$('#wa-teacher-phone')?.value?.trim()||'';
+  const webhookUrl=$('#wa-webhook-url')?.value?.trim()||'';
+  ADMIN_WA_BUSY=true; ADMIN_WA_ERROR=''; render();
+  try{
+    await window.adminApi.saveWhatsAppReports({ teacherPhone, webhookUrl });
+    toast('מספר הוואטסאפ והגדרות המורה נשמרו ✓');
+    await refreshAdminWhatsApp();
+  }catch(e){
+    ADMIN_WA_ERROR=`שמירת הגדרות המורה נכשלה: ${e.message}`;
+    toast(ADMIN_WA_ERROR);
+  }finally{
+    ADMIN_WA_BUSY=false;
+    render();
+  }
+}
+async function saveAdminWhatsAppStudent(key){
+  if(ADMIN_WA_BUSY||!key) return;
+  const freq=$(`#wa-freq-${key}`)?.value||'weekly';
+  const p1=$(`#wa-p1-${key}`)?.value?.trim()||'';
+  const p2=$(`#wa-p2-${key}`)?.value?.trim()||'';
+  const p3=$(`#wa-p3-${key}`)?.value?.trim()||'';
+  ADMIN_WA_BUSY=true; ADMIN_WA_ERROR=''; render();
+  try{
+    await window.adminApi.saveWhatsAppReports({
+      students: {
+        [key]: {
+          reportFrequency: freq,
+          parentPhones: [p1, p2, p3],
+        },
+      },
+    });
+    toast('הגדרות ההורים והתדירות נשמרו ✓');
+    await refreshAdminWhatsApp();
+  }catch(e){
+    ADMIN_WA_ERROR=`שמירת הגדרות התלמיד נכשלה: ${e.message}`;
+    toast(ADMIN_WA_ERROR);
+  }finally{
+    ADMIN_WA_BUSY=false;
+    render();
+  }
+}
+async function sendAdminWhatsAppReport(key, phone){
+  const item=(ADMIN_WA_DATA?.students||[]).find(s=>s.key===key);
+  if(!item) return;
+  const cleanPhone=String(phone||'').replace(/\D+/g,'');
+  const text=item.reportText||'';
+  if(cleanPhone){
+    const url=`https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank', 'noopener');
+  }
+  try{
+    await window.adminApi.markWhatsAppReportSent(key);
+    toast(`הדוח נפתח בוואטסאפ וסומן כנשלח ✓`);
+    await refreshAdminWhatsApp();
+  }catch(e){
+    toast(`הדוח נפתח בוואטסאפ (שמירת תאריך שליחה נכשלה: ${e.message})`);
+  }
+}
+function copyAdminWhatsAppReport(key){
+  const item=(ADMIN_WA_DATA?.students||[]).find(s=>s.key===key);
+  if(!item?.reportText) return;
+  navigator.clipboard?.writeText(item.reportText).then(()=>toast('הדוח הועתק ללוח ✓')).catch(()=>toast('לא הצלחתי להעתיק'));
 }
 function addAdminFreeAiPreset(presetKey){
   if(!ADMIN_AI_MODELS) ADMIN_AI_MODELS={providers:[],activeProviderId:null,envFallback:{enabled:false}};
@@ -8812,7 +9084,9 @@ function handleGlobalClick(e){
     case 'onboarding-prev-quiz': handleOnboardingPrevQuiz(); break;
     case 'onboarding-next-quiz': handleOnboardingNextQuiz(); break;
     case 'onboarding-submit-registration': handleOnboardingSubmitRegistration(); break;
-    case 'password-setup-open': openPasswordSetup(); break;
+    case 'password-setup-open': openPasswordSetup('', act.dataset.mode||'create'); break;
+    case 'password-mode-switch': openPasswordSetup('', act.dataset.mode||'create'); break;
+    case 'student-request-reset': submitForgotPasswordRequest(); break;
     case 'password-setup': submitPasswordSetup(); break;
     case 'student-logout': logoutStudent(); break;
     case 'admin-login': submitAdminLogin(); break;
@@ -8825,7 +9099,15 @@ function handleGlobalClick(e){
       break;
     }
     case 'admin-advance-module': adminAdvanceStudentModule(act.dataset.key); break;
-    case 'admin-refresh': ADMIN_STUDENTS=null; ADMIN_AI_MODELS=null; ADMIN_AI_ERROR=''; render(); loadAdminDashboard(); break;
+    case 'admin-refresh': ADMIN_STUDENTS=null; ADMIN_AI_MODELS=null; ADMIN_AI_ERROR=''; ADMIN_WA_DATA=null; ADMIN_WA_ERROR=''; render(); loadAdminDashboard(); break;
+    case 'admin-wa-save-global': saveAdminWhatsAppGlobal(); break;
+    case 'admin-wa-save-student': saveAdminWhatsAppStudent(act.dataset.key); break;
+    case 'admin-wa-toggle-preview': ADMIN_WA_PREVIEW[act.dataset.key]=!ADMIN_WA_PREVIEW[act.dataset.key]; render(); break;
+    case 'admin-wa-send': sendAdminWhatsAppReport(act.dataset.key, act.dataset.phone); break;
+    case 'admin-wa-copy': copyAdminWhatsAppReport(act.dataset.key); break;
+    case 'admin-wa-copy-code':
+      navigator.clipboard?.writeText(act.dataset.code||'').then(()=>toast(`קוד האיפוס של ${act.dataset.name||''} הועתק ✓`)).catch(()=>toast('לא הצלחתי להעתיק'));
+      break;
     case 'admin-add-ai-model': addAdminAiModel(); break;
     case 'admin-add-free-model': addAdminFreeAiPreset(act.dataset.preset); break;
     case 'admin-remove-ai-model': removeAdminAiModel(act.dataset.id); break;
@@ -8839,7 +9121,7 @@ function handleGlobalClick(e){
     case 'admin-view-reports': showCurriculumReports(act.dataset.key); break;
     case 'admin-generate-curriculum': generateStudentCurriculum(act.dataset.key); break;
     case 'admin-logout':
-      window.adminApi.logout(); ADMIN_STUDENTS=null; ADMIN_AI_MODELS=null; ADMIN_RESET_CODES={}; ADMIN_ERROR=''; ADMIN_AI_ERROR=''; render(); break;
+      window.adminApi.logout(); ADMIN_STUDENTS=null; ADMIN_AI_MODELS=null; ADMIN_WA_DATA=null; ADMIN_RESET_CODES={}; ADMIN_ERROR=''; ADMIN_AI_ERROR=''; ADMIN_WA_ERROR=''; render(); break;
     case 'check': checkCurrent(); break;
     case 'hint': showHint(); break;
     case 'next':
@@ -9117,7 +9399,18 @@ function boot(){
   // which account to open (instead of auto-signing into a saved account).
   const account=window.apiSync&&window.apiSync.user?window.apiSync.user():null;
   if(account) openStudentLogin();
-  setInterval(()=>{ if(S.daily.date!==todayKey()){ S.daily={date:todayKey(),xp:0,answers:0,reviews:0,chats:0}; S.review.doneToday=0; S.review.lastDate=todayKey(); saveNow(); updateHeader(); } },60000);
+  setInterval(()=>{
+    if(S.daily.date!==todayKey()){
+      S.daily={date:todayKey(),xp:0,answers:0,reviews:0,chats:0,minutes:0};
+      S.review.doneToday=0; S.review.lastDate=todayKey();
+      saveNow(); updateHeader();
+    }
+    if(document.visibilityState==='visible' && window.apiSync?.user?.()){
+      S.stats.totalMinutes=(Number(S.stats.totalMinutes)||0)+1;
+      S.daily.minutes=(Number(S.daily.minutes)||0)+1;
+      saveNow();
+    }
+  },60000);
   // Periodic background push keeps multi-device state fresh.
   setInterval(()=>{ if(cloudReady()) cloudPush(); }, 60000);
 }

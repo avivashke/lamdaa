@@ -717,10 +717,12 @@ export async function handleHealth(req, res) {
 
 export async function handleConfig(req, res) {
   try {
+    const waCfg = await loadWhatsAppConfig().catch(() => ({ teacherPhone: '' }));
+    const teacherWhatsApp = waCfg.teacherPhone || normalizeWhatsAppPhone(process.env.TEACHER_WHATSAPP || '');
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       storage: activeStorage(),
-      teacherWhatsApp: String(process.env.TEACHER_WHATSAPP || '').replace(/\D/g, ''),
+      teacherWhatsApp,
       ai: await getPublicAiStatus(),
     });
   } catch (error) {
@@ -1500,6 +1502,15 @@ export async function handleActivateStudent(req, res) {
       resetExpires: '',
     });
 
+    // Clear any pending forgot-password request once the reset succeeds
+    try {
+      const waCfg = await loadWhatsAppConfig();
+      if (waCfg.pendingResets && waCfg.pendingResets[student.key]) {
+        delete waCfg.pendingResets[student.key];
+        await saveWhatsAppConfig(waCfg);
+      }
+    } catch {}
+
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       token: signToken(student.key, authVersion),
@@ -1508,6 +1519,364 @@ export async function handleActivateStudent(req, res) {
     });
   } catch (e) {
     fail(res, e.status || 500, `הגדרת הסיסמה נכשלה: ${e.message}`);
+  }
+}
+
+const WHATSAPP_REPORTS_SETTING_KEY = 'whatsapp_parent_reports';
+const VALID_REPORT_FREQUENCIES = new Set([
+  'session', 'daily', 'every_2_days', 'every_3_days', 'every_4_days', 'every_5_days', 'every_6_days', 'weekly',
+]);
+const FREQUENCY_DAYS = {
+  session: 0,
+  daily: 1,
+  every_2_days: 2,
+  every_3_days: 3,
+  every_4_days: 4,
+  every_5_days: 5,
+  every_6_days: 6,
+  weekly: 7,
+};
+
+export function normalizeWhatsAppPhone(raw) {
+  const digits = String(raw || '').replace(/\D+/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0') && digits.length >= 9 && digits.length <= 10) {
+    return `972${digits.slice(1)}`;
+  }
+  if (digits.startsWith('972') && digits.length >= 11 && digits.length <= 13) {
+    return digits;
+  }
+  if (digits.length >= 9 && digits.length <= 15) {
+    return digits;
+  }
+  return '';
+}
+
+async function loadWhatsAppConfig() {
+  const saved = await getAppSetting(WHATSAPP_REPORTS_SETTING_KEY);
+  const base = (saved && typeof saved === 'object') ? saved : {};
+  return {
+    teacherPhone: normalizeWhatsAppPhone(base.teacherPhone || process.env.WHATSAPP_RESET_PHONE || ''),
+    webhookUrl: String(base.webhookUrl || '').trim(),
+    students: (base.students && typeof base.students === 'object') ? base.students : {},
+    pendingResets: (base.pendingResets && typeof base.pendingResets === 'object') ? base.pendingResets : {},
+  };
+}
+
+async function saveWhatsAppConfig(cfg) {
+  await setAppSetting(WHATSAPP_REPORTS_SETTING_KEY, {
+    teacherPhone: normalizeWhatsAppPhone(cfg.teacherPhone || ''),
+    webhookUrl: String(cfg.webhookUrl || '').trim().slice(0, 500),
+    students: cfg.students || {},
+    pendingResets: cfg.pendingResets || {},
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+function isReportDue(studentCfg, progressRecord) {
+  const freq = studentCfg?.reportFrequency || 'weekly';
+  const lastSentMs = Date.parse(studentCfg?.lastReportSentAt || '') || 0;
+  const lastActivityMs = Date.parse(progressRecord?.updated || '') || 0;
+  if (!lastActivityMs) return false;
+  if (freq === 'session') {
+    return lastActivityMs > lastSentMs + 60_000;
+  }
+  const days = FREQUENCY_DAYS[freq] ?? 7;
+  if (!lastSentMs) return true;
+  return (Date.now() - lastSentMs) >= days * 86_400_000;
+}
+
+export function buildParentProgressReport(student, account, progressRecord) {
+  const state = (progressRecord && progressRecord.data && typeof progressRecord.data === 'object')
+    ? progressRecord.data
+    : {};
+  const isMale = student.gender === 'male';
+  const name = student.displayName || student.username;
+  const heName = student.username;
+  const stats = state.stats || {};
+  const daily = state.daily || {};
+  const prog = state.prog || {};
+  const wordsObj = state.words || {};
+  const rulesObj = state.rules || {};
+  const snapshot = state.courseSnapshot || {};
+
+  const totalAnswers = Number(stats.answers) || Object.keys(prog).length || 0;
+  const totalCorrect = Number(stats.correct) || Object.values(prog).filter((p) => p?.correct > 0).length || 0;
+  const accuracyPct = totalAnswers > 0 ? Math.round((totalCorrect / totalAnswers) * 100) : 0;
+
+  // Usage time in minutes (tracked explicitly or estimated from answers/sessions)
+  const trackedMinutes = Number(stats.totalMinutes) || 0;
+  const estimatedMinutes = trackedMinutes > 0 ? trackedMinutes : Math.max(totalAnswers > 0 ? Math.ceil(totalAnswers * 0.6) : 0, (Number(stats.chats) || 0) * 3);
+  const todayMinutes = Number(daily.minutes) || (Number(daily.answers) > 0 ? Math.max(1, Math.ceil(Number(daily.answers) * 0.6)) : 0);
+
+  // Vocabulary mastery & word lists
+  const wordEntries = Object.entries(wordsObj);
+  const masteredWords = wordEntries.filter(([, w]) => (Number(w?.box) || 0) >= 4).map(([k]) => k);
+  const practicingWords = wordEntries.filter(([, w]) => (Number(w?.box) || 0) > 0 && (Number(w?.box) || 0) < 4).map(([k]) => k);
+  const totalWords = wordEntries.length;
+  const vocabMasteryPct = totalWords > 0 ? Math.round((masteredWords.length / totalWords) * 100) : 0;
+
+  // Rule/grammar title lookup from course snapshot
+  const ruleTitles = {};
+  for (const u of (snapshot.units || [])) {
+    for (const r of (u.rules || [])) {
+      if (r?.id) ruleTitles[r.id] = r.title || r.id;
+    }
+  }
+  const ruleEntries = Object.entries(rulesObj).map(([id, r]) => {
+    const seen = Number(r?.seen) || (Number(r?.ok || 0) + Number(r?.bad || 0));
+    const ok = Number(r?.ok) || 0;
+    const pct = seen > 0 ? Math.round((ok / seen) * 100) : 0;
+    return { id, title: ruleTitles[id] || id, seen, ok, pct };
+  }).filter((r) => r.seen > 0);
+
+  const strongRules = ruleEntries.filter((r) => r.pct >= 75).sort((a, b) => b.pct - a.pct).slice(0, 4);
+  const weakRules = ruleEntries.filter((r) => r.pct < 75).sort((a, b) => a.pct - b.pct).slice(0, 4);
+
+  const level = account?.level || student.level || 'A1';
+  const stage = Number(account?.moduleStage) || 1;
+  const levelDescMap = {
+    'Pre-A1': 'ראשית הדרך — היכרות עם מילות בסיס, צלילים ומשפטים קצרים ראשונים',
+    'A1': 'רמת מתחילים — בניית אוצר מילים יומיומי, משפטים בסיסיים והבנת הנקרא קצרה',
+    'A1+': 'מתחילים מתקדם — חיבור משפטים, שאלות ושיחה בסיסית בביטחון',
+    'A2': 'רמה בסיסית מתקדמת — זמני עבר/עתיד, השוואות והבנת קטעים ארוכים יותר',
+    'B1': 'רמה עצמאית — הבעת דעה, טקסטים מחוברים ושיחה שוטפת',
+    'B2': 'רמה מתקדמת — ניואנסים לשוניים, דיון מורכב והבנה מעמיקה',
+  };
+  const pedSummary = levelDescMap[level] || `רמה ${level} · שלב ${stage}`;
+  const langLabel = ({
+    English: 'אנגלית',
+    Spanish: 'ספרדית',
+    French: 'צרפתית',
+    'Palestinian Arabic': 'ערבית מדוברת (פלסטינית עירונית)',
+  })[student.learningLanguage || 'English'] || (student.learningLanguage || 'אנגלית');
+
+  const lines = [
+    `📊 *דוח התקדמות פדגוגי — ${heName}${name !== heName ? ` (${name})` : ''}*`,
+    `📚 שפה: ${langLabel} | רמה פדגוגית נוכחית: *${level}* (שלב ${stage})`,
+    `🎯 משמעות הרמה: ${pedSummary}`,
+    '',
+    `⏱️ *זמן שימוש באפליקציה:* ${estimatedMinutes} דקות סה״כ${todayMinutes ? ` (${todayMinutes} דק׳ היום)` : ''}`,
+    `✏️ *תרגילים שנפתרו:* ${totalAnswers} תרגילים (דיוק: ${accuracyPct}% · רצף ימים: ${Number(state.streak) || 0})`,
+    `🔤 *שליטה באוצר מילים:* ${vocabMasteryPct}% (${masteredWords.length} מילים יציבות מתוך ${totalWords})`,
+    masteredWords.length ? `✅ *מילים שנלמדו ושולט${isMale ? '' : 'ת'} בהן:* ${masteredWords.slice(0, 10).join(', ')}` : '✅ *מילים שנלמדו:* בתחילת צבירת אוצר המילים',
+    practicingWords.length ? `🔄 *מילים בתרגול כרגע:* ${practicingWords.slice(0, 10).join(', ')}` : '🔄 *מילים בתרגול כרגע:* אין מילים פתוחות כרגע',
+    '',
+    strongRules.length
+      ? `💪 *נושאים דקדוקיים ולשוניים בשליטה:* ${strongRules.map((r) => `${r.title} (${r.pct}%)`).join(' · ')}`
+      : '💪 *נושאים דקדוקיים בשליטה:* נאספים תוך כדי התרגולים הראשונים',
+    weakRules.length
+      ? `🎯 *נושאים שעדיין דורשים חיזוק ותרגול:* ${weakRules.map((r) => `${r.title} (${r.pct}%)`).join(' · ')}`
+      : '🎯 *נושאים לחיזוק:* התקדמות מאוזנת — ממשיכים לחזק בשוטף!',
+    '',
+    '✨ נשלח מ-Lamda Language Coach',
+  ];
+
+  return {
+    text: lines.join('\n'),
+    metrics: {
+      estimatedMinutes,
+      todayMinutes,
+      totalAnswers,
+      accuracyPct,
+      vocabMasteryPct,
+      masteredWordsCount: masteredWords.length,
+      practicingWordsCount: practicingWords.length,
+      level,
+      stage,
+    },
+  };
+}
+
+export async function handleStudentRequestReset(req, res) {
+  const { username, studentPhone } = req.body || {};
+  const student = await findStudentByUsername(username);
+  if (!student) return fail(res, 404, 'שם המשתמש לא נמצא במערכת');
+
+  try {
+    requireAuthSecret();
+    const record = await getStudentRecord(student.key);
+    const code = String(crypto.randomInt(100000, 999999));
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    await setStudentRecord(student.key, {
+      ...(record || {}),
+      resetHash: hashOneTimeCode(code),
+      resetExpires: expiresAt,
+    });
+
+    const cfg = await loadWhatsAppConfig();
+    const cleanStudentPhone = normalizeWhatsAppPhone(studentPhone || '');
+    cfg.pendingResets[student.key] = {
+      username: student.username,
+      code,
+      studentPhone: cleanStudentPhone,
+      requestedAt: new Date().toISOString(),
+      expiresAt,
+    };
+    await saveWhatsAppConfig(cfg);
+
+    // Optional automated webhook dispatch if teacher configured one
+    if (cfg.webhookUrl && cleanStudentPhone) {
+      try {
+        await fetch(cfg.webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(8000),
+          body: JSON.stringify({
+            type: 'password_reset_code',
+            from: cfg.teacherPhone,
+            to: cleanStudentPhone,
+            username: student.username,
+            code,
+            message: `היי ${student.username}! קוד האיפוס שלך ל-Lamda הוא: ${code} (תקף ל-24 שעות).`,
+          }),
+        });
+      } catch (e) {
+        console.warn('[WhatsApp reset webhook] failed:', e.message);
+      }
+    }
+
+    const teacherMsg = `היי, שכחתי את הסיסמה שלי ב-Lamda (שם משתמש: ${student.username}). אשמח לקבל קוד איפוס בוואטסאפ.`;
+    const whatsappUrl = cfg.teacherPhone
+      ? `https://wa.me/${cfg.teacherPhone}?text=${encodeURIComponent(teacherMsg)}`
+      : '';
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      teacherPhone: cfg.teacherPhone,
+      whatsappUrl,
+      message: 'בקשת איפוס הסיסמה נשלחה למורה! ברגע שתקבל את קוד האימות בוואטסאפ, הזן אותו כאן ובחר סיסמה חדשה.',
+    });
+  } catch (e) {
+    fail(res, e.status || 500, `שליחת בקשת האיפוס נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleAdminGetWhatsAppReports(req, res) {
+  const admin = requireAdminCaller(req, res);
+  if (!admin) return;
+  try {
+    const cfg = await loadWhatsAppConfig();
+    const allStudents = await listAllStudents();
+    const items = await Promise.all(allStudents.map(async (student) => {
+      const [account, progress] = await Promise.all([
+        getStudentRecord(student.key),
+        getProgressRecord(student.key),
+      ]);
+      const stCfg = cfg.students[student.key] || {};
+      const parentPhones = Array.isArray(stCfg.parentPhones)
+        ? [stCfg.parentPhones[0] || '', stCfg.parentPhones[1] || '', stCfg.parentPhones[2] || '']
+        : ['', '', ''];
+      const reportFrequency = VALID_REPORT_FREQUENCIES.has(stCfg.reportFrequency) ? stCfg.reportFrequency : 'weekly';
+      const report = buildParentProgressReport(student, account, progress);
+      const pendingReset = cfg.pendingResets[student.key] || null;
+      const resetValid = pendingReset && Date.parse(pendingReset.expiresAt || '') > Date.now() ? pendingReset : null;
+      return {
+        key: student.key,
+        username: student.username,
+        displayName: student.displayName || student.username,
+        level: account?.level || student.level || 'A1',
+        parentPhones,
+        reportFrequency,
+        lastReportSentAt: stCfg.lastReportSentAt || null,
+        reportDue: isReportDue({ ...stCfg, reportFrequency }, progress),
+        reportText: report.text,
+        metrics: report.metrics,
+        pendingReset: resetValid,
+      };
+    }));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      teacherPhone: cfg.teacherPhone,
+      webhookUrl: cfg.webhookUrl,
+      students: items,
+    });
+  } catch (e) {
+    fail(res, e.status || 500, `טעינת הגדרות דוחות וואטסאפ נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleAdminSaveWhatsAppReports(req, res) {
+  const admin = requireAdminCaller(req, res);
+  if (!admin) return;
+  try {
+    const body = req.body || {};
+    const cfg = await loadWhatsAppConfig();
+    if (body.teacherPhone !== undefined) {
+      cfg.teacherPhone = normalizeWhatsAppPhone(body.teacherPhone);
+    }
+    if (body.webhookUrl !== undefined) {
+      cfg.webhookUrl = String(body.webhookUrl || '').trim().slice(0, 500);
+    }
+    if (body.students && typeof body.students === 'object') {
+      for (const [key, entry] of Object.entries(body.students)) {
+        if (!entry || typeof entry !== 'object') continue;
+        const prev = cfg.students[key] || {};
+        const phones = Array.isArray(entry.parentPhones)
+          ? entry.parentPhones.slice(0, 3).map((p) => normalizeWhatsAppPhone(p))
+          : (prev.parentPhones || ['', '', '']);
+        const freq = VALID_REPORT_FREQUENCIES.has(entry.reportFrequency)
+          ? entry.reportFrequency
+          : (prev.reportFrequency || 'weekly');
+        cfg.students[key] = {
+          ...prev,
+          parentPhones: [phones[0] || '', phones[1] || '', phones[2] || ''],
+          reportFrequency: freq,
+        };
+      }
+    }
+    await saveWhatsAppConfig(cfg);
+    res.json({ ok: true, teacherPhone: cfg.teacherPhone, webhookUrl: cfg.webhookUrl });
+  } catch (e) {
+    fail(res, e.status || 500, `שמירת הגדרות וואטסאפ נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleAdminMarkReportSent(req, res) {
+  const admin = requireAdminCaller(req, res);
+  if (!admin) return;
+  const student = await findStudentByKey(req.params.key);
+  if (!student) return fail(res, 404, 'תלמיד לא נמצא');
+  try {
+    const cfg = await loadWhatsAppConfig();
+    const stCfg = cfg.students[student.key] || { parentPhones: ['', '', ''], reportFrequency: 'weekly' };
+    const [account, progress] = await Promise.all([
+      getStudentRecord(student.key),
+      getProgressRecord(student.key),
+    ]);
+    const report = buildParentProgressReport(student, account, progress);
+
+    // Optional automated webhook dispatch to all configured parent numbers
+    let webhookSent = 0;
+    if (cfg.webhookUrl) {
+      const phones = (stCfg.parentPhones || []).filter(Boolean);
+      for (const to of phones) {
+        try {
+          const r = await fetch(cfg.webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(8000),
+            body: JSON.stringify({
+              type: 'parent_progress_report',
+              from: cfg.teacherPhone,
+              to,
+              studentKey: student.key,
+              username: student.username,
+              message: report.text,
+            }),
+          });
+          if (r.ok) webhookSent++;
+        } catch {}
+      }
+    }
+
+    stCfg.lastReportSentAt = new Date().toISOString();
+    cfg.students[student.key] = stCfg;
+    await saveWhatsAppConfig(cfg);
+    res.json({ ok: true, lastReportSentAt: stCfg.lastReportSentAt, webhookSent });
+  } catch (e) {
+    fail(res, e.status || 500, `עדכון שליחת הדוח נכשל: ${e.message}`);
   }
 }
 
@@ -3371,11 +3740,15 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/auth/signup', handleSignup);
   app.post('/api/auth/login', handleLogin);
   app.post('/api/auth/activate', handleActivateStudent);
+  app.post('/api/auth/request-reset', handleStudentRequestReset);
   app.post('/api/auth/change-password', handleStudentChangePassword);
   app.post('/api/auth/admin/login', handleAdminLogin);
   app.get('/api/admin/ai/models', handleAdminGetAiModels);
   app.put('/api/admin/ai/models', handleAdminSaveAiModels);
   app.post('/api/admin/ai/models/test', handleAdminTestAiModel);
+  app.get('/api/admin/whatsapp-reports', handleAdminGetWhatsAppReports);
+  app.put('/api/admin/whatsapp-reports', handleAdminSaveWhatsAppReports);
+  app.post('/api/admin/whatsapp-reports/:key/mark-sent', handleAdminMarkReportSent);
   app.get('/api/admin/students', handleAdminStudents);
   app.post('/api/admin/students/:key/impersonate', handleAdminImpersonateStudent);
   app.post('/api/admin/students/:key/reset-code', handleAdminResetCode);

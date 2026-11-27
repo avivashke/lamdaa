@@ -506,6 +506,10 @@
     login,
     signup,
     activate,
+    requestReset: (username, studentPhone = '') => apiRequest('/auth/request-reset', {
+      method: 'POST',
+      body: JSON.stringify({ username, studentPhone }),
+    }),
     logout,
     load,
     curriculum,
@@ -538,6 +542,15 @@
     aiModels: adminAiModels,
     saveAiModels: adminSaveAiModels,
     testAiModel: adminTestAiModel,
+    getWhatsAppReports: () => adminRequest('/admin/whatsapp-reports'),
+    saveWhatsAppReports: (payload) => adminRequest('/admin/whatsapp-reports', {
+      method: 'PUT',
+      body: JSON.stringify(payload || {}),
+    }),
+    markWhatsAppReportSent: (studentKey) => adminRequest(`/admin/whatsapp-reports/${encodeURIComponent(studentKey)}/mark-sent`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
     enterStudent: adminEnterStudent,
     exitStudent: adminExitStudent,
     impersonatingStudent: adminImpersonatingStudent,
