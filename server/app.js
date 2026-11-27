@@ -715,10 +715,12 @@ export async function handleHealth(req, res) {
   }
 }
 
+const DEFAULT_TEACHER_WHATSAPP = '972586735953';
+
 export async function handleConfig(req, res) {
   try {
     const waCfg = await loadWhatsAppConfig().catch(() => ({ teacherPhone: '' }));
-    const teacherWhatsApp = waCfg.teacherPhone || normalizeWhatsAppPhone(process.env.TEACHER_WHATSAPP || '');
+    const teacherWhatsApp = waCfg.teacherPhone || normalizeWhatsAppPhone(process.env.TEACHER_WHATSAPP || '') || DEFAULT_TEACHER_WHATSAPP;
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       storage: activeStorage(),
@@ -1556,7 +1558,7 @@ async function loadWhatsAppConfig() {
   const saved = await getAppSetting(WHATSAPP_REPORTS_SETTING_KEY);
   const base = (saved && typeof saved === 'object') ? saved : {};
   return {
-    teacherPhone: normalizeWhatsAppPhone(base.teacherPhone || process.env.WHATSAPP_RESET_PHONE || ''),
+    teacherPhone: normalizeWhatsAppPhone(base.teacherPhone || process.env.WHATSAPP_RESET_PHONE || DEFAULT_TEACHER_WHATSAPP),
     webhookUrl: String(base.webhookUrl || '').trim(),
     students: (base.students && typeof base.students === 'object') ? base.students : {},
     pendingResets: (base.pendingResets && typeof base.pendingResets === 'object') ? base.pendingResets : {},
@@ -3662,33 +3664,66 @@ export async function handleGeminiChat(req, res) {
 export async function handleTranslateWord(req, res) {
   const word = String(req.body?.word || '').trim();
   const targetLang = String(req.body?.targetLang || 'he').trim();
+  const sourceLang = String(req.body?.sourceLang || '').trim();
   if (!word || word.length > 100) return fail(res, 400, 'מילה לא תקינה');
+
+  const isArabicWord = sourceLang === 'Palestinian Arabic' || /[\u0600-\u06FF]/.test(word);
+  const effectiveSource = isArabicWord
+    ? 'Urban Palestinian Spoken Arabic (ערבית מדוברת פלסטינית עירונית)'
+    : (sourceLang || 'English');
+  const slCode = isArabicWord ? 'ar' : sourceLang === 'Spanish' ? 'es' : sourceLang === 'French' ? 'fr' : 'auto';
+  const tlCode = targetLang === 'es' ? 'es' : 'he';
+
+  async function googleTranslateFallback() {
+    try {
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(slCode)}&tl=${encodeURIComponent(tlCode)}&dt=t&q=${encodeURIComponent(word)}`;
+      const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) return '';
+      const arr = await r.json();
+      const translated = Array.isArray(arr?.[0]) ? arr[0].map((seg) => seg?.[0] || '').join('').trim() : '';
+      return translated;
+    } catch {
+      return '';
+    }
+  }
 
   try {
     const prompt = targetLang === 'es'
-      ? `Translate the English word or short phrase "${word}" into Spanish. Return ONLY a JSON object: {"word":"${word}","translation":"traducción natural al español","pronunciation":"optional phonetic pronunciation"}`
-      : `Translate the English word or short phrase "${word}" into Hebrew. Return ONLY a JSON object: {"word":"${word}","translation":"תרגום טבעי ומדויק לעברית","pronunciation":"תעתיק הגייה באותיות עבריות או פונטי"}`;
+      ? `Translate the ${effectiveSource} word or short phrase "${word}" into Spanish. Return ONLY a JSON object: {"word":"${word}","translation":"traducción natural al español","pronunciation":"optional phonetic pronunciation"}`
+      : `Translate the ${effectiveSource} word or short phrase "${word}" into natural Hebrew. Return ONLY a JSON object: {"word":"${word}","translation":"תרגום טבעי ומדויק לעברית","pronunciation":"תעתיק הגייה קצר באותיות עבריות"}`;
 
-    const payload = await executeAiCompletion([
-      { role: 'system', content: 'You are a concise, accurate language dictionary API. Return ONLY valid JSON with no markdown formatting or backticks.' },
-      { role: 'user', content: prompt },
-    ], {
-      temperature: 0.1,
-      max_tokens: 200,
-      timeout: 20_000,
-    }, req);
-
-    const raw = payload.choices?.[0]?.message?.content || payload.choices?.[0]?.message?.reasoning || '';
     let result = null;
-    const jsonMatch = raw.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      try {
-        result = JSON.parse(jsonMatch[0]);
-      } catch {}
+    try {
+      const payload = await executeAiCompletion([
+        { role: 'system', content: 'You are a concise, accurate language dictionary API. Return ONLY valid JSON with no markdown formatting or backticks.' },
+        { role: 'user', content: prompt },
+      ], {
+        temperature: 0.1,
+        max_tokens: 180,
+        timeout: 12_000,
+      }, req);
+      const raw = payload.choices?.[0]?.message?.content || payload.choices?.[0]?.message?.reasoning || '';
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        try { result = JSON.parse(jsonMatch[0]); } catch {}
+      }
+      if (!result || !result.translation) {
+        const cleaned = raw.replace(/```[\s\S]*?```/g, '').trim().slice(0, 100);
+        if (cleaned) result = { word, translation: cleaned, pronunciation: '' };
+      }
+    } catch {}
+
+    if (!result || !result.translation) {
+      const fallbackTrans = await googleTranslateFallback();
+      if (fallbackTrans) {
+        result = { word, translation: fallbackTrans, pronunciation: '' };
+      }
     }
-    if (!result || typeof result !== 'object') {
-      result = { word, translation: raw.replace(/```[\s\S]*?```/g, '').trim().slice(0, 100), pronunciation: '' };
+
+    if (!result || !result.translation) {
+      return fail(res, 502, 'תרגום המילה נכשל');
     }
+
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.json({ ok: true, result });
   } catch (e) {

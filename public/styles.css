@@ -2424,20 +2424,15 @@ html[data-color-mode="light"] .blank.filled.correct{
 .reading-q-pill.wrong{border-color:rgba(248,113,113,.6);background:rgba(248,113,113,.15);color:var(--red)}
 
 /* ============ Israeli Standard 5568 Accessibility Widget & Modes ============ */
-.a11y-fab{
-  position:fixed;bottom:calc(18px + var(--safe-b));inset-inline-start:16px;z-index:115;
-  display:inline-flex;align-items:center;gap:7px;
-  padding:10px 14px;border-radius:999px;font-weight:800;font-size:.86rem;
-  background:var(--lime);color:var(--ink);
-  border:2px solid rgba(255,255,255,.25);
-  box-shadow:0 10px 28px rgba(0,0,0,.45);
-  transition:transform .16s ease,box-shadow .16s ease;
+#topbar-a11y-btn{
+  cursor:pointer;border-color:rgba(var(--primary-rgb),.45);
+  background:rgba(var(--primary-rgb),.16);
 }
-.a11y-fab:hover{transform:translateY(-2px);box-shadow:0 14px 32px rgba(0,0,0,.55)}
-.a11y-fab span:first-child{font-size:1.15rem;line-height:1}
-@media(max-width:560px){
-  .a11y-fab{padding:10px 12px;bottom:calc(14px + var(--safe-b));inset-inline-start:12px}
-  .a11y-fab-txt{display:none}
+#topbar-a11y-btn:hover{border-color:var(--lime)}
+.ar-translit-box{
+  margin-top:10px;padding:12px 14px;border-radius:12px;
+  background:rgba(45,212,191,.09);border:1.5px solid rgba(45,212,191,.35);
+  font-size:.98rem;line-height:1.85;direction:rtl;color:var(--tx);
 }
 
 .a11y-grid{

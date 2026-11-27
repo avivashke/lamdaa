@@ -134,6 +134,116 @@
     return nonHe || lines[0] || '';
   }
 
+  function speechLocaleFor(lang) {
+    if (lang === 'Palestinian Arabic') return 'ar-IL';
+    if (lang === 'Spanish') return 'es-ES';
+    if (lang === 'French') return 'fr-FR';
+    return 'en-US';
+  }
+
+  function speakGeminiText(text, lang) {
+    const clean = extractSpeakableLine(text);
+    if (!clean) return;
+    const locale = speechLocaleFor(lang);
+    try {
+      if (typeof global.speak === 'function') {
+        global.speak(clean, undefined, { locale });
+        return;
+      }
+    } catch {}
+    try {
+      if (typeof global.speechSynthesis !== 'undefined') {
+        global.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = locale;
+        global.speechSynthesis.speak(u);
+      }
+    } catch {}
+  }
+
+  let ACTIVE_REC = null;
+  let ACTIVE_REC_ID = null;
+
+  function stopMic(moduleId) {
+    if (ACTIVE_REC) {
+      try { ACTIVE_REC.stop(); } catch {}
+      ACTIVE_REC = null;
+    }
+    const prevId = ACTIVE_REC_ID || moduleId;
+    ACTIVE_REC_ID = null;
+    if (prevId) {
+      const s = getSession(prevId);
+      s.recording = false;
+      refreshWidget(prevId);
+    }
+  }
+
+  function toggleMic(moduleId) {
+    const session = getSession(moduleId);
+    if (session.recording || ACTIVE_REC_ID === moduleId) {
+      stopMic(moduleId);
+      return;
+    }
+    if (ACTIVE_REC) stopMic(ACTIVE_REC_ID);
+
+    const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
+    if (!SR) {
+      if (typeof global.toast === 'function') global.toast('הדפדפן לא תומך בהקלטת מיקרופון — אפשר להקליד רגיל.');
+      return;
+    }
+
+    const lang = session.ctx?.learningLanguage || 'English';
+    const rec = new SR();
+    rec.lang = speechLocaleFor(lang);
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+
+    ACTIVE_REC = rec;
+    ACTIVE_REC_ID = moduleId;
+    session.recording = true;
+    refreshWidget(moduleId);
+
+    let finalTranscript = '';
+    rec.onresult = (event) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const t = event.results[i][0]?.transcript || '';
+        if (event.results[i].isFinal) finalTranscript += t + ' ';
+        else interim += t;
+      }
+      const inp = document.querySelector(`[data-gemini-input="${CSS.escape(moduleId)}"]`);
+      if (inp) inp.value = (finalTranscript + interim).trim();
+    };
+    rec.onerror = (event) => {
+      const code = event?.error || '';
+      if (code === 'not-allowed' && typeof global.toast === 'function') {
+        global.toast('יש לאשר גישה למיקרופון בדפדפן כדי להקליט הודעה.');
+      }
+      stopMic(moduleId);
+    };
+    rec.onend = () => {
+      const captured = finalTranscript.trim();
+      const inp = document.querySelector(`[data-gemini-input="${CSS.escape(moduleId)}"]`);
+      const textToSend = captured || (inp ? inp.value.trim() : '');
+      ACTIVE_REC = null;
+      ACTIVE_REC_ID = null;
+      session.recording = false;
+      if (textToSend && !session.busy) {
+        if (inp) inp.value = '';
+        sendMessage(moduleId, textToSend);
+      } else {
+        refreshWidget(moduleId);
+      }
+    };
+
+    try {
+      rec.start();
+    } catch {
+      stopMic(moduleId);
+    }
+  }
+
   function renderNestedWidget(ctx) {
     if (!ctx || !ctx.moduleId) return '';
     const session = getSession(ctx.moduleId);
@@ -141,6 +251,8 @@
     const lang = ctx.learningLanguage || 'English';
     const isAr = lang === 'Palestinian Arabic';
     const prompts = quickPromptsForContext(ctx);
+    const recActive = !!session.recording;
+    const autoSpeak = !!session.autoSpeak;
 
     return `<section class="gemini-nested-card ${session.open ? 'is-open' : ''}" data-gemini-module="${esc(ctx.moduleId)}" aria-label="שיחה חופשית עם ג׳מיני">
       <div class="gemini-nested-head">
@@ -156,14 +268,17 @@
       </div>
       ${session.open ? `<div class="gemini-nested-body">
         <div class="gemini-nested-bar">
-          <span class="tiny muted">${isAr ? '🗣️ מדוברת פלסטינית עירונית · מותאם לרמתך · אפשר לכתוב בערבית, עברית או תעתיק' : `✦ שיחה חופשית בסטרימינג ב-${esc(lang)} · מותאם לרמה ${esc(ctx.level || 'A1')} ולנושא המודול`}</span>
-          ${session.messages.length ? `<button type="button" class="btn xs ghost" data-gemini-act="clear" data-gemini-id="${esc(ctx.moduleId)}">🗑️ שיחה חדשה</button>` : ''}
+          <span class="tiny muted">${isAr ? '🗣️ מדוברת פלסטינית עירונית · מותאם לרמתך · אפשר לכתוב או להקליט במיקרופון' : `✦ שיחה חופשית בסטרימינג ב-${esc(lang)} · מותאם לרמה ${esc(ctx.level || 'A1')} · אפשר לכתוב או להקליט`}</span>
+          <div class="row" style="gap:6px">
+            <button type="button" class="btn xs ${autoSpeak ? 'primary' : 'ghost'}" data-gemini-act="autospeak" data-gemini-id="${esc(ctx.moduleId)}" aria-pressed="${autoSpeak}" title="הקראה אוטומטית של תשובות ג׳מיני">${autoSpeak ? '🔊 הקראה אוטומטית: פעיל' : '🔇 הקראה אוטומטית'}</button>
+            ${session.messages.length ? `<button type="button" class="btn xs ghost" data-gemini-act="clear" data-gemini-id="${esc(ctx.moduleId)}">🗑️ שיחה חדשה</button>` : ''}
+          </div>
         </div>
 
         <div class="gemini-nested-msgs" data-gemini-msgs="${esc(ctx.moduleId)}" aria-live="polite">
           ${session.messages.length === 0 ? `<div class="gemini-empty">
             <div class="small"><b>✦ היי! אני ג׳מיני, מוכן לשיחה חופשית איתך על המודול הזה.</b></div>
-            <div class="tiny muted" style="margin-top:3px">כתוב כל משפט או שאלה — השיחה מותאמת אוטומטית לרמה, לנושא ולמטרות הלימוד שלך.</div>
+            <div class="tiny muted" style="margin-top:3px">כתוב הודעה או לחץ על 🎤 כדי לדבר למיקרופון — ותוכל לשמוע כל תשובה ברמקול 🔊.</div>
             <div class="gemini-chips">
               ${prompts.map((p) => `<button type="button" class="chip" data-gemini-act="quick" data-gemini-id="${esc(ctx.moduleId)}" data-prompt="${esc(p)}">${esc(p)}</button>`).join('')}
             </div>
@@ -173,14 +288,15 @@
               <div class="gemini-msg-txt">${esc(m.text).replace(/\n/g, '<br>')}${m.streaming ? '<span class="gemini-cursor" aria-hidden="true">▍</span>' : ''}</div>
               ${m.role === 'assistant' && !m.streaming ? `<div class="gemini-msg-foot">
                 <span class="tiny muted">✦ ${esc(m.provider || 'Gemini')}</span>
-                ${speakLine ? `<button type="button" class="btn xs ghost" data-say="${esc(speakLine)}" aria-label="השמע תשובה">🔊 השמע</button>` : ''}
+                ${speakLine ? `<button type="button" class="btn xs ghost" data-gemini-act="speak" data-gemini-id="${esc(ctx.moduleId)}" data-msg-idx="${idx}" aria-label="השמע תשובה ברמקול">🔊 השמע</button>` : ''}
               </div>` : ''}
             </div>`;
           }).join('')}
         </div>
 
         <form class="gemini-nested-form" data-gemini-form="${esc(ctx.moduleId)}">
-          <input type="text" class="txt" data-gemini-input="${esc(ctx.moduleId)}" placeholder="${isAr ? 'כתוב בערבית, בתעתיק עברי או בעברית…' : 'כתוב הודעה לשיחה חופשית עם ג׳מיני…'}" autocomplete="off" ${session.busy ? 'disabled' : ''} aria-label="הודעה לג׳מיני">
+          <button type="button" class="btn sm ${recActive ? 'danger' : 'ghost'}" data-gemini-act="mic" data-gemini-id="${esc(ctx.moduleId)}" ${session.busy ? 'disabled' : ''} aria-label="${recActive ? 'עצור הקלטה' : 'הקלטת הודעה במיקרופון'}" title="${recActive ? 'עצור הקלטה ושלח' : 'הקלטת הודעה במיקרופון'}">${recActive ? '⏹ מקליט…' : '🎤'}</button>
+          <input type="text" class="txt" data-gemini-input="${esc(ctx.moduleId)}" placeholder="${recActive ? 'מקשיב… דבר/י עכשיו למיקרופון' : isAr ? 'כתוב או הקלט בערבית, תעתיק או עברית…' : 'כתוב או הקלט הודעה לשיחה חופשית עם ג׳מיני…'}" autocomplete="off" ${session.busy ? 'disabled' : ''} aria-label="הודעה לג׳מיני">
           <button type="submit" class="btn sm primary" ${session.busy ? 'disabled' : ''}>שלח ✦</button>
         </form>
       </div>` : ''}
@@ -263,6 +379,9 @@
       botMsg.streaming = false;
       session.busy = false;
       refreshWidget(moduleId);
+      if (session.autoSpeak && botMsg.text) {
+        speakGeminiText(botMsg.text, session.ctx?.learningLanguage || 'English');
+      }
       const inp = document.querySelector(`[data-gemini-input="${CSS.escape(moduleId)}"]`);
       if (inp) inp.focus();
     }
@@ -291,6 +410,15 @@
         refreshWidget(id);
       } else if (act === 'quick') {
         sendMessage(id, btn.dataset.prompt || '');
+      } else if (act === 'mic') {
+        toggleMic(id);
+      } else if (act === 'autospeak') {
+        session.autoSpeak = !session.autoSpeak;
+        refreshWidget(id);
+      } else if (act === 'speak') {
+        const idx = Number(btn.dataset.msgIdx);
+        const msg = Number.isFinite(idx) ? session.messages[idx] : null;
+        if (msg?.text) speakGeminiText(msg.text, session.ctx?.learningLanguage || 'English');
       }
     });
 

@@ -3935,17 +3935,101 @@ const SPANISH_WORD_TRANSLATIONS={
   step:'paso', move:'moverse', funny:'divertido / divertida', favorite:'favorito / favorita',
 };
 let wordBubbleTimer=null;
+function learningLangInHe(lang){
+  const l=lang||CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English';
+  if(l==='Palestinian Arabic') return 'בערבית';
+  if(l==='Spanish') return 'בספרדית';
+  if(l==='French') return 'בצרפתית';
+  return 'באנגלית';
+}
+function stripArabicDiacritics(s){
+  return String(s||'').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').trim();
+}
+function arabicToHebrewTranslit(text){
+  const map={
+    'ا':'א','أ':'א','إ':'א','آ':'אָא','ب':'בּ','ت':'ת','ث':'ת׳','ج':'ג׳','ح':'ח','خ':'ח׳',
+    'د':'ד','ذ':'ד׳','ر':'ר','ز':'ז','س':'ס','ش':'ש','ص':'ס','ض':'ד','ط':'ט','ظ':'ז',
+    'ع':'ע','غ':'ע׳','ف':'פֿ','ق':'א','ك':'כּ','ل':'ל','م':'מ','ن':'נ','ه':'ה','ة':'ה',
+    'و':'ו','ي':'י','ى':'א','ئ':'א','ؤ':'ו','ء':'א'
+  };
+  return String(text||'').replace(/[\u064B-\u065F\u0670\u0640]/g,'').split('').map(ch=>map[ch]!==undefined?map[ch]:ch).join('');
+}
+const COMMON_ARABIC_TRANSLATIONS={
+  'مرحبا':'שלום / הי (מַרְחַבַּא)','انا':'אני (אַנַא)','انت':'אתה (אִנְתֶּ)','انتي':'את (אִנְתִּי)',
+  'هو':'הוא (הֻוֶּה)','هي':'היא (הִיֶּה)','احنا':'אנחנו (אִחְנַא)','في':'ב־ / בתוך (פִֿי)',
+  'على':'על / אל (עַלַא)','من':'מ־ / מן (מִן)','مع':'עם (מַע)','عن':'על / אודות (עַן)',
+  'يا':'הוי / פנייה (יָא)','شو':'מה (שוּ)','وين':'איפה (וֵין)','ليش':'למה (לֵישׁ)',
+  'كيف':'איך (כִּיף)','كيفك':'מה שלומך? לגבר (כִּיפַכּ)','كيفيك':'מה שלומך? לאישה (כִּיפִכּ)',
+  'اليوم':'היום (אִלְיוֹם)','بكرا':'מחר (בֻּכְּרַא)','امبارح':'אתמול (אִמְבָּארֶח)',
+  'منيح':'טוב / בסדר (מְנִיח)','كتير':'הרבה / מאוד (כְּתִיר)','شوي':'קצת (שְׁוַי)',
+  'قهوة':'קפה (אַהְוֶוה)','شاي':'תה (שָׁאי)','مي':'מים (מַי)','بدي':'אני רוצה (בִּדִּי)',
+  'بدك':'אתה רוצה (בִּדַּכּ)','بديك':'את רוצה (בִּדִּכּ)','بده':'הוא רוצה (בִּדּוֹ)',
+  'بدها':'היא רוצה (בִּדְהַא)','بدنا':'אנחנו רוצים (בִּדְנַא)','يسلمو':'תודה רבה (יִסְלַמוּ)',
+  'شكرا':'תודה (שֻׁכְּרַן)','اهلا':'אהלן / ברוך הבא (אַהְלַן)','وسهلا':'וברוך הנמצא (וּסַהְלַן)',
+  'قال':'אמר (אָאל)','قالت':'אמרה (אָאלַת)','قلت':'אמרתי (אֻלְת)','له':'לו (לוֹ)','لها':'לה (לְהַא)',
+  'بس':'אבל / רק (בַּס)','مش':'לא (מִשׁ)','ما':'לא (מַא)','فيش':'אין (פִֿישׁ)',
+  'رح':'עומד ל־ / עתיד (רַח)','كمان':'גם / עוד (כַּמָאן)','بعدين':'אחר כך (בַּעְדֵין)',
+  'جنب':'ליד (גַ׳נְבּ)','قدامك':'מולך (אֻדָּאמַכּ)','دغري':'ישר (דֻעְ׳רִי)',
+  'لو':'אם / אנא (לַוְ)','سمحت':'בבקשה / סליחה (סַמַחְת)','تفضلي':'בבקשה לאישה (תְפַדַּלִי)',
+  'تفضل':'בבקשה לגבר (תְפַדַּל)','صحتين':'לבריאות / בתאבון (סַחְתֵין)','زاكي':'טעים (זָאכִּי)',
+  'زاكية':'טעימה (זָאכְּיֶה)','قديش':'כמה (אַדֵּיש)','الحساب':'החשבון (אִלְחִסָאבּ)',
+  'شيكل':'שקל (שֶׁיכֶּל)','صديق':'חבר (סַדִיא)','جديد':'חדש (גְ׳דִיד)','اسمه':'שמו (אִסְמוֹ)',
+  'شربنا':'שתינו (שְׁרִבְּנַא)','حكينا':'דיברנו (חַכֵּינַא)','الشغل':'העבודה (אִשֻּׁעְ׳ל)',
+  'المدينة':'העיר (אִלְמַדִינֶה)','الشارع':'הרחוב (אִשָּׁארֶע)','السوق':'השוק (אִסּוּא)',
+  'القديم':'העתיק / הישן (אִלְאַדִים)','الوقت':'הזמן (אִלְוַאֶת)','وقت':'זמן (וַאֶת)',
+  'تمام':'מעולה / בסדר (תַמָאם)','مشكلة':'בעיה (מֻשְׁכִּלֶה)','عشان':'בשביל / כי (עַשָׁאן)',
+  'حلوة':'יפה / מתוקה (חִלְוֶוה)','فكرة':'רעיון (פִֿכְּרָה)','تعبان':'עייף (תַעְבָּאן)',
+  'فاضي':'פנוי (פָֿאדִי)','مبسوط':'שמח / מרוצה (מַבְּסוּט)','الجو':'מזג האוויר (אִלְגַ׳ו)',
+  'لطيف':'נעים (לַטִיף)','عنجد':'באמת?! (עַנְגַ׳ד)','بشوفك':'אראה אותך (בַּשׁוּפַכּ)',
+  'الليل':'הלילה (אִלֵּיל)','الصبح':'הבוקר (אִסֻּבְּח)','الساعة':'השעה (אִסָּאעָה)',
+  'عشرة':'עשר (עַשַׁרָה)','خمس':'חמש (חַ׳מְס)','خمسة':'חמש (חַ׳מְסֶה)','وعشرين':'ועשרים (וּעִשְׁרִין)',
+  'القطار':'הרכבת (אִלְאִטָאר)','المحطة':'התחנה (אִלְמַחַטַּה)','محطة':'תחנה (מַחַטַּה)',
+  'بعيدة':'רחוקה (בְּעִידֶה)','ابدا':'בכלל לא (אַבַּדַן)','امشي':'לך/י (אִמְשִׁי)',
+  'لف':'פנה/י (לִף)','المكتبة':'הספרייה (אִלְמַכְּתַבֶּה)','الكبيرة':'הגדולה (אִלְכְּבִּירֶה)',
+  'النادل':'המלצר (אִלְנָאדִל)','سخنة':'חמה (סֻחְ׳נֶה)','كنافة':'כנאפה (כְּנָאפֶה)',
+  'قطعة':'חתיכה (אֻטְעָה)','صغيرة':'קטנה (זְעִ׳ירֶה)','وسط':'בינוני / מרכז (וַסַט)',
+  'الحمد':'השבח (אִלְחַמְד)','لله':'לאל (לִלַּה)','تشرفنا':'נעים מאוד (תְשַׁרַּפְנַא)',
+  'ساكن':'גר (סָאכִּן)','يافا':'יפו (יָאפָא)','داني':'דני','كريم':'כרים','منى':'מונא',
+  'يوسف':'יוסף','سارة':'שרה','رامي':'ראמי','واحد':'אחד (וָאחַד)','الرجل':'האיש (אִרַּגֻ׳ל)',
+  'سأل':'שאל (סַאַל)','وصل':'הגיע (וִסִל)','يروح':'ללכת (יְרוּח)','تشوف':'תראה (תְשׁוּף)',
+  'ارجع':'אחזור (אַרְגַ׳ע)','ازور':'אבקר (אַזוּר)','مرة':'פעם (מַרַּה)','يوم':'יום (יוֹם)',
+  'الخميس':'חמישי (אִלְחַ׳מִיס)','رسالة':'הודעה (רִסָאלֶה)','الجامعة':'האוניברסיטה (אִלְגָ׳אמְעָה)',
+  'عالبحر':'לים (עַלְבַּחְר)','نروح':'נלך (נְרוּח)','نلتقي':'ניפגש (נִלְתְאִי)','خلينا':'בוא/י נ־ (חַ׳לִּינַא)',
+  'بكون':'יהיה (בִּכּוּן)','عندك':'יש לך (עִנְדַכּ)','اخبارك':'החדשות שלך / מה נשמע (אַחְ׳בָּארַכּ)',
+  'يعطيك':'ייתן לך (יַעְטִיכּ)','العافية':'בריאות / כוח (אִלְעָאפְיֶה)','مع':'עם (מַע)','بعض':'יחד / חלק (בַּעְד)',
+  'اخر':'סוף / אחרון (אָאחֶ׳ר)','اللقاء':'המפגש (אִלְלִאָא)','جاوبني':'ענה לי (גַ׳אוַבְּנִי)',
+  'التقيت':'פגשתי (אִלְתַאֵית)','دخلت':'נכנסה (דַחְ׳לַת)','جاب':'הביא (גָ׳אבּ)','داقت':'טעמה (דָאאַת)',
+  'تشربي':'לשתות לאישה (תִשְׁרַבִּי)','وكاسة':'וכוס (וּכָּאסֶת)','بعد':'אחרי (בַּעְד)','واو':'וואו',
+  'دقايق':'דקות (דַאָאיֶא)','عاليمين':'ימינה (עַלְיַמִין)','قصرت':'החסרת (אַסַּרְת)','بالليل':'בלילה (בִּלֵּיל)',
+  'بعتت':'שלחה (בַּעְתַת)','لصديقها':'לחבר שלה (לְסַדִיאְהַא)','رد':'ענה (רַד)','عليها':'לה (עַלֵיהַא)',
+  'كنت':'הייתי (כֻּנְת)','رأيك':'דעתך (רַאיַכּ)','ان':'אם (אִן)','شاء':'רצה (שָׁאא)','الله':'אלוהים (אִלְלַּה)'
+};
 function wordTranslation(word,vocabulary=[]){
-  const key=String(word||'').toLocaleLowerCase('en');
-  const entry=vocabulary.find(item=>String(item.en||'').toLocaleLowerCase('en')===key)
+  const raw=String(word||'').trim();
+  const key=raw.toLocaleLowerCase('en');
+  const arKey=stripArabicDiacritics(raw);
+  const arNoPrefix=arKey.replace(/^(?:و|ب|ل|ال|وال|بال|لل|عال)/,'');
+  const entry=vocabulary.find(item=>{
+      const e=String(item.en||'').trim();
+      const el=e.toLocaleLowerCase('en');
+      const ea=stripArabicDiacritics(e);
+      return el===key || (arKey && (ea===arKey || ea.split(/\s+/).includes(arKey)));
+    })
     ||ALL_WORDS[key]
     ||ALL_WORDS[key.replace(/ies$/,'y')]
     ||ALL_WORDS[key.replace(/s$/,'')]
     ||ALL_WORDS[key.replace(/(?:ing|ed)$/,'')];
-  if(entry?.he&&(ACTIVE_CURRICULUM||CURRENT_UI_LANGUAGE==='es'||CURRENT_LEARNER_PROFILE.learningLanguage==='French')) return entry.he;
+  if(entry?.he&&(ACTIVE_CURRICULUM||CURRENT_UI_LANGUAGE==='es'||CURRENT_LEARNER_PROFILE.learningLanguage!=='English')) return entry.he;
   if(CURRENT_UI_LANGUAGE==='es'&&SPANISH_WORD_TRANSLATIONS[key]) return SPANISH_WORD_TRANSLATIONS[key];
   if(entry?.he&&CURRENT_UI_LANGUAGE==='he') return entry.he;
-  return CURRENT_UI_LANGUAGE==='he'?COMMON_WORD_TRANSLATIONS[key]||'תרגום לא זמין':'';
+  if(arKey && COMMON_ARABIC_TRANSLATIONS[arKey]) return COMMON_ARABIC_TRANSLATIONS[arKey];
+  if(arNoPrefix && COMMON_ARABIC_TRANSLATIONS[arNoPrefix]) return COMMON_ARABIC_TRANSLATIONS[arNoPrefix];
+  if(CURRENT_UI_LANGUAGE==='he' && COMMON_WORD_TRANSLATIONS[key]) return COMMON_WORD_TRANSLATIONS[key];
+  if(window.GEFEN_DICTIONARY?.get){
+    const d=window.GEFEN_DICTIONARY.get(raw, CURRENT_UI_LANGUAGE);
+    if(d) return d;
+  }
+  return '';
 }
 function clickableEnglish(text,vocabulary=[],opts={}){
   const vocabSet=opts.highlightVocab
@@ -4227,7 +4311,7 @@ function buildVocabExercises(u){
   const exs=[];
   const isSpanish=CURRENT_UI_LANGUAGE==='es';
   const isFrenchLearning=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
-  const targetLangHe=isFrenchLearning?'בצרפתית':'באנגלית';
+  const targetLangHe=learningLangInHe();
   const targetLangEs=isFrenchLearning?'en francés':'en inglés';
   const hePool = [...new Set(u.words.map(w=>w.he))];
   const allHe = [...new Set(ALL_WORD_LIST.map(w=>w.he))];
@@ -5578,7 +5662,7 @@ function exerciseCardHTML(){
   const skillTag = ex.skill==='grammar'?'דקדוק':ex.skill==='listening'?'שמיעה':ex.skill==='reading'?'הבנת הנקרא':'אוצר מילים';
   let body='';
   const disabled=QS.answered?'disabled':'';
-  const typePlaceholder=isEs?'Escribe en inglés…':isFr?'הקלד בצרפתית…':'הקלד באנגלית…';
+  const typePlaceholder=isEs?'Escribe aquí…':`הקלד ${learningLangInHe()}…`;
   const gapPlaceholder=isEs?'Escribe la palabra que falta…':'או הקלד את המילה החסרה…';
   const renderOpt=(o,i)=>{
     const isHeOpt=/[\u0590-\u05FF]/.test(String(o||''));
@@ -5639,7 +5723,7 @@ function exerciseCardHTML(){
   const questionHtml = replaceBlanksWithSlots(clickableQuestionHTML(ex.q,{audioOnly:true}));
   const hasAudioWords = questionHtml.includes('data-word-audio') || body.includes('data-audio-only');
   const audioHint = hasAudioWords
-    ? `<div class="ex-audio-tip">🔊 ${isEs?'Toca cualquier palabra en inglés para escucharla.':isFr?'לחץ על כל מילה בצרפתית בשאלה כדי לשמוע אותה.':'לחץ על כל מילה באנגלית בשאלה כדי לשמוע אותה.'}</div>`
+    ? `<div class="ex-audio-tip">🔊 ${isEs?'Toca cualquier palabra para escucharla.':`לחץ על כל מילה ${learningLangInHe()} בשאלה כדי לשמוע אותה.`}</div>`
     : '';
   const kbdHint = choiceType
     ? `<div class="kbd-hint" aria-hidden="true"><span>מקלדת:</span> <kbd>1</kbd>–<kbd>${Math.min(4,(ex.opts||[]).length||4)}</kbd> לבחירה · <kbd>Enter</kbd> להבא${!isExam?' · <kbd>H</kbd> לרמז':''}</div>`
@@ -5759,7 +5843,7 @@ function showFeedback(ok,gain){
   const ruleBtn=(ruleObj&&QS.ctx.scope!=='exam')?`<button class="btn xs ghost" data-act="rule" data-rule="${ex.rule}">📘 פתח את הכלל</button>`:'';
   const nextLabel=QS.ctx.scope==='exam'?'לשאלה הבאה ←':QS.ctx.scope==='reading'&&QS.ctx.index+1>=QS.ctx.total?'סיום הקטע ✓':'הבא ←';
   const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
-  const tapAnswerTip=isEs?'Toca una palabra para escucharla y ver su significado.':isFr?'לחץ על מילה בצרפתית כדי לשמוע אותה ולראות את התרגום.':'לחץ על מילה באנגלית כדי לשמוע אותה ולראות את התרגום.';
+  const tapAnswerTip=isEs?'Toca una palabra para escucharla y ver su significado.':`לחץ על מילה ${learningLangInHe()} כדי לשמוע אותה ולראות את התרגום.`;
   const whyHtml=ex.why?clickableQuestionHTML(ex.why,{audioOnly:false}):'';
   const hasLatinAnswer=Boolean(fullCompleted || accepted.some(a=>/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(String(a))));
   if(ok){
@@ -6029,7 +6113,7 @@ const EXTRA_READINGS=[
   }
 ];
 
-let READING_UI={filter:'all', activeId:'', qIdx:0, highlightVocab:false, largeText:false, rate:null};
+let READING_UI={filter:'all', activeId:'', qIdx:0, highlightVocab:false, largeText:false, showTranslit:false, rate:null};
 
 function unitReadingEntry(u){
   const r=u.reading||fallbackReading(u);
@@ -6054,13 +6138,15 @@ function unitReadingEntry(u){
     title:r.title||u.title,
     heTitle:`יחידה ${u.n}: ${u.he}`,
     passage:r.passage||'',
+    transliteration:r.transliteration||'',
     vocabulary:r.vocabulary||(u.words||[]).slice(0,6).map(w=>({en:w.en,he:w.he})),
     questions
   };
 }
 function allReadingPassages(){
   const unitEntries=UNITS.map(unitReadingEntry).filter(e=>e.passage&&e.questions.length);
-  const libEntries=EXTRA_READINGS.map(r=>({
+  const isEnglish=(CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English')==='English';
+  const libEntries=isEnglish ? EXTRA_READINGS.map(r=>({
     ...r,
     source:'library',
     questions:(r.questions||[]).map((q,i)=>({
@@ -6074,7 +6160,7 @@ function allReadingPassages(){
       why:q.why||'',
       reading:r
     }))
-  }));
+  })) : [];
   return [...unitEntries, ...libEntries];
 }
 function readingDoneCount(entry){
@@ -6089,6 +6175,8 @@ function readingStudioShellHTML(entry, opts={}){
   const qIdx=clamp(READING_UI.qIdx||0, 0, Math.max(0,totalQ-1));
   const rate=READING_UI.rate||S.settings.ttsRate||0.95;
   const vocabList=(entry.vocabulary||[]).slice(0,10);
+  const isArabicPassage=(CURRENT_LEARNER_PROFILE.learningLanguage==='Palestinian Arabic') || /[\u0600-\u06FF]/.test(entry.passage||'');
+  const translitText=isArabicPassage ? (entry.transliteration || arabicToHebrewTranslit(entry.passage||'')) : '';
   return `<div class="reading-studio" data-reading-id="${escA(entry.id)}">
     <section class="reading-passage ${READING_UI.largeText?'large-reading':''}" aria-label="קטע קריאה">
       <div class="reading-head">
@@ -6113,7 +6201,16 @@ function readingStudioShellHTML(entry, opts={}){
         <button class="chip ${READING_UI.largeText?'active':''}" type="button" data-act="reading-toggle-size">🔤 טקסט מוגדל</button>
       </div>
       <div class="reading-text" id="reading-passage-text">${clickableEnglish(entry.passage||'', vocabList, {highlightVocab:READING_UI.highlightVocab})}</div>
-      <div class="tiny muted" style="margin-top:10px">💡 לחץ על כל מילה באנגלית בקטע כדי לשמוע הגייה ולראות תרגום מיידי.</div>
+      ${isArabicPassage?`<div class="row" style="margin-top:10px;gap:8px;align-items:center">
+        <button type="button" class="btn xs ${READING_UI.showTranslit?'primary':'ghost'}" data-act="reading-toggle-translit" aria-expanded="${!!READING_UI.showTranslit}">
+          ${READING_UI.showTranslit?'🙈 הסתר תעתיק עברי':'🔤 חשוף תעתיק עברי של הטקסט'}
+        </button>
+      </div>
+      ${READING_UI.showTranslit?`<div class="ar-translit-box" role="region" aria-label="תעתיק עברי של הטקסט">
+        <div class="tiny muted" style="margin-bottom:4px">🔤 תעתיק עברי (הגייה פלסטינית עירונית — ق נהגית כמו א׳):</div>
+        <div>${esc(translitText)}</div>
+      </div>`:''}`:''}
+      <div class="tiny muted" style="margin-top:10px">💡 לחץ על כל מילה ${learningLangInHe()} בקטע כדי לשמוע הגייה ולראות תרגום מיידי.</div>
       ${vocabList.length?`<details style="margin-top:10px" ${doneCount===0?'open':''}>
         <summary class="small" style="cursor:pointer;font-weight:700;color:var(--cyan)">📚 אוצר מילים לקטע (${vocabList.length} מילים — לחץ לשמיעה)</summary>
         <div class="reading-vocab-strip">
@@ -6295,7 +6392,7 @@ function reviewExercise(word){
   const isEs=CURRENT_UI_LANGUAGE==='es';
   const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
   const isMale=CURRENT_LEARNER_GENDER==='male';
-  const targetLangHe=isFr?'בצרפתית':'באנגלית';
+  const targetLangHe=learningLangInHe();
   const mode = box>=4 ? 'listen' : box>=3 ? 'gap' : box===2 ? 'type' : 'mcq';
   if(mode==='type'){
     return {t:'type', id:'rev.'+key, unit:'', skill:'vocab', word:key,
@@ -7535,11 +7632,10 @@ function pageStats(){
       <p class="small muted">ההתקדמות נשמרת אוטומטית בדפדפן הזה. ליתר ביטחון אפשר לייצא גיבוי או ליצור קישור המשך למכשיר אחר.</p>
       <div class="row" style="margin-top:10px">
         <button class="btn sm ghost" data-act="export">⬇️ ייצוא גיבוי</button>
-        <button class="btn sm ghost" data-act="backup-link">🔗 קישור המשך</button>
         <button class="btn sm ghost" data-act="import-file">⬆️ ייבוא</button>
         <button class="btn sm ghost" data-act="settings">⚙️ הגדרות</button>
       </div>
-      <div class="tiny muted" style="margin-top:8px">המפתח של Groq לא נכלל בגיבוי או בקישור.</div>
+      <div class="tiny muted" style="margin-top:8px">☁️ ההתקדמות שלך נשמרת ומסונכרנת אוטומטית בענן בין כל המכשירים.</div>
     </div>
   </div>`;
 }
@@ -8658,7 +8754,8 @@ function openSettings(){
       <div class="divider"></div>
       <div class="row"><button type="submit" class="btn primary" style="flex:1">שמור הגדרות</button><button type="button" class="btn ghost" data-close>סגור</button></div>
     </form>
-    <div class="row" style="margin-top:12px"><button type="button" class="btn sm ghost" data-act="a11y-statement">♿ הצהרת נגישות</button><button type="button" class="btn sm ghost" data-act="export">⬇️ ייצוא גיבוי</button><button type="button" class="btn sm ghost" data-act="import-file">⬆️ ייבוא</button><button type="button" class="btn sm ghost" data-act="backup-link">🔗 קישור המשך</button></div>
+    <div class="row" style="margin-top:12px"><button type="button" class="btn sm ghost" data-act="a11y-statement">♿ הצהרת נגישות</button><button type="button" class="btn sm ghost" data-act="export">⬇️ ייצוא גיבוי</button><button type="button" class="btn sm ghost" data-act="import-file">⬆️ ייבוא</button></div>
+    <p class="tiny muted" style="margin-top:6px">☁️ ההתקדמות שלך נשמרת אוטומטית בענן וזמינה מכל מכשיר עם הכניסה לחשבון.</p>
     <div class="row" style="margin-top:10px"><button type="button" class="btn sm danger" data-act="reset-all">🔄 איפוס כל ההתקדמות</button></div>`);
 }
 function readSettings(){
@@ -8965,22 +9062,23 @@ function knownWordTranslation(word){
   return '';
 }
 async function translateVocabWord(word){
-  const cleanWord = String(word || '').replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '').trim();
+  const cleanWord = String(word || '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').trim();
   if (!cleanWord) return '';
-  const known = knownWordTranslation(cleanWord);
+  const known = knownWordTranslation(cleanWord) || wordTranslation(cleanWord);
   if (known) return known;
 
+  const sourceLang = CURRENT_LEARNER_PROFILE.learningLanguage || S.activeLanguage || 'English';
   const translationLanguage = CURRENT_UI_LANGUAGE === 'he' ? 'Hebrew' : CURRENT_UI_LANGUAGE === 'es' ? 'Spanish' : 'English';
-  const cacheKey = `${translationLanguage}:${cleanWord.toLowerCase()}`;
+  const cacheKey = `${sourceLang}:${translationLanguage}:${cleanWord.toLowerCase()}`;
   if (VOCAB_TRANSLATION_CACHE.has(cacheKey)) return VOCAB_TRANSLATION_CACHE.get(cacheKey);
 
   const request = (async () => {
-    // 1. Try public translate-word endpoint (no auth required, uses resilient free AI failover pool)
+    // 1. Try public translate-word endpoint (AI + Google Translate resilient fallback)
     try {
       const res = await fetch('/api/ai/translate-word', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ word: cleanWord, targetLang: CURRENT_UI_LANGUAGE }),
+        body: JSON.stringify({ word: cleanWord, targetLang: CURRENT_UI_LANGUAGE, sourceLang }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -8995,7 +9093,7 @@ async function translateVocabWord(word){
     if (canUseAI() && window.apiSync?.aiChat) {
       try {
         const data = await window.apiSync.aiChat([
-          { role: 'system', content: `Translate the supplied ${CURRENT_LEARNER_PROFILE.learningLanguage || 'English'} word or short phrase into natural ${translationLanguage}. Reply with only the translation; if it has several common meanings, give up to two concise meanings.` },
+          { role: 'system', content: `Translate the supplied ${sourceLang} word or short phrase into natural ${translationLanguage}. Reply with only the translation; if it has several common meanings, give up to two concise meanings.` },
           { role: 'user', content: cleanWord },
         ], { temperature: 0, max_tokens: 60 });
         const trans = String(data.choices?.[0]?.message?.content || data.choices?.[0]?.message?.reasoning || '').trim().replace(/^["'“”]+|["'“”]+$/g, '').slice(0, 120);
@@ -9016,11 +9114,12 @@ async function translateVocabWord(word){
   return request;
 }
 async function showWordTranslation(anchor,word){
-  const cleanWord = String(word || '').replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '').trim();
+  const cleanWord = String(word || '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').trim();
+  const localHit = wordTranslation(cleanWord || word);
   const info = window.GEFEN_DICTIONARY?.getInfo(cleanWord);
-  const initialTrans = info ? (info[CURRENT_UI_LANGUAGE === 'es' ? 'es' : 'he'] || info.he) : localizedText('טוען תרגום…');
+  const initialTrans = localHit || (info ? (info[CURRENT_UI_LANGUAGE === 'es' ? 'es' : 'he'] || info.he) : localizedText('טוען תרגום…'));
   const tooltip = showVocabTooltip(anchor, cleanWord || word, initialTrans);
-  if (info) return; // Already resolved immediately via dictionary!
+  if (localHit || info) return;
 
   try {
     const translation = await translateVocabWord(cleanWord || word);
@@ -9304,6 +9403,10 @@ function handleGlobalClick(e){
       break;
     case 'reading-toggle-size':
       READING_UI.largeText=!READING_UI.largeText;
+      render();
+      break;
+    case 'reading-toggle-translit':
+      READING_UI.showTranslit=!READING_UI.showTranslit;
       render();
       break;
     case 'reading-jump':
@@ -9612,7 +9715,7 @@ function chatGalleryHTML(){
   const msgs=S.chat.messages||[];
   const lastAI=[...msgs].reverse().find(m=>m.role==='ai');
   return `<div class="page">
-    <div class="page-head"><h1 class="page-title">💬 המאמנת שלך</h1><p class="page-sub">שיחה אמיתית באנגלית – עם תיקון עדין, הצעות תשובה, תרגום והקראה. בחרי תרחיש, או דברי בחופשיות.</p></div>
+    <div class="page-head"><h1 class="page-title">💬 המאמנת שלך</h1><p class="page-sub">שיחה אמיתית ${learningLangInHe()} – עם תיקון עדין, הצעות תשובה, תרגום והקראה. בחר/י תרחיש, או דבר/י בחופשיות.</p></div>
     <div class="card" style="background:linear-gradient(135deg,rgba(var(--primary-rgb),.09),rgba(61,220,245,.05));border-color:rgba(var(--primary-rgb),.25)">
       <div class="row">
         <div class="avatar">🤖</div>

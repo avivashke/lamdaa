@@ -67,6 +67,7 @@
           <button class="topbar-action danger" data-act="student-logout" aria-label="יציאה מהחשבון">🚪 <span class="hide-mobile">יציאה</span></button>
         </div>
         <div class="hstats">
+          <button class="hpill" id="topbar-a11y-btn" data-act="a11y-open" aria-label="פתח תפריט נגישות (Alt+A)" aria-haspopup="dialog" aria-expanded="false" title="נגישות (Alt+A)">♿</button>
           <button class="hpill sync-indicator" id="topbar-sync-indicator" title="מצב סנכרון בענן" aria-label="מצב סנכרון בענן" data-act="settings">☁️</button>
           <div class="hpill streak" title="ימים ברצף" aria-label="ימים ברצף">🔥 <b id="h-streak">0</b></div>
           <div class="hpill" title="נקודות ניסיון" aria-label="נקודות ניסיון">⭐ <b id="h-xp">0</b></div>
@@ -87,11 +88,6 @@
 
   <main id="main" class="main" tabindex="-1"></main>
 </div>
-
-<button type="button" class="a11y-fab" id="a11y-fab" data-act="a11y-open" aria-label="פתח תפריט נגישות (Alt+A)" aria-haspopup="dialog" aria-expanded="false" title="נגישות (Alt+A)">
-  <span aria-hidden="true">♿</span>
-  <span class="a11y-fab-txt">נגישות</span>
-</button>
 
 <div id="overlay" class="overlay" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
