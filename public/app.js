@@ -2495,17 +2495,21 @@ async function submitForgotPasswordRequest(){
 let PRIMARY_ASSIGNED_CURRICULUM=null;
 let PRIMARY_LEARNING_LANGUAGE='English';
 let STUDENT_PARENT_PHONES=['','',''];
+let STUDENT_PARENT_NAMES=['','',''];
 let STUDENT_PARENT_PHONES_LOADED=false;
 async function refreshStudentParentPhones(){
   if(!window.apiSync?.user?.() || !window.apiSync?.getParentPhones){
     STUDENT_PARENT_PHONES=['','',''];
+    STUDENT_PARENT_NAMES=['','',''];
     STUDENT_PARENT_PHONES_LOADED=false;
     return;
   }
   try{
     const res=await window.apiSync.getParentPhones();
     const p=Array.isArray(res?.parentPhones)?res.parentPhones:['','',''];
+    const n=Array.isArray(res?.parentNames)?res.parentNames:['','',''];
     STUDENT_PARENT_PHONES=[p[0]||'',p[1]||'',p[2]||''];
+    STUDENT_PARENT_NAMES=[n[0]||'',n[1]||'',n[2]||''];
     STUDENT_PARENT_PHONES_LOADED=true;
     if(parts()[0]==='home') render();
   }catch{
@@ -2514,34 +2518,37 @@ async function refreshStudentParentPhones(){
 }
 function openParentPhonesModal(){
   const p=STUDENT_PARENT_PHONES||['','',''];
+  const n=STUDENT_PARENT_NAMES||['','',''];
   openModal(`<button class="x" data-close>✕</button>
-    <h3>👨‍👩‍👧‍👦 מספרי וואטסאפ של ההורים (אופציונלי)</h3>
-    <p class="small muted" style="margin-bottom:12px">הזינו עד 3 מספרי וואטסאפ כדי שההורים יוכלו לקבל דוחות התקדמות פדגוגיים. <b>זה לגמרי לא חובה</b> — אפשר גם לדלג ולהמשיך לתרגל מיד.</p>
-    <div class="auth-fields">
-      <div class="field"><label for="modal-parent-p1">וואטסאפ הורה 1</label><input id="modal-parent-p1" type="tel" dir="ltr" value="${escA(p[0]||'')}" placeholder="050-1234567"></div>
-      <div class="field"><label for="modal-parent-p2">וואטסאפ הורה 2 (אופציונלי)</label><input id="modal-parent-p2" type="tel" dir="ltr" value="${escA(p[1]||'')}" placeholder="052-1234567"></div>
-      <div class="field"><label for="modal-parent-p3">וואטסאפ הורה 3 (אופציונלי)</label><input id="modal-parent-p3" type="tel" dir="ltr" value="${escA(p[2]||'')}" placeholder="054-1234567"></div>
+    <h3>👨‍👩‍👧‍👦 פרטי הורים לדוחות וואטסאפ (אופציונלי)</h3>
+    <p class="small muted" style="margin-bottom:12px">הזינו שם ומספר וואטסאפ לעד 3 הורים כדי שיוכלו לקבל דוחות התקדמות פדגוגיים. <b>זה לגמרי לא חובה</b> — אפשר גם לדלג ולהמשיך לתרגל מיד.</p>
+    <div class="auth-fields" style="display:flex;flex-direction:column;gap:10px">
+      ${[0,1,2].map(i=>`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="field"><label for="modal-parent-n${i+1}">שם הורה ${i+1}</label><input id="modal-parent-n${i+1}" type="text" value="${escA(n[i]||'')}" placeholder="${i===0?'למשל: אמא / דנה':i===1?'למשל: אבא / יוסי':'שם הורה (אופציונלי)'}"></div>
+        <div class="field"><label for="modal-parent-p${i+1}">וואטסאפ הורה ${i+1}</label><input id="modal-parent-p${i+1}" type="tel" dir="ltr" value="${escA(p[i]||'')}" placeholder="050-1234567"></div>
+      </div>`).join('')}
     </div>
     <div class="row" style="margin-top:14px;gap:8px">
-      <button type="button" class="btn primary" style="flex:1" data-act="save-parent-phones-modal">💾 שמור מספרי הורים</button>
+      <button type="button" class="btn primary" style="flex:1" data-act="save-parent-phones-modal">💾 שמור פרטי הורים</button>
       <button type="button" class="btn ghost" data-act="dismiss-parent-prompt">אולי אחר כך</button>
     </div>`);
 }
 async function saveStudentParentPhonesFrom(prefix, closeAfter=false){
   if(!window.apiSync?.saveParentPhones) return;
-  const p1=$(`#${prefix}-p1`)?.value?.trim()||'';
-  const p2=$(`#${prefix}-p2`)?.value?.trim()||'';
-  const p3=$(`#${prefix}-p3`)?.value?.trim()||'';
+  const phones=[1,2,3].map(i=>$(`#${prefix}-p${i}`)?.value?.trim()||'');
+  const names=[1,2,3].map(i=>$(`#${prefix}-n${i}`)?.value?.trim()||'');
   try{
-    const res=await window.apiSync.saveParentPhones([p1,p2,p3]);
-    const saved=Array.isArray(res?.parentPhones)?res.parentPhones:[p1,p2,p3];
-    STUDENT_PARENT_PHONES=[saved[0]||'',saved[1]||'',saved[2]||''];
+    const res=await window.apiSync.saveParentPhones(phones, names);
+    const savedP=Array.isArray(res?.parentPhones)?res.parentPhones:phones;
+    const savedN=Array.isArray(res?.parentNames)?res.parentNames:names;
+    STUDENT_PARENT_PHONES=[savedP[0]||'',savedP[1]||'',savedP[2]||''];
+    STUDENT_PARENT_NAMES=[savedN[0]||'',savedN[1]||'',savedN[2]||''];
     STUDENT_PARENT_PHONES_LOADED=true;
-    toast('מספרי הוואטסאפ של ההורים נשמרו ✓');
+    toast('פרטי הוואטסאפ של ההורים נשמרו ✓');
     if(closeAfter) closeModal();
     render();
   }catch(e){
-    toast(`שמירת מספרי ההורים נכשלה: ${e.message}`);
+    toast(`שמירת פרטי ההורים נכשלה: ${e.message}`);
   }
 }
 async function loadStudentAccount(account){
@@ -2939,12 +2946,13 @@ function renderOnboardingModal(){
             </div>
           </div>
           <details style="margin-top:6px;padding:10px 12px;border-radius:12px;background:var(--bg2);border:1px solid var(--line)">
-            <summary class="small" style="cursor:pointer;font-weight:700">👨‍👩‍👧‍👦 מספרי וואטסאפ של ההורים לדוחות התקדמות (אופציונלי — לא חובה)</summary>
-            <div class="tiny muted" style="margin:6px 0 8px">אפשר להוסיף עד 3 מספרים של הורים, או לדלג ולהוסיף בכל עת מההגדרות.</div>
-            <div style="display:grid;grid-template-columns:1fr;gap:8px">
-              <input id="onboard-p1" type="tel" dir="ltr" value="${escA((st.parentPhones||[])[0]||'')}" placeholder="וואטסאפ הורה 1 (למשל 050-1234567)">
-              <input id="onboard-p2" type="tel" dir="ltr" value="${escA((st.parentPhones||[])[1]||'')}" placeholder="וואטסאפ הורה 2 (אופציונלי)">
-              <input id="onboard-p3" type="tel" dir="ltr" value="${escA((st.parentPhones||[])[2]||'')}" placeholder="וואטסאפ הורה 3 (אופציונלי)">
+            <summary class="small" style="cursor:pointer;font-weight:700">👨‍👩‍👧‍👦 פרטי הורים לדוחות וואטסאפ (אופציונלי — לא חובה)</summary>
+            <div class="tiny muted" style="margin:6px 0 8px">אפשר להוסיף שם ומספר לעד 3 הורים, או לדלג ולהוסיף בכל עת מההגדרות.</div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${[0,1,2].map(i=>`<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+                <input id="onboard-n${i+1}" type="text" value="${escA((st.parentNames||[])[i]||'')}" placeholder="שם הורה ${i+1}${i===0?' (למשל אמא)':''}">
+                <input id="onboard-p${i+1}" type="tel" dir="ltr" value="${escA((st.parentPhones||[])[i]||'')}" placeholder="וואטסאפ הורה ${i+1}">
+              </div>`).join('')}
             </div>
           </details>
         </div>
@@ -3098,6 +3106,11 @@ function handleOnboardingNextDetails(){
     $('#onboard-p2')?.value?.trim() || '',
     $('#onboard-p3')?.value?.trim() || '',
   ];
+  ONBOARDING_STATE.parentNames = [
+    $('#onboard-n1')?.value?.trim() || '',
+    $('#onboard-n2')?.value?.trim() || '',
+    $('#onboard-n3')?.value?.trim() || '',
+  ];
   ONBOARDING_STATE.error = '';
   ONBOARDING_STATE.step = 2;
   renderOnboardingModal();
@@ -3186,6 +3199,7 @@ async function handleOnboardingSubmitRegistration(){
     uiLanguage: 'he',
     interests: ONBOARDING_STATE.interests,
     parentPhones: Array.isArray(ONBOARDING_STATE.parentPhones) ? ONBOARDING_STATE.parentPhones : [],
+    parentNames: Array.isArray(ONBOARDING_STATE.parentNames) ? ONBOARDING_STATE.parentNames : [],
     assessment: {
       vocabScore: scores.vocab,
       readingScore: scores.reading,
@@ -8125,8 +8139,9 @@ function renderAdminWhatsApp(){
       ${students.map(s=>{
         const m=s.metrics||{};
         const phones=s.parentPhones||['','',''];
+        const names=s.parentNames||['','',''];
         const showPreview=!!ADMIN_WA_PREVIEW[s.key];
-        const configuredPhones=phones.map((p,i)=>({phone:p, idx:i+1})).filter(x=>x.phone);
+        const configuredPhones=phones.map((p,i)=>({phone:p, name:names[i]||'', idx:i+1})).filter(x=>x.phone);
         return `<div class="card" id="wa-student-${escA(s.key)}">
           <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
             <div>
@@ -8146,25 +8161,23 @@ function renderAdminWhatsApp(){
             <span>🎯 רמה: <b>${esc(m.level||s.level||'A1')}</b> (שלב ${m.stage||1})</span>
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px">
-            <div class="field">
-              <label for="wa-freq-${escA(s.key)}">תדירות שליחת דוח להורים</label>
-              <select id="wa-freq-${escA(s.key)}">
-                ${WA_FREQUENCY_OPTIONS.map(([val,lbl])=>`<option value="${val}" ${s.reportFrequency===val?'selected':''}>${lbl}</option>`).join('')}
-              </select>
-            </div>
-            <div class="field">
-              <label for="wa-p1-${escA(s.key)}">וואטסאפ הורה 1</label>
-              <input id="wa-p1-${escA(s.key)}" type="tel" dir="ltr" value="${escA(phones[0]||'')}" placeholder="050-0000000">
-            </div>
-            <div class="field">
-              <label for="wa-p2-${escA(s.key)}">וואטסאפ הורה 2</label>
-              <input id="wa-p2-${escA(s.key)}" type="tel" dir="ltr" value="${escA(phones[1]||'')}" placeholder="052-0000000">
-            </div>
-            <div class="field">
-              <label for="wa-p3-${escA(s.key)}">וואטסאפ הורה 3</label>
-              <input id="wa-p3-${escA(s.key)}" type="tel" dir="ltr" value="${escA(phones[2]||'')}" placeholder="054-0000000">
-            </div>
+          <div class="field" style="margin-bottom:10px;max-width:320px">
+            <label for="wa-freq-${escA(s.key)}">תדירות שליחת דוח להורים</label>
+            <select id="wa-freq-${escA(s.key)}">
+              ${WA_FREQUENCY_OPTIONS.map(([val,lbl])=>`<option value="${val}" ${s.reportFrequency===val?'selected':''}>${lbl}</option>`).join('')}
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px">
+            ${[0,1,2].map(i=>`<div style="padding:8px 10px;border-radius:10px;background:var(--bg2);border:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="field">
+                <label for="wa-n${i+1}-${escA(s.key)}">שם הורה ${i+1}</label>
+                <input id="wa-n${i+1}-${escA(s.key)}" type="text" value="${escA(names[i]||'')}" placeholder="${i===0?'אמא / דנה':i===1?'אבא / יוסי':'שם הורה'}">
+              </div>
+              <div class="field">
+                <label for="wa-p${i+1}-${escA(s.key)}">וואטסאפ הורה ${i+1}</label>
+                <input id="wa-p${i+1}-${escA(s.key)}" type="tel" dir="ltr" value="${escA(phones[i]||'')}" placeholder="050-0000000">
+              </div>
+            </div>`).join('')}
           </div>
 
           <div class="row" style="gap:6px;flex-wrap:wrap">
@@ -8172,7 +8185,7 @@ function renderAdminWhatsApp(){
             <button class="btn sm ghost" data-act="admin-wa-toggle-preview" data-key="${escA(s.key)}">${showPreview?'🙈 הסתר דוח':'👁️ תצוגה מקדימה של הדוח'}</button>
             <button class="btn sm ghost" data-act="admin-wa-copy" data-key="${escA(s.key)}">📋 העתק דוח</button>
             ${configuredPhones.length
-              ? configuredPhones.map(x=>`<button class="btn sm" style="background:#16a34a;color:#fff;border:none" data-act="admin-wa-send" data-key="${escA(s.key)}" data-phone="${escA(x.phone)}">📲 שלח להורה ${x.idx}</button>`).join('')
+              ? configuredPhones.map(x=>`<button class="btn sm" style="background:#16a34a;color:#fff;border:none" data-act="admin-wa-send" data-key="${escA(s.key)}" data-phone="${escA(x.phone)}" data-parent-name="${escA(x.name)}">📲 שלח ל${x.name?`־${esc(x.name)}`:`הורה ${x.idx}`}</button>`).join('')
               : '<span class="tiny muted" style="align-self:center">הזן ושמור מספר הורה אחד לפחות לשליחה ב-1 קליק</span>'}
           </div>
 
@@ -8372,6 +8385,9 @@ async function saveAdminWhatsAppStudent(key){
   const p1=$(`#wa-p1-${key}`)?.value?.trim()||'';
   const p2=$(`#wa-p2-${key}`)?.value?.trim()||'';
   const p3=$(`#wa-p3-${key}`)?.value?.trim()||'';
+  const n1=$(`#wa-n1-${key}`)?.value?.trim()||'';
+  const n2=$(`#wa-n2-${key}`)?.value?.trim()||'';
+  const n3=$(`#wa-n3-${key}`)?.value?.trim()||'';
   ADMIN_WA_BUSY=true; ADMIN_WA_ERROR=''; render();
   try{
     await window.adminApi.saveWhatsAppReports({
@@ -8379,10 +8395,11 @@ async function saveAdminWhatsAppStudent(key){
         [key]: {
           reportFrequency: freq,
           parentPhones: [p1, p2, p3],
+          parentNames: [n1, n2, n3],
         },
       },
     });
-    toast('הגדרות ההורים והתדירות נשמרו ✓');
+    toast('פרטי ההורים והתדירות נשמרו ✓');
     await refreshAdminWhatsApp();
   }catch(e){
     ADMIN_WA_ERROR=`שמירת הגדרות התלמיד נכשלה: ${e.message}`;
@@ -8392,11 +8409,12 @@ async function saveAdminWhatsAppStudent(key){
     render();
   }
 }
-async function sendAdminWhatsAppReport(key, phone){
+async function sendAdminWhatsAppReport(key, phone, parentName=''){
   const item=(ADMIN_WA_DATA?.students||[]).find(s=>s.key===key);
   if(!item) return;
   const cleanPhone=String(phone||'').replace(/\D+/g,'');
-  const text=item.reportText||'';
+  const greeting=parentName?`היי ${parentName} 👋\n\n`:'';
+  const text=greeting+(item.reportText||'');
   if(cleanPhone){
     const url=`https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank', 'noopener');
@@ -8899,15 +8917,16 @@ function openSettings(){
     </div>
 
     ${window.apiSync?.user?.()?`<div class="divider"></div>
-    <h3 style="font-size:1rem">👨‍👩‍👧‍👦 מספרי וואטסאפ של ההורים לדוחות התקדמות (אופציונלי)</h3>
-    <p class="tiny muted" style="margin:4px 0 8px">ניתן להזין עד 3 מספרי הורים (לא חובה). הדוחות יישלחו לפי התדירות שנקבעה על ידי המורה.</p>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
-      <div class="field"><label for="set-parent-p1">הורה 1</label><input id="set-parent-p1" type="tel" dir="ltr" value="${escA((STUDENT_PARENT_PHONES||[])[0]||'')}" placeholder="050-1234567"></div>
-      <div class="field"><label for="set-parent-p2">הורה 2</label><input id="set-parent-p2" type="tel" dir="ltr" value="${escA((STUDENT_PARENT_PHONES||[])[1]||'')}" placeholder="052-1234567"></div>
-      <div class="field"><label for="set-parent-p3">הורה 3</label><input id="set-parent-p3" type="tel" dir="ltr" value="${escA((STUDENT_PARENT_PHONES||[])[2]||'')}" placeholder="054-1234567"></div>
+    <h3 style="font-size:1rem">👨‍👩‍👧‍👦 פרטי הורים לדוחות וואטסאפ (אופציונלי)</h3>
+    <p class="tiny muted" style="margin:4px 0 8px">ניתן להזין שם ומספר וואטסאפ לעד 3 הורים (לא חובה). הדוחות יישלחו לפי התדירות שנקבעה על ידי המורה.</p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      ${[0,1,2].map(i=>`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="field"><label for="set-parent-n${i+1}">שם הורה ${i+1}</label><input id="set-parent-n${i+1}" type="text" value="${escA((STUDENT_PARENT_NAMES||[])[i]||'')}" placeholder="${i===0?'אמא / דנה':i===1?'אבא / יוסי':'שם הורה'}"></div>
+        <div class="field"><label for="set-parent-p${i+1}">וואטסאפ הורה ${i+1}</label><input id="set-parent-p${i+1}" type="tel" dir="ltr" value="${escA((STUDENT_PARENT_PHONES||[])[i]||'')}" placeholder="050-1234567"></div>
+      </div>`).join('')}
     </div>
     <div class="row" style="margin-top:8px">
-      <button type="button" class="btn sm ghost" data-act="save-student-parent-phones">💾 שמור מספרי הורים</button>
+      <button type="button" class="btn sm ghost" data-act="save-student-parent-phones">💾 שמור פרטי הורים</button>
     </div>`:''}
 
     <div class="divider"></div>
@@ -9537,7 +9556,7 @@ function handleGlobalClick(e){
     case 'admin-wa-test-self': sendAdminWhatsAppTestMostActive(); break;
     case 'admin-wa-save-student': saveAdminWhatsAppStudent(act.dataset.key); break;
     case 'admin-wa-toggle-preview': ADMIN_WA_PREVIEW[act.dataset.key]=!ADMIN_WA_PREVIEW[act.dataset.key]; render(); break;
-    case 'admin-wa-send': sendAdminWhatsAppReport(act.dataset.key, act.dataset.phone); break;
+    case 'admin-wa-send': sendAdminWhatsAppReport(act.dataset.key, act.dataset.phone, act.dataset.parentName||''); break;
     case 'admin-wa-copy': copyAdminWhatsAppReport(act.dataset.key); break;
     case 'admin-wa-copy-code':
       navigator.clipboard?.writeText(act.dataset.code||'').then(()=>toast(`קוד האיפוס של ${act.dataset.name||''} הועתק ✓`)).catch(()=>toast('לא הצלחתי להעתיק'));

@@ -1404,16 +1404,18 @@ export async function handleSignup(req, res) {
     await setStudentRecord(student.key, account);
     await saveCustomStudent(student);
 
-    // Optional parent WhatsApp numbers submitted during signup
-    if (Array.isArray(req.body?.parentPhones)) {
-      const cleanedPhones = req.body.parentPhones.slice(0, 3).map((p) => normalizeWhatsAppPhone(p));
-      if (cleanedPhones.some(Boolean)) {
+    // Optional parent WhatsApp numbers & names submitted during signup
+    if (Array.isArray(req.body?.parentPhones) || Array.isArray(req.body?.parentNames)) {
+      const cleanedPhones = (Array.isArray(req.body?.parentPhones) ? req.body.parentPhones : []).slice(0, 3).map((p) => normalizeWhatsAppPhone(p));
+      const cleanedNames = (Array.isArray(req.body?.parentNames) ? req.body.parentNames : []).slice(0, 3).map((n) => String(n || '').trim().slice(0, 40));
+      if (cleanedPhones.some(Boolean) || cleanedNames.some(Boolean)) {
         try {
           const waCfg = await loadWhatsAppConfig();
           const prev = waCfg.students[student.key] || {};
           waCfg.students[student.key] = {
             ...prev,
             parentPhones: [cleanedPhones[0] || '', cleanedPhones[1] || '', cleanedPhones[2] || ''],
+            parentNames: [cleanedNames[0] || '', cleanedNames[1] || '', cleanedNames[2] || ''],
             reportFrequency: prev.reportFrequency || 'weekly',
           };
           await saveWhatsAppConfig(waCfg);
@@ -1796,6 +1798,9 @@ export async function handleAdminGetWhatsAppReports(req, res) {
       const parentPhones = Array.isArray(stCfg.parentPhones)
         ? [stCfg.parentPhones[0] || '', stCfg.parentPhones[1] || '', stCfg.parentPhones[2] || '']
         : ['', '', ''];
+      const parentNames = Array.isArray(stCfg.parentNames)
+        ? [stCfg.parentNames[0] || '', stCfg.parentNames[1] || '', stCfg.parentNames[2] || '']
+        : ['', '', ''];
       const reportFrequency = VALID_REPORT_FREQUENCIES.has(stCfg.reportFrequency) ? stCfg.reportFrequency : 'weekly';
       const report = buildParentProgressReport(student, account, progress);
       const pendingReset = cfg.pendingResets[student.key] || null;
@@ -1806,6 +1811,7 @@ export async function handleAdminGetWhatsAppReports(req, res) {
         displayName: student.displayName || student.username,
         level: account?.level || student.level || 'A1',
         parentPhones,
+        parentNames,
         reportFrequency,
         lastReportSentAt: stCfg.lastReportSentAt || null,
         reportDue: isReportDue({ ...stCfg, reportFrequency }, progress),
@@ -1834,8 +1840,11 @@ export async function handleStudentGetParentPhones(req, res) {
     const phones = Array.isArray(stCfg.parentPhones)
       ? [stCfg.parentPhones[0] || '', stCfg.parentPhones[1] || '', stCfg.parentPhones[2] || '']
       : ['', '', ''];
+    const names = Array.isArray(stCfg.parentNames)
+      ? [stCfg.parentNames[0] || '', stCfg.parentNames[1] || '', stCfg.parentNames[2] || '']
+      : ['', '', ''];
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, parentPhones: phones, reportFrequency: stCfg.reportFrequency || 'weekly' });
+    res.json({ ok: true, parentPhones: phones, parentNames: names, reportFrequency: stCfg.reportFrequency || 'weekly' });
   } catch (e) {
     fail(res, e.status || 500, `טעינת מספרי ההורים נכשלה: ${e.message}`);
   }
@@ -1848,16 +1857,22 @@ export async function handleStudentSaveParentPhones(req, res) {
     const raw = Array.isArray(req.body?.parentPhones) ? req.body.parentPhones : [];
     const cleaned = raw.slice(0, 3).map((p) => normalizeWhatsAppPhone(p));
     const phones = [cleaned[0] || '', cleaned[1] || '', cleaned[2] || ''];
+    const rawNames = Array.isArray(req.body?.parentNames) ? req.body.parentNames : null;
     const cfg = await loadWhatsAppConfig();
     const prev = cfg.students[caller.id] || {};
+    const prevNames = Array.isArray(prev.parentNames) ? prev.parentNames : ['', '', ''];
+    const names = rawNames
+      ? [0, 1, 2].map((i) => String(rawNames[i] || '').trim().slice(0, 40))
+      : [prevNames[0] || '', prevNames[1] || '', prevNames[2] || ''];
     cfg.students[caller.id] = {
       ...prev,
       parentPhones: phones,
+      parentNames: names,
       reportFrequency: prev.reportFrequency || 'weekly',
     };
     await saveWhatsAppConfig(cfg);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, parentPhones: phones });
+    res.json({ ok: true, parentPhones: phones, parentNames: names });
   } catch (e) {
     fail(res, e.status || 500, `שמירת מספרי ההורים נכשלה: ${e.message}`);
   }
@@ -1881,12 +1896,16 @@ export async function handleAdminSaveWhatsAppReports(req, res) {
         const phones = Array.isArray(entry.parentPhones)
           ? entry.parentPhones.slice(0, 3).map((p) => normalizeWhatsAppPhone(p))
           : (prev.parentPhones || ['', '', '']);
+        const names = Array.isArray(entry.parentNames)
+          ? [0, 1, 2].map((i) => String(entry.parentNames[i] || '').trim().slice(0, 40))
+          : (Array.isArray(prev.parentNames) ? prev.parentNames : ['', '', '']);
         const freq = VALID_REPORT_FREQUENCIES.has(entry.reportFrequency)
           ? entry.reportFrequency
           : (prev.reportFrequency || 'weekly');
         cfg.students[key] = {
           ...prev,
           parentPhones: [phones[0] || '', phones[1] || '', phones[2] || ''],
+          parentNames: [names[0] || '', names[1] || '', names[2] || ''],
           reportFrequency: freq,
         };
       }

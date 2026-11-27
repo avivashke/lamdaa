@@ -562,9 +562,12 @@
   };
   window.apiSync.config = config;
   window.apiSync.getParentPhones = () => apiRequest('/student/parent-phones');
-  window.apiSync.saveParentPhones = (parentPhones) => apiRequest('/student/parent-phones', {
+  window.apiSync.saveParentPhones = (parentPhones, parentNames) => apiRequest('/student/parent-phones', {
     method: 'PUT',
-    body: JSON.stringify({ parentPhones: Array.isArray(parentPhones) ? parentPhones : [] }),
+    body: JSON.stringify({
+      parentPhones: Array.isArray(parentPhones) ? parentPhones : [],
+      ...(Array.isArray(parentNames) ? { parentNames } : {}),
+    }),
   });
 
   window.apiInit = init;
