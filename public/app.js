@@ -227,6 +227,9 @@ function defaultUnitsForProfile(){
   if(lang==='English' && level==='Pre-A1' && window.LAMDA_LANG_MODULES?.PRE_A1_STARTER_UNITS){
     return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.PRE_A1_STARTER_UNITS));
   }
+  if(lang==='Hebrew' && window.LAMDA_LANG_MODULES?.HEBREW_ES_UNITS){
+    return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.HEBREW_ES_UNITS));
+  }
   if(lang==='Palestinian Arabic' && window.LAMDA_LANG_MODULES?.PALESTINIAN_ARABIC_UNITS){
     return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.PALESTINIAN_ARABIC_UNITS));
   }
@@ -1276,6 +1279,9 @@ function defaultScenariosForProfile(){
   const lang=CURRENT_LEARNER_PROFILE.learningLanguage||'English';
   const level=CURRENT_LEARNER_PROFILE.level||'A1';
   const ui=CURRENT_LEARNER_PROFILE.uiLanguage||'he';
+  if(lang==='Hebrew' && window.LAMDA_LANG_MODULES?.HEBREW_ES_SCENARIOS){
+    return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.HEBREW_ES_SCENARIOS));
+  }
   if(lang==='Palestinian Arabic' && window.LAMDA_LANG_MODULES?.PALESTINIAN_ARABIC_SCENARIOS){
     return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.PALESTINIAN_ARABIC_SCENARIOS));
   }
@@ -2793,14 +2799,23 @@ let ONBOARDING_STATE = {
 };
 
 const LEARNING_LANGUAGE_OPTIONS = [
-  { id: 'English', flag: '🇬🇧', label: 'אנגלית', sub: 'English · A1–B2 + AI Coach' },
-  { id: 'Spanish', flag: '🇪🇸', label: 'ספרדית', sub: 'Español · דקדוק, קריאה ושיחה' },
-  { id: 'French', flag: '🇫🇷', label: 'צרפתית', sub: 'Français · שגרה, עבר ושיחה' },
-  { id: 'Palestinian Arabic', flag: '🗣️', label: 'ערבית מדוברת', sub: 'פלסטינית עירונית + בוט שיחתי' }
+  { id: 'English', flag: '🇬🇧', label: 'אנגלית', labelEs: 'Inglés', sub: 'English · A1–B2 + AI Coach', subEs: 'Inglés · A1–B2 + Coach AI' },
+  { id: 'Hebrew', flag: '🇮🇱', label: 'עברית', labelEs: 'Hebreo (עברית)', sub: 'עברית לדוברי ספרדית · A1', subEs: 'Hebreo moderno · gramática, lectura y conversación' },
+  { id: 'Spanish', flag: '🇪🇸', label: 'ספרדית', labelEs: 'Español', sub: 'Español · דקדוק, קריאה ושיחה', subEs: 'Español · gramática, lectura y conversación' },
+  { id: 'French', flag: '🇫🇷', label: 'צרפתית', labelEs: 'Francés', sub: 'Français · שגרה, עבר ושיחה', subEs: 'Francés · rutina, pasado y conversación' },
+  { id: 'Palestinian Arabic', flag: '🗣️', label: 'ערבית מדוברת', labelEs: 'Árabe palestino', sub: 'פלסטינית עירונית + בוט שיחתי', subEs: 'Árabe hablado urbano + chat conversacional' }
 ];
+function langOptionLabel(item){
+  if(!item) return '';
+  return CURRENT_UI_LANGUAGE==='es' ? (item.labelEs || item.label) : item.label;
+}
+function langOptionSub(item){
+  if(!item) return '';
+  return CURRENT_UI_LANGUAGE==='es' ? (item.subEs || item.sub) : item.sub;
+}
 function learningLanguageLabel(lang){
   const item = LEARNING_LANGUAGE_OPTIONS.find(l => l.id === lang);
-  return item ? `${item.flag} ${item.label}` : String(lang || 'אנגלית');
+  return item ? `${item.flag} ${langOptionLabel(item)}` : String(lang || (CURRENT_UI_LANGUAGE==='es'?'Inglés':'אנגלית'));
 }
 function activePlacementQuestions(){
   const lang = ONBOARDING_STATE.learningLanguage || 'English';
@@ -3947,21 +3962,25 @@ function getLanguageProgressSummary(lang){
 }
 function renderHomeLanguagesStrip(){
   const activeLang=CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English';
-  return `<section class="lang-hub-card" aria-label="בחירת שפת לימוד">
+  const isEs=CURRENT_UI_LANGUAGE==='es';
+  const visibleLangs=isEs
+    ? LEARNING_LANGUAGE_OPTIONS.filter(l=>l.id!=='Spanish')
+    : LEARNING_LANGUAGE_OPTIONS.filter(l=>l.id!=='Hebrew');
+  return `<section class="lang-hub-card" aria-label="${isEs?'Seleccionar idioma de estudio':'בחירת שפת לימוד'}">
     <div class="lang-hub-head">
-      <b>🌍 השפות שלי — ניתן ללמוד כמה שפות באותו חשבון</b>
-      <span class="tiny muted">ההתקדמות בכל שפה נשמרת בנפרד</span>
+      <b>${isEs?'🌍 Mis idiomas — puedes aprender varios idiomas en tu cuenta':'🌍 השפות שלי — ניתן ללמוד כמה שפות באותו חשבון'}</b>
+      <span class="tiny muted">${isEs?'Tu progreso en cada idioma se guarda por separado':'ההתקדמות בכל שפה נשמרת בנפרד'}</span>
     </div>
-    <div class="lang-hub-grid" role="radiogroup" aria-label="שפות לימוד זמינות">
-      ${LEARNING_LANGUAGE_OPTIONS.map(l=>{
+    <div class="lang-hub-grid" role="radiogroup" aria-label="${isEs?'Idiomas disponibles':'שפות לימוד זמינות'}">
+      ${visibleLangs.map(l=>{
         const info=getLanguageProgressSummary(l.id);
-        const statusText=info.isActive
-          ? (info.solved>0?`✓ פעיל · ${info.solved} תרגילים`:'✓ שפה פעילה')
-          : (info.solved>0?`${info.solved} תרגילים · המשך`:'+ התחל לתרגל');
+        const statusText=isEs
+          ? (info.isActive ? (info.solved>0?`✓ Activo · ${info.solved} ej.`:'✓ Idioma activo') : (info.solved>0?`${info.solved} ej. · Seguir`:'+ Empezar'))
+          : (info.isActive ? (info.solved>0?`✓ פעיל · ${info.solved} תרגילים`:'✓ שפה פעילה') : (info.solved>0?`${info.solved} תרגילים · המשך`:'+ התחל לתרגל'));
         return `<button type="button" class="lang-hub-pill ${activeLang===l.id?'active':''}" data-act="switch-learning-lang" data-lang="${escA(l.id)}" role="radio" aria-checked="${activeLang===l.id}">
           <span class="flag" aria-hidden="true">${l.flag}</span>
           <span class="meta">
-            <strong>${esc(l.label)}</strong>
+            <strong>${esc(langOptionLabel(l))}</strong>
             <span>${esc(statusText)}</span>
           </span>
         </button>`;
@@ -3971,20 +3990,23 @@ function renderHomeLanguagesStrip(){
 }
 function openLanguageSwitcherModal(){
   const activeLang=CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English';
+  const isEs=CURRENT_UI_LANGUAGE==='es';
   openModal(`<button class="x" data-close>✕</button>
-    <h3>🌍 השפות שלי — בחר שפת לימוד</h3>
-    <p class="small muted" style="margin-bottom:10px">אפשר לעבור בחופשיות בין כמה שפות בתוך המשתמש שלך. אוצר המילים, התרגילים והשיחות של כל שפה נשמרים בנפרד, וה-XP והרצף נצברים יחד!</p>
-    <div class="lang-pick-grid" role="radiogroup" aria-label="בחירת שפת לימוד">
+    <h3>${isEs?'🌍 Mis idiomas — elige qué idioma estudiar':'🌍 השפות שלי — בחר שפת לימוד'}</h3>
+    <p class="small muted" style="margin-bottom:10px">${isEs
+      ?'Puedes cambiar libremente entre varios idiomas dentro de tu cuenta. El vocabulario, los ejercicios y las conversaciones de cada idioma se guardan por separado, ¡y tus XP y racha se suman juntos!'
+      :'אפשר לעבור בחופשיות בין כמה שפות בתוך המשתמש שלך. אוצר המילים, התרגילים והשיחות של כל שפה נשמרים בנפרד, וה-XP והרצף נצברים יחד!'}</p>
+    <div class="lang-pick-grid" role="radiogroup" aria-label="${isEs?'Seleccionar idioma':'בחירת שפת לימוד'}">
       ${LEARNING_LANGUAGE_OPTIONS.map(l=>{
         const info=getLanguageProgressSummary(l.id);
-        const badge=info.isActive
-          ? '✓ שפה פעילה כרגע'
-          : (info.solved>0||info.words>0 ? `${info.solved} תרגילים · ${info.words} מילים` : 'לחץ כדי להתחיל ללמוד');
+        const badge=isEs
+          ? (info.isActive ? '✓ Idioma activo ahora' : (info.solved>0||info.words>0 ? `${info.solved} ejercicios · ${info.words} palabras` : 'Toca para empezar'))
+          : (info.isActive ? '✓ שפה פעילה כרגע' : (info.solved>0||info.words>0 ? `${info.solved} תרגילים · ${info.words} מילים` : 'לחץ כדי להתחיל ללמוד'));
         return `<button type="button" class="lang-pick-card ${activeLang===l.id?'active':''}" data-act="switch-learning-lang" data-lang="${escA(l.id)}" role="radio" aria-checked="${activeLang===l.id}">
           <span class="lang-pick-flag" aria-hidden="true">${l.flag}</span>
           <span class="lang-pick-meta">
-            <b>${esc(l.label)}</b>
-            <small>${esc(l.sub)}</small>
+            <b>${esc(langOptionLabel(l))}</b>
+            <small>${esc(langOptionSub(l))}</small>
             <small style="color:${info.isActive?'var(--lime)':'var(--cyan)'};font-weight:700">${esc(badge)}</small>
           </span>
         </button>`;
@@ -4603,8 +4625,8 @@ function updateHeader(){
   const langMeta=LEARNING_LANGUAGE_OPTIONS.find(l=>l.id===activeLangId)||LEARNING_LANGUAGE_OPTIONS[0];
   if(langMeta){
     const tf=$('#topbar-lang-flag'); if(tf) tf.textContent=langMeta.flag;
-    const tn=$('#topbar-lang-name'); if(tn) tn.textContent=langMeta.label;
-    const sl=$('#sidebar-lang-label'); if(sl) sl.textContent=langMeta.label;
+    const tn=$('#topbar-lang-name'); if(tn) tn.textContent=langOptionLabel(langMeta);
+    const sl=$('#sidebar-lang-label'); if(sl) sl.textContent=langOptionLabel(langMeta);
   }
 }
 function checkBadges(){
@@ -6338,7 +6360,12 @@ function readingStudioShellHTML(entry, opts={}){
   const rate=READING_UI.rate||S.settings.ttsRate||0.95;
   const vocabList=(entry.vocabulary||[]).slice(0,10);
   const isArabicPassage=(CURRENT_LEARNER_PROFILE.learningLanguage==='Palestinian Arabic') || /[\u0600-\u06FF]/.test(entry.passage||'');
-  const translitText=isArabicPassage ? (entry.transliteration || arabicToHebrewTranslit(entry.passage||'')) : '';
+  const isHebrewLearning=CURRENT_LEARNER_PROFILE.learningLanguage==='Hebrew';
+  const showTranslitBtn=isArabicPassage || (isHebrewLearning && Boolean(entry.transliteration));
+  const translitText=isArabicPassage
+    ? (entry.transliteration || arabicToHebrewTranslit(entry.passage||''))
+    : (entry.transliteration || '');
+  const isEsUi=CURRENT_UI_LANGUAGE==='es';
   return `<div class="reading-studio" data-reading-id="${escA(entry.id)}">
     <section class="reading-passage ${READING_UI.largeText?'large-reading':''}" aria-label="קטע קריאה">
       <div class="reading-head">
@@ -6363,16 +6390,18 @@ function readingStudioShellHTML(entry, opts={}){
         <button class="chip ${READING_UI.largeText?'active':''}" type="button" data-act="reading-toggle-size">🔤 טקסט מוגדל</button>
       </div>
       <div class="reading-text" id="reading-passage-text">${clickableEnglish(entry.passage||'', vocabList, {highlightVocab:READING_UI.highlightVocab})}</div>
-      ${isArabicPassage?`<div class="row" style="margin-top:10px;gap:8px;align-items:center">
+      ${showTranslitBtn?`<div class="row" style="margin-top:10px;gap:8px;align-items:center">
         <button type="button" class="btn xs ${READING_UI.showTranslit?'primary':'ghost'}" data-act="reading-toggle-translit" aria-expanded="${!!READING_UI.showTranslit}">
-          ${READING_UI.showTranslit?'🙈 הסתר תעתיק עברי':'🔤 חשוף תעתיק עברי של הטקסט'}
+          ${isEsUi
+            ?(READING_UI.showTranslit?'🙈 Ocultar transliteración':'🔤 Mostrar transliteración (pronunciación)')
+            :(READING_UI.showTranslit?'🙈 הסתר תעתיק עברי':'🔤 חשוף תעתיק עברי של הטקסט')}
         </button>
       </div>
-      ${READING_UI.showTranslit?`<div class="ar-translit-box" role="region" aria-label="תעתיק עברי של הטקסט">
-        <div class="tiny muted" style="margin-bottom:4px">🔤 תעתיק עברי (הגייה פלסטינית עירונית — ق נהגית כמו א׳):</div>
+      ${READING_UI.showTranslit?`<div class="ar-translit-box" role="region" aria-label="${isEsUi?'Transliteración':'תעתיק עברי של הטקסט'}" style="${isHebrewLearning?'direction:ltr;text-align:left':''}">
+        <div class="tiny muted" style="margin-bottom:4px">${isHebrewLearning?'🔤 Transliteración fonética en español:':'🔤 תעתיק עברי (הגייה פלסטינית עירונית — ق נהגית כמו א׳):'}</div>
         <div>${esc(translitText)}</div>
       </div>`:''}`:''}
-      <div class="tiny muted" style="margin-top:10px">💡 לחץ על כל מילה ${learningLangInHe()} בקטע כדי לשמוע הגייה ולראות תרגום מיידי.</div>
+      <div class="tiny muted" style="margin-top:10px">${isEsUi?'💡 Toca cualquier palabra del texto para escuchar la pronunciación y ver su traducción al español.':`💡 לחץ על כל מילה ${learningLangInHe()} בקטע כדי לשמוע הגייה ולראות תרגום מיידי.`}</div>
       ${vocabList.length?`<details style="margin-top:10px" ${doneCount===0?'open':''}>
         <summary class="small" style="cursor:pointer;font-weight:700;color:var(--cyan)">📚 אוצר מילים לקטע (${vocabList.length} מילים — לחץ לשמיעה)</summary>
         <div class="reading-vocab-strip">

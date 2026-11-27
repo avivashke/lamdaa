@@ -107,6 +107,13 @@
         'בדוק אם המשפט שלי בספרדית נכון',
       ];
     }
+    if (lang === 'Hebrew') {
+      return [
+        'שלום! Practiquemos una conversación corta en hebreo',
+        '¿Cómo digo "Quiero un café, por favor" en hebreo?',
+        'Explícame en español el vocabulario de esta unidad',
+      ];
+    }
     if (lang === 'French') {
       return [
         'Bonjour ! On peut discuter un peu ?',
@@ -136,6 +143,7 @@
 
   function speechLocaleFor(lang) {
     if (lang === 'Palestinian Arabic') return 'ar-IL';
+    if (lang === 'Hebrew') return 'he-IL';
     if (lang === 'Spanish') return 'es-ES';
     if (lang === 'French') return 'fr-FR';
     return 'en-US';

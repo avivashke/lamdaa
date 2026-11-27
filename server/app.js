@@ -1667,6 +1667,7 @@ export function buildParentProgressReport(student, account, progressRecord) {
   const pedSummary = levelDescMap[level] || `רמה ${level} · שלב ${stage}`;
   const langLabelsMap = {
     English: 'אנגלית',
+    Hebrew: 'עברית',
     Spanish: 'ספרדית',
     French: 'צרפתית',
     'Palestinian Arabic': 'ערבית מדוברת (פלסטינית עירונית)',
@@ -3739,10 +3740,13 @@ export async function handleTranslateWord(req, res) {
   if (!word || word.length > 100) return fail(res, 400, 'מילה לא תקינה');
 
   const isArabicWord = sourceLang === 'Palestinian Arabic' || /[\u0600-\u06FF]/.test(word);
+  const isHebrewWord = sourceLang === 'Hebrew' || (/[\u0590-\u05FF]/.test(word) && targetLang !== 'he');
   const effectiveSource = isArabicWord
     ? 'Urban Palestinian Spoken Arabic (ערבית מדוברת פלסטינית עירונית)'
-    : (sourceLang || 'English');
-  const slCode = isArabicWord ? 'ar' : sourceLang === 'Spanish' ? 'es' : sourceLang === 'French' ? 'fr' : 'auto';
+    : isHebrewWord
+      ? 'Modern Hebrew (עברית מודרנית)'
+      : (sourceLang || 'English');
+  const slCode = isArabicWord ? 'ar' : isHebrewWord ? 'he' : sourceLang === 'Spanish' ? 'es' : sourceLang === 'French' ? 'fr' : 'auto';
   const tlCode = targetLang === 'es' ? 'es' : 'he';
 
   async function googleTranslateFallback() {

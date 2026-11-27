@@ -1033,12 +1033,328 @@ Return ONLY one valid JSON object (no markdown fences):
     }
   ];
 
+  /* ============================================================
+     HEBREW FOR SPANISH SPEAKERS (עברית לדוברי ספרדית — Yuli)
+     ============================================================ */
+  const HEBREW_ES_UNITS = [
+    {
+      id: 'u1', n: 1, icon: '👋', color: 'cyan', cefr: 'A1',
+      title: 'שלום ונעים מאוד — Saludos, presentaciones y género',
+      he: 'Saludos, presentaciones y género en hebreo',
+      lead: 'En esta primera unidad aprenderás a saludar con naturalidad en hebreo moderno, presentarte, y dominar una regla clave del hebreo: el género femenino/masculino y las frases en presente sin el verbo "ser".',
+      canDo: [
+        'Saludar y presentarte con confianza en hebreo moderno',
+        'Construir frases en presente sin verbo "ser" (אני יולי = Soy Yuli)',
+        'Usar la terminación femenina (-a / -ת) al hablar de ti misma'
+      ],
+      fact: 'En hebreo moderno, al igual que en español, los adjetivos y verbos en presente cambian según el género: para mujer se suele añadir ה (-a) o ת (-et). ¡Mucho más intuitivo para hispanohablantes!',
+      rules: [
+        {
+          id: 'he-no-tobe',
+          title: 'Presente sin verbo "ser / estar"',
+          short: 'אני יולי (Yo Yuli = Soy Yuli)',
+          formula: 'אני + [nombre / adjetivo]\nאני יולי (Aní Yuli) = Soy Yuli\nאני שמחה (Aní smejá) = Estoy feliz (fem.)\nהקפה טעים (Ha-kafé taím) = El café está rico',
+          body: 'En hebreo <b>no existe el verbo "ser" o "estar" en presente</b>. Simplemente conectas el pronombre con el nombre o adjetivo: <b>אני יולי</b> (Soy Yuli), <b>את נהדרת</b> (Eres genial).',
+          examples: [
+            { en: 'שלום, אני יולי. נעים מאוד!', he: 'Hola, soy Yuli. ¡Mucho gusto! (Shalom, aní Yuli. Naím meod!)' },
+            { en: 'אני שמחה להיות כאן.', he: 'Estoy feliz de estar aquí. (Aní smejá lihyot kan.)' },
+            { en: 'היום יום יפה מאוד.', he: 'Hoy es un día muy bonito. (Hayom yom yafé meod.)' }
+          ],
+          mistake: 'No busques una palabra para "soy" o "estoy": simplemente di <b>אני</b> + adjetivo.',
+          hook: 'Fórmula rápida: Sujeto + Adjetivo = frase completa en presente.'
+        },
+        {
+          id: 'he-gender-fem',
+          title: 'Masculino y Femenino en hebreo',
+          short: 'טוב (tov) → טובה (tová) · שמח (saméaj) → שמחה (smejá)',
+          formula: 'Masculino → Femenino (+ ה / -a):\nטוב (tov) → טובה (tová) = bueno/a\nחדש (jadash) → חדשה (jadashá) = nuevo/a\nשמח (saméaj) → שמחה (smejá) = feliz',
+          body: 'Al hablar de ti en femenino, la mayoría de los adjetivos terminan en <b>ה (-á)</b>, muy parecido a la <b>-a</b> del español.',
+          examples: [
+            { en: 'אני מרוצה מאוד!', he: '¡Estoy muy contenta! (Aní merutzá meod!)' },
+            { en: 'השפה העברית יפה.', he: 'El idioma hebreo es bonito. (Ha-safá ha-ivrit yafá.)' }
+          ],
+          mistake: 'Recuerda que en hebreo "שפה" (idioma) y "עיר" (ciudad) son femeninos.',
+          hook: '¿Termina en ה (-á)? Casi siempre es femenino, ¡igual que en español!'
+        }
+      ],
+      words: [
+        { en: 'שלום', he: 'Hola / Paz', pron: 'Shalom', ex: 'שלום! מה שלומך היום?', exHe: '¡Hola! ¿Cómo estás hoy?' },
+        { en: 'נעים מאוד', he: 'Mucho gusto', pron: 'Naím meod', ex: 'אני יולי, נעים מאוד!', exHe: 'Soy Yuli, ¡mucho gusto!' },
+        { en: 'תודה רבה', he: 'Muchas gracias', pron: 'Todá rabá', ex: 'תודה רבה על העזרה!', exHe: '¡Muchas gracias por la ayuda!' },
+        { en: 'בבקשה', he: 'Por favor / De nada', pron: 'Bevakashá', ex: 'קפה אחד, בבקשה.', exHe: 'Un café, por favor.' },
+        { en: 'סליחה', he: 'Disculpa / Perdón', pron: 'Slijá', ex: 'סליחה, איפה הרחוב הזה?', exHe: 'Disculpa, ¿dónde está esta calle?' },
+        { en: 'בוקר טוב', he: 'Buenos días', pron: 'Bóker tov', ex: 'בוקר טוב! איך ישנת?', exHe: '¡Buenos días! ¿Cómo dormiste?' },
+        { en: 'מה שלומך', he: '¿Cómo estás?', pron: 'Ma shlomej (fem.) / shlomjá (masc.)', ex: 'היי, מה שלומך היום?', exHe: 'Hola, ¿cómo estás hoy?' },
+        { en: 'שמחה', he: 'Feliz / Contenta (fem.)', pron: 'Smejá', ex: 'אני שמחה לדבר עברית.', exHe: 'Estoy feliz de hablar hebreo.' }
+      ],
+      reading: {
+        title: 'בוקר ראשון בתל אביב (Primera mañana en Tel Aviv)',
+        passage: 'בוקר טוב! שמי יולי ואני דוברת ספרדית. היום אני שמחה מאוד כי אני מתחילה ללמוד עברית. בבוקר אני פוגשת חברה חדשה בשם נועה. אני אומרת לה: שלום נועה, נעים מאוד! מה שלומך? נועה מחייכת ועונה: שלום יולי! אני מצוינת, תודה רבה. ברוכה הבאה!',
+        transliteration: 'Bóker tov! Shmi Yuli ve-aní doveret sfaradit. Hayom aní smejá meod ki aní matjilá lilmod ivrit. Ba-bóker aní pogéshet javerá jadashá be-shem Noa. Aní oméret la: Shalom Noa, naím meod! Ma shlomej? Noa mejayéjet ve-oná: Shalom Yuli! Aní metzuyénet, todá rabá. Brujá ha-baá!',
+        vocabulary: [
+          { en: 'בוקר טוב', he: 'Buenos días (Bóker tov)' },
+          { en: 'שמחה', he: 'Contenta / Feliz (Smejá)' },
+          { en: 'עברית', he: 'Hebreo (Ivrit)' },
+          { en: 'חברה חדשה', he: 'Amiga nueva (Javerá jadashá)' },
+          { en: 'נעים מאוד', he: 'Mucho gusto (Naím meod)' },
+          { en: 'תודה רבה', he: 'Muchas gracias (Todá rabá)' }
+        ],
+        questions: [
+          { q: '¿Por qué está muy contenta Yuli hoy?', opts: ['Porque empieza a aprender hebreo', 'Porque va al aeropuerto', 'Porque terminó un examen'], ans: 'Porque empieza a aprender hebreo', why: 'El texto dice: "אני שמחה מאוד כי אני מתחילה ללמוד עברית".' },
+          { q: '¿Cómo se llama la nueva amiga que conoce por la mañana?', opts: ['Noa (נועה)', 'Maya', 'Sara'], ans: 'Noa (נועה)', why: 'El texto dice: "חברה חדשה בשם נועה".' },
+          { q: '¿Qué significa "תודה רבה"?', opts: ['Muchas gracias', 'Buenos días', 'Disculpa'], ans: 'Muchas gracias', why: '"תודה רבה" (Todá rabá) = Muchas gracias.' }
+        ]
+      },
+      grammar: [
+        { t: 'mcq', id: 'u1.x1', skill: 'grammar', rule: 'he-no-tobe', q: '¿Cómo se dice "Soy Yuli" en hebreo?', opts: ['אני יולי', 'אני יש יולי', 'שלום יולי'], ans: 'אני יולי', why: 'En presente no se usa verbo "ser": אני + nombre.', hint: 'Solo "yo" (אני) + tu nombre.' },
+        { t: 'mcq', id: 'u1.x2', skill: 'grammar', rule: 'he-gender-fem', q: 'Elige la forma femenina de "feliz" (שמח):', opts: ['שמחה', 'שמח', 'שמחים'], ans: 'שמחה', why: 'En femenino se añade ה (-á): שמחה (smejá).', hint: 'Termina en ה.' },
+        { t: 'gap', id: 'u1.x3', skill: 'vocab', rule: 'he-no-tobe', q: 'Completa "Muchas gracias" en hebreo:', sentence: '___ רבה על העזרה!', ans: ['תודה'], opts: ['תודה', 'סליחה', 'שלום', 'בוקר'], why: 'תודה רבה (Todá rabá) = Muchas gracias.', hint: 'Significa "gracias".' },
+        { t: 'mcq', id: 'u1.x4', skill: 'vocab', rule: 'he-no-tobe', q: '¿Qué dices para pedir algo con cortesía ("por favor")?', opts: ['בבקשה', 'סליחה', 'נעים מאוד'], ans: 'בבקשה', why: 'בבקשה (Bevakashá) significa "por favor" y también "de nada".', hint: 'Bevakashá.' }
+      ]
+    },
+    {
+      id: 'u2', n: 2, icon: '☕', color: 'gold', cefr: 'A1',
+      title: 'במטבח ובבית הקפה — Cocina, café y pedidos',
+      he: 'Cocina, café y cómo pedir en hebreo',
+      lead: 'Aprende a pedir en un café, hablar de sabores y cocina, y dominar dos verbos esenciales del día a día: רוצה (querer) y יש לי / אין לי (tengo / no tengo).',
+      canDo: [
+        'Pedir café, agua y platos en una cafetería o restaurante',
+        'Usar יש לי (tengo) y אין לי (no tengo)',
+        'Describir sabores y platos en la cocina (טעים, טרי, מתוק)'
+      ],
+      fact: 'En Israel, pedir un "הפוך" (Hafúj — literalmente "al revés") es la forma local de pedir un cappuccino o café con leche espumosa.',
+      rules: [
+        {
+          id: 'he-rotza',
+          title: 'Querer: אני רוצה (Aní rotzá)',
+          short: 'אני רוצה + sustantivo o verbo',
+          formula: 'אני רוצה קפה (Aní rotzá kafé) = Quiero café\nאני רוצה לבשל (Aní rotzá levashel) = Quiero cocinar\nלא רוצה (Lo rotzá) = No quiero',
+          body: 'La palabra <b>רוצה</b> se escribe igual para hombre y mujer, pero en femenino se pronuncia <b>rotzá</b> (y en masculino <b>rotzé</b>). Puedes usarla con un sustantivo o con un verbo en infinitivo (que empieza con ל־).',
+          examples: [
+            { en: 'אני רוצה קפה הפוך, בבקשה.', he: 'Quiero un café con leche (cappuccino), por favor.' },
+            { en: 'אני אוהבת לבשל אוכל טרי.', he: 'Me encanta cocinar comida fresca.' }
+          ],
+          mistake: 'Para negar en presente, solo pon <b>לא</b> (lo) delante: <b>אני לא רוצה סוכר</b>.',
+          hook: 'רוצה (rotzá) + cualquier cosa que quieras pedir.'
+        },
+        {
+          id: 'he-yesh-ein',
+          title: 'Tener / Haber: יש לי (Tengo) · אין לי (No tengo)',
+          short: 'יש (yesh) = hay · יש לי (yesh li) = tengo',
+          formula: 'יש לי (Yesh li) = Tengo\nאין לי (Ein li) = No tengo\nיש לך? (Yesh laj? fem. / lejá? masc.) = ¿Tienes?',
+          body: 'En hebreo no hay un verbo "tener"; se dice literalmente "hay para mí": <b>יש לי</b> (tengo) y en negativo <b>אין לי</b> (no tengo).',
+          examples: [
+            { en: 'יש לי מתכון נהדר לעוגה!', he: '¡Tengo una receta genial para una tarta!' },
+            { en: 'סליחה, יש לכם חלב שקדים?', he: 'Disculpa, ¿tienen leche de almendras?' }
+          ],
+          mistake: 'Nunca digas "לא יש לי" — el negativo de יש es siempre <b>אין</b> (ein).',
+          hook: 'יש לי = tengo · אין לי = no tengo.'
+        }
+      ],
+      words: [
+        { en: 'קפה', he: 'Café', pron: 'Kafé', ex: 'הקפה הזה טעים מאוד.', exHe: 'Este café está muy rico.' },
+        { en: 'מים', he: 'Agua', pron: 'Máyim', ex: 'אפשר כוס מים, בבקשה?', exHe: '¿Puede ser un vaso de agua, por favor?' },
+        { en: 'אוכל', he: 'Comida', pron: 'Ójel', ex: 'אני אוהבת אוכל בריא וטרי.', exHe: 'Me gusta la comida sana y fresca.' },
+        { en: 'טעים', he: 'Rico / Delicioso', pron: 'Taím (m.) / Teimá (f.)', ex: 'הסלט הזה ממש טעים!', exHe: '¡Esta ensalada está realmente deliciosa!' },
+        { en: 'מטבח', he: 'Cocina', pron: 'Mitbaj', ex: 'המטבח שלי מואר וגדול.', exHe: 'Mi cocina es luminosa y grande.' },
+        { en: 'לבשל', he: 'Cocinar', pron: 'Levashel', ex: 'אני אוהבת לבשל לחברים.', exHe: 'Me encanta cocinar para amigos.' },
+        { en: 'חשבון', he: 'La cuenta', pron: 'Jeshbón', ex: 'אפשר חשבון, בבקשה?', exHe: '¿La cuenta, por favor?' },
+        { en: 'טרי', he: 'Fresco', pron: 'Tarí (m.) / Triyá (f.)', ex: 'יש כאן לחם טרי וחם.', exHe: 'Aquí hay pan fresco y caliente.' }
+      ],
+      reading: {
+        title: 'בבית הקפה והמטבח (En el café y la cocina)',
+        passage: 'בשבת בבוקר יולי נכנסת לבית קפה קטן ונעים. היא אומרת למלצר: בוקר טוב! אני רוצה קפה הפוך וכוס מים קרים, בבקשה. יש לכם לחם טרי? המלצר עונה: כן, יש לנו לחם טרי מהתנור ועוגת לימון נהדרת. יולי טועמת את העוגה ואומרת: וואו, זה טעים מאוד! אני אוהבת לבשל במטבח שלי, יש לי רעיונות חדשים.',
+        transliteration: 'Be-Shabat ba-bóker Yuli nijnéset le-beit kafé katán ve-naím. Hi oméret la-meltzar: Bóker tov! Aní rotzá kafé hafúj ve-kos máyim karim, bevakashá. Yesh lajem léjem tarí? Ha-meltzar oné: Ken, yesh lanu léjem tarí me-ha-tanur ve-ugat limón nehedéret. Yuli toémet et ha-ugá ve-oméret: Wau, ze taím meod! Aní ohévet levashel ba-mitbaj shelí, yesh li raayonot jadashim.',
+        vocabulary: [
+          { en: 'בית קפה', he: 'Cafetería (Beit kafé)' },
+          { en: 'רוצה', he: 'Quiero (Rotzá)' },
+          { en: 'לחם טרי', he: 'Pan fresco (Léjem tarí)' },
+          { en: 'טעים מאוד', he: 'Muy delicioso (Taím meod)' },
+          { en: 'לבשל', he: 'Cocinar (Levashel)' },
+          { en: 'מטבח', he: 'Cocina (Mitbaj)' }
+        ],
+        questions: [
+          { q: '¿Qué pide Yuli en la cafetería?', opts: ['Un café hafúj y un vaso de agua fría', 'Un té verde y sopa', 'Solo una tarta de chocolate'], ans: 'Un café hafúj y un vaso de agua fría', why: 'El texto dice: "אני רוצה קפה הפוך וכוס מים קרים".' },
+          { q: '¿Qué tiene la cafetería recién salido del horno?', opts: ['Pan fresco y tarta de limón', 'Pizza y pasta', 'Ensalada de frutas'], ans: 'Pan fresco y tarta de limón', why: 'El camarero dice: "יש לנו לחם טרי מהתנור ועוגת לימון נהדרת".' },
+          { q: '¿Qué significa "אני אוהבת לבשל"?', opts: ['Me encanta cocinar', 'Quiero pagar la cuenta', 'No tengo tiempo'], ans: 'Me encanta cocinar', why: '"אוהבת" = me gusta/encanta, "לבשל" = cocinar.' }
+        ]
+      },
+      grammar: [
+        { t: 'mcq', id: 'u2.x1', skill: 'grammar', rule: 'he-yesh-ein', q: '¿Cómo se dice "No tengo tiempo" en hebreo?', opts: ['אין לי זמן', 'לא יש לי זמן', 'אני לא זמן'], ans: 'אין לי זמן', why: 'El negativo de יש לי es siempre אין לי (Ein li).', hint: 'Usa אין לי.' },
+        { t: 'gap', id: 'u2.x2', skill: 'grammar', rule: 'he-rotza', q: 'Completa "Quiero café, por favor":', sentence: 'אני ___ קפה, בבקשה.', ans: ['רוצה'], opts: ['רוצה', 'מטבח', 'חשבון', 'מים'], why: 'אני רוצה (Aní rotzá) = Quiero.', hint: 'Rotzá.' },
+        { t: 'mcq', id: 'u2.x3', skill: 'vocab', rule: 'he-rotza', q: '¿Qué palabra usas para pedir "la cuenta"?', opts: ['חשבון', 'מטבח', 'לחם'], ans: 'חשבון', why: 'חשבון (Jeshbón) = la cuenta.', hint: 'Jeshbón.' }
+      ]
+    },
+    {
+      id: 'u3', n: 3, icon: '🏛️', color: 'purple', cefr: 'A1',
+      title: 'עיר, אדריכלות ואופנה — Ciudad, arquitectura y moda',
+      he: 'Ciudad, arquitectura y moda en hebreo',
+      lead: 'Explora vocabulario de diseño, arquitectura y moda mientras dominas el artículo definido ה־ (el/la) y la concordancia de adjetivos en hebreo.',
+      canDo: [
+        'Usar el artículo definido ה־ delante de sustantivos y adjetivos',
+        'Describir edificios, calles, tiendas y estilo personal',
+        'Preguntar precios y direcciones por la ciudad'
+      ],
+      fact: 'Tel Aviv es famosa por la "Ciudad Blanca" (העיר הלבנה), la mayor concentración mundial de arquitectura Bauhaus, patrimonio de la UNESCO.',
+      rules: [
+        {
+          id: 'he-definite',
+          title: 'El artículo definido ה־ (el / la / los / las)',
+          short: 'Se pega al principio del sustantivo Y del adjetivo',
+          formula: 'בניין יפה (un edificio bonito) → הבניין היפה (el edificio bonito)\nחנות גדולה (una tienda grande) → החנות הגדולה (la tienda grande)',
+          body: 'En hebreo, el artículo <b>ה־</b> (ha-) sirve para masculino, femenino y plural. ¡Detalle importante!: cuando hay un adjetivo, <b>ה־</b> se pone delante del sustantivo <b>y también</b> delante del adjetivo.',
+          examples: [
+            { en: 'הבניין החדש יפה מאוד.', he: 'El edificio nuevo es muy bonito. (Ha-binyán ha-jadash yafé meod.)' },
+            { en: 'אני אוהבת את העיצוב המודרני.', he: 'Me encanta el diseño moderno. (Aní ohévet et ha-itzuv ha-moderni.)' }
+          ],
+          mistake: 'Recuerda: "הבניין היפה" lleva ה en ambas palabras (el edificio + el bonito).',
+          hook: 'ה־ se pega como prefijo — ¡nunca va separado!'
+        }
+      ],
+      words: [
+        { en: 'בניין', he: 'Edificio', pron: 'Binyán', ex: 'הבניין הזה עתיק ומיוחד.', exHe: 'Este edificio es antiguo y especial.' },
+        { en: 'אדריכלות', he: 'Arquitectura', pron: 'Adrijalut', ex: 'אני מתעניינת באדריכלות ועיצוב.', exHe: 'Me interesan la arquitectura y el diseño.' },
+        { en: 'אופנה', he: 'Moda', pron: 'Ofná', ex: 'יש כאן חנות אופנה מדהימה.', exHe: 'Aquí hay una tienda de moda increíble.' },
+        { en: 'עיצוב', he: 'Diseño', pron: 'Itzuv', ex: 'העיצוב של המקום אלגנטי.', exHe: 'El diseño del lugar es elegante.' },
+        { en: 'רחוב', he: 'Calle', pron: 'Rejov', ex: 'הרחוב הזה שקט ויפה.', exHe: 'Esta calle es tranquila y bonita.' },
+        { en: 'חנות', he: 'Tienda / Boutique', pron: 'Janut', ex: 'החנות פתוחה עד שבע.', exHe: 'La tienda está abierta hasta las siete.' },
+        { en: 'יפה', he: 'Bonito / Bonita', pron: 'Yafé (m.) / Yafá (f.)', ex: 'איזו שמלה יפה!', exHe: '¡Qué vestido tan bonito!' },
+        { en: 'חדש', he: 'Nuevo / Nueva', pron: 'Jadash (m.) / Jadashá (f.)', ex: 'קניתי מעיל חדש.', exHe: 'Compré un abrigo nuevo.' }
+      ],
+      reading: {
+        title: 'טיול בנווה צדק (Paseo por Neve Tzedek)',
+        passage: 'אחר הצהריים יולי מטיילת ברחוב יפה בנווה צדק. היא מסתכלת על האדריכלות המיוחדת: הבתים הישנים והמרפסות היפות. ליד הרחוב יש חנות אופנה קטנה עם עיצוב מודרני. יולי נכנסת לחנות, רואה שמלה חדשה ושואלת: סליחה, כמה עולה השמלה הזאת? המוכרת מחייכת ואומרת: יש עליה הנחה היום!',
+        transliteration: 'Ajar ha-tzohoráyim Yuli metayélet ba-rejov yafé be-Nevé Tzédek. Hi mistakélet al ha-adrijalut ha-meyujédet: ha-batim ha-yeshanim ve-ha-mirpasot ha-yafot. Leyad ha-rejov yesh janut ofná ktaná im itzuv moderni. Yuli nijnéset la-janut, roá simlá jadashá ve-shoélet: Slijá, kama olá ha-simlá ha-zot? Ha-mojéret mejayéjet ve-oméret: Yesh aléha hanajá hayom!',
+        vocabulary: [
+          { en: 'אדריכלות', he: 'Arquitectura (Adrijalut)' },
+          { en: 'חנות אופנה', he: 'Boutique de moda (Janut ofná)' },
+          { en: 'עיצוב', he: 'Diseño (Itzuv)' },
+          { en: 'כמה עולה', he: '¿Cuánto cuesta? (Kama olá)' },
+          { en: 'הנחה', he: 'Descuento (Hanajá)' }
+        ],
+        questions: [
+          { q: '¿Qué observa Yuli mientras pasea por Neve Tzedek?', opts: ['La arquitectura especial, casas antiguas y balcones', 'Un estadio de fútbol', 'Un aeropuerto moderno'], ans: 'La arquitectura especial, casas antiguas y balcones', why: 'El texto menciona "האדריכלות המיוחדת: הבתים הישנים והמרפסות היפות".' },
+          { q: '¿Cómo se pregunta "¿Cuánto cuesta?" en hebreo?', opts: ['כמה עולה?', 'מה שלומך?', 'איפה הרחוב?'], ans: 'כמה עולה?', why: 'כמה עולה (Kama olé / olá) = ¿Cuánto cuesta?' }
+        ]
+      },
+      grammar: [
+        { t: 'mcq', id: 'u3.x1', skill: 'grammar', rule: 'he-definite', q: '¿Cómo se dice "el edificio nuevo" (con artículo definido)?', opts: ['הבניין החדש', 'בניין החדש', 'הבניין חדש'], ans: 'הבניין החדש', why: 'El artículo ה־ se coloca delante del sustantivo y del adjetivo.', hint: 'Ambas palabras llevan ה־.' },
+        { t: 'gap', id: 'u3.x2', skill: 'vocab', rule: 'he-definite', q: 'Completa la palabra "diseño" (עיצוב):', sentence: 'אני אוהבת את ה___ המודרני.', ans: ['עיצוב'], opts: ['עיצוב', 'מים', 'בוקר', 'שלום'], why: 'עיצוב (Itzuv) = diseño.', hint: 'Itzuv.' }
+      ]
+    },
+    {
+      id: 'u4', n: 4, icon: '💼', color: 'lime', cefr: 'A1',
+      title: 'עבודה, עסקים ושיחה יומיומית — Trabajo, negocios y agenda',
+      he: 'Trabajo, negocios y agenda en hebreo',
+      lead: 'Aprende a hablar sobre proyectos, reuniones, ideas de negocio y tu agenda diaria usando verbos en presente femenino en hebreo.',
+      canDo: [
+        'Hablar de tu trabajo, proyectos e ideas en presente (עובדת, מדברת, כותבת)',
+        'Organizar reuniones y usar expresiones de tiempo (היום, מחר, עכשיו)',
+        'Mantener una conversación fluida de presentación profesional'
+      ],
+      fact: 'En hebreo, muchos verbos en presente femenino terminan en ־ת (-et): עובדת (trabajo), מדברת (hablo), כותבת (escribo), אוהבת (amo/me gusta).',
+      rules: [
+        {
+          id: 'he-present-fem',
+          title: 'Verbos en presente femenino: סיומת ־ת (-et)',
+          short: 'אני עובדת · אני מדברת · אני כותבת · אני אוהבת',
+          formula: 'לעבוד (trabajar) → אני עובדת (Aní ovédet)\nלדבר (hablar) → אני מדברת (Aní medabéret)\nלכתוב (escribir) → אני כותבת (Aní kotévet)\nלאהוב (amar/gustar) → אני אוהבת (Aní ohévet)',
+          body: 'En presente hebreo solo existen 4 formas por verbo (masc. sing., fem. sing., masc. pl., fem. pl.) — ¡mucho más fácil que las 6 conjugaciones del español! Para hablar de ti misma, casi siempre usarás la forma en <b>־ת (-et)</b>.',
+          examples: [
+            { en: 'אני עובדת על פרויקט חדש בעסקים.', he: 'Estoy trabajando en un proyecto nuevo de negocios.' },
+            { en: 'מחר יש לי פגישה חשובה בבוקר.', he: 'Mañana tengo una reunión importante por la mañana.' }
+          ],
+          mistake: 'En hebreo el mismo presente sirve para "trabajo" y "estoy trabajando": <b>אני עובדת</b>.',
+          hook: 'Femenino presente = sonido "-et" (עובדת, מדברת, כותבת).'
+        }
+      ],
+      words: [
+        { en: 'עבודה', he: 'Trabajo', pron: 'Avodá', ex: 'יש לי עבודה מעניינת מאוד.', exHe: 'Tengo un trabajo muy interesante.' },
+        { en: 'עסקים', he: 'Negocios', pron: 'Asakim', ex: 'אנחנו מדברים על עסקים ויזמות.', exHe: 'Hablamos de negocios y emprendimiento.' },
+        { en: 'פגישה', he: 'Reunión', pron: 'Pgishá', ex: 'הפגישה מתחילה בעשר.', exHe: 'La reunión empieza a las diez.' },
+        { en: 'רעיון', he: 'Idea', pron: 'Raayón', ex: 'זה רעיון מצוין!', exHe: '¡Es una idea excelente!' },
+        { en: 'מחר', he: 'Mañana', pron: 'Majar', ex: 'ניפגש מחר בבוקר.', exHe: 'Nos vemos mañana por la mañana.' },
+        { en: 'היום', he: 'Hoy', pron: 'Hayom', ex: 'היום אני עובדת מהבית.', exHe: 'Hoy trabajo desde casa.' },
+        { en: 'עובדת', he: 'Trabajo / Trabaja (fem.)', pron: 'Ovédet', ex: 'אני עובדת על עיצוב חדש.', exHe: 'Trabajo en un diseño nuevo.' },
+        { en: 'מדברת', he: 'Hablo / Habla (fem.)', pron: 'Medabéret', ex: 'אני מדברת ספרדית, אנגלית וקצת עברית.', exHe: 'Hablo español, inglés y un poco de hebreo.' }
+      ],
+      reading: {
+        title: 'פגישת עסקים מוצלחת (Una reunión de negocios exitosa)',
+        passage: 'היום בבוקר יש ליולי פגישת עסקים מעניינת עם שותפה חדשה. הן יושבות במשרד מואר, שותות קפה ומדברות על רעיון חדש בתחום האופנה והעיצוב. יולי אומרת בעברית: אני עובדת על הפרויקט הזה באהבה גדולה. יש לי רעיונות יצירתיים למחר! השותפה עונה: איזה רעיון מצוין! בואי נתחיל לעבוד יחד.',
+        transliteration: 'Hayom ba-bóker yesh le-Yuli pgishat asakim meanyénet im shutafá jadashá. Hen yoshvot ba-misrad muar, shotot kafé u-medabrot al raayón jadash bi-tjum ha-ofná ve-ha-itzuv. Yuli oméret be-ivrit: Aní ovédet al ha-proyekt ha-ze be-ahavá gdolá. Yesh li raayonot yetziratiyim le-majar! Ha-shutafá oná: Éize raayón metzuyán! Boi natjil laavod yájad.',
+        vocabulary: [
+          { en: 'פגישת עסקים', he: 'Reunión de negocios (Pgishat asakim)' },
+          { en: 'רעיון', he: 'Idea (Raayón)' },
+          { en: 'עובדת', he: 'Trabajo / Estoy trabajando (Ovédet)' },
+          { en: 'מחר', he: 'Mañana (Majar)' },
+          { en: 'יחד', he: 'Juntas / Juntos (Yájad)' }
+        ],
+        questions: [
+          { q: '¿De qué trata la nueva idea en la reunión?', opts: ['Moda y diseño (אופנה ועיצוב)', 'Deportes acuáticos', 'Música clásica'], ans: 'Moda y diseño (אופנה ועיצוב)', why: 'El texto dice: "רעיון חדש בתחום האופנה והעיצוב".' },
+          { q: '¿Qué significa "אני עובדת על הפרויקט הזה"?', opts: ['Estoy trabajando en este proyecto', 'No tengo reuniones hoy', 'Quiero un café frío'], ans: 'Estoy trabajando en este proyecto', why: 'עובדת (ovédet) = trabajando (femenino).' }
+        ]
+      },
+      grammar: [
+        { t: 'mcq', id: 'u4.x1', skill: 'grammar', rule: 'he-present-fem', q: 'Elige la frase correcta para "Hablo un poco de hebreo" (femenino):', opts: ['אני מדברת קצת עברית', 'אני מדבר קצת עברית', 'אני לדבר עברית'], ans: 'אני מדברת קצת עברית', why: 'En presente femenino se usa מדברת (medabéret).', hint: 'Termina en ת.' },
+        { t: 'gap', id: 'u4.x2', skill: 'vocab', rule: 'he-present-fem', q: 'Completa "Mañana tengo una reunión" (פגישה):', sentence: 'מחר יש לי ___ חשובה.', ans: ['פגישה'], opts: ['פגישה', 'קפה', 'רחוב', 'מים'], why: 'פגישה (Pgishá) = reunión.', hint: 'Pgishá.' }
+      ]
+    }
+  ];
+
+  const HEBREW_ES_SCENARIOS = [
+    {
+      id: 'he-cafe-es', icon: '☕', title: 'En una cafetería en Tel Aviv (בבית הקפה)', en: 'At a Tel Aviv Café',
+      who: 'Noa (נועה)', role: 'Barista amable en Tel Aviv que te ayuda a practicar hebreo', level: 'A1',
+      focus: 'Saludos, café, cocina y pedidos (רוצה / יש לי)', unit: 'u2',
+      desc: 'Practica pedir café, hablar de comida fresca y conversar en hebreo con explicaciones en español.',
+      opening: 'בוקר טוב יולי! ברוכה הבאה לבית הקפה שלנו. מה את רוצה להזמין היום?',
+      openingHe: '¡Buenos días Yuli! Bienvenida a nuestra cafetería. ¿Qué quieres pedir hoy? (Bóker tov Yuli! Ma at rotzá lehazmín hayom?)',
+      startWords: [{ en: 'אני רוצה קפה', he: 'Quiero café' }, { en: 'בבקשה', he: 'Por favor' }],
+      steps: [
+        { bot: 'מצוין! יש לנו גם לחם טרי ועוגת לימון. את אוהבת לבשל?', he: '¡Excelente! También tenemos pan fresco y tarta de limón. ¿Te gusta cocinar?', suggestions: ['כן, אני אוהבת לבשל!', 'אני רוצה מים קרים, בבקשה.', 'תודה רבה, זה טעים מאוד!'] },
+        { bot: 'איזה כיף! שיהיה לך יום נפלא בתל אביב!', he: '¡Qué genial! ¡Que tengas un día maravilloso en Tel Aviv!', suggestions: ['תודה רבה נועה!', 'אפשר חשבון, בבקשה?', 'להתראות!'] }
+      ],
+      more: ['אפשר עוד קפה?', 'זה טעים מאוד!'],
+      words: [{ en: 'קפה', he: 'Café' }, { en: 'טעים', he: 'Delicioso' }, { en: 'בבקשה', he: 'Por favor' }]
+    },
+    {
+      id: 'he-arch-moda-es', icon: '🏛️', title: 'Arquitectura y moda en Neve Tzedek (אדריכלות ואופנה)', en: 'Architecture & Fashion',
+      who: 'Tamar (תמר)', role: 'Diseñadora de moda y amante de la arquitectura en Tel Aviv', level: 'A1',
+      focus: 'Diseño, arquitectura, tiendas y adjetivos (ה־)', unit: 'u3',
+      desc: 'Habla sobre edificios bonitos, boutiques y estilo en hebreo moderno con apoyo en español.',
+      opening: 'שלום יולי! איזה רחוב יפה, נכון? את אוהבת את האדריכלות כאן?',
+      openingHe: '¡Hola Yuli! Qué calle tan bonita, ¿verdad? ¿Te gusta la arquitectura aquí?',
+      startWords: [{ en: 'הבניין יפה', he: 'El edificio es bonito' }, { en: 'עיצוב', he: 'Diseño' }],
+      steps: [
+        { bot: 'גם אני! ויש כאן חנות אופנה חדשה עם עיצוב מודרני. רוצה להיכנס?', he: '¡Yo también! Y aquí hay una tienda de moda nueva con diseño moderno. ¿Quieres entrar?', suggestions: ['כן, אני רוצה לראות את החנות!', 'העיצוב כאן יפה מאוד.', 'כמה עולה השמלה הזאת?'] }
+      ],
+      more: ['איזה עיצוב מיוחד!', 'אני אוהבת אופנה ואדריכלות.'],
+      words: [{ en: 'בניין', he: 'Edificio' }, { en: 'אופנה', he: 'Moda' }, { en: 'עיצוב', he: 'Diseño' }]
+    },
+    {
+      id: 'he-business-es', icon: '💼', title: 'Reunión de negocios creativa (פגישת עסקים)', en: 'Creative Business Meeting',
+      who: 'Dana (דנה)', role: 'Emprendedora israelí interesada en colaborar contigo', level: 'A1',
+      focus: 'Trabajo, ideas y verbos en presente femenino', unit: 'u4',
+      desc: 'Presenta tus ideas y organiza una reunión en hebreo con explicaciones claras en español.',
+      opening: 'שלום יולי, נעים מאוד! שמעתי שיש לך רעיון מצוין לעסקים ועיצוב.',
+      openingHe: '¡Hola Yuli, mucho gusto! Escuché que tienes una idea excelente de negocios y diseño.',
+      startWords: [{ en: 'אני עובדת על…', he: 'Trabajo en…' }, { en: 'רעיון חדש', he: 'Idea nueva' }],
+      steps: [
+        { bot: 'נשמע נהדר! מתי נוח לך להיפגש שוב? מחר בבוקר?', he: '¡Suena genial! ¿Cuándo te viene bien reunirnos otra vez? ¿Mañana por la mañana?', suggestions: ['כן, מחר בבוקר זה מצוין!', 'אני מדברת ספרדית, אנגלית וקצת עברית.', 'תודה רבה, נדבר מחר!'] }
+      ],
+      more: ['יש לי רעיון חדש!', 'נתחיל לעבוד יחד.'],
+      words: [{ en: 'פגישה', he: 'Reunión' }, { en: 'רעיון', he: 'Idea' }, { en: 'מחר', he: 'Mañana' }]
+    }
+  ];
+
   global.LAMDA_LANG_MODULES = {
     PRE_A1_STARTER_UNITS,
     PALESTINIAN_ARABIC_UNITS,
     PALESTINIAN_ARABIC_SCENARIOS,
     SPANISH_HE_UNITS,
     SPANISH_HE_SCENARIOS,
+    HEBREW_ES_UNITS,
+    HEBREW_ES_SCENARIOS,
     PLACEMENT_BY_LANGUAGE,
     buildPalestinianArabicSystemPrompt,
     localPalestinianArabicReply
