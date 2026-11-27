@@ -2568,6 +2568,12 @@ html[data-reduce-motion="true"] *::after{
 html[data-color-mode="light"] .gemini-msg-foot{border-top-color:var(--line)}
 .gemini-nested-form{display:flex;gap:8px;align-items:center}
 .gemini-nested-form .txt{flex:1;margin:0}
+.gemini-cursor{
+  display:inline-block;margin-inline-start:2px;color:var(--cyan);font-weight:900;
+  animation:geminiBlink .85s steps(1) infinite;
+}
+@keyframes geminiBlink{0%,50%{opacity:1}51%,100%{opacity:0}}
+
 
 
 

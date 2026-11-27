@@ -126,6 +126,65 @@
     });
   }
 
+  function geminiChat(messages, options = {}) {
+    return apiRequest('/ai/gemini-chat', {
+      method: 'POST',
+      body: JSON.stringify({ messages, ...options }),
+    });
+  }
+
+  async function geminiStream(messages, context = {}, onDelta = () => {}) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
+    const res = await fetch(`${API_BASE}/ai/gemini-stream`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ messages, context }),
+    });
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try {
+        const errData = await res.json();
+        if (errData?.error) msg = errData.error;
+      } catch {}
+      throw new Error(msg);
+    }
+    const ctype = (res.headers.get('content-type') || '').toLowerCase();
+    if (!res.body || !ctype.includes('text/event-stream')) {
+      const data = await res.json().catch(() => ({}));
+      const text = String(data?.choices?.[0]?.message?.content || '').trim();
+      if (text) onDelta(text, text);
+      return { text, provider: data?._provider?.name || 'Gemini' };
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let fullText = '';
+    let provider = 'Gemini';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+        const jsonStr = trimmed.slice(5).trim();
+        if (!jsonStr || jsonStr === '[DONE]') continue;
+        let evt = null;
+        try { evt = JSON.parse(jsonStr); } catch { continue; }
+        if (evt.error) throw new Error(evt.error);
+        if (evt.delta) {
+          fullText += evt.delta;
+          onDelta(evt.delta, fullText);
+        }
+        if (evt.provider) provider = evt.provider;
+      }
+    }
+    return { text: fullText, provider };
+  }
+
   function aiAdaptiveBooster(options = {}) {
     return apiRequest('/ai/adaptive-booster', {
       method: 'POST',
@@ -453,6 +512,7 @@
     advanceModuleStage,
     aiChat,
     geminiChat,
+    geminiStream,
     aiAdaptiveBooster,
     save,
     flush,
