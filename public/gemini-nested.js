@@ -171,28 +171,42 @@
 
   let ACTIVE_REC = null;
   let ACTIVE_REC_ID = null;
+  let SILENCE_TIMER = null;
+  let GRACE_SEND_TIMER = null;
+  const SILENCE_SEND_MS = 2800; // Wait 2.8s of silence after speech so slow speakers can pause & think
+  const GRACE_AFTER_END_MS = 2200; // Extra grace window if browser stops mic early (e.g. iOS Safari)
 
-  function stopMic(moduleId) {
-    if (ACTIVE_REC) {
-      try { ACTIVE_REC.stop(); } catch {}
-      ACTIVE_REC = null;
-    }
+  function clearMicTimers() {
+    if (SILENCE_TIMER) { clearTimeout(SILENCE_TIMER); SILENCE_TIMER = null; }
+    if (GRACE_SEND_TIMER) { clearTimeout(GRACE_SEND_TIMER); GRACE_SEND_TIMER = null; }
+  }
+
+  function stopMic(moduleId, sendImmediately = false) {
+    clearMicTimers();
     const prevId = ACTIVE_REC_ID || moduleId;
+    const recToStop = ACTIVE_REC;
+    ACTIVE_REC = null;
     ACTIVE_REC_ID = null;
+    if (recToStop) {
+      recToStop._manualStop = sendImmediately;
+      try { recToStop.stop(); } catch {}
+    }
     if (prevId) {
       const s = getSession(prevId);
       s.recording = false;
-      refreshWidget(prevId);
+      if (!sendImmediately) refreshWidget(prevId);
     }
   }
 
   function toggleMic(moduleId) {
     const session = getSession(moduleId);
     if (session.recording || ACTIVE_REC_ID === moduleId) {
-      stopMic(moduleId);
+      // User tapped stop manually -> stop & send right away if there is text
+      stopMic(moduleId, true);
       return;
     }
-    if (ACTIVE_REC) stopMic(ACTIVE_REC_ID);
+    clearMicTimers();
+    if (ACTIVE_REC) stopMic(ACTIVE_REC_ID, false);
 
     const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
     if (!SR) {
@@ -200,19 +214,36 @@
       return;
     }
 
+    const existingInp = document.querySelector(`[data-gemini-input="${CSS.escape(moduleId)}"]`);
+    const prefixText = existingInp ? existingInp.value.trim() : '';
+
     const lang = session.ctx?.learningLanguage || 'English';
     const rec = new SR();
     rec.lang = speechLocaleFor(lang);
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true;
     rec.maxAlternatives = 1;
+    rec._manualStop = false;
+    rec._silenceTriggered = false;
 
     ACTIVE_REC = rec;
     ACTIVE_REC_ID = moduleId;
     session.recording = true;
     refreshWidget(moduleId);
 
+    const freshInp = document.querySelector(`[data-gemini-input="${CSS.escape(moduleId)}"]`);
+    if (freshInp && prefixText) freshInp.value = prefixText;
+
     let finalTranscript = '';
+    const resetSilenceTimer = () => {
+      if (SILENCE_TIMER) clearTimeout(SILENCE_TIMER);
+      SILENCE_TIMER = setTimeout(() => {
+        if (ACTIVE_REC !== rec) return;
+        rec._silenceTriggered = true;
+        try { rec.stop(); } catch {}
+      }, SILENCE_SEND_MS);
+    };
+
     rec.onresult = (event) => {
       let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -220,35 +251,60 @@
         if (event.results[i].isFinal) finalTranscript += t + ' ';
         else interim += t;
       }
+      const combined = [prefixText, (finalTranscript + interim).trim()].filter(Boolean).join(' ').trim();
       const inp = document.querySelector(`[data-gemini-input="${CSS.escape(moduleId)}"]`);
-      if (inp) inp.value = (finalTranscript + interim).trim();
+      if (inp) inp.value = combined;
+      if (combined) resetSilenceTimer();
     };
     rec.onerror = (event) => {
       const code = event?.error || '';
       if (code === 'not-allowed' && typeof global.toast === 'function') {
         global.toast('יש לאשר גישה למיקרופון בדפדפן כדי להקליט הודעה.');
       }
-      stopMic(moduleId);
+      if (code !== 'no-speech') stopMic(moduleId, false);
     };
     rec.onend = () => {
-      const captured = finalTranscript.trim();
+      if (SILENCE_TIMER) { clearTimeout(SILENCE_TIMER); SILENCE_TIMER = null; }
       const inp = document.querySelector(`[data-gemini-input="${CSS.escape(moduleId)}"]`);
+      const captured = [prefixText, finalTranscript.trim()].filter(Boolean).join(' ').trim();
       const textToSend = captured || (inp ? inp.value.trim() : '');
-      ACTIVE_REC = null;
-      ACTIVE_REC_ID = null;
+      if (ACTIVE_REC === rec) {
+        ACTIVE_REC = null;
+        ACTIVE_REC_ID = null;
+      }
       session.recording = false;
-      if (textToSend && !session.busy) {
-        if (inp) inp.value = '';
-        sendMessage(moduleId, textToSend);
-      } else {
+
+      if (!textToSend || session.busy) {
         refreshWidget(moduleId);
+        return;
+      }
+
+      const dispatchNow = () => {
+        const curInp = document.querySelector(`[data-gemini-input="${CSS.escape(moduleId)}"]`);
+        const finalVal = (curInp ? curInp.value.trim() : '') || textToSend;
+        if (curInp) curInp.value = '';
+        if (finalVal && !session.busy) sendMessage(moduleId, finalVal);
+      };
+
+      if (rec._manualStop || rec._silenceTriggered) {
+        dispatchNow();
+      } else {
+        // Browser stopped recognition early (common on mobile/Safari):
+        // Keep text in input for a 2.2s grace window so the learner can tap 🎤 to keep adding words
+        refreshWidget(moduleId);
+        const keepInp = document.querySelector(`[data-gemini-input="${CSS.escape(moduleId)}"]`);
+        if (keepInp) keepInp.value = textToSend;
+        GRACE_SEND_TIMER = setTimeout(() => {
+          GRACE_SEND_TIMER = null;
+          if (!session.recording && !session.busy) dispatchNow();
+        }, GRACE_AFTER_END_MS);
       }
     };
 
     try {
       rec.start();
     } catch {
-      stopMic(moduleId);
+      stopMic(moduleId, false);
     }
   }
 
