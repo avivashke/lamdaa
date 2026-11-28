@@ -735,6 +735,23 @@ export async function handleConfig(req, res) {
   }
 }
 
+// The login screen lets a learner pick their username, so it needs the roster.
+// Only the username and display name are exposed — never levels, phone numbers
+// or credentials.
+export async function handlePublicStudentRoster(req, res) {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      students: STUDENTS.map((student) => ({
+        username: student.username,
+        displayName: student.displayName || student.username,
+      })),
+    });
+  } catch (error) {
+    fail(res, error.status || 500, `טעינת רשימת התלמידים נכשלה: ${error.message}`);
+  }
+}
+
 // Keeps the teacher's phone number out of public responses: the number is only
 // resolved on the server and handed over as a WhatsApp deep link.
 export async function handleTeacherContact(req, res) {
@@ -3905,6 +3922,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
 
   app.get('/api/health', handleHealth);
   app.get('/api/config', handleConfig);
+  app.get('/api/auth/students', handlePublicStudentRoster);
   app.get('/api/contact/teacher', handleTeacherContact);
   app.post('/api/auth/signup', handleSignup);
   app.post('/api/auth/login', handleLogin);

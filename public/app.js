@@ -2481,19 +2481,52 @@ function clearStudentIdentity(){
   personalizeVisibleText(document.body);
 }
 
+let CACHED_STUDENT_ROSTER = [];
+let ROSTER_FETCH = null;
 function getKnownStudentNames(){
   let custom = [];
   try {
     custom = JSON.parse(localStorage.getItem('gefen_known_students') || '[]');
   } catch {}
-  // Only learners this device has seen sign in — no roster baked into the client.
+  // The roster comes from the server at login; device-seen names fill any gaps.
   const list = [];
-  for (const n of custom) {
+  for (const n of [...CACHED_STUDENT_ROSTER, ...custom]) {
     if (n && typeof n === 'string' && !list.includes(n)) list.push(n);
   }
   const curr = window.apiSync?.user?.()?.username;
   if (curr && !list.includes(curr)) list.push(curr);
   return list;
+}
+function syncStudentSelect(selector){
+  const select = $(selector);
+  if (!select) return;
+  const names = getKnownStudentNames();
+  if (!names.length) return;
+  const current = select.value;
+  select.innerHTML = names
+    .map(name => `<option value="${escA(name)}" ${name === current ? 'selected' : ''}>${esc(studentDisplayName(name))}</option>`)
+    .join('');
+  if (!names.includes(current)) select.value = names[0];
+}
+function refreshStudentRoster(){
+  if (ROSTER_FETCH) return ROSTER_FETCH;
+  ROSTER_FETCH = (async () => {
+    try{
+      const res = await fetch('/api/auth/students', { headers: { Accept: 'application/json' } });
+      if (!res.ok) return;
+      const data = await res.json();
+      const names = Array.isArray(data?.students)
+        ? data.students.map(student => String(student?.username || '').trim()).filter(Boolean)
+        : [];
+      if (!names.length) return;
+      CACHED_STUDENT_ROSTER = names;
+      syncStudentSelect('#student-username');
+      syncStudentSelect('#activation-username');
+    }catch(error){
+      console.warn('[auth] student roster unavailable:', error.message);
+    }
+  })().finally(() => { ROSTER_FETCH = null; });
+  return ROSTER_FETCH;
 }
 
 function rememberKnownStudent(username){
@@ -2511,7 +2544,9 @@ let PASSWORD_SETUP_MODE='create';
 function openStudentLogin(message=''){
   const known = getKnownStudentNames();
   const currentUser=$('#student-username')?.value||window.apiSync?.user?.()?.username||known[0];
-  const options=known.map(name=>`<option value="${escA(name)}" ${name===currentUser?'selected':''}>${esc(studentDisplayName(name))}</option>`).join('');
+  const options=known.length
+    ? known.map(name=>`<option value="${escA(name)}" ${name===currentUser?'selected':''}>${esc(studentDisplayName(name))}</option>`).join('')
+    : '<option value="">טוען רשימת תלמידים…</option>';
   openModal(`<div class="auth-modal">
     <div class="auth-head">
       <h3>👋 כניסה לתלמידים</h3>
@@ -2539,6 +2574,7 @@ function openStudentLogin(message=''){
     <p class="tiny muted auth-foot">ההתקדמות והרמה נשמרות בנפרד לכל תלמיד · אפשר ללחוץ Enter לאישור.</p>
   </div>`);
   setTimeout(()=>$('#student-password')?.focus(),0);
+  refreshStudentRoster();
 }
 function openPasswordSetup(message='', mode, notice=''){
   if(mode==='create'||mode==='reset') PASSWORD_SETUP_MODE=mode;
@@ -2546,7 +2582,9 @@ function openPasswordSetup(message='', mode, notice=''){
   const known = getKnownStudentNames();
   const username=$('#activation-username')?.value||$('#student-username')?.value||known[0];
   const prevPhone=$('#reset-student-phone')?.value||'';
-  const options=known.map(name=>`<option value="${escA(name)}" ${name===username?'selected':''}>${esc(studentDisplayName(name))}</option>`).join('');
+  const options=known.length
+    ? known.map(name=>`<option value="${escA(name)}" ${name===username?'selected':''}>${esc(studentDisplayName(name))}</option>`).join('')
+    : '<option value="">טוען רשימת תלמידים…</option>';
   openModal(`<div class="auth-modal">
     <div class="auth-head">
       <h3>${isReset?'📲 איפוס סיסמה שנשכחה':'🔑 יצירת סיסמה אישית'}</h3>
@@ -2585,6 +2623,7 @@ function openPasswordSetup(message='', mode, notice=''){
     </div>
   </div>`);
   setTimeout(()=>$(isReset?'#activation-code':'#activation-password')?.focus(),0);
+  refreshStudentRoster();
 }
 async function submitForgotPasswordRequest(){
   const username=$('#activation-username')?.value;
@@ -9959,6 +9998,7 @@ function boot(){
     }).catch(error=>console.warn('[config] could not load public app config:',error.message));
   }
   loadState();
+  refreshStudentRoster();
   Object.keys(S.words).forEach(k=>{ if(S.words[k]) S.words[k].key=k; });
   hydrateExtraWords();
   buildData();
