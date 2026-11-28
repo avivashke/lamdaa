@@ -2966,3 +2966,20 @@ html[data-color-mode="light"] .gemini-msg-foot{border-top-color:var(--line)}
 .ab-finish{text-align:center}
 .ab-finish-emoji{font-size:2.4rem}
 .alefbet-entry{border-color:rgba(var(--primary-rgb),.4)}
+
+/* ============ Hebrew words inside Spanish exercises (Yuli) ============ */
+.he-word{
+  display:inline-block;padding:1px 7px;border-radius:8px;border:1px solid rgba(61,220,245,.28);
+  background:rgba(61,220,245,.10);color:#eaf9ff;font:inherit;font-weight:900;direction:rtl;
+  cursor:pointer;touch-action:manipulation;transition:background .15s ease,border-color .15s ease;
+}
+.he-word:hover,.he-word:active{background:rgba(61,220,245,.22);border-color:var(--cyan)}
+.he-word::after{content:" 🔊";font-size:.78em;opacity:.8}
+.he-opt{font-weight:800;direction:rtl}
+.opt-translit{display:block;direction:ltr;text-align:left;font-size:.76rem;font-weight:600;color:var(--mu);margin-top:3px;letter-spacing:.2px}
+.ex-translit{direction:ltr;text-align:left;font-size:.78rem;color:var(--mu);margin:-4px 0 10px}
+.gap-translit{display:block;direction:ltr;font-size:.68rem;color:var(--mu);font-weight:600}
+.he-note{display:block;direction:ltr;text-align:left;font-size:.72rem;color:var(--mu2);margin-top:2px}
+.he-target{direction:rtl;unicode-bidi:isolate;font-weight:900}
+.he-target .tap-word{font-weight:900;font-size:1.06em}
+.q-translit{direction:ltr;unicode-bidi:isolate;font-size:.8rem;font-weight:700;color:var(--cyan);margin-inline-start:6px}

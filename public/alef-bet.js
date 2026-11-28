@@ -195,7 +195,7 @@
           <span class="tiny muted">${totalQuestions()} preguntas en total</span>
         </div>
         <div class="bar" style="margin-top:8px"><i style="width:${pct}%"></i></div>
-        <p class="tiny muted" style="margin-top:10px">Mientras tanto, el curso de hebreo te muestra las palabras en transliteración (por ejemplo <b>shalom</b>, <b>todá</b>), así puedes seguir aprendiendo aunque todavía no leas las letras.</p>
+        <p class="tiny muted" style="margin-top:10px">Mientras tanto, el curso de hebreo te muestra cada palabra en hebreo con su transliteración en español (por ejemplo <b>שלום</b> · shalom), así puedes seguir aprendiendo aunque todavía no leas las letras.</p>
       </div>
 
       <div class="ab-lessons">

@@ -1039,7 +1039,7 @@ Return ONLY one valid JSON object (no markdown fences):
   const HEBREW_ES_UNITS = [
     {
       id: 'u1', n: 1, icon: '👋', color: 'cyan', cefr: 'A1',
-      title: 'שלום ונעים מאוד — Saludos, presentaciones y género',
+      title: 'Saludos, presentaciones y género',
       he: 'Saludos, presentaciones y género en hebreo',
       lead: 'En esta primera unidad aprenderás a saludar con naturalidad en hebreo moderno, presentarte, y dominar una regla clave del hebreo: el género femenino/masculino y las frases en presente sin el verbo "ser".',
       canDo: [
@@ -1053,11 +1053,11 @@ Return ONLY one valid JSON object (no markdown fences):
           id: 'he-no-tobe',
           title: 'Presente sin verbo "ser / estar"',
           short: 'אני יולי (Yo Yuli = Soy Yuli)',
-          formula: 'אני + [nombre / adjetivo]\nאני יולי (Aní Yuli) = Soy Yuli\nאני שמחה (Aní smejá) = Estoy feliz (fem.)\nהקפה טעים (Ha-kafé taím) = El café está rico',
+          formula: 'אני + [nombre / adjetivo]\nאני יולי (Aní Yuli) = Soy Yuli\nאני שמחה (Aní smeja) = Estoy feliz (fem.)\nהקפה טעים (Ha-kafé taím) = El café está rico',
           body: 'En hebreo <b>no existe el verbo "ser" o "estar" en presente</b>. Simplemente conectas el pronombre con el nombre o adjetivo: <b>אני יולי</b> (Soy Yuli), <b>את נהדרת</b> (Eres genial).',
           examples: [
             { en: 'שלום, אני יולי. נעים מאוד!', he: 'Hola, soy Yuli. ¡Mucho gusto! (Shalom, aní Yuli. Naím meod!)' },
-            { en: 'אני שמחה להיות כאן.', he: 'Estoy feliz de estar aquí. (Aní smejá lihyot kan.)' },
+            { en: 'אני שמחה להיות כאן.', he: 'Estoy feliz de estar aquí. (Aní smeja lihyot kan.)' },
             { en: 'היום יום יפה מאוד.', he: 'Hoy es un día muy bonito. (Hayom yom yafé meod.)' }
           ],
           mistake: 'No busques una palabra para "soy" o "estoy": simplemente di <b>אני</b> + adjetivo.',
@@ -1066,8 +1066,8 @@ Return ONLY one valid JSON object (no markdown fences):
         {
           id: 'he-gender-fem',
           title: 'Masculino y Femenino en hebreo',
-          short: 'טוב (tov) → טובה (tová) · שמח (saméaj) → שמחה (smejá)',
-          formula: 'Masculino → Femenino (+ ה / -a):\nטוב (tov) → טובה (tová) = bueno/a\nחדש (jadash) → חדשה (jadashá) = nuevo/a\nשמח (saméaj) → שמחה (smejá) = feliz',
+          short: 'טוב (tov) → טובה (tová) · שמח (saméaj) → שמחה (smeja)',
+          formula: 'Masculino → Femenino (+ ה / -a):\nטוב (tov) → טובה (tová) = bueno/a\nחדש (jadash) → חדשה (jadashá) = nuevo/a\nשמח (saméaj) → שמחה (smeja) = feliz',
           body: 'Al hablar de ti en femenino, la mayoría de los adjetivos terminan en <b>ה (-á)</b>, muy parecido a la <b>-a</b> del español.',
           examples: [
             { en: 'אני מרוצה מאוד!', he: '¡Estoy muy contenta! (Aní merutzá meod!)' },
@@ -1085,15 +1085,15 @@ Return ONLY one valid JSON object (no markdown fences):
         { en: 'סליחה', he: 'Disculpa / Perdón', pron: 'Slijá', ex: 'סליחה, איפה הרחוב הזה?', exHe: 'Disculpa, ¿dónde está esta calle?' },
         { en: 'בוקר טוב', he: 'Buenos días', pron: 'Bóker tov', ex: 'בוקר טוב! איך ישנת?', exHe: '¡Buenos días! ¿Cómo dormiste?' },
         { en: 'מה שלומך', he: '¿Cómo estás?', pron: 'Ma shlomej (fem.) / shlomjá (masc.)', ex: 'היי, מה שלומך היום?', exHe: 'Hola, ¿cómo estás hoy?' },
-        { en: 'שמחה', he: 'Feliz / Contenta (fem.)', pron: 'Smejá', ex: 'אני שמחה לדבר עברית.', exHe: 'Estoy feliz de hablar hebreo.' }
+        { en: 'שמחה', he: 'Feliz / Contenta (fem.)', pron: 'Smeja', ex: 'אני שמחה לדבר עברית.', exHe: 'Estoy feliz de hablar hebreo.' }
       ],
       reading: {
-        title: 'בוקר ראשון בתל אביב (Primera mañana en Tel Aviv)',
+        title: 'Primera mañana en Tel Aviv',
         passage: 'בוקר טוב! שמי יולי ואני דוברת ספרדית. היום אני שמחה מאוד כי אני מתחילה ללמוד עברית. בבוקר אני פוגשת חברה חדשה בשם נועה. אני אומרת לה: שלום נועה, נעים מאוד! מה שלומך? נועה מחייכת ועונה: שלום יולי! אני מצוינת, תודה רבה. ברוכה הבאה!',
-        transliteration: 'Bóker tov! Shmi Yuli ve-aní doveret sfaradit. Hayom aní smejá meod ki aní matjilá lilmod ivrit. Ba-bóker aní pogéshet javerá jadashá be-shem Noa. Aní oméret la: Shalom Noa, naím meod! Ma shlomej? Noa mejayéjet ve-oná: Shalom Yuli! Aní metzuyénet, todá rabá. Brujá ha-baá!',
+        transliteration: 'Bóker tov! Shmi Yuli ve-aní doveret sfaradit. Hayom aní smeja meod ki aní matjilá lilmod ivrit. Ba-bóker aní pogéshet javerá jadashá be-shem Noa. Aní oméret la: Shalom Noa, naím meod! Ma shlomej? Noa mejayéjet ve-oná: Shalom Yuli! Aní metzuyénet, todá rabá. Brujá ha-baá!',
         vocabulary: [
           { en: 'בוקר טוב', he: 'Buenos días (Bóker tov)' },
-          { en: 'שמחה', he: 'Contenta / Feliz (Smejá)' },
+          { en: 'שמחה', he: 'Contenta / Feliz (Smeja)' },
           { en: 'עברית', he: 'Hebreo (Ivrit)' },
           { en: 'חברה חדשה', he: 'Amiga nueva (Javerá jadashá)' },
           { en: 'נעים מאוד', he: 'Mucho gusto (Naím meod)' },
@@ -1107,14 +1107,14 @@ Return ONLY one valid JSON object (no markdown fences):
       },
       grammar: [
         { t: 'mcq', id: 'u1.x1', skill: 'grammar', rule: 'he-no-tobe', q: '¿Cómo se dice "Soy Yuli" en hebreo?', opts: ['אני יולי', 'אני יש יולי', 'שלום יולי'], ans: 'אני יולי', why: 'En presente no se usa verbo "ser": אני + nombre.', hint: 'Solo "yo" (אני) + tu nombre.' },
-        { t: 'mcq', id: 'u1.x2', skill: 'grammar', rule: 'he-gender-fem', q: 'Elige la forma femenina de "feliz" (שמח):', opts: ['שמחה', 'שמח', 'שמחים'], ans: 'שמחה', why: 'En femenino se añade ה (-á): שמחה (smejá).', hint: 'Termina en ה.' },
+        { t: 'mcq', id: 'u1.x2', skill: 'grammar', rule: 'he-gender-fem', q: 'Elige la forma femenina de "feliz" (שמח):', opts: ['שמחה', 'שמח', 'שמחים'], ans: 'שמחה', why: 'En femenino se añade ה (-á): שמחה (smeja).', hint: 'Termina en ה.' },
         { t: 'gap', id: 'u1.x3', skill: 'vocab', rule: 'he-no-tobe', q: 'Completa "Muchas gracias" en hebreo:', sentence: '___ רבה על העזרה!', ans: ['תודה'], opts: ['תודה', 'סליחה', 'שלום', 'בוקר'], why: 'תודה רבה (Todá rabá) = Muchas gracias.', hint: 'Significa "gracias".' },
         { t: 'mcq', id: 'u1.x4', skill: 'vocab', rule: 'he-no-tobe', q: '¿Qué dices para pedir algo con cortesía ("por favor")?', opts: ['בבקשה', 'סליחה', 'נעים מאוד'], ans: 'בבקשה', why: 'בבקשה (Bevakashá) significa "por favor" y también "de nada".', hint: 'Bevakashá.' }
       ]
     },
     {
       id: 'u2', n: 2, icon: '☕', color: 'gold', cefr: 'A1',
-      title: 'במטבח ובבית הקפה — Cocina, café y pedidos',
+      title: 'Cocina, café y pedidos',
       he: 'Cocina, café y cómo pedir en hebreo',
       lead: 'Aprende a pedir en un café, hablar de sabores y cocina, y dominar dos verbos esenciales del día a día: רוצה (querer) y יש לי / אין לי (tengo / no tengo).',
       canDo: [
@@ -1162,7 +1162,7 @@ Return ONLY one valid JSON object (no markdown fences):
         { en: 'טרי', he: 'Fresco', pron: 'Tarí (m.) / Triyá (f.)', ex: 'יש כאן לחם טרי וחם.', exHe: 'Aquí hay pan fresco y caliente.' }
       ],
       reading: {
-        title: 'בבית הקפה והמטבח (En el café y la cocina)',
+        title: 'En el café y la cocina',
         passage: 'בשבת בבוקר יולי נכנסת לבית קפה קטן ונעים. היא אומרת למלצר: בוקר טוב! אני רוצה קפה הפוך וכוס מים קרים, בבקשה. יש לכם לחם טרי? המלצר עונה: כן, יש לנו לחם טרי מהתנור ועוגת לימון נהדרת. יולי טועמת את העוגה ואומרת: וואו, זה טעים מאוד! אני אוהבת לבשל במטבח שלי, יש לי רעיונות חדשים.',
         transliteration: 'Be-Shabat ba-bóker Yuli nijnéset le-beit kafé katán ve-naím. Hi oméret la-meltzar: Bóker tov! Aní rotzá kafé hafúj ve-kos máyim karim, bevakashá. Yesh lajem léjem tarí? Ha-meltzar oné: Ken, yesh lanu léjem tarí me-ha-tanur ve-ugat limón nehedéret. Yuli toémet et ha-ugá ve-oméret: Wau, ze taím meod! Aní ohévet levashel ba-mitbaj shelí, yesh li raayonot jadashim.',
         vocabulary: [
@@ -1187,7 +1187,7 @@ Return ONLY one valid JSON object (no markdown fences):
     },
     {
       id: 'u3', n: 3, icon: '🏛️', color: 'purple', cefr: 'A1',
-      title: 'עיר, אדריכלות ואופנה — Ciudad, arquitectura y moda',
+      title: 'Ciudad, arquitectura y moda',
       he: 'Ciudad, arquitectura y moda en hebreo',
       lead: 'Explora vocabulario de diseño, arquitectura y moda mientras dominas el artículo definido ה־ (el/la) y la concordancia de adjetivos en hebreo.',
       canDo: [
@@ -1222,7 +1222,7 @@ Return ONLY one valid JSON object (no markdown fences):
         { en: 'חדש', he: 'Nuevo / Nueva', pron: 'Jadash (m.) / Jadashá (f.)', ex: 'קניתי מעיל חדש.', exHe: 'Compré un abrigo nuevo.' }
       ],
       reading: {
-        title: 'טיול בנווה צדק (Paseo por Neve Tzedek)',
+        title: 'Paseo por Neve Tzedek',
         passage: 'אחר הצהריים יולי מטיילת ברחוב יפה בנווה צדק. היא מסתכלת על האדריכלות המיוחדת: הבתים הישנים והמרפסות היפות. ליד הרחוב יש חנות אופנה קטנה עם עיצוב מודרני. יולי נכנסת לחנות, רואה שמלה חדשה ושואלת: סליחה, כמה עולה השמלה הזאת? המוכרת מחייכת ואומרת: יש עליה הנחה היום!',
         transliteration: 'Ajar ha-tzohoráyim Yuli metayélet ba-rejov yafé be-Nevé Tzédek. Hi mistakélet al ha-adrijalut ha-meyujédet: ha-batim ha-yeshanim ve-ha-mirpasot ha-yafot. Leyad ha-rejov yesh janut ofná ktaná im itzuv moderni. Yuli nijnéset la-janut, roá simlá jadashá ve-shoélet: Slijá, kama olá ha-simlá ha-zot? Ha-mojéret mejayéjet ve-oméret: Yesh aléha hanajá hayom!',
         vocabulary: [
@@ -1244,7 +1244,7 @@ Return ONLY one valid JSON object (no markdown fences):
     },
     {
       id: 'u4', n: 4, icon: '💼', color: 'lime', cefr: 'A1',
-      title: 'עבודה, עסקים ושיחה יומיומית — Trabajo, negocios y agenda',
+      title: 'Trabajo, negocios y agenda',
       he: 'Trabajo, negocios y agenda en hebreo',
       lead: 'Aprende a hablar sobre proyectos, reuniones, ideas de negocio y tu agenda diaria usando verbos en presente femenino en hebreo.',
       canDo: [
@@ -1279,7 +1279,7 @@ Return ONLY one valid JSON object (no markdown fences):
         { en: 'מדברת', he: 'Hablo / Habla (fem.)', pron: 'Medabéret', ex: 'אני מדברת ספרדית, אנגלית וקצת עברית.', exHe: 'Hablo español, inglés y un poco de hebreo.' }
       ],
       reading: {
-        title: 'פגישת עסקים מוצלחת (Una reunión de negocios exitosa)',
+        title: 'Una reunión de negocios exitosa',
         passage: 'היום בבוקר יש ליולי פגישת עסקים מעניינת עם שותפה חדשה. הן יושבות במשרד מואר, שותות קפה ומדברות על רעיון חדש בתחום האופנה והעיצוב. יולי אומרת בעברית: אני עובדת על הפרויקט הזה באהבה גדולה. יש לי רעיונות יצירתיים למחר! השותפה עונה: איזה רעיון מצוין! בואי נתחיל לעבוד יחד.',
         transliteration: 'Hayom ba-bóker yesh le-Yuli pgishat asakim meanyénet im shutafá jadashá. Hen yoshvot ba-misrad muar, shotot kafé u-medabrot al raayón jadash bi-tjum ha-ofná ve-ha-itzuv. Yuli oméret be-ivrit: Aní ovédet al ha-proyekt ha-ze be-ahavá gdolá. Yesh li raayonot yetziratiyim le-majar! Ha-shutafá oná: Éize raayón metzuyán! Boi natjil laavod yájad.',
         vocabulary: [
@@ -1303,9 +1303,9 @@ Return ONLY one valid JSON object (no markdown fences):
 
   const HEBREW_ES_SCENARIOS = [
     {
-      id: 'he-cafe-es', icon: '☕', title: 'En una cafetería en Tel Aviv (בבית הקפה)', en: 'At a Tel Aviv Café',
-      who: 'Noa (נועה)', role: 'Barista amable en Tel Aviv que te ayuda a practicar hebreo', level: 'A1',
-      focus: 'Saludos, café, cocina y pedidos (רוצה / יש לי)', unit: 'u2',
+      id: 'he-cafe-es', icon: '☕', title: 'En una cafetería en Tel Aviv', en: 'At a Tel Aviv Café',
+      who: 'Noa', role: 'Barista amable en Tel Aviv que te ayuda a practicar hebreo', level: 'A1',
+      focus: 'Saludos, café, cocina y pedidos (rotzá / yesh li)', unit: 'u2',
       desc: 'Practica pedir café, hablar de comida fresca y conversar en hebreo con explicaciones en español.',
       opening: 'בוקר טוב יולי! ברוכה הבאה לבית הקפה שלנו. מה את רוצה להזמין היום?',
       openingHe: '¡Buenos días Yuli! Bienvenida a nuestra cafetería. ¿Qué quieres pedir hoy? (Bóker tov Yuli! Ma at rotzá lehazmín hayom?)',
@@ -1318,9 +1318,9 @@ Return ONLY one valid JSON object (no markdown fences):
       words: [{ en: 'קפה', he: 'Café' }, { en: 'טעים', he: 'Delicioso' }, { en: 'בבקשה', he: 'Por favor' }]
     },
     {
-      id: 'he-arch-moda-es', icon: '🏛️', title: 'Arquitectura y moda en Neve Tzedek (אדריכלות ואופנה)', en: 'Architecture & Fashion',
-      who: 'Tamar (תמר)', role: 'Diseñadora de moda y amante de la arquitectura en Tel Aviv', level: 'A1',
-      focus: 'Diseño, arquitectura, tiendas y adjetivos (ה־)', unit: 'u3',
+      id: 'he-arch-moda-es', icon: '🏛️', title: 'Arquitectura y moda en Neve Tzedek', en: 'Architecture & Fashion',
+      who: 'Tamar', role: 'Diseñadora de moda y amante de la arquitectura en Tel Aviv', level: 'A1',
+      focus: 'Diseño, arquitectura, tiendas y adjetivos (ha- = el / la)', unit: 'u3',
       desc: 'Habla sobre edificios bonitos, boutiques y estilo en hebreo moderno con apoyo en español.',
       opening: 'שלום יולי! איזה רחוב יפה, נכון? את אוהבת את האדריכלות כאן?',
       openingHe: '¡Hola Yuli! Qué calle tan bonita, ¿verdad? ¿Te gusta la arquitectura aquí?',
@@ -1332,8 +1332,8 @@ Return ONLY one valid JSON object (no markdown fences):
       words: [{ en: 'בניין', he: 'Edificio' }, { en: 'אופנה', he: 'Moda' }, { en: 'עיצוב', he: 'Diseño' }]
     },
     {
-      id: 'he-business-es', icon: '💼', title: 'Reunión de negocios creativa (פגישת עסקים)', en: 'Creative Business Meeting',
-      who: 'Dana (דנה)', role: 'Emprendedora israelí interesada en colaborar contigo', level: 'A1',
+      id: 'he-business-es', icon: '💼', title: 'Reunión de negocios creativa', en: 'Creative Business Meeting',
+      who: 'Dana', role: 'Emprendedora israelí interesada en colaborar contigo', level: 'A1',
       focus: 'Trabajo, ideas y verbos en presente femenino', unit: 'u4',
       desc: 'Presenta tus ideas y organiza una reunión en hebreo con explicaciones claras en español.',
       opening: 'שלום יולי, נעים מאוד! שמעתי שיש לך רעיון מצוין לעסקים ועיצוב.',

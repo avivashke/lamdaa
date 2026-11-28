@@ -1947,6 +1947,135 @@ const UI_TRANSLATIONS=[
   ['תרגילים שנבנו במיוחד לנקודות החיזוק שלך','Exercises built specifically for your focus areas','Ejercicios creados especialmente para tus puntos a reforzar'],
 ];
 UI_TRANSLATIONS.push(['במעגל החזרה','In review','En repaso'],['יציבה בזיכרון','Stable in memory','Estable en la memoria']);
+/* Spanish interface for the Hebrew-for-Spanish-speakers module (Yuli). */
+UI_TRANSLATIONS.push(
+  ['התקדמות במודול הנוכחי:','Progress in this module:','Progreso en el módulo actual:'],
+  ['סיימ/י את 4 היחידות כדי לפתוח את מודול ההמשך.','Complete the 4 units to unlock the next module.','Completa las 4 unidades para abrir el siguiente módulo.'],
+  ['סולם המודולים','Module ladder','Escalera de módulos'],
+  ['שיחה חופשית עם ג׳מיני על כל היחידות במודול הנוכחי','Free conversation with Gemini about all the units in this module','Conversación libre con Gemini sobre todas las unidades de este módulo'],
+  ['מבחן מסכם למודול','Module final test','Examen final del módulo'],
+  ['20 שאלות מכל היחידות · ציון 75+ פותח את מודול ההמשך.','20 questions from all units. A score of 75+ unlocks the next module.','20 preguntas de todas las unidades. Una nota de 75+ abre el siguiente módulo.'],
+  ['מסלול הלמידה שלך','Your learning path','Tu ruta de aprendizaje'],
+  ['מסלול יסוד','Foundation path','Ruta base'],
+  ['קפיצת מדרגה','Step up','Salto de nivel'],
+  ['שטף ואלופים','Fluency and champions','Fluidez y nivel avanzado'],
+  ['מסלול שלב','Course stage','Curso etapa'],
+  ['הבא בתור','Next up','Siguiente'],
+  ['טרם בוצע','Not taken yet','Aún no realizado'],
+  ['למבחן','Go to test','Ir al examen'],
+  ['📖 הסבר','📖 Explanation','📖 Explicación'],
+  ['📚 מילים','📚 Words','📚 Palabras'],
+  ['📖 קריאה','📖 Reading','📖 Lectura'],
+  ['✏️ תרגול','✏️ Practice','✏️ Práctica'],
+  ['💬 שיחה','💬 Conversation','💬 Conversación'],
+  ['🎯 מה תדע לעשות','🎯 What you will be able to do','🎯 Lo que sabrás hacer'],
+  ['📌 הכללים – בקצרה ולעומק','📌 The rules — short and in depth','📌 Las reglas: en breve y a fondo'],
+  ['פתוח תמיד בתרגיל','Always available in practice','Siempre disponible en la práctica'],
+  ['⚠️ הטעות הנפוצה:','⚠️ The common mistake:','⚠️ El error más común:'],
+  ['💡 עובדה שתדביק אותך','💡 A fact that will stick','💡 Un dato que se te queda'],
+  ['▶ לתרגול היחידה','▶ Practice this unit','▶ Practicar la unidad'],
+  ['▶ המשך לתרגל','▶ Keep practicing','▶ Seguir practicando'],
+  ['📖 הבנת הנקרא של היחידה','📖 Unit reading comprehension','📖 Comprensión lectora de la unidad'],
+  ['לחץ 🔊 לשמוע. כל מילה שנפגוש בתרגול נכנסת אוטומטית למעגל החזרות.','Tap 🔊 to listen. Every word you meet in practice joins your review cycle automatically.','Pulsa 🔊 para escuchar. Cada palabra que aparece en la práctica entra automáticamente en tu ciclo de repaso.'],
+  ['🃏 כרטיסיות תלת-ממדיות','🃏 3D flashcards','🃏 Tarjetas 3D'],
+  ['💬 שיחה שקשורה ליחידה','💬 Conversation for this unit','💬 Conversación de la unidad'],
+  ['🎯 איך להפיק הכי הרבה','🎯 How to get the most out of it','🎯 Cómo aprovecharla al máximo'],
+  ['▶ פתח שיחה עם','▶ Start a conversation with','▶ Iniciar conversación con'],
+  ['▶ שיחה חופשית','▶ Free conversation','▶ Conversación libre'],
+  ['לכל התרחישים','All scenarios','Todas las situaciones'],
+  ['חזרה למסלול','Back to the course','Volver al curso'],
+  ['ענה במשפט שלם – גם אם יש טעויות. המאמנת מתקנת בעדינות.','Answer in a full sentence, even with mistakes. The coach corrects you gently.','Responde con una frase completa, aunque tengas errores. La tutora te corrige con suavidad.'],
+  ['לחצי על 💡 רמז אם את תקועה, ועל 🌐 תרגום אם לא הבנת.','Tap 💡 hint if you are stuck, and 🌐 translation if you did not understand.','Pulsa 💡 pista si te bloqueas, y 🌐 traducción si no entendiste.'],
+  ['בסוף השיחה תקבלי דוח ומילים חדשות לחזרה.','At the end you get a report and new words to review.','Al final recibes un informe y palabras nuevas para repasar.'],
+  ['הושלמו','completed','completadas'],
+  ['סיימת את היחידה!','You finished the unit!','¡Terminaste la unidad!'],
+  ['המילים נכנסו למעגל החזרה – שם הן יהפכו ליציבות.','The words joined your review cycle, where they become stable.','Las palabras entraron en tu ciclo de repaso, donde se vuelven estables.'],
+  ['🔁 לחזרה החכמה','🔁 Smart review','🔁 Repaso inteligente'],
+  ['תרגל שוב','Practice again','Practicar otra vez'],
+  ['📚 נושא לשוני','📚 Language topic','📚 Tema lingüístico'],
+  ['▲ הסתר כלל','▲ Hide rule','▲ Ocultar regla'],
+  ['▼ הצג כלל ועזרה','▼ Show rule and help','▼ Mostrar regla y ayuda'],
+  ['💡 דוגמה מנחה:','💡 Guiding example:','💡 Ejemplo guía:'],
+  ['⚠️ שימי לב:','⚠️ Watch out:','⚠️ Ojo:'],
+  ['📖 חזרה על הכללים','📖 Review the rules','📖 Repasar las reglas'],
+  ['📚 המילים','📚 The words','📚 Las palabras'],
+  ['🎤 הקרא למיקרופון','🎤 Read aloud to the microphone','🎤 Leer en voz alta al micrófono'],
+  ['⏹ עצור הקלטה (מאזין…)','⏹ Stop recording (listening…)','⏹ Detener grabación (escuchando…)'],
+  ['🔊 האזן לדוגמה','🔊 Listen to the example','🔊 Escuchar el ejemplo'],
+  ['ציון הגייה:','Pronunciation score:','Puntuación de pronunciación:'],
+  ['💡 טיפים לשיפור ההגייה:','💡 Tips to improve pronunciation:','💡 Consejos para mejorar la pronunciación:'],
+  ['🔊 שמע איך הוגים','🔊 Hear the pronunciation','🔊 Escuchar la pronunciación'],
+  ['לחץ על 🎤 והקרא את הקטע בקול — תקבל ציון הגייה וטיפים מדויקים לשיפור.','Tap 🎤 and read the passage aloud — you get a pronunciation score and precise tips.','Pulsa 🎤 y lee el texto en voz alta: obtendrás una nota de pronunciación y consejos precisos.'],
+  ['📖 שאלות הבנת הנקרא','📖 Reading comprehension questions','📖 Preguntas de comprensión lectora'],
+  ['קטע קריאה','Reading passage','Texto de lectura'],
+  ['📚 אוצר מילים לקטע','📚 Vocabulary from the passage','📚 Vocabulario del texto'],
+  ['שאלות נכונות','correct answers','respuestas correctas'],
+  ['דק׳ קריאה','min read','min de lectura'],
+  ['לחץ לשמיעה','Tap to listen','Pulsa para escuchar'],
+  ['לא נמצא קטע קריאה.','Reading passage not found.','No se encontró el texto.'],
+  ['לכל קטעי הקריאה','All reading passages','Todos los textos de lectura'],
+  ['✏️ לתרגול המלא של היחידה','✏️ Full unit practice','✏️ Práctica completa de la unidad'],
+  ['דלג לתוכן הראשי','Skip to main content','Saltar al contenido principal'],
+  ['לימוד קריאה','Learn to read','Aprender a leer'],
+  ['כרטיסיות','Flashcards','Tarjetas'],
+  ['הרשמה','Sign up','Registrarse'],
+  ['נגישות','Accessibility','Accesibilidad'],
+  ['מצב תצוגה','Display mode','Modo de pantalla'],
+  ['סנכרון','Sync','Sincronización'],
+  ['הבנת הנקרא','Reading','Comprensión lectora'],
+  ['מורה','Teacher','Docente'],
+  ['קריאה','Reading','Lectura'],
+  ['תלמיד/ה','Student','Estudiante'],
+  ['ימים','days','días'],
+  ['מתוך','of','de'],
+  ['נכונים','correct','correctas'],
+  ['תרגיל','exercise','ejercicio'],
+  ['מילות מפתח','key words','palabras clave'],
+  ['נותרו','left','quedan'],
+  ['שלב','Stage','Etapa'],
+  ['מודול','Module','Módulo'],
+  ['המשך','Continuation','Continuación'],
+  ['פעיל','Active','Activo'],
+  ['הושלם','Completed','Completado'],
+  ['יחידה','Unit','Unidad'],
+  ['🗺️ מסלול הלמידה שלך','🗺️ Your learning path','🗺️ Tu ruta de aprendizaje'],
+  ['🎤 חימום קריאה בקול','🎤 Read-aloud warm-up','🎤 Calentamiento de lectura en voz alta'],
+  ['קרא בקול את הקטע הקצר לפני התרגילים','Read the short passage aloud before the exercises','Lee el texto corto en voz alta antes de los ejercicios'],
+  ['תרגיל הקראה קצר למיקרופון','Short read-aloud exercise with the microphone','Ejercicio corto de lectura en voz alta con el micrófono'],
+  ['▼ פתח הקראה','▼ Open read-aloud','▼ Abrir lectura en voz alta'],
+  ['▲ הסתר','▲ Hide','▲ Ocultar'],
+  ['הסבר היחידה','Unit explanation','Explicación de la unidad'],
+  ['שאלת הבנת הנקרא','Reading question','Pregunta de comprensión'],
+  ['שאלת מבחן','Test question','Pregunta de examen'],
+  ['כרטיס חזרה','Review card','Tarjeta de repaso'],
+  ['ביחידה הזו נתרגל שיחה חופשית – ספרי למאמנת מה למדת והשתמש במילים החדשות.','In this unit we practise a free conversation — tell your coach what you learned and use the new words.','En esta unidad practicamos una conversación libre: cuéntale a tu tutora lo que aprendiste y usa las palabras nuevas.'],
+  ['שיחה חופשית עם ג׳מיני על','Free conversation with Gemini about','Conversación libre con Gemini sobre'],
+  ['הקלד את המילה החסרה','Type the missing word','Escribe la palabra que falta'],
+  ['בחר מילים לפי הסדר הנכון…','Pick the words in the right order…','Elige las palabras en el orden correcto…'],
+  ['מילה חסרה','missing word','palabra que falta'],
+  ['שדה תשובה','Answer field','Campo de respuesta'],
+  ['מקלדת:','Keyboard:','Teclado:'],
+  ['לבחירה','to choose','para elegir'],
+  ['לבדיקה','to check','para comprobar'],
+  ['להבא','next','siguiente'],
+  ['לרמז','for a hint','para pista'],
+  ['ניקוי','Clear','Limpiar'],
+  ['השמע','Listen','Escuchar'],
+  ['בדיקה','Check','Comprobar'],
+  ['רמז','Hint','Pista'],
+  ['הכלל','Rule','Regla'],
+  ['ציון:','Score:','Nota:'],
+  ['רצף','streak','racha'],
+  ['🔊 האזנה לקטע','🔊 Listen to the passage','🔊 Escuchar el texto'],
+  ['⏹ עצירה','⏹ Stop','⏹ Pausa'],
+  ['✨ הדגש מילות מפתח','✨ Highlight key words','✨ Resaltar palabras clave'],
+  ['🔤 טקסט מוגדל','🔤 Larger text','🔤 Texto más grande'],
+  ['🐢 קצב איטי','🐢 Slow rate','🐢 Ritmo lento'],
+  ['▶ קצב רגיל','▶ Normal rate','▶ Ritmo normal'],
+  ['⚡ קצב שוטף','⚡ Fast rate','⚡ Ritmo rápido'],
+  ['כלי קריאה והאזנה','Reading and listening tools','Herramientas de lectura y audio'],
+  ['מילים','words','palabras']
+);
 const SORTED_UI_TRANSLATIONS=UI_TRANSLATIONS.slice().sort((a,b)=>b[0].length-a[0].length);
 function localizedText(value){
   if(typeof value!=='string'||CURRENT_UI_LANGUAGE==='he') return value;
@@ -2246,7 +2375,7 @@ const HE_TRANSLIT_WORDS={
   'איזה':'éize','איזו':'éizo','כן':'ken','לא':'lo','גם':'gam','עוד':'od','שוב':'shuv','כל':'kol','קצת':'ktzat','מאוד':'meod',
   'אחד':'ejad','אפשר':'efshar','יש':'yesh','אין':'ein','עם':'im','על':'al','עד':'ad','כי':'ki','של':'shel','ליד':'leyad','אחר':'ajar',
   'עכשיו':'ajsháv','היום':'hayom','מחר':'majar','אתמול':'etmól',
-  'טוב':'tov','טובה':'tová','שמח':'saméaj','שמחה':'smejá','שמחים':'smejim','יפה':'yafé','יפות':'yafót',
+  'טוב':'tov','טובה':'tová','שמח':'saméaj','שמחה':'smeja','שמחים':'smejim','יפה':'yafé','יפות':'yafót',
   'חדש':'jadash','חדשה':'jadashá','חדשים':'jadashim','גדול':'gadól','גדולה':'gdolá','קטן':'katán','קטנה':'ktaná',
   'נהדר':'nehedár','נהדרת':'nehedéret','מצוין':'metzuyán','מצוינת':'metzuyénet','מיוחד':'meyujád','המיוחדת':'ha-meyujédet',
   'מודרני':'moderní','המודרני':'ha-moderní','יומיומית':'yomyomít','חשובה':'jashuvá','מעניינת':'meanyénet','מוצלחת':'motzlájat',
@@ -2322,11 +2451,18 @@ function heTranslitText(value){
     .replace(/[\u0590-\u05FF][\u0590-\u05FF\u05B0-\u05C7\u05BE\u05F3\u05F4]*/g,run=>heTranslitWord(run))
     .replace(/(^|[.!?]\s+|\n\s*)([a-záéíóúñü])/g,(match,prefix,letter)=>prefix+letter.toUpperCase());
 }
+/* Hebrew words stay in the exercises, the word bank, the readings and the chat scenarios —
+   only the interface and the explanations are transliterated/translated. */
+const HEBREW_CONTENT_KEYS=new Set(['words','reading','exercises','grammar','scenario','opening','openingHe','startWords','steps','more']);
 function heTranslitDeep(value){
   if(typeof value==='string') return heTranslitText(value);
   if(Array.isArray(value)) return value.map(heTranslitDeep);
   if(value&&typeof value==='object'){
-    return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,key==='pron'?'':heTranslitDeep(item)]));
+    return Object.fromEntries(Object.entries(value).map(([key,item])=>{
+      if(key==='pron') return [key,''];
+      if(HEBREW_CONTENT_KEYS.has(key)) return [key,JSON.parse(JSON.stringify(item))];
+      return [key,heTranslitDeep(item)];
+    }));
   }
   return value;
 }
@@ -2347,6 +2483,8 @@ function personalizeVisibleText(root=document.body){
   const translateAttributes=['aria-label','title','placeholder','alt'];
   const visit=(node)=>{
     if(node.nodeType===Node.TEXT_NODE){
+      /* Exercise, word and reading content keeps the target language untouched. */
+      if(node.parentElement&&node.parentElement.closest('[data-no-i18n]')) return;
       const current=node.nodeValue;
       const previous=PERSONALIZED_TEXT_SOURCE.get(node);
       const source=previous&&previous.displayed===current?previous.original:current;
@@ -2358,6 +2496,7 @@ function personalizeVisibleText(root=document.body){
       return;
     }
     if(node.nodeType===Node.ELEMENT_NODE){
+      if(node.closest('[data-no-i18n]')) return;
       let attributeSources=PERSONALIZED_ATTRIBUTE_SOURCE.get(node);
       if(!attributeSources){ attributeSources=new Map(); PERSONALIZED_ATTRIBUTE_SOURCE.set(node,attributeSources); }
       translateAttributes.forEach(attribute=>{
@@ -4194,6 +4333,21 @@ function switchLearningLanguage(lang){
 function speakBtn(text,label){
   return `<button class="iconbtn" data-say="${escA(text)}" aria-label="השמעת ${escA(label||text)}" title="השמעה">🔊</button>`;
 }
+function heTranslitLabel(text){
+  return heTranslitText(String(text||'')).replace(/\s+/g,' ').trim();
+}
+/* A Hebrew word the learner can tap to hear it read aloud in Hebrew. */
+function heWordChip(text,label){
+  return `<button type="button" class="he-word" data-say="${escA(text)}" aria-label="${escA('🔊 '+(label||text))}">${esc(text)}</button>`;
+}
+/* Target word inside an exercise: Hebrew stays, with a Spanish transliteration and audio. */
+function targetWordHTML(word){
+  const text=String(word||'');
+  if(/[\u0590-\u05FF]/.test(text)){
+    return `<b class="he-target" dir="rtl"><button type="button" class="tap-word" data-say="${escA(text)}" aria-label="${escA('🔊 '+text)}">${esc(text)}</button></b><span class="q-translit" dir="ltr">${esc(heTranslitLabel(text))}</span>`;
+  }
+  return `<b class="en">${text}</b>`;
+}
 
 const COMMON_WORD_TRANSLATIONS={
   a:'מילת יידוע', an:'מילת יידוע', the:'ה־', i:'אני', you:'את/ה', he:'הוא', she:'היא', it:'זה',
@@ -4648,7 +4802,7 @@ function buildVocabExercises(u){
   u.words.forEach((w,idx)=>{
     exs.push({
       t:'mcq', id:`${u.id}.m.${w.en}`, unit:u.id, skill:'vocab', word:w.en, rule:'',
-      q:isSpanish?`¿Cuál es el significado de <b class="en">${w.en}</b>?`:`מה המשמעות של <b class="en">${w.en}</b>?`,
+      q:isSpanish?`¿Cuál es el significado de ${targetWordHTML(w.en)}?`:`מה המשמעות של ${targetWordHTML(w.en)}?`,
       opts:shuffle([w.he,...distractors(w.he,3)]), ans:w.he,
       why:isSpanish?`<b class="en">${w.en}</b> = ${w.he}. Ejemplo: <span class="en">${w.ex}</span> — ${w.exHe}`:`<b class="en">${w.en}</b> = ${w.he}. דוגמה: <span class="en">${w.ex}</span> — ${w.exHe}`,
       hint:isSpanish?`La palabra aparece en el ejemplo: <span class="en">${w.ex}</span>`:`המילה מופיעה בתחילת הדוגמה: <span class="en">${w.ex}</span>`
@@ -4674,7 +4828,7 @@ function buildVocabExercises(u){
   gapWords.forEach(g=>{
     exs.push({
       t:'gap', id:`${u.id}.g.${g.w.en}`, unit:u.id, skill:'vocab', word:g.w.en, rule:'',
-      q:isSpanish?`Completa con la forma correcta de <b class="en">${g.w.en}</b> (${g.w.he}):`:`${isMale?'השלם':'השלימי'} עם הצורה הנכונה של <b class="en">${g.w.en}</b> (${g.w.he}):`,
+      q:isSpanish?`Completa con la forma correcta de ${targetWordHTML(g.w.en)} (${g.w.he}):`:`${isMale?'השלם':'השלימי'} עם הצורה הנכונה של ${targetWordHTML(g.w.en)} (${g.w.he}):`,
       sentence:g.sentence, ans:[g.form],
       why:isSpanish?`Frase completa: <span class="en">${g.w.ex}</span> — ${g.w.exHe}. En esta frase la forma es <b>${g.form}</b>.`:`המשפט המלא: <span class="en">${g.w.ex}</span> — ${g.w.exHe}. במשפט הזה הצורה היא <b>${g.form}</b>.`,
       hint:isSpanish?`La palabra empieza por ${g.form[0]}.`:`הצורה במשפט מתחילה ב-${g.form[0]}.`
@@ -5500,14 +5654,23 @@ function pageUnit(unitId, section){
     inner=`<div class="card">
       <div class="section-head"><h2>📚 ${u.words.length} מילות מפתח</h2><span class="tag">${u.cefr}</span></div>
       <p class="tiny muted" style="margin-bottom:6px">לחץ 🔊 לשמוע. כל מילה שנפגוש בתרגול נכנסת אוטומטית למעגל החזרות.</p>
-      ${u.words.map(w=>`<div class="word">
+      ${u.words.map(w=>{
+        const heWord=/[\u0590-\u05FF]/.test(String(w.en||''));
+        const translit=String(w.pron||'').trim()||(heWord?heTranslitLabel(w.en):'');
+        const head=heWord
+          ? `${heWordChip(w.en)}${translit?`<span class="pron" dir="ltr"> · ${esc(translit)}</span>`:''}`
+          : `<span class="en word-en">${esc(w.en)}</span>${translit?`<span class="pron" dir="ltr"> · ${esc(translit)}</span>`:''}`;
+        const exBlock=heWord
+          ? `<span dir="ltr">${esc(w.ex)}</span> <span dir="ltr" class="muted" style="opacity:.75">(${esc(heTranslitLabel(w.ex))})</span><span class="he-note">${esc(w.exHe||'')}</span>`
+          : `<span class="en">${esc(w.ex)}</span><span class="he">${esc(w.exHe)}</span>`;
+        return `<div class="word">
         <div class="word-main">
-          <div><span class="en word-en">${w.en}</span>${w.pron?`<span class="pron"> · ${w.pron}</span>`:''}<span class="word-he">${w.he}</span></div>
-          <div class="word-ex"><span class="en">${w.ex}</span><span class="he">${w.exHe}</span></div>
+          <div data-no-i18n>${head}<span class="word-he">${esc(w.he)}</span></div>
+          <div class="word-ex" data-no-i18n>${exBlock}</div>
           <div class="row" style="margin-top:5px">${masteryDots(w.en)}<span class="tiny muted">${(S.words[w.en.toLowerCase()]&&S.words[w.en.toLowerCase()].box>=4)?'יציבה בזיכרון':'במעגל החזרה'}</span></div>
         </div>
         ${speakBtn(w.ex,w.en)}
-      </div>`).join('')}
+      </div>`;}).join('')}
     </div>
     <div class="row" style="margin-top:12px;gap:8px">
       <button class="btn primary" style="flex:1" data-go="#/cards?unit=${u.id}">🃏 כרטיסיות תלת-ממדיות</button>
@@ -5657,7 +5820,7 @@ function readAloudWarmupHTML(u){
       </div>
     </div>
     ${READ_ALOUD_STATE.open?`
-      <div class="ra-passage ${isRtl?'ra-rtl':''}">${passageHtml}</div>
+      <div class="ra-passage ${isRtl?'ra-rtl':''}" data-no-i18n>${passageHtml}</div>
       <div class="row" style="gap:8px;flex-wrap:wrap">
         <button type="button" class="btn sm primary ra-mic-btn ${isListening?'recording':''}" data-act="ra-mic" data-unit="${escA(u.id)}">
           ${isListening?'⏹ עצור הקלטה (מאזין…)':'🎤 הקרא למיקרופון'}
@@ -5953,9 +6116,10 @@ function exerciseCardHTML(){
     const isHeOpt=/[\u0590-\u05FF]/.test(String(o||''));
     const hasLatin=/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(String(o||''));
     const showSay=ex.t!=='listenmcq'&&!isHeOpt&&hasLatin&&!(isEs&&/[¿¡áéíóúñÁÉÍÓÚÑ]/.test(String(o||'')));
-    const btn=`<button class="opt ${QS.choice===o?(QS.choiceCorrect?'correct':'wrong'):''}" data-opt="${escA(o)}" ${disabled}>
-        <span class="k">${'ABCD'[i]||i+1}</span><span class="${isHeOpt?'':'en'}">${esc(o)}</span></button>`;
-    if(!showSay) return btn;
+    const translit=isHeOpt?heTranslitLabel(o):'';
+    const btn=`<button class="opt ${QS.choice===o?(QS.choiceCorrect?'correct':'wrong'):''}" data-opt="${escA(o)}" ${disabled} data-no-i18n>
+        <span class="k">${'ABCD'[i]||i+1}</span><span class="${isHeOpt?'he-opt':'en'}">${esc(o)}</span>${translit?`<span class="opt-translit" dir="ltr">${esc(translit)}</span>`:''}</button>`;
+    if(!showSay && !isHeOpt) return btn;
     const sayLabel=isEs?`Escuchar: ${o}`:`השמע: ${o}`;
     return `<div class="opt-row">${btn}<button type="button" class="opt-say" data-say="${escA(o)}" aria-label="${escA(sayLabel)}" title="${escA(sayLabel)}">🔊</button></div>`;
   };
@@ -5966,7 +6130,7 @@ function exerciseCardHTML(){
           <div class="reading-title">📖 ${esc(reading.title||'קטע קריאה')}</div>
           ${reading.passage?`<button class="btn xs ghost" type="button" data-say="${escA(reading.passage)}">🔊 ${isEs?'Escuchar texto':'האזנה לקטע'}</button>`:''}
         </div>
-        <div class="reading-text">${clickableEnglish(reading.passage||'',reading.vocabulary)}</div>
+        <div class="reading-text" data-no-i18n>${clickableEnglish(reading.passage||'',reading.vocabulary)}</div>
         <div class="tiny muted" style="margin-top:8px">${isEs?'Toca cualquier palabra para escucharla y ver su traducción.':'לחץ על כל מילה כדי לשמוע אותה ולראות את התרגום.'}</div>
       </section>`;
     body=`${passageBlock}
@@ -5979,10 +6143,11 @@ function exerciseCardHTML(){
     const gapChips=(QS.gapBank&&QS.gapBank.length)?`<div class="gap-bank-wrap">
         <div class="gap-bank-label"><span>🧩 ${isEs?'Toca la palabra correcta para insertarla:':'לחץ על המילה הנכונה כדי לשתול אותה בשדה החסר:'}</span></div>
         <div class="gap-bank" role="group" aria-label="בנק מילים להשלמה">
-          ${QS.gapBank.map(w=>`<button type="button" class="gap-chip" data-gap-chip="${escA(w)}" ${disabled}>${esc(w)}</button>`).join('')}
+          ${QS.gapBank.map(w=>{const t=/[\u0590-\u05FF]/.test(String(w))?heTranslitLabel(w):'';return `<button type="button" class="gap-chip" data-gap-chip="${escA(w)}" ${disabled} data-no-i18n>${esc(w)}${t?`<span class="gap-translit" dir="ltr">${esc(t)}</span>`:''}</button>`;}).join('')}
         </div>
       </div>`:'';
-    body=`<div class="ex-sentence">${sentence.split(/_{3,}/).map((part,i,arr)=>clickableQuestionHTML(esc(part),{audioOnly:true,forceAllLatin:true})+(i<arr.length-1?'<span class="blank" data-blank-slot role="status" aria-live="polite" aria-label="מילה חסרה">______</span>':'')).join('')}</div>
+    body=`<div class="ex-sentence" data-no-i18n>${sentence.split(/_{3,}/).map((part,i,arr)=>clickableQuestionHTML(esc(part),{audioOnly:true,forceAllLatin:true})+(i<arr.length-1?'<span class="blank" data-blank-slot role="status" aria-live="polite" aria-label="מילה חסרה">______</span>':'')).join('')}</div>
+      ${/[\u0590-\u05FF]/.test(sentence)?`<div class="ex-translit" dir="ltr">${esc(heTranslitLabel(sentence.replace(/_{3,}/g,'___')))}</div>`:''}
       ${gapChips}
       <input class="txt" id="answer-input" placeholder="${gapPlaceholder}" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="הקלד את המילה החסרה">`;
   }else if(ex.t==='type'||ex.t==='listen'){
@@ -5990,8 +6155,8 @@ function exerciseCardHTML(){
       <input class="txt" id="answer-input" placeholder="${typePlaceholder}" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="שדה תשובה">`;
   }else if(ex.t==='scr'){
     const placeholderText=isEs?'Pulsa las palabras en orden…':'בחר מילים לפי הסדר הנכון…';
-    body=`<div class="scr-zone ${QS.zone.length?'has-tokens':''}" id="scr-zone">${QS.zone.length?QS.zone.map(id=>{const t=QS.tokens.find(x=>x.id===id);return `<button class="tok in-zone" data-act="unpick" data-id="${id}">${esc(t.w)}</button>`}).join(''):`<span class="scr-placeholder">${placeholderText}</span>`}</div>
-      <div class="scr-zone scr-bank">${QS.tokens.filter(t=>!QS.zone.includes(t.id)).map(t=>`<button class="tok" data-act="pick" data-id="${t.id}">${esc(t.w)}</button>`).join('')}</div>`;
+    body=`<div class="scr-zone ${QS.zone.length?'has-tokens':''}" id="scr-zone" data-no-i18n>${QS.zone.length?QS.zone.map(id=>{const t=QS.tokens.find(x=>x.id===id);return `<button class="tok in-zone" data-act="unpick" data-id="${id}">${esc(t.w)}</button>`}).join(''):`<span class="scr-placeholder">${placeholderText}</span>`}</div>
+      <div class="scr-zone scr-bank" data-no-i18n>${QS.tokens.filter(t=>!QS.zone.includes(t.id)).map(t=>`<button class="tok" data-act="pick" data-id="${t.id}">${esc(t.w)}</button>`).join('')}</div>`;
   }
   const isExam=ctx.scope==='exam';
   const choiceType=isChoiceExercise(ex);
@@ -6022,7 +6187,7 @@ function exerciseCardHTML(){
     <div class="ex-progress"><i style="width:${ctx.total?Math.round(((ctx.index+(QS.answered?1:0))/ctx.total)*100):0}%"></i></div>
     <div class="ex-card">
       <div class="ex-num">${ctx.scope==='exam'?'שאלת מבחן':ctx.scope==='review'?'כרטיס חזרה':ctx.scope==='reading'?'שאלת הבנת הנקרא':'תרגיל'} ${ctx.index+1}${ctx.total?' / '+ctx.total:''}</div>
-      <div class="ex-q">${questionHtml}</div>
+      <div class="ex-q" data-no-i18n>${questionHtml}</div>
       ${audioHint}
       ${body}
       <div id="hint-slot"></div>
@@ -6494,7 +6659,7 @@ function readingStudioShellHTML(entry, opts={}){
         <button class="chip ${READING_UI.highlightVocab?'active':''}" type="button" data-act="reading-toggle-hl">✨ הדגש מילות מפתח</button>
         <button class="chip ${READING_UI.largeText?'active':''}" type="button" data-act="reading-toggle-size">🔤 טקסט מוגדל</button>
       </div>
-      <div class="reading-text" id="reading-passage-text">${clickableEnglish(entry.passage||'', vocabList, {highlightVocab:READING_UI.highlightVocab})}</div>
+      <div class="reading-text" id="reading-passage-text" data-no-i18n>${clickableEnglish(entry.passage||'', vocabList, {highlightVocab:READING_UI.highlightVocab})}</div>
       ${showTranslitBtn?`<div class="row" style="margin-top:10px;gap:8px;align-items:center">
         <button type="button" class="btn xs ${READING_UI.showTranslit?'primary':'ghost'}" data-act="reading-toggle-translit" aria-expanded="${!!READING_UI.showTranslit}">
           ${isEsUi
@@ -6510,7 +6675,7 @@ function readingStudioShellHTML(entry, opts={}){
       ${vocabList.length?`<details style="margin-top:10px" ${doneCount===0?'open':''}>
         <summary class="small" style="cursor:pointer;font-weight:700;color:var(--cyan)">📚 אוצר מילים לקטע (${vocabList.length} מילים — לחץ לשמיעה)</summary>
         <div class="reading-vocab-strip">
-          ${vocabList.map(v=>`<button type="button" class="reading-vocab-chip" data-say="${escA(v.en)}" aria-label="${escA(v.en+': '+v.he)}"><b>${esc(v.en)}</b><span>${esc(v.he)}</span><span>🔊</span></button>`).join('')}
+          ${vocabList.map(v=>`<button type="button" class="reading-vocab-chip" data-no-i18n data-say="${escA(v.en)}" aria-label="${escA(v.en+': '+v.he)}"><b>${esc(v.en)}</b><span>${esc(v.he)}</span><span>🔊</span></button>`).join('')}
         </div>
       </details>`:''}
     </section>
@@ -6701,7 +6866,7 @@ function reviewExercise(word){
     let m=null; try{ m=word.ex.match(new RegExp('\\b'+base+'\\w*\\b','i')); }catch(e){}
     if(m){
       return {t:'gap', id:'rev.g.'+key, unit:'', skill:'vocab', word:key,
-        q:isEs?`Completa de memoria: <b class="en">${word.en}</b> (${word.he})`:`${isMale?'השלם':'השלימי'} מהזיכרון: <b class="en">${word.en}</b> (${word.he})`,
+        q:isEs?`Completa de memoria: ${targetWordHTML(word.en)} (${word.he})`:`${isMale?'השלם':'השלימי'} מהזיכרון: ${targetWordHTML(word.en)} (${word.he})`,
         sentence:word.ex.replace(m[0],'___'), ans:[m[0]], why:`${word.ex} — ${word.exHe}`,
         hint:isEs?`Empieza por ${m[0][0]}.`:`מתחילה ב-${m[0][0]}.`};
     }
