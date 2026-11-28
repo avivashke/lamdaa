@@ -1747,7 +1747,6 @@ function cloudPush(force){
   persistLocal();
   window.apiSync.save(S, {force:!!force});
 }
-const STUDENT_NAMES=['גפן','בארי','שקד','מעיין','הדר','מיה','יולי','אביב','מילא'];
 function studentDisplayName(username){
   return username==='יולי'?'Yuli':username==='אביב'?'Aviv':username==='מילא'?'מילא (Mila)':username;
 }
@@ -2287,7 +2286,7 @@ function whatsappResetUrl(username){
 }
 function refreshWhatsAppLinks(root=document){
   root.querySelectorAll('[data-whatsapp-reset]').forEach(link=>{
-    const url=whatsappResetUrl(link.dataset.username||STUDENT_NAMES[0]);
+    const url=whatsappResetUrl(link.dataset.username||'');
     link.href=url||'#';
     link.setAttribute('aria-disabled',url?'false':'true');
   });
@@ -2378,7 +2377,8 @@ function getKnownStudentNames(){
   try {
     custom = JSON.parse(localStorage.getItem('gefen_known_students') || '[]');
   } catch {}
-  const list = [...STUDENT_NAMES];
+  // Only learners this device has seen sign in — no roster baked into the client.
+  const list = [];
   for (const n of custom) {
     if (n && typeof n === 'string' && !list.includes(n)) list.push(n);
   }
