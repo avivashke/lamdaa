@@ -1619,6 +1619,17 @@ const ACHIEVEMENTS = [
   {id:'speak',icon:'🎤',name:'קול בטוח',desc:'תרגול דיבור ראשון',test:S=>S.stats.speak>=1},
   {id:'perfect10',icon:'💎',name:'בלי טעויות',desc:'10 תשובות נכונות ברצף',test:S=>S.stats.bestStreak>=10}
 ];
+/* Spanish labels for learners whose interface is Spanish. */
+const ACHIEVEMENT_ES={
+  first:['Primer paso','Primera respuesta'],ten:['Calentando','10 respuestas'],
+  streak3:['Racha de 3','3 días seguidos'],streak7:['Semana completa','7 días seguidos'],
+  words25:['25 palabras','25 palabras en tu ciclo de repaso'],words60:['60 palabras','60 palabras en tu ciclo de repaso'],
+  mastered20:['20 palabras dominadas','20 palabras en nivel 4+'],unit1:['Primera unidad','Terminar la unidad 1'],
+  unit4:['Medio recorrido','Terminar 2 unidades'],allunits:['El recorrido completo','Terminar las 4 unidades'],
+  chat1:['Primera conversación','Primera charla con IA'],chat5:['5 charlas','5 charlas con la entrenadora'],
+  exam85:['Examen excelente','85+ en el examen final'],review50:['50 repasos','50 repasos inteligentes'],
+  speak:['Voz segura','Primera práctica de habla'],perfect10:['Sin errores','10 respuestas correctas seguidas']
+};
 const RULES = new Set();
 const ALL_WORDS = {};
 const ALL_WORD_LIST = [];
@@ -2074,7 +2085,116 @@ UI_TRANSLATIONS.push(
   ['▶ קצב רגיל','▶ Normal rate','▶ Ritmo normal'],
   ['⚡ קצב שוטף','⚡ Fast rate','⚡ Ritmo rápido'],
   ['כלי קריאה והאזנה','Reading and listening tools','Herramientas de lectura y audio'],
-  ['מילים','words','palabras']
+  ['מילים','words','palabras'],
+  // Sidebar, theme and language names (a Spanish learner must never see Hebrew here).
+  ['🌍 שפה:','🌍 Language:','🌍 Idioma:'],
+  ['החלפת שפת לימוד','Switch learning language','Cambiar idioma de estudio'],
+  ['מצב בהיר','Light mode','Modo claro'],['מצב כהה','Dark mode','Modo oscuro'],
+  ['שרת','Server','Servidor'],
+  ['עברית','Hebrew','Hebreo'],['אנגלית','English','Inglés'],['ספרדית','Spanish','Español'],
+  ['צרפתית','French','Francés'],['ערבית','Arabic','Árabe'],['ערבית מדוברת','Spoken Arabic','Árabe hablado'],
+  ['הסבר מלא','Full explanation','Explicación completa'],
+  ['לתרגול','To practice','A practicar'],
+  ['סוף המסלול','End of the path','Fin del recorrido'],
+  ['כל היחידות הושלמו!','All units completed!','¡Todas las unidades completadas!'],
+  // Login / password modal
+  ['יש לבחור שם משתמש ולהקליד סיסמה.','Choose a username and enter your password.','Elige un usuario e introduce tu contraseña.'],
+  ['✨ משתמש חדש? הרשמה ומבדק רמה אישי','✨ New learner? Sign up and take a placement test','✨ ¿Nuevo estudiante? Regístrate y haz la prueba de nivel'],
+  ['שם משתמש','Username','Usuario'],
+  ['הקלדת סיסמה…','Type your password…','Escribe tu contraseña…'],
+  ['אפשרויות נוספות','More options','Más opciones'],
+  ['🔑 יצירת סיסמה (פעם ראשונה — ללא קוד)','🔑 Create a password (first time — no code)','🔑 Crear contraseña (primera vez — sin código)'],
+  ['📲 שכחתי סיסמה / בקשת איפוס בוואטסאפ','📲 Forgot my password / request a reset on WhatsApp','📲 Olvidé mi contraseña / pedir un reinicio por WhatsApp'],
+  ['כניסת מורה / אדמין','Teacher / admin sign in','Acceso de profesor / administrador'],
+  ['ההתקדמות והרמה נשמרות בנפרד לכל תלמיד · אפשר ללחוץ Enter לאישור.','Progress and level are saved separately for each learner · press Enter to confirm.','El progreso y el nivel se guardan por separado para cada estudiante · pulsa Enter para confirmar.'],
+  ['טוען רשימת תלמידים…','Loading the learner list…','Cargando la lista de estudiantes…'],
+  // Practice-card bits and the 3D flashcards page
+  ['✨ טריק לזכור:','✨ Memory tip:','✨ Truco para recordar:'],
+  ['דקדוק','Grammar','Gramática'],
+  ['כרטיסיות מסתובבות ב-3D, טיימר מהיר ומשחק התאמה לכל הרמות','3D flip cards, a quick timer and a matching game for every level','Tarjetas 3D que giran, temporizador rápido y juego de emparejar para todos los niveles'],
+  ['🗂️ כרטיסיות 3D','🗂️ 3D cards','🗂️ Tarjetas 3D'],
+  ['⏱️ משחק התאמה','⏱️ Matching game','⏱️ Juego de emparejar'],
+  ['▶️ אוטומטי','▶️ Auto','▶️ Automático'],['⏸️ עוצר','⏸️ Paused','⏸️ En pausa'],
+  ['כרטיס','Card','Tarjeta'],
+  ['👆 לחצי כדי להפוך','👆 Tap to flip','👆 Toca para girar'],
+  ['🔄 הפוך','🔄 Flip','🔄 Girar'],
+  ['תרגום ופירוש','Translation and meaning','Traducción y significado'],
+  ['איך הרגשת עם המילה?','How did that word feel?','¿Cómo te sentiste con la palabra?'],
+  ['🔴 שוב','🔴 Again','🔴 Otra vez'],['חוזר מיד','Back right away','Vuelve enseguida'],
+  ['🟡 קשה','🟡 Hard','🟡 Difícil'],['יום 1','1 day','1 día'],
+  ['🟢 טוב','🟢 Good','🟢 Bien'],['3 ימים','3 days','3 días'],
+  ['🌟 קל (+5 XP)','🌟 Easy (+5 XP)','🌟 Fácil (+5 XP)'],['יציב','Stable','Estable'],
+  ['⏮️ הקודם','⏮️ Previous','⏮️ Anterior'],['הבא ⏭️','Next ⏭️','Siguiente ⏭️'],
+  ['💡 רמז','💡 Hint','💡 Pista'],['חופשי','Free','Libre'],
+  ['🗑️ שיחה חדשה','🗑️ New conversation','🗑️ Nueva conversación'],
+  // Progress page
+  ['📈 ההתקדמות שלך','📈 Your progress','📈 Tu progreso'],
+  ['לא רק ציונים – תמונת מצב של איך את לומדת, זוכרת ומדברת.','Not just scores — a picture of how you learn, remember and speak.','No solo notas: una foto de cómo aprendes, recuerdas y hablas.'],
+  ['🔥 השבוע שלך','🔥 Your week','🔥 Tu semana'],
+  ['ימים ברצף','days in a row','días seguidos'],
+  ['מוכנות כללית','overall readiness','preparación general'],
+  ['📊 פרופיל כישורים','📊 Skills profile','📊 Perfil de habilidades'],
+  ['🗺️ יחידות','🗺️ Units','🗺️ Unidades'],
+  ['למסלול ←','To the path ←','Al recorrido ←'],
+  ['🏅 הישגים','🏅 Achievements','🏅 Logros'],
+  ['📝 מבחן מסכם','📝 Final exam','📝 Examen final'],
+  ['טרם בוצע','Not taken yet','Aún no realizado'],
+  ['נסי שוב','Try again','Inténtalo otra vez'],
+  ['התחילי מבחן','Start the exam','Empezar el examen'],
+  ['💾 הנתונים והגיבוי','💾 Data and backup','💾 Datos y copia de seguridad'],
+  ['⬇️ ייצוא גיבוי','⬇️ Export backup','⬇️ Exportar copia'],
+  ['⬆️ ייבוא','⬆️ Import','⬆️ Importar'],
+  ['ההתקדמות נשמרת אוטומטית בדפדפן הזה. ליתר ביטחון אפשר לייצא גיבוי או ליצור קישור המשך למכשיר אחר.','Progress is saved automatically in this browser. To be safe you can export a backup or create a link for another device.','El progreso se guarda automáticamente en este navegador. Por seguridad puedes exportar una copia o crear un enlace para otro dispositivo.'],
+  ['☁️ ההתקדמות שלך נשמרת ומסונכרנת אוטומטית בענן בין כל המכשירים.','☁️ Your progress is saved and synced automatically in the cloud across all devices.','☁️ Tu progreso se guarda y sincroniza automáticamente en la nube entre todos los dispositivos.'],
+  ['יום א׳','Sun','Dom'],['יום ב׳','Mon','Lun'],['יום ג׳','Tue','Mar'],['יום ד׳','Wed','Mié'],
+  ['יום ה׳','Thu','Jue'],['יום ו׳','Fri','Vie'],['שבת','Sat','Sáb'],
+  ['אוצר מילים','Vocabulary','Vocabulario'],['שמיעה','Listening','Comprensión auditiva'],
+  ['הבנת הנקרא','Reading comprehension','Comprensión lectora'],
+  ['🎤 דיבור','🎤 Speaking','🎤 Habla'],['💬 שיחה','💬 Conversation','💬 Conversación'],
+  // Smart review and coach pages
+  ['🔁 חזרה חכמה','🔁 Smart review','🔁 Repaso inteligente'],
+  ['אימון AI מותאם אישית','AI training tailored to you','Entrenamiento de IA personalizado'],
+  ['תרגול חכם שנבנה מהטעויות והמילים שלך בזמן אמת','Smart practice built from your mistakes and words in real time','Práctica inteligente creada a partir de tus errores y tus palabras en tiempo real'],
+  ['כרטיסי זיכרון תלת-ממדיים','3D memory cards','Tarjetas de memoria 3D'],
+  ['כרטיסיות מסתובבות 3D, טיימר מהיר ומשחק התאמה','3D flip cards, a quick timer and a matching game','Tarjetas 3D que giran, temporizador rápido y juego de emparejar'],
+  ['▶ פתח שיחה','▶ Open conversation','▶ Abrir conversación'],
+  ['דיבור והקראה','Speaking and read-aloud','Habla y lectura en voz alta'],
+  ['מילים חדשות מהשיחה נכנסות למעגל החזרה.','New words from the conversation join your review cycle.','Las palabras nuevas de la conversación entran en tu ciclo de repaso.'],
+  ['המאמנת שלך','Your coach','Tu entrenadora'],
+  // Achievements shown on the progress page
+  ['מתחמם','Warming up','Calentando'],['10 תשובות','10 answers','10 respuestas'],
+  ['20 מילים יציבות','20 mastered words','20 palabras dominadas'],
+  ['25 מילים במעגל החזרה','25 words in your review cycle','25 palabras en tu ciclo de repaso'],
+  ['60 מילים במעגל החזרה','60 words in your review cycle','60 palabras en tu ciclo de repaso'],
+  ['חצי מסלול','Half the path','Medio recorrido'],['סיום 2 יחידות','Finishing 2 units','Terminar 2 unidades'],
+  ['המסלול המלא','The full path','El recorrido completo'],['סיום כל 4 היחידות','Finishing all 4 units','Terminar las 4 unidades'],
+  ['שיחה ראשונה','First conversation','Primera conversación'],['שיחת AI ראשונה','First AI chat','Primera charla con IA'],
+  ['5 שיחות','5 chats','5 charlas'],['5 שיחות עם המאמנת','5 chats with the coach','5 charlas con la entrenadora'],
+  ['50 חזרות','50 reviews','50 repasos'],['50 חזרות חכמות','50 smart reviews','50 repasos inteligentes'],
+  ['קול בטוח','Confident voice','Voz segura'],['תרגול דיבור ראשון','First speaking practice','Primera práctica de habla'],
+  ['20 שאלות מכל הקורס. בסוף תקבלי ציון ופירוט.','20 questions from the whole course, then a score and a breakdown.','20 preguntas de todo el curso y al final una nota y un desglose.'],
+  // Review cycle page
+  ['🔁 מעגל החזרה','🔁 Review cycle','🔁 Ciclo de repaso'],
+  ['חזרה מרווחת: כל מילה חוזרת בדיוק כשהמוח עומד לשכוח אותה. זה מה שהופך מילה מ"הכרתי" ל"ידעתי".','Spaced review: every word comes back exactly when the brain is about to forget it. That is what turns a word from "I recognised it" into "I knew it".','Repaso espaciado: cada palabra vuelve justo cuando el cerebro está a punto de olvidarla. Eso es lo que convierte una palabra de «la reconocí» a «la sabía».'],
+  ['▶ חזרה על החלשות','▶ Review the weak spots','▶ Repasar lo más débil'],
+  ['עדיין אין מילים במעגל.','No words in the cycle yet.','Todavía no hay palabras en el ciclo.'],
+  ['כשתתרגל יחידה, המילים יופיעו כאן.','When you practice a unit, its words show up here.','Cuando practiques una unidad, sus palabras aparecerán aquí.'],
+  ['כשתתרגלי יחידה, המילים יופיעו כאן.','When you practice a unit, its words show up here.','Cuando practiques una unidad, sus palabras aparecerán aquí.'],
+  ['פוגש','Meet','Conoces'],['בתרגיל','in practice','en el ejercicio'],
+  ['מזהה','Recognise','Reconoces'],['בבחירה','in a choice','en la elección'],
+  ['כותב','Write','Escribes'],['מהזיכרון','from memory','de memoria'],
+  ['מיישם','Apply','Aplicas'],['בשיחה','in conversation','en la conversación'],
+  ['חוזר רחוק','far back','muy atrás'],['חדשות','New','Nuevas'],
+  ['כשאת פוגשת מילה שוב אחרי יום, ואז אחרי שלושה, ואז אחרי שבוע – המוח מבין שזה חשוב ושומר אותה. אם מפספסים חזרה, המילה חוזרת מהר יותר. במסלול הזה כל מילה שלך עוברת בין 5 תחנות: פוגשת → מזהה → כותבת → משתמשת → יציב. את לא צריכה לנהל כלום – המערכת מזכירה לך.','When you meet a word again after a day, then three days, then a week, the brain decides it matters and keeps it. If a review is missed, the word comes back sooner. In this path every word passes through 5 stops: meet → recognise → write → use → stable. You do not have to manage anything — the system reminds you.','Cuando vuelves a encontrar una palabra al día siguiente, luego a los tres días y después a la semana, el cerebro entiende que importa y la retiene. Si se salta un repaso, la palabra vuelve antes. En este recorrido cada palabra pasa por 5 etapas: conoces → reconoces → escribes → aplicas → estable. No tienes que gestionar nada: el sistema te avisa.'],
+  ['ספרינט 5 דקות','5-minute sprint','Sprint de 5 minutos'],
+  ['10 שאלות מעורבות מכל המסלול. תרגול מהיר לכל המוחות.','10 mixed questions from the whole path. A quick workout for every brain.','10 preguntas variadas de todo el recorrido. Práctica rápida para todas las mentes.'],
+  ['אוזן חדה','Sharp ear','Oído fino'],['ציד טעויות','Error hunt','Caza de errores'],
+  // Coach page
+  ['מודל:','Model:','Modelo:'],
+  ['הגדרות','Settings','Ajustes'],
+  ['אחרי הכניסה, השיחה תשתמש במודל שקבע אביב.','After signing in, the conversation uses the model Aviv chose.','Tras iniciar sesión, la conversación usa el modelo que eligió Aviv.'],
+  ['המאמנת המקומית מלמדת, אבל לא מבינה כל משפט.','The local coach teaches, but does not understand every sentence.','La entrenadora local enseña, pero no entiende todas las frases.'],
+  ['שיחה אמיתית באנגלית – עם תיקון עדין, הצעות תשובה, תרגום והקראה. בחר/י תרחיש, או דבר/י בחופשיות.','Real conversation in English — with gentle correction, reply suggestions, translation and read-aloud. Pick a scenario, or just start talking.','Conversación real en inglés: correcciones amables, sugerencias de respuesta, traducción y lectura en voz alta. Elige una situación o habla libremente.']
 );
 const SORTED_UI_TRANSLATIONS=UI_TRANSLATIONS.slice().sort((a,b)=>b[0].length-a[0].length);
 function localizedText(value){
@@ -2089,8 +2209,14 @@ function localizedText(value){
     localized=localized.replace(/(\d+) units/g,'$1 unidades').replace(/(\d+) scenarios/g,'$1 situaciones');
     localized=localized.replace(/(\d+) of (\d+) · (\d+) correct/g,'$1 de $2 · $3 correctas');
     localized=localized.replace(/(\d+) of (\d+) correct/g,'$1 de $2 correctas');
+    localized=localized.replace(/(\d+)% דיוק · (\d+) תשובות · (\d+) שיא רצף נכון/g,'$1% de precisión · $2 respuestas · $3 mejor racha');
+    localized=localized.replace(/עוד (\d+) XP לרמה (\d+)/g,'Faltan $1 XP para el nivel $2');
+    localized=localized.replace(/· רמה ([A-Z0-9+]+)/g,'· Nivel $1');
+    localized=localized.replace(/רמה (\d+)/g,'Nivel $1');
   }
-  return SORTED_UI_TRANSLATIONS
+  /* Exact phrases are translated first, so number+noun patterns run afterwards
+     and never break a full-sentence match. */
+  let result=SORTED_UI_TRANSLATIONS
     .reduce((text,[he,english,spanish])=>{
       const replacement=CURRENT_UI_LANGUAGE==='es'?spanish:english;
       const escaped=he.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -2099,6 +2225,12 @@ function localizedText(value){
         :new RegExp(`(^|[^\\u0590-\\u05FF])${escaped}(?=$|[^\\u0590-\\u05FF])`,'g');
       return text.replace(pattern,(match,prefix)=>replacement+(/\s/.test(he)?'':prefix||''));
     },localized);
+  if(CURRENT_UI_LANGUAGE==='es'){
+    result=result.replace(/(\d+) questions/,'$1 preguntas');
+    result=result.replace(/(\d+) מילים/g,'$1 palabras').replace(/(\d+) תרגילים/g,'$1 ejercicios');
+    result=result.replace(/נותרו (\d+)/g,'quedan $1');
+  }
+  return result;
 }
 let ADMIN_STUDENTS=null;
 let ADMIN_RESET_CODES={};
@@ -3084,7 +3216,7 @@ let ONBOARDING_STATE = {
 
 const LEARNING_LANGUAGE_OPTIONS = [
   { id: 'English', flag: '🇬🇧', label: 'אנגלית', labelEs: 'Inglés', sub: 'English · A1–B2 + AI Coach', subEs: 'Inglés · A1–B2 + Coach AI' },
-  { id: 'Hebrew', flag: '🇮🇱', label: 'עברית', labelEs: 'Hebreo (עברית)', sub: 'עברית לדוברי ספרדית · A1', subEs: 'Hebreo moderno · gramática, lectura y conversación' },
+  { id: 'Hebrew', flag: '🇮🇱', label: 'עברית', labelEs: 'Hebreo', sub: 'עברית לדוברי ספרדית · A1', subEs: 'Hebreo moderno · gramática, lectura y conversación' },
   { id: 'Spanish', flag: '🇪🇸', label: 'ספרדית', labelEs: 'Español', sub: 'Español · דקדוק, קריאה ושיחה', subEs: 'Español · gramática, lectura y conversación' },
   { id: 'French', flag: '🇫🇷', label: 'צרפתית', labelEs: 'Francés', sub: 'Français · שגרה, עבר ושיחה', subEs: 'Francés · rutina, pasado y conversación' },
   { id: 'Palestinian Arabic', flag: '🗣️', label: 'ערבית מדוברת', labelEs: 'Árabe palestino', sub: 'פלסטינית עירונית + בוט שיחתי', subEs: 'Árabe hablado urbano + chat conversacional' }
@@ -4121,7 +4253,10 @@ function applyFontScale(){
   const metaTheme=document.querySelector('meta[name="theme-color"]');
   if(metaTheme) metaTheme.setAttribute('content', p.colorMode==='light'?'#f4f7fb':'#0b1220');
   const modeBtn=$('#btn-color-mode');
-  if(modeBtn) modeBtn.textContent=p.colorMode==='light'?'🌙 מצב כהה':'☀️ מצב בהיר';
+  const isEsMode=CURRENT_UI_LANGUAGE==='es';
+  if(modeBtn) modeBtn.textContent=p.colorMode==='light'
+    ?(isEsMode?'🌙 Modo oscuro':'🌙 מצב כהה')
+    :(isEsMode?'☀️ Modo claro':'☀️ מצב בהיר');
 }
 function openAccessibilityModal(){
   const p=activeA11yPrefs();
@@ -5532,6 +5667,7 @@ function geminiNestedFor(ctx){
   return window.LamdaGemini.renderNestedWidget({
     learningLanguage: CURRENT_LEARNER_PROFILE.learningLanguage || 'English',
     level: S.settings?.level || CURRENT_LEARNER_PROFILE.level || 'A1',
+    uiLanguage: CURRENT_UI_LANGUAGE,
     ...ctx
   });
 }
@@ -5614,7 +5750,7 @@ function pageLearn(){
         </div>
       </div>
     </div>
-    ${geminiNestedFor({moduleId:`learn-stage-${CURRENT_MODULE_STAGE}`, title:`מסלול שלב ${CURRENT_MODULE_STAGE}`, subtitle:'שיחה חופשית עם ג׳מיני על כל היחידות במודול הנוכחי', words:ALL_WORD_LIST.slice(0,10).map(w=>w.en)})}
+    ${geminiNestedFor({moduleId:`learn-stage-${CURRENT_MODULE_STAGE}`, title:CURRENT_UI_LANGUAGE==='es'?`Ruta del módulo ${CURRENT_MODULE_STAGE}`:`מסלול שלב ${CURRENT_MODULE_STAGE}`, subtitle:CURRENT_UI_LANGUAGE==='es'?'Conversación libre con Gemini sobre todas las unidades del módulo actual':'שיחה חופשית עם ג׳מיני על כל היחידות במודול הנוכחי', words:ALL_WORD_LIST.slice(0,10).map(w=>w.en)})}
   </div>`;
 }
 
@@ -5712,8 +5848,8 @@ function pageUnit(unitId, section){
     ${inner}
     ${section==='reading'?'':geminiNestedFor({
       moduleId:`unit-${u.id}`,
-      title:`יחידה ${u.n}: ${u.he}`,
-      subtitle:`שיחה חופשית עם ג׳מיני על "${u.he}" ומילות היחידה`,
+      title:CURRENT_UI_LANGUAGE==='es'?`Unidad ${u.n}: ${u.he}`:`יחידה ${u.n}: ${u.he}`,
+      subtitle:CURRENT_UI_LANGUAGE==='es'?`Conversación libre con Gemini sobre «${u.he}» y el vocabulario de la unidad`:`שיחה חופשית עם ג׳מיני על "${u.he}" ומילות היחידה`,
       words:(u.words||[]).map(w=>w.en),
       rules:(u.rules||[]).map(r=>r.title)
     })}
@@ -6700,8 +6836,8 @@ function readingStudioShellHTML(entry, opts={}){
     </div>`:''}
     ${geminiNestedFor({
       moduleId:`reading-${entry.id}`,
-      title:`הבנת הנקרא: ${entry.heTitle||entry.title}`,
-      subtitle:'שוחחו בחופשיות עם ג׳מיני על קטע הקריאה או שאלו על מילים בקטע',
+      title:CURRENT_UI_LANGUAGE==='es'?`Comprensión lectora: ${entry.heTitle||entry.title}`:`הבנת הנקרא: ${entry.heTitle||entry.title}`,
+      subtitle:CURRENT_UI_LANGUAGE==='es'?'Conversa libremente con Gemini sobre el texto o pregunta por palabras del texto':'שוחחו בחופשיות עם ג׳מיני על קטע הקריאה או שאלו על מילים בקטע',
       words:(entry.vocabulary||[]).map(v=>v.en),
       passage:entry.passage
     })}
@@ -6948,7 +7084,7 @@ function reviewOverviewHTML(){
         ${[['1','פוגש','בתרגיל'],['2','מזהה','בבחירה'],['3','כותב','מהזיכרון'],['4','מיישם','בשיחה'],['5','יציב','חוזר רחוק']].map(([n,t,s])=>`<div class="stat-chip" style="text-align:center"><b>${n}</b> ${t}<div class="tiny muted">${s}</div></div>`).join('')}
       </div>
     </div>
-    ${geminiNestedFor({moduleId:'review', title:'חזרה חכמה — יישום מילים בשיחה', subtitle:'הפכו מילים מהחזרה החכמה לשיחה אמיתית עם ג׳מיני', words:ALL_WORD_LIST.slice(0,10).map(w=>w.en)})}
+    ${geminiNestedFor({moduleId:'review', title:CURRENT_UI_LANGUAGE==='es'?'Repaso inteligente — aplicar palabras en la conversación':'חזרה חכמה — יישום מילים בשיחה', subtitle:CURRENT_UI_LANGUAGE==='es'?'Convierte las palabras del repaso en una conversación real con Gemini':'הפכו מילים מהחזרה החכמה לשיחה אמיתית עם ג׳מיני', words:ALL_WORD_LIST.slice(0,10).map(w=>w.en)})}
   </div>`;
 }
 function upcomingHTML(){
@@ -7622,7 +7758,7 @@ function pageMemoryCards(subroute){
       <div id="cards-main-view">
         ${CARDS_STATE.mode === 'flip' ? flashcardViewHTML() : matchGameHTML()}
       </div>
-      ${geminiNestedFor({moduleId:'cards', title:'כרטיסיות וזיכרון', subtitle:'תרגלו משפטים עם המילים מהכרטיסיות בשיחה חופשית עם ג׳מיני', words:ALL_WORD_LIST.slice(0,10).map(w=>w.en)})}
+      ${geminiNestedFor({moduleId:'cards', title:CURRENT_UI_LANGUAGE==='es'?'Tarjetas y memoria':'כרטיסיות וזיכרון', subtitle:CURRENT_UI_LANGUAGE==='es'?'Practica frases con las palabras de las tarjetas en una charla libre con Gemini':'תרגלו משפטים עם המילים מהכרטיסיות בשיחה חופשית עם ג׳מיני', words:ALL_WORD_LIST.slice(0,10).map(w=>w.en)})}
     </div>
   </div>`;
 }
@@ -8081,11 +8217,11 @@ function pageStats(){
     </div>
     <div class="section">
       <div class="section-head"><h2>🏅 הישגים</h2><span class="tiny muted">${ACHIEVEMENTS.filter(a=>S.badges[a.id]).length}/${ACHIEVEMENTS.length}</span></div>
-      <div class="badge-grid">${ACHIEVEMENTS.map(a=>`<div class="badge ${S.badges[a.id]?'on':''}" title="${a.desc}"><span class="ic">${a.icon}</span><b>${a.name}</b><span>${a.desc}</span></div>`).join('')}</div>
+      <div class="badge-grid">${ACHIEVEMENTS.map(a=>{const es=CURRENT_UI_LANGUAGE==='es'?ACHIEVEMENT_ES[a.id]:null;const nm=es?es[0]:a.name;const ds=es?es[1]:a.desc;return `<div class="badge ${S.badges[a.id]?'on':''}" title="${ds}"><span class="ic">${a.icon}</span><b>${nm}</b><span>${ds}</span></div>`;}).join('')}</div>
     </div>
     <div class="card section">
       <div class="section-head"><h2>📝 מבחן מסכם</h2><span class="tag ${S.exam.best>=85?'lime':'gold'}">${S.exam.best?S.exam.best+'/100':'טרם בוצע'}</span></div>
-      <p class="small muted">${S.exam.last?`בוצע לאחרונה ב-${new Date(S.exam.last.date).toLocaleDateString('he-IL')} · ${S.exam.last.correct}/${S.exam.last.total} נכונות`:'20 שאלות מכל המסלול. בסוף תקבלי ציון ופירוט.'}</p>
+      <p class="small muted">${S.exam.last?`בוצע לאחרונה ב-${new Date(S.exam.last.date).toLocaleDateString('he-IL')} · ${S.exam.last.correct}/${S.exam.last.total} נכונות`:CURRENT_UI_LANGUAGE==='es'?'20 preguntas de todo el recorrido. Al final recibes una nota y un desglose.':'20 שאלות מכל המסלול. בסוף תקבלי ציון ופירוט.'}</p>
       <button class="btn primary" style="margin-top:10px" data-go="#/exam">${S.exam.last?'נסי שוב':'התחילי מבחן'}</button>
     </div>
     <div class="card section">
@@ -10163,6 +10299,11 @@ function boot(){
     }).catch(error=>console.warn('[config] could not load public app config:',error.message));
   }
   loadState();
+  // Restore the signed-in learner's profile before building the course, so the
+  // interface language and the curriculum match the account instead of the
+  // Hebrew defaults (a Spanish-interface learner must not open in Hebrew).
+  const savedAccount=window.apiSync&&window.apiSync.user?window.apiSync.user():null;
+  if(savedAccount) setStudentIdentity(savedAccount);
   refreshStudentRoster();
   Object.keys(S.words).forEach(k=>{ if(S.words[k]) S.words[k].key=k; });
   hydrateExtraWords();
@@ -10193,8 +10334,7 @@ function boot(){
   setTimeout(updateHeader,700);
   // On fresh app open, always show the login screen so the user chooses
   // which account to open (instead of auto-signing into a saved account).
-  const account=window.apiSync&&window.apiSync.user?window.apiSync.user():null;
-  if(account) openStudentLogin();
+  if(savedAccount) openStudentLogin();
   setInterval(()=>{
     if(S.daily.date!==todayKey()){
       S.daily={date:todayKey(),xp:0,answers:0,reviews:0,chats:0,minutes:0};
@@ -10275,7 +10415,7 @@ function chatGalleryHTML(){
         ${[['gentle','עדין'],['balanced','מאוזן'],['strict','קפדן']].map(([v,l])=>`<button class="chip ${S.settings.correction===v?'active':''}" data-set-corr="${v}">${l}</button>`).join('')}
       </div>
     </div>
-    ${geminiNestedFor({moduleId:'chat-direct-gemini', title:'שיחה חופשית ישירה עם ג׳מיני', subtitle:'שיחה פתוחה ומיידית ישירות מול Google Gemini', words:ALL_WORD_LIST.slice(0,8).map(w=>w.en)})}
+    ${geminiNestedFor({moduleId:'chat-direct-gemini', title:CURRENT_UI_LANGUAGE==='es'?'Charla libre directa con Gemini':'שיחה חופשית ישירה עם ג׳מיני', subtitle:CURRENT_UI_LANGUAGE==='es'?'Conversación abierta e inmediata directamente con Google Gemini':'שיחה פתוחה ומיידית ישירות מול Google Gemini', words:ALL_WORD_LIST.slice(0,8).map(w=>w.en)})}
 
     ${saved&&msgs.length>1?`<button class="continue section" data-go="#/chat/${saved.id}" style="width:100%">
       <span class="ic">${saved.icon}</span>

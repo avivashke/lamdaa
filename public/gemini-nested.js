@@ -93,6 +93,7 @@
 
   function quickPromptsForContext(ctx) {
     const lang = ctx.learningLanguage || 'English';
+    const isEs = (ctx.uiLanguage || '') === 'es';
     if (lang === 'Palestinian Arabic') {
       return [
         'مرحبا! خلّينا نحكي شوي عن الدرس',
@@ -120,6 +121,19 @@
         'הסבר לי בפשטות את כלל הדקדוק של היחידה',
         'בוא נתרגל שיחה קצרה בצרפתית',
       ];
+    }
+    if (isEs) {
+      return ctx.passage
+        ? [
+          '¡Hablemos de este texto en inglés!',
+          'Explícame una palabra difícil del texto',
+          'Hazme una pregunta abierta sobre el texto',
+        ]
+        : [
+          '¡Hola Gemini! Practiquemos una conversación libre sobre esta unidad',
+          'Practica conmigo una conversación con el vocabulario de la unidad',
+          'Explícame la regla de la unidad con un ejemplo sencillo',
+        ];
     }
     if (ctx.passage) {
       return [
@@ -314,35 +328,36 @@
     session.ctx = ctx;
     const lang = ctx.learningLanguage || 'English';
     const isAr = lang === 'Palestinian Arabic';
+    const isEs = (ctx.uiLanguage || '') === 'es';
     const prompts = quickPromptsForContext(ctx);
     const recActive = !!session.recording;
     const autoSpeak = !!session.autoSpeak;
 
-    return `<section class="gemini-nested-card ${session.open ? 'is-open' : ''}" data-gemini-module="${esc(ctx.moduleId)}" aria-label="שיחה חופשית עם ג׳מיני">
+    return `<section class="gemini-nested-card ${session.open ? 'is-open' : ''}" data-gemini-module="${esc(ctx.moduleId)}" aria-label="${isEs ? 'Charla libre con Gemini' : 'שיחה חופשית עם ג׳מיני'}">
       <div class="gemini-nested-head">
         <button type="button" class="gemini-nested-toggle" data-gemini-act="toggle" data-gemini-id="${esc(ctx.moduleId)}" aria-expanded="${session.open}">
           <span class="gemini-spark" aria-hidden="true">✦</span>
           <span class="gemini-nested-title">
-            <b>שיחה חופשית עם ג׳מיני (Gemini Live Chat)</b>
-            <small>${esc(ctx.subtitle || `שיחה מותאמת לרמה ולנושא: ${ctx.title || 'המודול הנוכחי'}`)}</small>
+            <b>${isEs ? 'Charla libre con Gemini (Gemini Live Chat)' : 'שיחה חופשית עם ג׳מיני (Gemini Live Chat)'}</b>
+            <small>${esc(ctx.subtitle || (isEs ? `Conversación adaptada a tu nivel y al tema: ${ctx.title || 'el módulo actual'}` : `שיחה מותאמת לרמה ולנושא: ${ctx.title || 'המודול הנוכחי'}`))}</small>
           </span>
-          <span class="tag lime">✦ מותאם אישית</span>
+          <span class="tag lime">${isEs ? '✦ Personalizado' : '✦ מותאם אישית'}</span>
           <span class="gemini-chev" aria-hidden="true">${session.open ? '▲' : '▼'}</span>
         </button>
       </div>
       ${session.open ? `<div class="gemini-nested-body">
         <div class="gemini-nested-bar">
-          <span class="tiny muted">${isAr ? '🗣️ מדוברת פלסטינית עירונית · מותאם לרמתך · אפשר לכתוב או להקליט במיקרופון' : `✦ שיחה חופשית בסטרימינג ב-${esc(lang)} · מותאם לרמה ${esc(ctx.level || 'A1')} · אפשר לכתוב או להקליט`}</span>
+          <span class="tiny muted">${isEs ? `✦ Conversación libre en ${esc(lang)} · adaptada a tu nivel ${esc(ctx.level || 'A1')} · puedes escribir o grabar` : isAr ? '🗣️ מדוברת פלסטינית עירונית · מותאם לרמתך · אפשר לכתוב או להקליט במיקרופון' : `✦ שיחה חופשית בסטרימינג ב-${esc(lang)} · מותאם לרמה ${esc(ctx.level || 'A1')} · אפשר לכתוב או להקליט`}</span>
           <div class="row" style="gap:6px">
-            <button type="button" class="btn xs ${autoSpeak ? 'primary' : 'ghost'}" data-gemini-act="autospeak" data-gemini-id="${esc(ctx.moduleId)}" aria-pressed="${autoSpeak}" title="הקראה אוטומטית של תשובות ג׳מיני">${autoSpeak ? '🔊 הקראה אוטומטית: פעיל' : '🔇 הקראה אוטומטית'}</button>
-            ${session.messages.length ? `<button type="button" class="btn xs ghost" data-gemini-act="clear" data-gemini-id="${esc(ctx.moduleId)}">🗑️ שיחה חדשה</button>` : ''}
+            <button type="button" class="btn xs ${autoSpeak ? 'primary' : 'ghost'}" data-gemini-act="autospeak" data-gemini-id="${esc(ctx.moduleId)}" aria-pressed="${autoSpeak}" title="${isEs ? 'Lectura automática de las respuestas de Gemini' : 'הקראה אוטומטית של תשובות ג׳מיני'}">${autoSpeak ? (isEs ? '🔊 Lectura automática: activa' : '🔊 הקראה אוטומטית: פעיל') : (isEs ? '🔇 Lectura automática' : '🔇 הקראה אוטומטית')}</button>
+            ${session.messages.length ? `<button type="button" class="btn xs ghost" data-gemini-act="clear" data-gemini-id="${esc(ctx.moduleId)}">${isEs ? '🗑️ Nueva conversación' : '🗑️ שיחה חדשה'}</button>` : ''}
           </div>
         </div>
 
         <div class="gemini-nested-msgs" data-gemini-msgs="${esc(ctx.moduleId)}" aria-live="polite">
           ${session.messages.length === 0 ? `<div class="gemini-empty">
-            <div class="small"><b>✦ היי! אני ג׳מיני, מוכן לשיחה חופשית איתך על המודול הזה.</b></div>
-            <div class="tiny muted" style="margin-top:3px">כתוב הודעה או לחץ על 🎤 כדי לדבר למיקרופון — ותוכל לשמוע כל תשובה ברמקול 🔊.</div>
+            <div class="small"><b>${isEs ? '✦ ¡Hola! Soy Gemini, listo para una conversación libre contigo sobre este módulo.' : '✦ היי! אני ג׳מיני, מוכן לשיחה חופשית איתך על המודול הזה.'}</b></div>
+            <div class="tiny muted" style="margin-top:3px">${isEs ? 'Escribe un mensaje o pulsa 🎤 para hablar al micrófono — y podrás escuchar cada respuesta 🔊.' : 'כתוב הודעה או לחץ על 🎤 כדי לדבר למיקרופון — ותוכל לשמוע כל תשובה ברמקול 🔊.'}</div>
             <div class="gemini-chips">
               ${prompts.map((p) => `<button type="button" class="chip" data-gemini-act="quick" data-gemini-id="${esc(ctx.moduleId)}" data-prompt="${esc(p)}">${esc(p)}</button>`).join('')}
             </div>
@@ -360,8 +375,8 @@
 
         <form class="gemini-nested-form" data-gemini-form="${esc(ctx.moduleId)}">
           <button type="button" class="btn sm ${recActive ? 'danger' : 'ghost'}" data-gemini-act="mic" data-gemini-id="${esc(ctx.moduleId)}" ${session.busy ? 'disabled' : ''} aria-label="${recActive ? 'עצור הקלטה' : 'הקלטת הודעה במיקרופון'}" title="${recActive ? 'עצור הקלטה ושלח' : 'הקלטת הודעה במיקרופון'}">${recActive ? '⏹ מקליט…' : '🎤'}</button>
-          <input type="text" class="txt" data-gemini-input="${esc(ctx.moduleId)}" placeholder="${recActive ? 'מקשיב… דבר/י עכשיו למיקרופון' : isAr ? 'כתוב או הקלט בערבית, תעתיק או עברית…' : 'כתוב או הקלט הודעה לשיחה חופשית עם ג׳מיני…'}" autocomplete="off" ${session.busy ? 'disabled' : ''} aria-label="הודעה לג׳מיני">
-          <button type="submit" class="btn sm primary" ${session.busy ? 'disabled' : ''}>שלח ✦</button>
+          <input type="text" class="txt" data-gemini-input="${esc(ctx.moduleId)}" placeholder="${recActive ? (isEs ? 'Escuchando… habla ahora al micrófono' : 'מקשיב… דבר/י עכשיו למיקרופון') : isEs ? 'Escribe o graba un mensaje para tu charla libre con Gemini…' : isAr ? 'כתוב או הקלט בערבית, תעתיק או עברית…' : 'כתוב או הקלט הודעה לשיחה חופשית עם ג׳מיני…'}" autocomplete="off" ${session.busy ? 'disabled' : ''} aria-label="${isEs ? 'Mensaje para Gemini' : 'הודעה לג׳מיני'}">
+          <button type="submit" class="btn sm primary" ${session.busy ? 'disabled' : ''}>${isEs ? 'Enviar ✦' : 'שלח ✦'}</button>
         </form>
       </div>` : ''}
     </section>`;
