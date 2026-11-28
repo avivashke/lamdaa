@@ -1660,12 +1660,14 @@ function freshState(){
     review:{lastDate:'', doneToday:0, queue:[], idx:0, results:[]},
     chat:{scenario:'', messages:[], history:[], localTurn:0, sessionStart:0, learned:{}, sessions:0},
     adaptive:{mistakes:[], discoveredInterests:[], customExercises:[], boosters:[], lastBooster:null, lastAdaptedAt:null, answersSinceAdapt:0},
+    alefbet:{lessons:{}},
     activeLanguage:'',
     langProfiles:{},
     last:{route:'#/home',unit:'u1'}
   };
 }
 let S = freshState();
+window.getLearnerState=()=>S;
 let lastSaved = 0;
 let saveTimer = null;
 let syncing = false;
@@ -1944,6 +1946,7 @@ const UI_TRANSLATIONS=[
   ['בוסטר AI אישי','Personal AI Booster','Impulso personal con IA'],
   ['תרגילים שנבנו במיוחד לנקודות החיזוק שלך','Exercises built specifically for your focus areas','Ejercicios creados especialmente para tus puntos a reforzar'],
 ];
+UI_TRANSLATIONS.push(['במעגל החזרה','In review','En repaso'],['יציבה בזיכרון','Stable in memory','Estable en la memoria']);
 const SORTED_UI_TRANSLATIONS=UI_TRANSLATIONS.slice().sort((a,b)=>b[0].length-a[0].length);
 function localizedText(value){
   if(typeof value!=='string'||CURRENT_UI_LANGUAGE==='he') return value;
@@ -2230,6 +2233,112 @@ function masculineCurriculum(value){
 }
 function currentHebrewGender(){
   return parts()[0]==='admin'?'male':CURRENT_LEARNER_GENDER;
+}
+
+/* ================= Hebrew → Spanish transliteration (learners who can't read Hebrew yet) ================= */
+/* Yuli learns Hebrew with a Spanish interface. Until she reads Hebrew letters, every Hebrew word in her
+   Hebrew course is displayed in a Spanish-friendly phonetic transliteration instead of Hebrew script.
+   The alef-bet module (#/alefbet) teaches the letters separately. */
+const HE_TRANSLIT_WORDS={
+  'אני':'aní','אתה':'ata','את':'at','אנחנו':'anajnu','הוא':'hu','היא':'hi','הן':'hen','הם':'hem',
+  'שלי':'shelí','שלך':'sheljá','שלו':'sheló','שלה':'shelá','שלנו':'shelánu','לך':'lejá','לי':'li','לנו':'lánu','לכם':'lajém',
+  'זה':'ze','זאת':'zot','הזה':'ha-ze','הזאת':'ha-zot','מה':'ma','מי':'mi','איפה':'efó','מתי':'matái','כמה':'kama',
+  'איזה':'éize','איזו':'éizo','כן':'ken','לא':'lo','גם':'gam','עוד':'od','שוב':'shuv','כל':'kol','קצת':'ktzat','מאוד':'meod',
+  'אחד':'ejad','אפשר':'efshar','יש':'yesh','אין':'ein','עם':'im','על':'al','עד':'ad','כי':'ki','של':'shel','ליד':'leyad','אחר':'ajar',
+  'עכשיו':'ajsháv','היום':'hayom','מחר':'majar','אתמול':'etmól',
+  'טוב':'tov','טובה':'tová','שמח':'saméaj','שמחה':'smejá','שמחים':'smejim','יפה':'yafé','יפות':'yafót',
+  'חדש':'jadash','חדשה':'jadashá','חדשים':'jadashim','גדול':'gadól','גדולה':'gdolá','קטן':'katán','קטנה':'ktaná',
+  'נהדר':'nehedár','נהדרת':'nehedéret','מצוין':'metzuyán','מצוינת':'metzuyénet','מיוחד':'meyujád','המיוחדת':'ha-meyujédet',
+  'מודרני':'moderní','המודרני':'ha-moderní','יומיומית':'yomyomít','חשובה':'jashuvá','מעניינת':'meanyénet','מוצלחת':'motzlájat',
+  'יצירתיים':'yetziratiyim','נפלא':'niflá','נכון':'najón','נוח':'nóaj','אלגנטי':'eleganí','שקט':'shakét','עתיק':'atík',
+  'מדהימה':'madhimá','בריא':'barí','מתוק':'matók','טרי':'tarí','טעים':'taím','טעימה':'teimá','קרים':'karim','חם':'jam',
+  'מואר':'muár','פתוחה':'ptujá','שבע':'shéva','ראשון':'rishón','אחרון':'ajarón','מרוצה':'merutzá',
+  'שלום':'shalom','נעים':'naím','תודה':'todá','רבה':'rabá','בבקשה':'bevakashá','סליחה':'slijá','בוקר':'bóker','ערב':'érev','לילה':'láyla',
+  'יום':'yom','שבוע':'shavúa','שעה':'shaá','קפה':'kafé','הקפה':'ha-kafé','תה':'té','מים':'máyim','כוס':'kos','אוכל':'ójel',
+  'מטבח':'mitbaj','המטבח':'ha-mitbaj','במטבח':'ba-mitbaj','חשבון':'jeshbón','לחם':'léjem','עוגה':'ugá','העוגה':'ha-ugá',
+  'לימון':'limón','סוכר':'súkar','חלב':'jálav','שקדים':'shkedím','מתכון':'matkón','תנור':'tanúr',
+  'בית':'beit','בבית':'ba-báyit','הבית':'ha-báyit','בניין':'binyán','הבניין':'ha-binyán','אדריכלות':'adrijalut',
+  'האדריכלות':'ha-adrijalut','באדריכלות':'ba-adrijalut','אופנה':'ofná','האופנה':'ha-ofná','עיצוב':'itzuv','העיצוב':'ha-itzuv',
+  'רחוב':'rejov','הרחוב':'ha-rejov','ברחוב':'ba-rejov','חנות':'janut','החנות':'ha-janut','לחנות':'la-janut',
+  'עבודה':'avodá','עסקים':'asakim','בעסקים':'ba-asakim','פגישה':'pgishá','הפגישה':'ha-pgishá','פגישת':'pgishát',
+  'רעיון':'raayón','רעיונות':'raayonót','פרויקט':'proyékt','הפרויקט':'ha-proyékt','משרד':'misrád','במשרד':'ba-misrád',
+  'שותפה':'shutafá','השותפה':'ha-shutafá','חברה':'javerá','החברה':'ha-javerá','חברים':'javerim','לחברים':'la-javerim',
+  'עברית':'ivrit','העברית':'ha-ivrit','בעברית':'be-ivrit','ספרדית':'sfaradít','אנגלית':'anglít','שפה':'safá','השפה':'ha-safá',
+  'עיר':'ir','העיר':'ha-ir','הלבנה':'ha-levaná','שם':'shem','שמי':'shmí','בשם':'be-shem','סיומת':'siyómet','אהבה':'ahavá',
+  'באהבה':'be-ahavá','תחום':'tjum','בתחום':'bi-tjum','הבתים':'ha-batim','הישנים':'ha-yeshanim','המרפסות':'ha-mirpasót',
+  'היפות':'ha-yafót','הנחה':'hanajá','שמלה':'simlá','השמלה':'ha-simlá','מעיל':'meíl','טיול':'tiyúl','הצהריים':'ha-tzohoráyim',
+  'המקום':'ha-makóm','העזרה':'ha-ezrá','הסלט':'ha-salát','שבת':'shabát','בשבת':'be-Shabát','אביב':'avív','תל':'Tel',
+  'נועה':'Noa','תמר':'Tamar','דנה':'Dana','יולי':'Yuli','ליולי':'le-Yuli','כיף':'kef','זמן':'zman','מקום':'makóm',
+  'שלומך':'shlomej','איך':'ej','היי':'hey','לה':'la','בבוקר':'ba-bóker','הפוך':'hafúj','למלצר':'la-meltzár',
+  'המלצר':'ha-meltzár','מהתנור':'me-ha-tanúr','וואו':'vau','בנווה':'be-Nevé','צדק':'Tzédek','עולה':'olá',
+  'המוכרת':'ha-mojéret','עליה':'aléha','מדברים':'medabrim','בעשר':'ba-éser','יושבות':'yoshvót','יחד':'yájad',
+  'רוצה':'rotzá','אוהבת':'ohévet','עובדת':'ovédet','מדברת':'medabéret','כותבת':'kotévet','לבשל':'levashel','לכתוב':'likhtóv',
+  'לדבר':'ledabér','לעבוד':'laavód','לאהוב':'leehóv','ללמוד':'lilmod','להזמין':'lehazmín','להיות':'lihyót',
+  'להיכנס':'lehikanés','לראות':'lirót','להיפגש':'lehipagésh','לפגוש':'lifgósh','לדעת':'ladáat','מתחילה':'matjilá',
+  'אומרת':'oméret','אומר':'omér','עונה':'oná','ואומרת':'ve-oméret','ועונה':'ve-oná','מחייכת':'mejayéjet','פוגשת':'pogéshet',
+  'דוברת':'dovéret','נכנסת':'nijníset','טועמת':'toémet','מסתכלת':'mistakélet','מטיילת':'metayélet','רואה':'roá',
+  'שואלת':'shoélet','ושואלת':'ve-shoélet','מתעניינת':'mitanyénet','שמעתי':'shamáti','קניתי':'kaníti','נתחיל':'natjíl',
+  'נדבר':'nedabér','נפגש':'nifgásh','ניפגש':'nifgásh','נשמע':'nishmá','בואי':'bói','שיהיה':'she-yihyé','להתראות':'lehitraót',
+  'ישנת':'yashánt','ברוכה':'brujá','הבאה':'ha-baá','אבא':'abá','אמא':'imá',
+  'ועיצוב':'ve-itzuv','ואופנה':'ve-ofná','ושיחה':'ve-sijá','ויזמות':'ve-yazmút','ומדברות':'u-medabrót','וכוס':'ve-kos',
+  'ועוגת':'ve-ugát','ונעים':'ve-naím','וקצת':'ve-ktzat','וטרי':'ve-tarí','וחם':'ve-jám','והמטבח':'ve-ha-mitbaj',
+  'ויש':'ve-yesh','ואדריכלות':'ve-adrijalut','ואני':'ve-aní','וגדול':'ve-gadól',
+  'ה':'ha','ו':'ve','ב':'be','ל':'le','מ':'me','ש':'she','כ':'ke','־ת':'et'
+};
+const HE_TRANSLIT_LETTERS={'א':'','ב':'b','ג':'g','ד':'d','ה':'h','ו':'v','ז':'z','ח':'j','ט':'t','י':'y','כ':'k','ך':'k','ל':'l','מ':'m','ם':'m','נ':'n','ן':'n','ס':'s','ע':'','פ':'p','ף':'f','צ':'tz','ץ':'tz','ק':'k','ר':'r','ש':'sh','ת':'t'};
+const HE_TRANSLIT_PREFIXES=[['ו','ve-'],['ב','be-'],['ל','le-'],['מ','me-'],['ה','ha-'],['ש','she-'],['כ','ke-']];
+function heTranslitSpell(word){
+  const chars=[...String(word||'')];
+  let out='';
+  chars.forEach((ch,index)=>{
+    const letter=HE_TRANSLIT_LETTERS[ch];
+    if(letter===undefined){ out+=ch; return; }
+    const atEnd=index===chars.length-1;
+    if(ch==='ו'||ch==='י'){
+      if(/[a-z]$/.test(out)){ out+=ch==='ו'?'o':'i'; return; }
+    }
+    if(ch==='ה'&&atEnd){ out+='a'; return; }
+    if(letter && /[bcdfghjklmnpqrstvwxz]$/.test(out)) out+='a';
+    out+=letter;
+  });
+  return out;
+}
+function heTranslitWord(raw){
+  const cleaned=String(raw||'').replace(/[\u0591-\u05C7]/g,'').replace(/[\u05BE\u05F3\u05F4]/g,'');
+  if(!cleaned) return '';
+  if(HE_TRANSLIT_WORDS[cleaned]) return HE_TRANSLIT_WORDS[cleaned];
+  if(cleaned.length>2){
+    for(const [prefix,latin] of HE_TRANSLIT_PREFIXES){
+      if(cleaned[0]!==prefix) continue;
+      const rest=cleaned.slice(1);
+      if(HE_TRANSLIT_WORDS[rest]) return latin+HE_TRANSLIT_WORDS[rest];
+    }
+  }
+  return heTranslitSpell(cleaned);
+}
+function heTranslitText(value){
+  if(typeof value!=='string'||!/[\u0590-\u05FF]/.test(value)) return value;
+  return value
+    .replace(/[\u0590-\u05FF][\u0590-\u05FF\u05B0-\u05C7\u05BE\u05F3\u05F4]*/g,run=>heTranslitWord(run))
+    .replace(/(^|[.!?]\s+|\n\s*)([a-záéíóúñü])/g,(match,prefix,letter)=>prefix+letter.toUpperCase());
+}
+function heTranslitDeep(value){
+  if(typeof value==='string') return heTranslitText(value);
+  if(Array.isArray(value)) return value.map(heTranslitDeep);
+  if(value&&typeof value==='object'){
+    return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,key==='pron'?'':heTranslitDeep(item)]));
+  }
+  return value;
+}
+function needsHebrewTranslit(){
+  return CURRENT_UI_LANGUAGE!=='he' && (CURRENT_LEARNER_PROFILE?.learningLanguage||'')==='Hebrew';
+}
+function heForLearner(value){
+  return needsHebrewTranslit()?heTranslitText(value):value;
+}
+function speechLocaleForText(text){
+  if((CURRENT_LEARNER_PROFILE?.learningLanguage||'')==='Hebrew' && !/[\u0590-\u05FF]/.test(String(text||''))) return 'es-ES';
+  return learningSpeechLocale();
 }
 const PERSONALIZED_TEXT_SOURCE=new WeakMap();
 const PERSONALIZED_ATTRIBUTE_SOURCE=new WeakMap();
@@ -3556,7 +3665,7 @@ function speak(text, rate, options={}){
       return;
     }
 
-    const locale = options.locale || (hasArabic ? 'ar-SA' : learningSpeechLocale());
+    const locale = options.locale || (hasArabic ? 'ar-SA' : speechLocaleForText(text));
     const langPrefix = locale.replace('_','-').toLowerCase().split('-')[0];
     const matchedVoice = options.voice || findBestVoice(locale);
     const voiceMatchesLang = matchedVoice && (matchedVoice.lang||'').replace('_','-').toLowerCase().startsWith(langPrefix);
@@ -4386,9 +4495,10 @@ function currentProfileSignature(){
 function installCurriculum(result,force=false){
   const sourceCurriculum=result?.curriculum||null;
   PENDING_NEXT_CURRICULUM=result?.pendingNextCurriculum||null;
-  const curriculum=sourceCurriculum&&CURRENT_LEARNER_GENDER==='male'&&CURRENT_UI_LANGUAGE==='he'
+  let curriculum=sourceCurriculum&&CURRENT_LEARNER_GENDER==='male'&&CURRENT_UI_LANGUAGE==='he'
     ? masculineCurriculum(sourceCurriculum)
     : sourceCurriculum;
+  if(curriculum&&needsHebrewTranslit()) curriculum=heTranslitDeep(curriculum);
   const stageFromResult=Number(result?.moduleStage)||Number(CURRENT_LEARNER_PROFILE?.moduleStage)||Number(S?.moduleStage)||1;
   const stageFromId=/^stage-(\d+)$/.test(String(result?.courseId||''))?Number(String(result.courseId).split('-')[1]):0;
   const targetStage=Math.max(1,Math.min(3,stageFromId||stageFromResult||1));
@@ -4440,6 +4550,11 @@ function installCurriculum(result,force=false){
   }else{
     baseUnits=defaultUnitsForProfile();
     baseScenarios=defaultScenariosForProfile();
+  }
+
+  if(needsHebrewTranslit()){
+    baseUnits=heTranslitDeep(baseUnits);
+    baseScenarios=heTranslitDeep(baseScenarios);
   }
 
   const shouldMasculinize=CURRENT_LEARNER_GENDER==='male'&&CURRENT_UI_LANGUAGE==='he';
@@ -5263,6 +5378,14 @@ function pageLearn(){
     </div>
 
     <div class="bar" style="margin:12px 0 16px"><i style="width:${coursePct}%"></i></div>
+
+    ${CURRENT_LEARNER_PROFILE.learningLanguage==='Hebrew'?`<div class="card alefbet-entry" style="margin-bottom:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+      <div style="min-width:200px">
+        <b>🔤 ${CURRENT_UI_LANGUAGE==='es'?'Aprende a leer en hebreo':'מודול לימוד קריאה'}</b>
+        <p class="tiny muted" style="margin:4px 0 0">${CURRENT_UI_LANGUAGE==='es'?'Módulo aparte: letras, sílabas y primeras palabras, con transliteración y audio.':'מסלול נפרד: אותיות, הברות ומילים ראשונות, עם תעתיק והקראה.'}</p>
+      </div>
+      <button class="btn primary sm" data-go="#/alefbet">${CURRENT_UI_LANGUAGE==='es'?'Abrir módulo de lectura':'למודול הקריאה'} →</button>
+    </div>`:''}
 
     <div class="grid two">
       ${UNITS.map(u=>{
@@ -9084,13 +9207,15 @@ function handleHashChange(){
 }
 function updateNav(){
   const p=parts(), root=p[0]||'home';
-  const map={home:'home',learn:'learn',unit:'learn',reading:'reading',cards:'cards',review:'review',drill:'review',exam:'review',speak:'review',chat:'chat',stats:'stats',admin:'admin'};
+  const map={home:'home',learn:'learn',unit:'learn',reading:'reading',alefbet:'alefbet',cards:'cards',review:'review',drill:'review',exam:'review',speak:'review',chat:'chat',stats:'stats',admin:'admin'};
   const activeNav=map[root]||'home';
   $$('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.nav===activeNav));
   $$('.top-nav-tab').forEach(b=>b.classList.toggle('active',b.dataset.nav===activeNav));
   $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.nav===activeNav));
   const isLearner=Boolean(window.apiSync?.user?.());
   $$('[data-nav="admin"]').forEach(button=>button.classList.toggle('hide',isLearner));
+  const showAlefBet=CURRENT_LEARNER_PROFILE.learningLanguage==='Hebrew';
+  $$('[data-nav="alefbet"]').forEach(button=>button.classList.toggle('hide',!showAlefBet));
   const activeTop=$('.top-nav-tab.active');
   if(activeTop&&typeof activeTop.scrollIntoView==='function'){
     try{ activeTop.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'}); }catch(e){}
@@ -9156,6 +9281,7 @@ function render(){
     else if(root==='accessibility') html=pageAccessibility();
     else if(root==='learn') html=pageLearn();
     else if(root==='reading') html=pageReading(p[1]||'');
+    else if(root==='alefbet') html=window.renderAlefBetPage?window.renderAlefBetPage(p[1]||''):'';
     else if(root==='unit') html=pageUnit(p[1],p[2]||'explain');
     else if(root==='cards') html=pageMemoryCards(p[1]);
     else if(root==='review') html=p[1]==='session'?pageReviewSession():reviewOverviewHTML();
@@ -9185,6 +9311,7 @@ function render(){
     if(root==='unit' && p[2]==='practice'){ const u=UNITS.find(x=>x.id===p[1]); if(u) mountUnitPractice(u); }
     if(root==='unit' && p[2]==='reading'){ const u=UNITS.find(x=>x.id===p[1]); if(u) mountReadingPractice(`unit-${u.id}`); }
     if(root==='reading' && p[1]){ mountReadingPractice(p[1]); }
+    if(root==='alefbet' && typeof window.mountAlefBet==='function'){ window.mountAlefBet(p[1]||''); }
     if(root==='cards') mountCards();
     if(root==='review' && p[1]==='session' && !S.review.finished) mountReview();
     if(root==='drill') mountDrill();
@@ -10036,13 +10163,15 @@ function chatMessagesHTML(){
       return `<div class="msg me" data-mi="${i}"><div class="bubble">${fmt(m.text,true)}</div></div>`;
     }
     const retryBtn=m.canRetry&&LAST_FAILED_CHAT_TEXT?` <button class="mini-chip" data-act="chat-retry">🔄 נסה שוב עם AI</button>`:'';
+    const aiText=heForLearner(m.text);
+    const aiSuggestions=(m.suggestions||[]).map(s=>heForLearner(s));
     const corr=(m.error?`<div class="corr" style="border-color:rgba(255,128,128,.35);background:rgba(255,128,128,.07)">⚠️ ${esc(m.error)}${retryBtn}</div>`:'')+((m.corrections&&m.corrections.length)?`<div class="corr"><b>פידבק עדין על המשפט שלך</b>${m.corrections.map(c=>`<div class="fix">${c.wrong?`<s>${fmt(c.wrong,true)}</s> → `:''}<em>${fmt(c.right,true)}</em></div>${c.why?`<div class="tiny muted">${esc(c.why)}</div>`:''}`).join('')}</div>`:'');
     const praise=m.praise?`<div class="chat-praise">✨ ${esc(m.praise)}</div>`:'';
     const words=(m.words&&m.words.length)?`<div class="suggest" style="margin-top:5px">${m.words.slice(0,2).map(w=>`<span class="tag lime">${esc(w.en)} = ${esc(w.he)}</span>`).join('')}</div>`:'';
-    const sugg=(m.suggestions&&m.suggestions.length && i===msgs.length-1 && !CHAT_BUSY)?`<div class="suggest" aria-label="הצעות לתשובה"><span class="suggest-label">💡 אפשר לענות למשל:</span>${m.suggestions.slice(0,3).map(s=>`<span class="suggestion-text"><button class="sugg-say" type="button" data-say="${escA(s)}" title="שמע/י הגייה" aria-label="השמעת הצעה">🔊</button>${fmt(s,true)}</span>`).join('')}</div>`:'';
+    const sugg=(aiSuggestions.length && i===msgs.length-1 && !CHAT_BUSY)?`<div class="suggest" aria-label="הצעות לתשובה"><span class="suggest-label">💡 אפשר לענות למשל:</span>${aiSuggestions.slice(0,3).map(s=>`<span class="suggestion-text"><button class="sugg-say" type="button" data-say="${escA(s)}" title="שמע/י הגייה" aria-label="השמעת הצעה">🔊</button>${fmt(s,true)}</span>`).join('')}</div>`:'';
     return `<div class="msg ai ${S.settings.showTr?'show-tr':''}" data-mi="${i}">
       ${corr}${praise}
-      <div class="bubble"><span class="en">${fmt(m.text,true)}</span>${m.he?`<div class="he-tr">${esc(m.he)}</div>`:''}</div>
+      <div class="bubble"><span class="en">${fmt(aiText,true)}</span>${m.he?`<div class="he-tr">${esc(m.he)}</div>`:''}</div>
       <div class="bubble-actions">
         <button class="iconbtn ${SPEAKING_CHAT_INDEX===i?'speaking':''}" data-chat-say="${i}" title="השמעה" aria-label="השמעה" aria-pressed="${SPEAKING_CHAT_INDEX===i?'true':'false'}">🔊</button>
         <button class="iconbtn stop-btn ${SPEAKING_CHAT_INDEX===i?'':'hide'}" data-chat-stop="${i}" title="עצירת השמעה" aria-label="עצירת השמעה">⏹️</button>

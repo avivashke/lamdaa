@@ -2923,3 +2923,46 @@ html[data-color-mode="light"] .gemini-msg-foot{border-top-color:var(--line)}
   .duo-step:not(:last-child)::after{inset-inline-start:25px;top:50px}
   .duo-footer{gap:6px}
 }
+
+/* ============ alef-bet reading module (Hebrew letters) ============ */
+.ab-page{text-align:start}
+.ab-lessons{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.ab-card{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:var(--r2);background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line)}
+.ab-card.done{border-color:rgba(74,222,128,.45)}
+.ab-card-title{font-weight:800;font-size:1rem}
+.ab-card-sub{color:var(--mu);font-size:1.05rem;letter-spacing:.06em}
+.ab-mini-row{display:flex;gap:6px;flex-wrap:wrap}
+.ab-mini{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;border-radius:10px;background:var(--card3);border:1px solid var(--line2);font-size:1.1rem}
+.ab-letters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.ab-letter{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px;border-radius:var(--r2);background:var(--card2);border:1px solid var(--line);text-align:center}
+.ab-char{font-size:2.4rem;font-weight:700;line-height:1.1}
+.ab-name{font-weight:700}
+.ab-sound{font-size:.76rem;color:var(--mu)}
+.ab-ex{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;font-size:.78rem}
+.ab-ex-he{font-size:1.05rem}
+.ab-ex-lat{color:var(--cyan);font-weight:700}
+.ab-ex-es{width:100%;color:var(--mu)}
+.ab-say{background:transparent;border:1px solid var(--line2);border-radius:8px;padding:2px 6px;color:var(--tx);cursor:pointer}
+.ab-syllables,.ab-words{display:flex;flex-wrap:wrap;gap:8px}
+.ab-syllable,.ab-word{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--card2);color:var(--tx);cursor:pointer}
+.ab-syllable:hover,.ab-word:hover{border-color:var(--cyan)}
+.ab-syl-he{font-size:1.5rem}
+.ab-syl-lat{font-size:.75rem;color:var(--cyan);font-weight:700}
+.ab-word-he{font-size:1.35rem}
+.ab-word-lat{font-size:.82rem;color:var(--cyan);font-weight:700}
+.ab-word-es{font-size:.72rem;color:var(--mu)}
+.ab-quiz{margin-top:14px}
+.ab-question{font-weight:700;margin-bottom:10px}
+.ab-q-prompt{font-size:2rem;text-align:center;margin:6px 0 12px}
+.ab-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.ab-opt{padding:12px;border-radius:12px;border:1px solid var(--line2);background:var(--card2);color:var(--tx);font-size:1rem;font-weight:600;cursor:pointer}
+.ab-opt:disabled{cursor:default}
+.ab-opt.correct{border-color:var(--green);background:rgba(74,222,128,.16)}
+.ab-opt.wrong{border-color:var(--red);background:rgba(248,113,113,.14)}
+.ab-input{max-width:320px;margin-bottom:8px}
+.ab-feedback{margin:12px 0;padding:10px 12px;border-radius:12px;font-size:.86rem;line-height:1.7}
+.ab-feedback.ok{background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.35)}
+.ab-feedback.no{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3)}
+.ab-finish{text-align:center}
+.ab-finish-emoji{font-size:2.4rem}
+.alefbet-entry{border-color:rgba(var(--primary-rgb),.4)}
