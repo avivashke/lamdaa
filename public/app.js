@@ -4253,15 +4253,25 @@ function clickableQuestionHTML(html,opts={}){
     if(buttonDepth>0) return seg;
     const shouldWrapAll=!isEs || forceAllLatin || enDepth>0;
     if(!shouldWrapAll) return seg;
-    return seg.replace(/&[a-zA-Z0-9#]+;|[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ]+)*/g,match=>{
-      if(match.startsWith('&')) return match;
+    const wrapWord=match=>{
       if(audioOnly){
         return `<button type="button" class="tap-word tap-word-audio" data-word-audio="${escA(match)}" data-audio-only="1" title="${escA(tip)}" aria-label="${escA(`${match} - ${tip}`)}">${match}</button>`;
       }
       const tr=wordTranslation(match,opts.vocabulary||[]);
       const label=tr?`${match}: ${tr}; ${tip}`:`${match} - ${tip}`;
       return `<button type="button" class="tap-word" data-word-audio="${escA(match)}" data-word-translation="${escA(tr)}" title="${escA(tip)}" aria-label="${escA(label)}">${match}</button>`;
-    });
+    };
+    return seg.split(/(&[a-zA-Z0-9#]+;)/g).map(part=>{
+      if(!part) return '';
+      if(/^&[a-zA-Z0-9#]+;$/.test(part)) return part;
+      return part.replace(/[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9'’.,!?;:…\-–—_\/()\s]*/g,run=>{
+        const core=run.replace(/\s+$/,'');
+        const tail=run.slice(core.length);
+        if(!/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(core)) return run;
+        const inner=core.replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ]+)*/g,wrapWord);
+        return `<span class="ltr-flow" dir="ltr">${inner}</span>${tail}`;
+      });
+    }).join('');
   }).join('');
 }
 function fallbackReading(unit){
@@ -4486,15 +4496,15 @@ function buildVocabExercises(u){
       t:'mcq', id:`${u.id}.m.${w.en}`, unit:u.id, skill:'vocab', word:w.en, rule:'',
       q:isSpanish?`¿Cuál es el significado de <b class="en">${w.en}</b>?`:`מה המשמעות של <b class="en">${w.en}</b>?`,
       opts:shuffle([w.he,...distractors(w.he,3)]), ans:w.he,
-      why:isSpanish?`<b class="en">${w.en}</b> = ${w.he}. Ejemplo: ${w.ex} — ${w.exHe}`:`<b class="en">${w.en}</b> = ${w.he}. דוגמה: ${w.ex} — ${w.exHe}`,
-      hint:isSpanish?`La palabra aparece en el ejemplo: ${w.ex}`:`המילה מופיעה בתחילת הדוגמה: ${w.ex}`
+      why:isSpanish?`<b class="en">${w.en}</b> = ${w.he}. Ejemplo: <span class="en">${w.ex}</span> — ${w.exHe}`:`<b class="en">${w.en}</b> = ${w.he}. דוגמה: <span class="en">${w.ex}</span> — ${w.exHe}`,
+      hint:isSpanish?`La palabra aparece en el ejemplo: <span class="en">${w.ex}</span>`:`המילה מופיעה בתחילת הדוגמה: <span class="en">${w.ex}</span>`
     });
   });
   u.words.filter(w=>w.en.replace(/[^\p{L}]/gu,'').length>=5).slice(0,4).forEach(w=>{
     exs.push({
       t:'type', id:`${u.id}.t.${w.en}`, unit:u.id, skill:'vocab', word:w.en, rule:'',
       q:isSpanish?`¿Cómo se escribe ${targetLangEs}: <b>${w.he}</b>?`:`איך כותבים ${targetLangHe}: <b>${w.he}</b>?`,
-      ans:[w.en], why:`<b class="en">${w.en}</b> = ${w.he}. ${w.ex} — ${w.exHe}`,
+      ans:[w.en], why:`<b class="en">${w.en}</b> = ${w.he}. <span class="en">${w.ex}</span> — ${w.exHe}`,
       hint:isSpanish?`${w.en.length} letras, empieza por ${w.en[0].toUpperCase()}.${w.pron?` Pronunciación: ${w.pron}`:''}`:`${w.en.length} אותיות, מתחילה ב-${w.en[0].toUpperCase()}.${w.pron?` הגייה: ${w.pron}`:''}`
     });
   });
@@ -4512,7 +4522,7 @@ function buildVocabExercises(u){
       t:'gap', id:`${u.id}.g.${g.w.en}`, unit:u.id, skill:'vocab', word:g.w.en, rule:'',
       q:isSpanish?`Completa con la forma correcta de <b class="en">${g.w.en}</b> (${g.w.he}):`:`${isMale?'השלם':'השלימי'} עם הצורה הנכונה של <b class="en">${g.w.en}</b> (${g.w.he}):`,
       sentence:g.sentence, ans:[g.form],
-      why:isSpanish?`Frase completa: ${g.w.ex} — ${g.w.exHe}. En esta frase la forma es <b>${g.form}</b>.`:`המשפט המלא: ${g.w.ex} — ${g.w.exHe} במשפט הזה הצורה היא <b>${g.form}</b>.`,
+      why:isSpanish?`Frase completa: <span class="en">${g.w.ex}</span> — ${g.w.exHe}. En esta frase la forma es <b>${g.form}</b>.`:`המשפט המלא: <span class="en">${g.w.ex}</span> — ${g.w.exHe}. במשפט הזה הצורה היא <b>${g.form}</b>.`,
       hint:isSpanish?`La palabra empieza por ${g.form[0]}.`:`הצורה במשפט מתחילה ב-${g.form[0]}.`
     });
   });
@@ -4521,13 +4531,13 @@ function buildVocabExercises(u){
     t:'listenmcq', id:`${u.id}.lc.${l1.en}`, unit:u.id, skill:'listening', word:l1.en, rule:'', audio:l1.en,
     q:isSpanish?'Pulsa el botón para escuchar la palabra y elige su significado.':(isMale?'לחץ על הכפתור, הקשב למילה – ובחר את המשמעות.':'לחצי על הכפתור, הקשיבי למילה – ובחרי את המשמעות.'),
     opts:shuffle([l1.he,...distractors(l1.he,3)]), ans:l1.he,
-    why:isSpanish?`Escuchaste <b class="en">${l1.en}</b> = ${l1.he}. ${l1.ex}`:`שמעת <b class="en">${l1.en}</b> = ${l1.he}. ${l1.ex}`,
+    why:isSpanish?`Escuchaste <b class="en">${l1.en}</b> = ${l1.he}. <span class="en">${l1.ex}</span>`:`שמעת <b class="en">${l1.en}</b> = ${l1.he}. <span class="en">${l1.ex}</span>`,
     hint:isSpanish?`La palabra empieza por ${l1.en[0].toUpperCase()} (${l1.en.length} letras).`:`המילה מתחילה ב-${l1.en[0].toUpperCase()} (${l1.en.length} אותיות).`
   });
   if(l2) exs.push({
     t:'listen', id:`${u.id}.lw.${l2.en}`, unit:u.id, skill:'listening', word:l2.en, rule:'', audio:l2.en,
     q:isSpanish?'Pulsa el botón y escribe la palabra que escuchaste.':(isMale?'לחץ על הכפתור וכתוב את המילה ששמעת.':'לחצי על הכפתור וכתבי את המילה ששמעת.'),
-    ans:[l2.en], why:`<b class="en">${l2.en}</b> = ${l2.he}. ${l2.ex}`,
+    ans:[l2.en], why:`<b class="en">${l2.en}</b> = ${l2.he}. <span class="en">${l2.ex}</span>`,
     hint:isSpanish?`${l2.en.length} letras, empieza por ${l2.en[0].toUpperCase()}.`:`${l2.en.length} אותיות, מתחילה ב-${l2.en[0].toUpperCase()}.`
   });
   return exs;
@@ -5122,29 +5132,14 @@ function landingPage(){
 }
 
 function pageHome(){
-  const li=levelInfo(), ds=wordStats();
+  const ds=wordStats();
   const goal=S.settings.goal||60;
   const dailyPct=Math.min(100,Math.round((S.daily.xp||0)/goal*100));
-  const coursePct=courseOverallPercent();
-  const completedUnitsCount=UNITS.filter(unitComplete).length;
-  const allDone=allUnitsCompleted();
   const u=nextUnit();
-  const word=ALL_WORD_LIST[dayIndex()%ALL_WORD_LIST.length] || ALL_WORD_LIST[0];
+  const allDone=allUnitsCompleted();
   const activeLangId=CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English';
   const activeLangMeta=LEARNING_LANGUAGE_OPTIONS.find(l=>l.id===activeLangId)||LEARNING_LANGUAGE_OPTIONS[0];
   const isSpanishUI=CURRENT_UI_LANGUAGE==='es';
-  const practiceHeading=isSpanishUI
-    ?'¿Lista para avanzar hoy?'
-    :`ממשיכים להתקדם ב${activeLangMeta.label}!`;
-  const chatTaskTitle=isSpanishUI?'Conversación con tu coach':'שיחה קצרה עם המאמנת';
-  const reviewDone=S.review.doneToday||0;
-  const tasks=[
-    {done:(S.daily.answers||0)>=8, t:'תרגול יומי', s:`${Math.min(S.daily.answers||0,8)}/8 תשובות`, route:`#/unit/${u.id}/practice`, btn:'לתרגל'},
-    {done:reviewDone>=5, t:'חזרת מילים', s:`${Math.min(reviewDone,5)}/5 מילים`, route:'#/review', btn:'לחזרה'},
-    {done:(S.daily.chats||0)>=1, t:chatTaskTitle, s:(S.daily.chats||0)>=1?'בוצע ✓':'שיחה אחת של דקה', route:'#/chat', btn:'לדבר'}
-  ];
-  const doneTasksCount=tasks.filter(t=>t.done).length;
-  const allDailyDone=doneTasksCount===tasks.length;
   const stageBadge=ACTIVE_CURRICULUM?.title
     ? `${ACTIVE_CURRICULUM.level||S.settings.level}`
     : `שלב ${CURRENT_MODULE_STAGE} · ${S.settings.level||CURRENT_LEARNER_PROFILE.level||'A1'}`;
@@ -5156,131 +5151,72 @@ function pageHome(){
     && !sessionStorage.getItem('lamda_parent_prompt_dismissed')
   );
 
-  return `<div class="page home-condensed">
-    ${showParentPrompt?`<div class="card flat" style="margin-bottom:10px;border:1.5px solid rgba(var(--primary-rgb),.38);background:rgba(var(--primary-rgb),.08);padding:11px 14px">
+  return `<div class="page duo-home">
+    ${showParentPrompt?`<div class="card flat duo-parent-prompt">
       <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <div style="flex:1;min-width:200px">
+        <div style="flex:1;min-width:180px">
           <b class="small">👨‍👩‍👧‍👦 רוצים שההורים יקבלו דוח התקדמות בוואטסאפ?</b>
-          <div class="tiny muted">אפשר להוסיף עד 3 מספרי הורים (לא חובה — אפשר גם לדלג).</div>
+          <div class="tiny muted">אפשר להוסיף עד 3 מספרי הורים (לא חובה).</div>
         </div>
         <div class="row" style="gap:6px">
-          <button type="button" class="btn xs primary" data-act="open-parent-phones-modal">📲 הגדרת מספרי הורים</button>
+          <button type="button" class="btn xs primary" data-act="open-parent-phones-modal">📲 הגדרה</button>
           <button type="button" class="btn xs ghost" data-act="dismiss-parent-prompt" aria-label="סגור הודעה">לא עכשיו ✕</button>
         </div>
       </div>
     </div>`:''}
     ${renderHomeLanguagesStrip()}
-    <section class="hero hero-clean" style="margin-top:12px">
-      <div class="hero-top">
-        <div style="flex:1;min-width:220px">
-          <div class="row" style="gap:6px;margin-bottom:6px">
-            <span class="tag lime">${activeLangMeta.flag} ${esc(activeLangMeta.label)} · ${esc(stageBadge)}</span>
-            <span class="tag gold">🔥 ${S.streak||1} ימים</span>
-            <span class="tag">רמה ${li.lvl}</span>
-          </div>
-          <h1>היי <span>${esc(S.name||'תלמידה')}</span> 👋 · ${practiceHeading}</h1>
-
-          <div class="journey-strip" aria-label="התקדמות במסלול">
-            <div class="journey-head">
-              <span>התקדמות במודול הנוכחי</span>
-              <b>${coursePct}% · ${completedUnitsCount}/${UNITS.length} יחידות</b>
-            </div>
-            <div class="journey-bar"><i style="width:${coursePct}%"></i></div>
-            <div class="journey-dots">
-              ${UNITS.map((unit)=>{
-                const done=unitComplete(unit), up=unitPct(unit), active=unit.id===u.id&&!done;
-                return `<button class="jdot ${done?'done':active?'active':''}" data-go="#/unit/${unit.id}/practice" title="${escA(unit.he)} (${up}%)">
-                  <span>${done?'✓':unit.n}</span>
-                  <small>${esc(unit.he.split('·')[0].trim().slice(0,12))}</small>
-                </button>`;
-              }).join('')}
-            </div>
-          </div>
-
-          <div class="hero-actions">
-            ${allDone && canAdvanceContinuation()
-              ? `<button class="btn primary" data-act="advance-continuation-module">🚀 פתח מודול המשך</button>`
-              : `<button class="btn primary" data-go="#/unit/${u.id}/practice">▶ המשך: ${esc(u.he.split('·')[0].trim())}</button>`}
-            <button class="btn ghost" data-go="#/chat">💬 שיחה עם המאמנת</button>
-          </div>
-        </div>
-
-        <div class="ring-wrap">
-          <div class="ring" style="--p:${dailyPct}" title="יעד יומי ${goal} XP">
-            <div>${dailyPct}%<small>יעד יומי</small></div>
-          </div>
-          <div class="col" style="gap:5px">
-            <div class="stat-chip"><b>${S.daily.xp||0}</b> / ${goal} XP היום</div>
-            <div class="stat-chip">🧠 <b>${ds.mastered}</b> מילים יציבות</div>
-            <div class="stat-chip">🎯 <b>${accuracy()?accuracy()+'%':'חדש'}</b> דיוק</div>
-          </div>
-        </div>
+    <div class="duo-top">
+      <div>
+        <div class="duo-hello">${isSpanishUI?'Hola':'היי'} <b>${esc(S.name||'תלמידה')}</b> 👋</div>
+        <div class="duo-sub">${activeLangMeta.flag} ${esc(activeLangMeta.label)} · ${esc(stageBadge)}</div>
       </div>
-    </section>
-
-    ${continuationUnlockCardHTML(true)}
-
-    <div class="grid two section" style="align-items:start">
-      <div class="card">
-        <div class="section-head">
-          <h2>🎯 היעדים של היום</h2>
-          <span class="tag ${allDailyDone?'lime':''}">${doneTasksCount}/${tasks.length}</span>
-        </div>
-        <div class="bar" style="margin-bottom:10px"><i style="width:${Math.round(doneTasksCount/tasks.length*100)}%"></i></div>
-        ${tasks.map(t=>`<div class="task ${t.done?'done':''}">
-          <div class="task-dot">${t.done?'✓':'•'}</div>
-          <div><div class="task-t">${t.t}</div><div class="task-s">${t.s}</div></div>
-          ${t.done?'':`<button class="btn xs" data-go="${t.route}">${t.btn}</button>`}
-        </div>`).join('')}
-        ${allDailyDone?`<div class="bonus-strip">
-          <div class="small"><b>🎉 כל היעדים היומיים הושלמו!</b> רוצים להמשיך במומנטום?</div>
-          <div class="row" style="margin-top:8px">
-            <button class="btn xs primary" data-go="#/cards">🃏 משחק כרטיסיות</button>
-            <button class="btn xs ghost" data-act="adaptive-generate-open">🧠 אתגר AI מותאם</button>
-            <button class="btn xs ghost" data-go="#/exam">📝 מבחן מהיר</button>
-          </div>
-        </div>`:''}
-      </div>
-
-      <div class="card">
-        <div class="section-head">
-          <h2>⚡ חיזוק מהיר</h2>
-          <span class="more" data-go="#/stats">ניתוח מלא ←</span>
-        </div>
-        ${word?`<div class="wotd-mini">
-          <div class="row" style="justify-content:space-between;align-items:center">
-            <div>
-              <span class="tiny muted">🌟 מילת היום</span>
-              <div class="row" style="gap:8px;margin-top:2px">
-                <b class="en" style="font-size:1.2rem;color:var(--lime)">${esc(word.en)}</b>
-                <span class="small" style="font-weight:700">${esc(word.he)}</span>
-              </div>
-              <div class="tiny muted" style="margin-top:2px"><span class="en">${esc(word.ex)}</span></div>
-            </div>
-            ${speakBtn(word.en)}
-          </div>
-        </div>`:''}
-        <div class="quick-actions-grid" style="margin-top:12px">
-          <button class="quick-tile" data-go="#/reading">
-            <span class="ic">📖</span>
-            <span><b>הבנת הנקרא</b><small>קטעי קריאה עם שמע ושאלות</small></span>
-          </button>
-          <button class="quick-tile" data-go="#/review">
-            <span class="ic">🔁</span>
-            <span><b>חזרה חכמה</b><small>${ds.due?`${ds.due} מילים ממתינות`:'הכל מעודכן ✓'}</small></span>
-          </button>
-          <button class="quick-tile" data-go="#/cards">
-            <span class="ic">🃏</span>
-            <span><b>כרטיסיות וזיכרון</b><small>תלת-ממד ומשחק התאמה</small></span>
-          </button>
-          <button class="quick-tile" data-act="adaptive-generate-open">
-            <span class="ic">🧠</span>
-            <span><b>חיזוק AI אישי</b><small>תרגול ממוקד לטעויות שלך</small></span>
-          </button>
-        </div>
+      <div class="duo-pills">
+        <span class="duo-pill streak" title="ימי רצף">🔥 ${S.streak||1}</span>
+        <span class="duo-pill" title="XP היום מתוך היעד">⚡ ${S.daily.xp||0}/${goal}</span>
       </div>
     </div>
-    ${geminiNestedFor({moduleId:'home', title:'דף הבית — תרגול חופשי', subtitle:'שוחחו בחופשיות עם ג׳מיני בשפה שאתם לומדים', words:ALL_WORD_LIST.slice(0,8).map(w=>w.en)})}
+    <div class="duo-goalbar" role="progressbar" aria-valuenow="${dailyPct}" aria-valuemin="0" aria-valuemax="100" aria-label="יעד יומי"><i style="width:${dailyPct}%"></i></div>
+
+    <div class="duo-path">
+      ${UNITS.map(unit=>{
+        const pct=unitPct(unit), done=unitComplete(unit), active=unit.id===u.id&&!done;
+        const rem=Math.max(0,(unit.exercises?.length||0)-unitDoneCount(unit));
+        return `<div class="duo-step ${done?'done':''} ${active?'active':''}">
+          <button class="duo-node" data-go="#/unit/${unit.id}/${pct>0?'practice':'explain'}" aria-label="${escA(unit.he)}">
+            <span class="duo-node-ic">${done?'✓':unit.icon}</span>
+            ${active?`<span class="duo-start">המשך</span>`:''}
+          </button>
+          <div class="duo-step-main">
+            <div class="duo-step-head">
+              <div class="duo-step-title">${esc(unit.he)}<small>יחידה ${unit.n} · ${pct}%${done?' · הושלם ✓':''}</small></div>
+              <details class="duo-info">
+                <summary aria-label="הסבר קצר על ${escA(unit.he)}" title="הסבר קצר">▾</summary>
+                <div class="duo-info-body">
+                  <p>${esc(unit.lead||'')}</p>
+                  ${(unit.canDo&&unit.canDo.length)?`<ul>${unit.canDo.map(c=>`<li>${c}</li>`).join('')}</ul>`:''}
+                  <div class="duo-info-meta">${unit.words?.length||0} מילים · ${unit.exercises?.length||0} תרגילים${done?' · הושלם':rem?` · נותרו ${rem}`:''}</div>
+                  <div class="row" style="margin-top:8px;gap:6px">
+                    <button class="btn xs primary" data-go="#/unit/${unit.id}/practice">לתרגול</button>
+                    <button class="btn xs ghost" data-go="#/unit/${unit.id}/explain">הסבר מלא</button>
+                  </div>
+                </div>
+              </details>
+            </div>
+            <div class="duo-step-bar"><i style="width:${pct}%"></i></div>
+          </div>
+        </div>`;
+      }).join('')}
+      <div class="duo-finish ${allDone?'done':''}">🏁 ${allDone?'כל היחידות הושלמו!':'סוף המסלול'}</div>
+    </div>
+
+    ${allDone && typeof canAdvanceContinuation==='function' && canAdvanceContinuation()?`<button class="btn primary wide" style="margin-top:14px" data-act="advance-continuation-module">🚀 פתח מודול המשך</button>`:''}
+
+    <div class="duo-footer">
+      <button class="duo-q" data-go="#/review"><span>🔁</span><small>חזרה</small>${ds.due?`<b>${ds.due}</b>`:''}</button>
+      <button class="duo-q" data-go="#/cards"><span>🃏</span><small>כרטיסיות</small></button>
+      <button class="duo-q" data-go="#/chat"><span>💬</span><small>שיחה</small></button>
+      <button class="duo-q" data-go="#/stats"><span>📊</span><small>התקדמות</small></button>
+    </div>
   </div>`;
 }
 function geminiNestedFor(ctx){
@@ -5962,6 +5898,10 @@ function optionMatchesAnswer(optVal, ansVal){
 function finalize(ok, given){
   if(QS.answered) return;
   QS.answered=true; QS.correct=ok; QS.given=given;
+  // Hide the check/answer action row once the answer has been submitted.
+  // It comes back only through retryQuestion(), which re-mounts the exercise.
+  const actionsRow=$('.ex-actions');
+  if(actionsRow) actionsRow.style.display='none';
   const ex=QS.ex, firstTry=QS.attempts===0;
   trackAnswer(ex,ok);
   markProg(ex,ok);
@@ -10082,9 +10022,10 @@ function chatScreenHTML(sc){
 function fmt(t,clickable=false){
   const formatted=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
   if(!clickable) return formatted;
-  return formatted.split(/(<[^>]+>)/g).map(part=>part.startsWith('<')?part:part.replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ]+)*/g,word=>
+  const clickableHtml=formatted.split(/(<[^>]+>)/g).map(part=>part.startsWith('<')?part:part.replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ]+)*/g,word=>
     `<button class="vocab-word" type="button" data-vocab-word="${escA(word)}" aria-label="תרגום למילה ${escA(word)}">${word}</button>`
   )).join('');
+  return `<span class="auto-dir" dir="auto">${clickableHtml}</span>`;
 }
 function chatMessagesHTML(){
   const sc=scenarioById(S.chat.scenario);
