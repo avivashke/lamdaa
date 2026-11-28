@@ -126,13 +126,16 @@ function settingError(message, status = 400) {
   return Object.assign(new Error(message), { status });
 }
 
-const DEFAULT_ADMIN_SESSION_SECRET = 'lamda-admin-session-secret-default-key-at-least-32-chars';
+function requireAdminSessionSecret() {
+  const secret = String(process.env.ADMIN_SESSION_SECRET || '');
+  if (secret.length < 32) {
+    throw settingError('ADMIN_SESSION_SECRET must be configured with at least 32 characters', 503);
+  }
+  return secret;
+}
 
 function modelEncryptionKey() {
-  const secret = process.env.ADMIN_SESSION_SECRET || DEFAULT_ADMIN_SESSION_SECRET;
-  if (secret.length < 32) {
-    throw settingError('ADMIN_SESSION_SECRET must be configured with at least 32 characters to encrypt AI credentials', 503);
-  }
+  const secret = requireAdminSessionSecret();
   return crypto.createHash('sha256')
     .update('lamda-ai-provider-key-v1:')
     .update(secret)
@@ -499,7 +502,7 @@ function hashOneTimeCode(code) {
 }
 
 function signAdminToken() {
-  const secret = process.env.ADMIN_SESSION_SECRET || DEFAULT_ADMIN_SESSION_SECRET;
+  const secret = requireAdminSessionSecret();
   const payload = Buffer.from(JSON.stringify({
     id: 'teacher-admin',
     role: 'admin',
@@ -512,8 +515,13 @@ function signAdminToken() {
 function adminTokenIsValid(authorization) {
   const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
   const [payload, signature, marker] = String(token).split('.');
-  const secret = process.env.ADMIN_SESSION_SECRET || DEFAULT_ADMIN_SESSION_SECRET;
-  if (!secret || marker !== 'admin' || !payload || !signature) return false;
+  let secret;
+  try {
+    secret = requireAdminSessionSecret();
+  } catch {
+    return false;
+  }
+  if (marker !== 'admin' || !payload || !signature) return false;
   const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   if (!secureEqual(signature, expected)) return false;
   try {
@@ -531,7 +539,7 @@ function resolveAuthSecret() {
     || process.env.LOCAL_AUTH_SECRET
     || (process.env.NODE_ENV !== 'production' && activeStorage() === 'local'
       ? 'gefen-local-dev-secret-not-for-production'
-      : 'gefen-auth-token-fallback-secret-at-least-32-chars');
+      : '');
 }
 
 function requireAuthSecret() {
@@ -715,21 +723,28 @@ export async function handleHealth(req, res) {
   }
 }
 
-const DEFAULT_TEACHER_WHATSAPP = '972586735953';
-
 export async function handleConfig(req, res) {
   try {
-    const waCfg = await loadWhatsAppConfig().catch(() => ({ teacherPhone: '' }));
-    const teacherWhatsApp = waCfg.teacherPhone || normalizeWhatsAppPhone(process.env.TEACHER_WHATSAPP || '') || DEFAULT_TEACHER_WHATSAPP;
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       storage: activeStorage(),
-      teacherWhatsApp,
       ai: await getPublicAiStatus(),
     });
   } catch (error) {
     fail(res, error.status || 500, `טעינת הגדרות האפליקציה נכשלה: ${error.message}`);
   }
+}
+
+// Keeps the teacher's phone number out of public responses: the number is only
+// resolved on the server and handed over as a WhatsApp deep link.
+export async function handleTeacherContact(req, res) {
+  const waCfg = await loadWhatsAppConfig().catch(() => ({ teacherPhone: '' }));
+  const teacherPhone = waCfg.teacherPhone || normalizeWhatsAppPhone(process.env.TEACHER_WHATSAPP || '');
+  if (!teacherPhone) return fail(res, 404, 'מספר הוואטסאפ של המורה עדיין לא הוגדר');
+  const username = String(req.query?.username || '').replace(/[\r\n]/g, ' ').slice(0, 80).trim();
+  const message = `שלום, אשמח לקבל קוד לאיפוס הסיסמה באפליקציה.${username ? ` שם המשתמש: ${username}` : ''}`;
+  res.setHeader('Cache-Control', 'no-store');
+  res.redirect(302, `https://wa.me/${teacherPhone}?text=${encodeURIComponent(message)}`);
 }
 
 function buildSynthesizedCurriculum(student, assessmentResults) {
@@ -1577,7 +1592,7 @@ async function loadWhatsAppConfig() {
   const saved = await getAppSetting(WHATSAPP_REPORTS_SETTING_KEY);
   const base = (saved && typeof saved === 'object') ? saved : {};
   return {
-    teacherPhone: normalizeWhatsAppPhone(base.teacherPhone || process.env.WHATSAPP_RESET_PHONE || DEFAULT_TEACHER_WHATSAPP),
+    teacherPhone: normalizeWhatsAppPhone(base.teacherPhone || process.env.WHATSAPP_RESET_PHONE || process.env.TEACHER_WHATSAPP || ''),
     webhookUrl: String(base.webhookUrl || '').trim(),
     students: (base.students && typeof base.students === 'object') ? base.students : {},
     pendingResets: (base.pendingResets && typeof base.pendingResets === 'object') ? base.pendingResets : {},
@@ -1999,9 +2014,9 @@ export async function handleStudentChangePassword(req, res) {
 export async function handleAdminLogin(req, res) {
   const inputUsername = String(req.body?.username || '').trim();
   const inputPassword = String(req.body?.password || '');
-  const configuredUsername = String(process.env.ADMIN_USERNAME || 'avivashke95@gmail.com').trim();
-  const configuredPassword = String(process.env.ADMIN_PASSWORD || '28041995Aa');
-  const sessionSecret = process.env.ADMIN_SESSION_SECRET || DEFAULT_ADMIN_SESSION_SECRET;
+  const configuredUsername = String(process.env.ADMIN_USERNAME || '').trim();
+  const configuredPassword = String(process.env.ADMIN_PASSWORD || '');
+  const sessionSecret = String(process.env.ADMIN_SESSION_SECRET || '');
 
   if (!configuredUsername || !configuredPassword || !sessionSecret || sessionSecret.length < 32) {
     return fail(res, 503, 'חשבון האדמין עדיין לא הוגדר בשרת');
@@ -3890,6 +3905,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
 
   app.get('/api/health', handleHealth);
   app.get('/api/config', handleConfig);
+  app.get('/api/contact/teacher', handleTeacherContact);
   app.post('/api/auth/signup', handleSignup);
   app.post('/api/auth/login', handleLogin);
   app.post('/api/auth/activate', handleActivateStudent);

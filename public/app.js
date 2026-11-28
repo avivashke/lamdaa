@@ -2280,10 +2280,10 @@ function watchPersonalizedText(){
   });
   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title','placeholder','alt']});
 }
+const TEACHER_CONTACT_PATH='/api/contact/teacher';
 function whatsappResetUrl(username){
-  if(!TEACHER_WHATSAPP) return '';
-  const message=`שלום, אשמח לקבל קוד לאיפוס הסיסמה באפליקציה. שם המשתמש: ${username}`;
-  return `https://wa.me/${TEACHER_WHATSAPP}?text=${encodeURIComponent(message)}`;
+  // The teacher's number stays on the server; this hits a redirect endpoint.
+  return `${TEACHER_CONTACT_PATH}?username=${encodeURIComponent(username||'')}`;
 }
 function refreshWhatsAppLinks(root=document){
   root.querySelectorAll('[data-whatsapp-reset]').forEach(link=>{
@@ -8413,7 +8413,8 @@ function sendAdminWhatsAppTestMostActive(){
     return sb-sa;
   });
   const top=sorted[0];
-  const phone=String(ADMIN_WA_DATA?.teacherPhone||TEACHER_WHATSAPP||'972586735953').replace(/\D+/g,'');
+  const phone=String(ADMIN_WA_DATA?.teacherPhone||TEACHER_WHATSAPP||'').replace(/\D+/g,'');
+  if(!phone){ toast('לא הוגדר מספר מורה — הגדירו אותו בכרטיס דוחות הוואטסאפ'); return; }
   const testHeader=`🧪 *דוח טסט — התלמיד הפעיל ביותר (${top.username})*\n\n`;
   const url=`https://wa.me/${phone}?text=${encodeURIComponent(testHeader+(top.reportText||''))}`;
   window.open(url, '_blank', 'noopener');
