@@ -5613,7 +5613,7 @@ function pageHome(){
     <div class="duo-top">
       <div>
         <div class="duo-hello">${isSpanishUI?'Hola':'היי'} <b>${esc(S.name||'תלמידה')}</b> 👋</div>
-        <div class="duo-sub">${activeLangMeta.flag} ${esc(activeLangMeta.label)} · ${esc(stageBadge)}</div>
+        <div class="duo-sub">${activeLangMeta.flag} ${esc(activeLangMeta.label)} · ${esc(stageBadge)} <span class="duo-current-badge">השלב שלך עכשיו</span></div>
       </div>
       <div class="duo-pills">
         <span class="duo-pill streak" title="ימי רצף">🔥 ${S.streak||1}</span>
@@ -5697,17 +5697,20 @@ function pageLearn(){
     </div>
 
     <div class="module-ladder" aria-label="סולם המודולים">
-      ${stageInfo.stages.map(st=>{
+      <div class="ladder-connector"></div>
+      ${stageInfo.stages.map((st,i)=>{
         const isCurrent=st.n===CURRENT_MODULE_STAGE;
         const isDone=st.n<CURRENT_MODULE_STAGE;
         const isNextUnlocked=st.n===CURRENT_MODULE_STAGE+1 && (allUnitsCompleted()||(S.exam?.best||0)>=75);
+        const isLast=i===stageInfo.stages.length-1;
         return `<div class="ladder-step ${isCurrent?'current':isDone?'done':isNextUnlocked?'ready':'locked'}">
-          <div class="ladder-num">${isDone?'✓':st.n}</div>
+          <div class="ladder-num">${isDone?'✓':isCurrent?'🎯':st.n}</div>
           <div>
             <b>${esc(st.label)}</b>
-            <span>${esc(st.desc)}</span>
+            <span>${isCurrent?'השלב שלך עכשיו':isDone?'הושלם במלואו':isNextUnlocked?'מוכן להמשך':'נעול · סיים את הקודם'} · ${esc(st.desc)}</span>
           </div>
-          ${isCurrent?'<span class="tag lime">פעיל</span>':isDone?'<span class="tag">הושלם</span>':isNextUnlocked?`<button class="btn xs primary" data-act="advance-continuation-module" data-stage="${st.n}">פתח</button>`:'<span class="tiny muted">🔒</span>'}
+          ${isCurrent?'<span class="tag lime">השלב שלך עכשיו</span>':isDone?'<span class="tag lime">✓ הושלם</span>':isNextUnlocked?`<button class="btn xs primary" data-act="advance-continuation-module" data-stage="${st.n}">פתח שלב ${st.n}</button>`:'<span class="tiny muted">🔒 נעול</span>'}
+          ${!isLast?`<div class="ladder-line ${isDone||isCurrent?'active':''}"></div>`:''}
         </div>`;
       }).join('')}
     </div>
