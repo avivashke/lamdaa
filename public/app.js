@@ -4644,7 +4644,9 @@ function clickableEnglish(text,vocabulary=[],opts={}){
     return `<button type="button" class="tap-word${hl}" data-word-audio="${escA(part)}" data-word-translation="${escA(translation)}" aria-label="${escA(label)}">${esc(part)}</button>`;
   }).join('')||'';
   if(!inner) return '';
-  return isRtl ? inner : `<span class="en-flow" dir="ltr">${inner}</span>`;
+  const lang=(CURRENT_LEARNER_PROFILE?.learningLanguage||'English').toString().toLowerCase();
+  const flowClass=lang==='english'?'en-flow':'flow';
+  return isRtl ? inner : `<span class="${flowClass}" dir="ltr">${inner}</span>`;
 }
 function clickableQuestionHTML(html,opts={}){
   const raw=String(html||'');
@@ -5623,15 +5625,19 @@ function pageHome(){
     <div class="duo-path">
       ${UNITS.map(unit=>{
         const pct=unitPct(unit), done=unitComplete(unit), active=unit.id===u.id&&!done;
+        const locked=!done&&!active;
         const rem=Math.max(0,(unit.exercises?.length||0)-unitDoneCount(unit));
-        return `<div class="duo-step ${done?'done':''} ${active?'active':''}">
-          <button class="duo-node" data-go="#/unit/${unit.id}/${pct>0?'practice':'explain'}" aria-label="${escA(unit.he)}">
-            <span class="duo-node-ic">${done?'✓':unit.icon}</span>
+        const goUrl=`#/unit/${unit.id}/${pct>0?'practice':'explain'}`;
+        const nodeAttrs = locked ? `data-act="step-locked"` : `data-go="${goUrl}"`;
+        return `<div class="duo-step ${done?'done':''} ${active?'active':''} ${locked?'locked':''}" data-act="toggle-step-info" aria-label="יחידה ${unit.n} ${escA(unit.he)}">
+          <button class="duo-node" ${nodeAttrs} aria-label="${escA(unit.he)}">
+            <span class="duo-node-ic">${done?'✓':locked?'🔒':unit.icon}</span>
             ${active?`<span class="duo-start">המשך</span>`:''}
+            ${locked?`<span class="duo-lock">נעול</span>`:''}
           </button>
           <div class="duo-step-main">
             <div class="duo-step-head">
-              <div class="duo-step-title">${esc(unit.he)}<small>יחידה ${unit.n} · ${pct}%${done?' · הושלם ✓':''}</small></div>
+              <div class="duo-step-title">${esc(unit.he)}<small>יחידה ${unit.n} · ${pct}%${done?' · הושלם ✓':locked?' · נעול':''}</small></div>
               <details class="duo-info">
                 <summary aria-label="הסבר קצר על ${escA(unit.he)}" title="הסבר קצר">▾</summary>
                 <div class="duo-info-body">
@@ -5639,8 +5645,8 @@ function pageHome(){
                   ${(unit.canDo&&unit.canDo.length)?`<ul>${unit.canDo.map(c=>`<li>${c}</li>`).join('')}</ul>`:''}
                   <div class="duo-info-meta">${unit.words?.length||0} מילים · ${unit.exercises?.length||0} תרגילים${done?' · הושלם':rem?` · נותרו ${rem}`:''}</div>
                   <div class="row" style="margin-top:8px;gap:6px">
-                    <button class="btn xs primary" data-go="#/unit/${unit.id}/practice">לתרגול</button>
-                    <button class="btn xs ghost" data-go="#/unit/${unit.id}/explain">הסבר מלא</button>
+                    ${locked?`<button class="btn xs" disabled style="opacity:.6;border-color:var(--line2);color:var(--mu2)">נעול</button>`:`<button class="btn xs primary" data-go="#/unit/${unit.id}/practice">${done?'חזור לתרגול':'לתרגול'}</button>`}
+                    <button class="btn xs ghost" data-go="#/unit/${unit.id}/explain">${done?'חזור על ההסבר':'הסבר מלא'}</button>
                   </div>
                 </div>
               </details>
@@ -10141,6 +10147,19 @@ function handleGlobalClick(e){
     case 'confirm-reset': doReset().catch(err=>toast('איפוס הפרופיל נכשל: '+err.message)); break;
     case 'confirm-import': if(PENDING_IMPORT) applyImport(PENDING_IMPORT); break;
     case 'chat-report': openChatReport(); break;
+    case 'toggle-step-info':{
+      const st=act.closest('.duo-step');
+      const d=st&&st.querySelector('details.duo-info');
+      if(!d) break;
+      const tgt=e.target;
+      if(tgt && (tgt.tagName==='SUMMARY' || tgt.closest('summary'))) break; // הסיכום מטפל בפתיחה באופן טבעי
+      d.open=!d.open;
+      break;
+    }
+    case 'step-locked':{
+      toast('שלב זה עדיין נעול 🔒 · סיים את היחידה הנוכחית כדי לעבור לשלב הבא.');
+      break;
+    }
     default: if(typeof handleChatAction==='function') handleChatAction(a,act);
   }
 }

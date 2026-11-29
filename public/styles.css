@@ -2917,6 +2917,9 @@ html[data-color-mode="light"] .gemini-msg-foot{border-top-color:var(--line)}
 .duo-info-meta{font-size:.72rem;color:var(--mu2);margin-top:6px}
 .duo-step-bar{height:6px;border-radius:99px;background:rgba(45,68,98,.7);overflow:hidden;margin-top:8px}
 .duo-step-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--lime));transition:width .4s}
+.duo-step.locked{opacity:.62;filter:grayscale(.45)}
+.duo-step.locked .duo-node{border-color:rgba(255,228,136,.35);background:rgba(17,29,47,.35);color:var(--mu2)}
+.duo-lock{position:absolute;top:-18px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#1d2b05;color:#ffe484;font-size:.58rem;font-weight:900;padding:1px 7px;border-radius:99px;border:1px solid rgba(255,228,136,.35);box-shadow:0 2px 6px rgba(0,0,0,.35)}
 .duo-finish{text-align:center;font-size:.82rem;color:var(--mu);border:2px dashed var(--line2);border-radius:16px;padding:12px;margin-top:4px}
 .duo-finish.done{color:var(--lime);border-color:rgba(198,242,78,.45)}
 .duo-footer{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:22px}
