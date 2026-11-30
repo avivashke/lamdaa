@@ -16,7 +16,10 @@ function getApp() {
 export async function onRequest(context) {
   const { request, env, waitUntil } = context;
 
-  // Sync Cloudflare environment and KV/D1 bindings to process.env and storage layer
+  // Sync Cloudflare environment and KV/D1 bindings to process.env and storage layer.
+  // Values are always overwritten: a warm isolate keeps its process.env between
+  // requests, so guarding with `!process.env[key]` froze the first snapshot it
+  // saw and made later secret changes (ADMIN_PASSWORD, ADMIN_USERNAME, …) invisible.
   if (env) {
     if (typeof process === 'undefined') {
       globalThis.process = { env: {} };
@@ -24,7 +27,7 @@ export async function onRequest(context) {
       process.env = {};
     }
     for (const [key, val] of Object.entries(env)) {
-      if (typeof val === 'string' && !process.env[key]) {
+      if (typeof val === 'string') {
         process.env[key] = val;
       }
     }

@@ -7,3 +7,4 @@ pocketbase/pocketbase/pb_data/
 .DS_Store
 Thumbs.db
 .andromity/
+.wrangler/
