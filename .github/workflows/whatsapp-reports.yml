@@ -44,6 +44,12 @@ jobs:
             --max-time 120 --retry 2 --retry-delay 5)
           echo "HTTP $status"
           cat /tmp/report-run.json
+          # 409 means no server-side sender is configured (e.g. the reports are
+          # sent by the local bot in sender/) — that is a normal no-op, not a failure.
+          if [ "$status" = "409" ]; then
+            echo "No server-side WhatsApp sender configured — nothing to do (the local bot in sender/ handles delivery)."
+            exit 0
+          fi
           if [ "$status" != "200" ]; then
             echo "::error::Automatic report dispatch failed with HTTP $status"
             exit 1
