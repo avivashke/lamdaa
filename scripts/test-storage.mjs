@@ -53,7 +53,7 @@ assert.deepEqual(
     { username: 'גפן', level: 'A1', targetLevel: undefined, gender: 'female', interests: ['ריקוד', 'חיות', 'טבע'] },
     { username: 'בארי', level: 'A2', targetLevel: 'B1', gender: 'male', interests: ['כדורגל', 'ספורט', 'חיות', 'טבע', 'מדע', 'עובדות מעניינות', 'העולם'] },
     { username: 'שקד', level: 'A1', targetLevel: undefined, gender: 'female', interests: ['ריקוד', 'חיות', 'טבע'] },
-    { username: 'מעיין', level: 'A1', targetLevel: undefined, gender: 'male', interests: ['פוקימון', 'דברים מצחיקים', 'הומור', 'הרפתקאות'] },
+    { username: 'מעיין', level: 'A1', targetLevel: undefined, gender: 'male', interests: ['חיות', 'טבע', 'עובדות מעניינות', 'העולם', 'הומור'] },
     { username: 'הדר', level: 'A2', targetLevel: 'B1', gender: 'male', interests: ['ספורט', 'עובדות מעניינות', 'מדע', 'טבע', 'העולם'] },
     { username: 'מיה', level: 'A1', targetLevel: undefined, gender: 'female', interests: [] },
     { username: 'יולי', level: 'B1', targetLevel: undefined, gender: 'female', interests: ['cocina', 'negocios', 'arquitectura', 'moda'] },

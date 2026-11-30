@@ -868,138 +868,141 @@ function defaultUnitsForProfile(){
         ]
       },
       {
-        id:'u2', n:2, icon:'😂', color:'pink', cefr:'A1',
-        title:'Funny Pokemon Powers & Silly Tricks',
-        he:'כוחות פוקימון ותעלולים מצחיקים (can / like)',
-        lead:'לכל פוקימון יש כוחות מגניבים וגם תעלולים קורעים מצחוק: צ\'אריזרד יכול לעוף, סנורלקס יכול לישון שבוע שלם וג\'יגליפאף מצייר שפמים על מי שנרדם! לומדים לדבר על יכולות עם can ו-can\'t.',
-        canDo:['לומר מה הפוקימון יכול לעשות: Pikachu can jump super high','לספר מה מצחיק שהוא לא יכול לעשות: Snorlax can\'t run fast!','לומר מה אני אוהב: I like funny Pokemon tricks'],
-        fact:'ג\'יגליפאף (Jigglypuff) שר שיר ערש שמרדים את כולם — ואז מתעצבן ומצייר שפמים מצחיקים בטוש על הפרצוף של כל מי שנרדם!',
+        id:'u2', n:2, icon:'🐘', color:'pink', cefr:'A1',
+        title:'Amazing Animals & Super Powers (can / can\'t)',
+        he:'בעלי חיים מדהימים ויכולות על (can / can\'t)',
+        lead:'בעולם החי יש אלופים אמיתיים: צ\'יטה רצה מהר יותר ממכונית, פינגווין שוחה כמו טיל אבל לא יכול לעוף, ופיל ענק בכלל לא מצליח לקפוץ! ביחידה זו לומדים לדבר על יכולות עם can ו-can\'t.',
+        canDo:['לומר מה בעל חיים יכול לעשות: A cheetah can run very fast','לספר מה הוא לא יכול לעשות: An elephant can\'t jump!','לשאול שאלות על בעלי חיים: Can a penguin fly? No, it can\'t!'],
+        fact:'פרעוש קטן יכול לקפוץ לגובה של פי 100 מאורך הגוף שלו — כמו שאדם יקפוץ מעל בניין של שלושים קומות!',
         rules:[
-          {id:'a1-can-pokemon', title:'יכולות ותעלולים עם can ו-can\'t: ללא to', short:'can + פועל בסיסי · can\'t + פועל',
-           formula:'Subject + can / can\'t + base verb\nPikachu can do funny tricks.\nCan Snorlax run fast? No, it can\'t!',
-           body:'משתמשים ב-<b>can</b> כדי לומר מה הפוקימון מסוגל לעשות, וב-<b>can\'t</b> למה שהוא לא מסוגל (ולפעמים זה ממש מצחיק!). אחרי can הפועל נשאר פשוט וללא to לעולם!',
-           examples:[{en:'Charizard can fly high above the clouds.',he:'צ\'אריזרד יכול לעוף גבוה מעל העננים.'},{en:'Snorlax can sleep all day, but it can\'t jump high!',he:'סנורלקס יכול לישון כל היום, אבל הוא לא יכול לקפוץ גבוה!'}],
-           mistake:'Pikachu can <b>to</b> jump. → Pikachu can <b>jump</b>.',
+          {id:'a1-can-pokemon', title:'יכולות של בעלי חיים עם can ו-can\'t: ללא to', short:'can + פועל בסיסי · can\'t + פועל',
+           formula:'Subject + can / can\'t + base verb\nA cheetah can run very fast.\nCan an elephant jump? No, it can\'t!',
+           body:'משתמשים ב-<b>can</b> כדי לומר מה בעל חיים מסוגל לעשות, וב-<b>can\'t</b> למה שהוא לא מסוגל. אחרי can הפועל נשאר פשוט ותמיד ללא to!',
+           examples:[{en:'A penguin can swim, but it can\'t fly.',he:'פינגווין יכול לשחות, אבל הוא לא יכול לעוף.'},{en:'An octopus can change its color in one second.',he:'תמנון יכול לשנות את צבעו בשנייה אחת.'}],
+           mistake:'A cheetah can <b>to</b> run fast. → A cheetah can <b>run</b> fast.',
            hook:'אחרי can אין to לעולם!'}
         ],
         words:[
-          {en:'joke',he:'בדיחה',pron:'JOHK',ex:'Meowth told a silly joke and nobody stopped laughing.',exHe:'מיאו סיפר בדיחה שטותית ואף אחד לא הפסיק לצחוק.'},
-          {en:'trick',he:'טריק / תעלול',pron:'TRIK',ex:'Pikachu can do a cool backflip trick in the air.',exHe:'פיקאצ\'ו יכול לעשות טריק סלטה מגניב באוויר.'},
-          {en:'fast',he:'מהיר',pron:'FAST',ex:'Electric Pokemon are super fast in battle.',exHe:'פוקימונים חשמליים מהירים במיוחד בקרב.'},
-          {en:'strong',he:'חזק',pron:'STRONG',ex:'Machamp is very strong and can lift four pizzas at once!',exHe:'מאצ\'אמפ חזק מאוד ויכול להרים ארבע פיצות בבת אחת!'},
-          {en:'fly',he:'לעוף',pron:'FLY',ex:'Flying Pokemon can cross mountains easily.',exHe:'פוקימונים מעופפים יכולים לחצות הרים בקלות.'},
-          {en:'dodge',he:'להתחמק',pron:'DODJ',ex:'Pikachu can dodge flying rocks like a ninja.',exHe:'פיקאצ\'ו יכול להתחמק מאבנים מעופפות כמו נינג\'ה.'},
-          {en:'smile',he:'לחייך / חיוך',pron:'SMYL',ex:'Funny cartoons always make me smile.',exHe:'סרטונים מצחיקים תמיד גורמים לי לחייך.'}
+          {en:'cheetah',he:'צ\'יטה',pron:'CHEE-tuh',ex:'A cheetah can run one hundred and ten kilometers per hour.',exHe:'צ\'יטה יכולה לרוץ מאה ועשר קילומטרים בשעה.'},
+          {en:'penguin',he:'פינגווין',pron:'PEN-gwin',ex:'A penguin can swim fast, but it can\'t fly.',exHe:'פינגווין יכול לשחות מהר, אבל הוא לא יכול לעוף.'},
+          {en:'elephant',he:'פיל',pron:'EL-ih-funt',ex:'An elephant can hear quiet sounds from many kilometers away.',exHe:'פיל יכול לשמוע צלילים שקטים ממרחק קילומטרים רבים.'},
+          {en:'jump',he:'לקפוץ',pron:'JUMP',ex:'An adult elephant can\'t jump at all!',exHe:'פיל בוגר בכלל לא יכול לקפוץ!'},
+          {en:'climb',he:'לטפס',pron:'KLYM',ex:'A monkey can climb a tall tree in seconds.',exHe:'קוף יכול לטפס על עץ גבוה בשניות.'},
+          {en:'hear',he:'לשמוע',pron:'HEER',ex:'Dolphins can hear very quiet sounds under water.',exHe:'דולפינים יכולים לשמוע צלילים שקטים מאוד מתחת למים.'},
+          {en:'wing',he:'כנף',pron:'WING',ex:'A bat has wings, but it is not a bird.',exHe:'לעטלף יש כנפיים, אבל הוא לא ציפור.'}
         ],
         reading:{
-          title:'קרב המכון הכי מצחיק בעולם',
-          passage:'Maayan and Pikachu enter the Pewter City Gym. Gym Leader Brock calls out his giant rock Pokemon, Onix. Suddenly, Onix steps on a tiny slippery banana peel from lunch and slides across the arena like a giant bowling ball! Brock tries not to laugh, but even Onix looks funny. Maayan shouts: "Pikachu, dodge the slide and use Quick Tickle Attack!" Pikachu jumps high, tickles Onix’s nose, and Onix sneezes so hard it rolls over. Everyone laughs, and Maayan wins his first badge!',
+          title:'בעלי החיים המהירים והמצחיקים בעולם',
+          passage:'The animal world is full of surprises. A cheetah can run one hundred and ten kilometers per hour, faster than a car in the city. A penguin is a bird, but it cannot fly. It can swim like a small rocket and dive very deep. An elephant is huge and strong, but it cannot jump at all. A dolphin can sleep with one eye open and hear sounds under water. Which animal can do the funniest trick?',
           vocabulary:[
-            {en:'enter',he:'נכנסים'},{en:'giant',he:'ענק'},{en:'slippery',he:'חלקלק'},{en:'peel',he:'קליפה'},
-            {en:'slides',he:'מחליק'},{en:'bowling',he:'באולינג'},{en:'shouts',he:'צועק'},{en:'dodge',he:'להתחמק'},
-            {en:'tickles',he:'מדגדג'},{en:'nose',he:'אף'},{en:'rolls',he:'מתגלגל'},{en:'wins',he:'מנצח'}
+            {en:'cheetah',he:'צ\'יטה'},{en:'kilometers',he:'קילומטרים'},{en:'faster',he:'מהיר יותר'},{en:'penguin',he:'פינגווין'},
+            {en:'dive',he:'לצלול'},{en:'deep',he:'עמוק'},{en:'huge',he:'ענק'},{en:'strong',he:'חזק'},
+            {en:'dolphin',he:'דולפין'},{en:'eye',he:'עין'},{en:'trick',he:'תעלול'},{en:'surprises',he:'הפתעות'}
           ],
           questions:[
-            {q:'על מה אוניקס הענק דרך בטעות באמצע הזירה?',opts:['על קליפת בננה קטנה וחלקלקה','על אבן קסומה','על הפוקדור של ברוק'],ans:'על קליפת בננה קטנה וחלקלקה',why:'בקטע כתוב: Onix steps on a tiny slippery banana peel from lunch.'},
-            {q:'מה פיקאצ\'ו עשה כדי לנצח את הקרב בצורה מצחיקה?',opts:['קפץ גבוה ודגדג את האף של אוניקס עד שהתעטש','ברח מהמכון','שר לו שיר ערש'],ans:'קפץ גבוה ודגדג את האף של אוניקס עד שהתעטש',why:'בקטע כתוב: Pikachu jumps high, tickles Onix’s nose, and Onix sneezes so hard it rolls over.'}
+            {q:'איזה בעל חיים יכול לרוץ מהר יותר ממכונית בעיר?',opts:['צ\'יטה','פינגווין','פיל'],ans:'צ\'יטה',why:'בקטע כתוב: A cheetah can run one hundred and ten kilometers per hour, faster than a car in the city.'},
+            {q:'מה פיל ענק וחזק לא מצליח לעשות בכלל?',opts:['לקפוץ','לשמוע קולות','לאכול'],ans:'לקפוץ',why:'בקטע כתוב: An elephant is huge and strong, but it cannot jump at all.'},
+            {q:'מה מיוחד בשינה של דולפין?',opts:['הוא ישן עם עין אחת פקוחה','הוא ישן רק על החוף','הוא לא ישן אף פעם'],ans:'הוא ישן עם עין אחת פקוחה',why:'בקטע כתוב: A dolphin can sleep with one eye open.'}
           ]
         },
         grammar:[
-          {t:'mcq',id:'u2.x1',skill:'grammar',rule:'a1-can-pokemon',q:'Charizard ___ fly high in the clouds.',opts:['can','can to','is can'],ans:'can',why:'אחרי can בא פועל בסיסי ישירות ללא to.',hint:'can + פועל.'},
-          {t:'mcq',id:'u2.x2',skill:'grammar',rule:'a1-can-pokemon',q:'Can Snorlax run super fast? No, it ___ !',opts:['can\'t','isn\'t','don\'t'],ans:'can\'t',why:'שאלת Can נענית ב-No, it can\'t.',hint:'שלילה של can.'},
-          {t:'type',id:'u2.x3',skill:'grammar',rule:'a1-can-pokemon',q:'השלם את המילה החסרה: Pikachu can ___ (לקפוץ) over the giant rock.',ans:['jump'],why:'לקפוץ באנגלית = jump.',hint:'jump.'},
-          {t:'scr',id:'u2.x4',skill:'grammar',rule:'a1-can-pokemon',q:'סדר את המשפט: אני אוהב בדיחות פוקימון מצחיקות.',sentence:'I like funny Pokemon jokes.',ans:['I like funny Pokemon jokes.'],why:'I + like + funny Pokemon jokes.',hint:'מתחילים ב-I.'},
-          {t:'gap',id:'u2.x5',skill:'grammar',rule:'a1-can-pokemon',q:'השלם את שאלת היכולת:',sentence:'___ your Pokemon do a funny trick?',ans:['Can'],why:'שאלת יכולת מתחילה ב-Can.',hint:'Can (3 אותיות).'}
+          {t:'mcq',id:'u2.x1',skill:'grammar',rule:'a1-can-pokemon',q:'A cheetah ___ run more than one hundred kilometers per hour.',opts:['can','cans','can to'],ans:'can',why:'אחרי can בא פועל בסיסי ישירות, ול-can אין s.',hint:'can + פועל.'},
+          {t:'mcq',id:'u2.x2',skill:'grammar',rule:'a1-can-pokemon',q:'Can a penguin fly? No, it ___ !',opts:['can\'t','isn\'t','don\'t'],ans:'can\'t',why:'שאלת Can נענית ב-No, it can\'t.',hint:'שלילה של can.'},
+          {t:'type',id:'u2.x3',skill:'grammar',rule:'a1-can-pokemon',q:'השלם את המילה החסרה: A monkey can ___ (לטפס) tall trees.',ans:['climb'],why:'לטפס באנגלית = climb.',hint:'climb.'},
+          {t:'scr',id:'u2.x4',skill:'grammar',rule:'a1-can-pokemon',q:'סדר את המשפט: פיל לא יכול לקפוץ בכלל.',sentence:'An elephant can\'t jump at all.',ans:['An elephant can\'t jump at all.','An elephant cannot jump at all.'],why:'An elephant + can\'t + jump + at all.',hint:'מתחילים ב-An elephant.'},
+          {t:'gap',id:'u2.x5',skill:'grammar',rule:'a1-can-pokemon',q:'השלם את שאלת היכולת:',sentence:'___ a dolphin hear sounds under water?',ans:['Can'],why:'שאלת יכולת מתחילה ב-Can.',hint:'Can (3 אותיות).'}
         ]
       },
       {
-        id:'u3', n:3, icon:'🎒', color:'cyan', cefr:'A1',
-        title:'The Crazy Backpack & Funny Surprises',
-        he:'התרמיל המשוגע והפתעות מצחיקות (have / has)',
-        lead:'מה מסתתר בתרמיל של מאמן פוקימונים? פוקדורים, שיקויים, כריכים ענקיים ואפילו ברווז גומי מצפצף! לומדים להשתמש ב-have וב-has כדי לספר מה יש לך ומה יש לחברים.',
-        canDo:['לומר מה יש לי בתרמיל: I have five Poke Balls and a giant snack','לתאר מה יש לחברים: Pikachu has a funny hat','לשאול שאלות: Do you have a sandwich? Yes, I do!'],
-        fact:'סלואופוק (Slowpoke) כל כך איטי שלוקח לו חמש שניות שלמות להבין שמישהו דיגדג לו את הזנב!',
+        id:'u3', n:3, icon:'🐙', color:'cyan', cefr:'A1',
+        title:'Animal Super Bodies (have / has)',
+        he:'גופים מדהימים של בעלי חיים (have / has)',
+        lead:'לתמנון יש שלושה לבבות ודם כחול, לגמל יש דבשת שאוגרת שומן, ולג\'ירף צוואר ארוך עם שבע חוליות בדיוק כמו שלנו. לומדים להשתמש ב-have וב-has כדי לספר מה יש לבעלי חיים.',
+        canDo:['לומר מה יש לבעל חיים: An octopus has three hearts','לשאול שאלות שייכות: Does a camel have a hump?','להבדיל בין have ל-has בגוף שלישי'],
+        fact:'לתמנון יש שלושה לבבות ודם בצבע כחול — ואם זרוע שלו נקטעת, הוא יכול לגדל זרוע חדשה!',
         rules:[
           {id:'a1-have-pokemon', title:'שייכות: I have לעומת He/She/It has', short:'I/You/We/They have · He/She/It has',
-           formula:'I have five Poke Balls and a funny hat.\nSnorlax has a giant sandwich.\nDo you have a potion? Yes, I do.',
-           body:'משתמשים ב-<b>have</b> עם I, You, We, They. כשמדברים על מאמן יחיד או פוקימון אחד (Maayan / He / It) משתמשים ב-<b>has</b>.',
-           examples:[{en:'I have five Poke Balls and three cheese snacks.',he:'יש לי חמישה פוקדורים ושלושה חטיפי גבינה.'},{en:'Squirtle has super cool sunglasses.',he:'לסקוורטל יש משקפי שמש מגניבים במיוחד.'}],
-           mistake:'He <b>have</b> a funny hat. → He <b>has</b> a funny hat.',
-           hook:'עם he/she/it אומרים has!'}
+           formula:'An octopus has three hearts.\nCamels have long legs and a hump.\nDoes a bird have feathers? Yes, it does.',
+           body:'משתמשים ב-<b>have</b> עם I, You, We, They ועם רבים. כשמדברים על בעל חיים אחד (He / She / It — למשל An octopus) משתמשים ב-<b>has</b>.',
+           examples:[{en:'An octopus has three hearts and blue blood.',he:'לתמנון יש שלושה לבבות ודם כחול.'},{en:'Birds have feathers and wings.',he:'לציפורים יש נוצות וכנפיים.'}],
+           mistake:'A camel <b>have</b> a hump. → A camel <b>has</b> a hump.',
+           hook:'עם he/she/it — או בעל חיים אחד — אומרים has!'}
         ],
         words:[
-          {en:'backpack',he:'תרמיל / תיק גב',pron:'BAK-pak',ex:'I keep Poke Balls and funny snacks in my backpack.',exHe:'אני שומר פוקדורים וחטיפים מצחיקים בתרמיל שלי.'},
-          {en:'snack',he:'חטיף / נשנוש',pron:'SNAK',ex:'Snorlax ate my giant pizza snack in one second!',exHe:'סנורלקס אכל את חטיף הפיצה הענק שלי בשנייה אחת!'},
-          {en:'surprise',he:'הפתעה',pron:'ser-PRYZ',ex:'Open the box for a super funny surprise!',exHe:'פתח את הקופסה להפתעה מצחיקה במיוחד!'},
-          {en:'catch',he:'לתפוס',pron:'KATCH',ex:'Trainers use Poke Balls to catch wild creatures.',exHe:'מאמנים משתמשים בפוקדורים כדי לתפוס יצורי בר.'},
-          {en:'potion',he:'שיקוי ריפוי',pron:'POH-shun',ex:'A potion heals your tired Pokemon quickly.',exHe:'שיקוי מרפא את הפוקימון העייף שלך במהירות.'},
-          {en:'friend',he:'חבר',pron:'FREND',ex:'Pikachu is not just a partner, it is a funny best friend.',exHe:'פיקאצ\'ו הוא לא סתם שותף, הוא חבר הכי טוב ומצחיק.'},
-          {en:'giant',he:'ענקי',pron:'JY-unt',ex:'We have a giant sandwich for the forest picnic.',exHe:'יש לנו כריך ענקי לפיקניק ביער.'}
+          {en:'octopus',he:'תמנון',pron:'OK-tuh-pus',ex:'An octopus has three hearts and eight arms.',exHe:'לתמנון יש שלושה לבבות ושמונה זרועות.'},
+          {en:'heart',he:'לב',pron:'HART',ex:'A blue whale has a heart the size of a small car.',exHe:'ללווייתן כחול יש לב בגודל של מכונית קטנה.'},
+          {en:'camel',he:'גמל',pron:'KAM-ul',ex:'A camel has a hump that stores fat, not water.',exHe:'לגמל יש דבשת שאוגרת שומן, לא מים.'},
+          {en:'hump',he:'דבשת',pron:'HUMP',ex:'The hump helps a camel live for weeks in the desert.',exHe:'הדבשת עוזרת לגמל לשרוד שבועות במדבר.'},
+          {en:'feather',he:'נוצה',pron:'FETH-er',ex:'Every bird has feathers, but not every bird can fly.',exHe:'לכל ציפור יש נוצות, אבל לא כל ציפור יכולה לעוף.'},
+          {en:'neck',he:'צוואר',pron:'NEK',ex:'A giraffe has a very long neck with only seven bones.',exHe:'לג\'ירף יש צוואר ארוך מאוד עם שבע עצמות בלבד.'},
+          {en:'blood',he:'דם',pron:'BLUD',ex:'An octopus has blue blood, not red blood.',exHe:'לתמנון יש דם כחול, לא דם אדום.'}
         ],
         reading:{
-          title:'תעלומת הכריך הנעלם ביער ורדיאן',
-          passage:'Before walking into Viridian Forest, Maayan checks his backpack. He has ten Poke Balls, two potions, and one giant cheese sandwich. Suddenly, he opens his bag for lunch — and the sandwich is gone! "Who has my lunch?" asks Maayan. Pikachu points behind a big tree. There sits a giant Snorlax with yellow cheese crumbs on its nose and a huge happy smile! Maayan starts laughing and says: "Okay Snorlax, you have the cheese, so now you are on my team!"',
+          title:'בעל החיים עם שלושה לבבות',
+          passage:'The octopus is one of the strangest animals in the sea. It has three hearts and blue blood. It has eight arms, and every arm can feel and taste! An octopus has no bones, so it can squeeze through a hole the size of its eye. When a big fish attacks, the octopus can change its color in one second and disappear. If it loses an arm, it grows a new one. On land, a camel has a hump full of fat, and a giraffe has a long neck. Animals have amazing bodies!',
           vocabulary:[
-            {en:'checks',he:'בודק'},{en:'backpack',he:'תרמיל'},{en:'giant',he:'ענקי'},{en:'sandwich',he:'כריך'},
-            {en:'lunch',he:'ארוחת צהריים'},{en:'gone',he:'נעלם'},{en:'points',he:'מצביע'},{en:'behind',he:'מאחורי'},
-            {en:'crumbs',he:'פירורים'},{en:'nose',he:'אף'},{en:'laughing',he:'צוחק'},{en:'team',he:'צוות'}
+            {en:'octopus',he:'תמנון'},{en:'strangest',he:'המוזר ביותר'},{en:'bones',he:'עצמות'},{en:'squeeze',he:'להידחס'},
+            {en:'hole',he:'חור'},{en:'attacks',he:'תוקף'},{en:'disappear',he:'להיעלם'},{en:'loses',he:'מאבד'},
+            {en:'grows',he:'מגדל / גדל'},{en:'hump',he:'דבשת'},{en:'fat',he:'שומן'},{en:'amazing',he:'מדהים'}
           ],
           questions:[
-            {q:'מה נעלם פתאום מהתרמיל של מעיין ביער?',opts:['כריך הגבינה הענקי שלו','הפוקדורים שלו','האוהל של ברוק'],ans:'כריך הגבינה הענקי שלו',why:'בקטע כתוב: one giant cheese sandwich... and the sandwich is gone!'},
-            {q:'איך מעיין ופיקאצ\'ו גילו שסנורלקס אכל את הכריך?',opts:['היו לו פירורי גבינה צהובה על האף וחיוך ענק','הוא כתב פתק','הוא ברח על אופניים'],ans:'היו לו פירורי גבינה צהובה על האף וחיוך ענק',why:'בקטע כתוב: There sits a giant Snorlax with yellow cheese crumbs on its nose and a huge happy smile!'}
+            {q:'כמה לבבות יש לתמנון?',opts:['שלושה','אחד','שמונה'],ans:'שלושה',why:'בקטע כתוב: It has three hearts and blue blood.'},
+            {q:'מה התמנון עושה כשהוא מאבד זרוע?',opts:['הוא מגדל זרוע חדשה','הוא עובר לחוף','הוא מפסיק לשחות'],ans:'הוא מגדל זרוע חדשה',why:'בקטע כתוב: If it loses an arm, it grows a new one.'},
+            {q:'מה יש בדבשת של הגמל?',opts:['שומן','מים','חול'],ans:'שומן',why:'בקטע כתוב: a camel has a hump full of fat.'}
           ]
         },
         grammar:[
-          {t:'mcq',id:'u3.x1',skill:'grammar',rule:'a1-have-pokemon',q:'I ___ five Poke Balls and a funny hat in my backpack.',opts:['have','has','am have'],ans:'have',why:'עם I משתמשים ב-have.',hint:'I → have.'},
-          {t:'mcq',id:'u3.x2',skill:'grammar',rule:'a1-have-pokemon',q:'Snorlax ___ cheese crumbs on its nose!',opts:['has','have','having'],ans:'has',why:'נושא יחיד (Snorlax = it) מקבל has.',hint:'גוף שלישי → has.'},
-          {t:'type',id:'u3.x3',skill:'grammar',rule:'a1-have-pokemon',q:'השלם את צורת השייכות של have עבור He: He ___ a healing potion.',ans:['has'],why:'עם He הפועל have הופך ל-has.',hint:'has.'},
-          {t:'scr',id:'u3.x4',skill:'grammar',rule:'a1-have-pokemon',q:'סדר את המשפט: יש לנו הפתעה מצחיקה בתיק.',sentence:'We have a funny surprise in the bag.',ans:['We have a funny surprise in the bag.'],why:'We + have + a funny surprise + in the bag.',hint:'מתחילים ב-We.'},
-          {t:'gap',id:'u3.x5',skill:'grammar',rule:'a1-have-pokemon',q:'השלם את מילת השאלה לשייכות בהווה:',sentence:'Do you ___ a snack for Pikachu?',ans:['have'],why:'אחרי Do you משתמשים ב-have בצורת המקור.',hint:'have (4 אותיות).'}
+          {t:'mcq',id:'u3.x1',skill:'grammar',rule:'a1-have-pokemon',q:'An octopus ___ three hearts and blue blood.',opts:['has','have','having'],ans:'has',why:'בעל חיים אחד (it) מקבל has.',hint:'יחיד → has.'},
+          {t:'mcq',id:'u3.x2',skill:'grammar',rule:'a1-have-pokemon',q:'Birds ___ feathers and wings.',opts:['have','has','is have'],ans:'have',why:'נושא ברבים (they) מקבל have.',hint:'רבים → have.'},
+          {t:'type',id:'u3.x3',skill:'grammar',rule:'a1-have-pokemon',q:'השלם את צורת השייכות עבור A camel: A camel ___ a hump.',ans:['has'],why:'עם בעל חיים אחד (it) משתמשים ב-has.',hint:'has.'},
+          {t:'scr',id:'u3.x4',skill:'grammar',rule:'a1-have-pokemon',q:'סדר את המשפט: לתמנון יש שמונה זרועות.',sentence:'An octopus has eight arms.',ans:['An octopus has eight arms.'],why:'An octopus + has + eight arms.',hint:'מתחילים ב-An octopus.'},
+          {t:'gap',id:'u3.x5',skill:'grammar',rule:'a1-have-pokemon',q:'השלם את מילת השאלה לשייכות בהווה:',sentence:'Does a giraffe ___ a long neck?',ans:['have'],why:'אחרי Does משתמשים ב-have בצורת המקור.',hint:'have (4 אותיות).'}
         ]
       },
       {
-        id:'u4', n:4, icon:'🏆', color:'lime', cefr:'A1',
-        title:'Pokemon Gym & Comedy Adventures',
-        he:'אימונים במכון והרפתקאות מצחיקות (Present Simple)',
-        lead:'בכל בוקר הצוות של מעיין מתאמן, צוחק מההרפתקאות הכי משוגעות ומנצח בקרבות! לומדים הווה פשוט (Present Simple) עם סיומת s לפעלים בגוף שלישי.',
-        canDo:['לתאר שגרת אימונים מצחיקה: Pikachu runs after balloons every day','להשתמש בסיומת s בגוף שלישי: Psyduck forgets its shoes!','לדבר על ניצחונות, צחוקים ואליפות המחוז'],
-        fact:'צוות רוקט (Team Rocket) עף לשמיים בצעקת "אנחנו ממריאים שוב!" יותר מ-700 פעמים לאורך הסדרה — ובכל פעם הם מופתעים מחדש!',
+        id:'u4', n:4, icon:'🌍', color:'lime', cefr:'A1',
+        title:'A Day in the Wild (Present Simple)',
+        he:'יום בחיים של בעלי חיים (Present Simple)',
+        lead:'כל יום בעולם החי נראה אחרת: עצלן ישן כמעט כל היום, דבורה מבקרת מאות פרחים, וצפרדעים קופצות לנהר כשמתחיל גשם. לומדים הווה פשוט (Present Simple) עם סיומת s לפעלים בגוף שלישי.',
+        canDo:['לתאר שגרה של בעל חיים: A sloth sleeps twenty hours a day','להשתמש בסיומת s בגוף שלישי: A bee visits hundreds of flowers','לספר מה קורה ביער הגשם בבוקר ובערב'],
+        fact:'עצלן (sloth) ישן בין 15 ל-20 שעות ביום, ויורד מהעץ בערך פעם בשבוע — וזה מספיק לו!',
         rules:[
-          {id:'a1-ps-pokemon', title:'הווה פשוט ושגרה: תוספת s בגוף שלישי', short:'I laugh · He/She/It laughs · Pikachu runs',
-           formula:'I/We/They + verb (train / laugh / battle)\nHe/She/It + verb-s (trains / laughs / battles)',
-           body:'כשמדברים על פעולה שחוזרת על עצמה בשגרה, משתמשים ב-Present Simple. אם הנושא הוא פוקימון יחיד או מאמן (He / She / It), הפועל מקבל תוספת <b>s</b> בסופו!',
-           examples:[{en:'We train and laugh together every morning.',he:'אנחנו מתאמנים וצוחקים יחד בכל בוקר.'},{en:'Pikachu runs fast and chases soap bubbles.',he:'פיקאצ\'ו רץ מהר ורודף אחרי בועות סבון.'}],
-           mistake:'Pikachu <b>run</b> fast. → Pikachu <b>runs</b> fast.',
+          {id:'a1-ps-pokemon', title:'הווה פשוט ושגרה: תוספת s בגוף שלישי', short:'I sleep · He/She/It sleeps · A bee visits',
+           formula:'I/We/They + verb (sleep / jump / visit)\nHe/She/It (one animal) + verb-s (sleeps / visits)',
+           body:'כשמדברים על פעולה שחוזרת על עצמה בשגרה, משתמשים ב-Present Simple. אם הנושא הוא בעל חיים אחד (He / She / It), הפועל מקבל תוספת <b>s</b> בסופו!',
+           examples:[{en:'A sloth sleeps for almost twenty hours every day.',he:'עצלן ישן כמעט עשרים שעות בכל יום.'},{en:'Monkeys climb and jump in the trees every morning.',he:'קופים מטפסים וקופצים בעצים בכל בוקר.'}],
+           mistake:'A bee <b>visit</b> hundreds of flowers. → A bee <b>visits</b> hundreds of flowers.',
            hook:'גוף שלישי יחיד אוהב s בסוף הפועל!'}
         ],
         words:[
-          {en:'champion',he:'אלוף',pron:'CHAM-pee-on',ex:'A happy trainer with a funny team becomes the champion.',exHe:'מאמן שמח עם צוות מצחיק הופך לאלוף.'},
-          {en:'giggle',he:'לצחקק',pron:'GIG-ul',ex:'The whole team starts to giggle when Squirtle sprays water.',exHe:'כל הצוות מתחיל לצחקק כשסקוורטל משפריץ מים.'},
-          {en:'practice',he:'להתאמן / תרגול',pron:'PRAK-tis',ex:'We practice cool battle moves every afternoon.',exHe:'אנחנו מתרגלים מהלכי קרב מגניבים בכל אחר צהריים.'},
-          {en:'team',he:'צוות / קבוצה',pron:'TEEM',ex:'My Pokemon team has six super funny heroes.',exHe:'לצוות הפוקימונים שלי יש שישה גיבורים מצחיקים במיוחד.'},
-          {en:'adventure',he:'הרפתקה',pron:'ad-VEN-cher',ex:'Every day brings a crazy new Pokemon adventure.',exHe:'כל יום מביא הרפתקת פוקימון משוגעת וחדשה.'},
-          {en:'victory',he:'ניצחון',pron:'VIK-tuh-ree',ex:'We celebrate every victory with pizza and jokes.',exHe:'אנחנו חוגגים כל ניצחון עם פיצה ובדיחות.'},
-          {en:'evolve',he:'להתפתח',pron:'ee-VOLV',ex:'With enough practice, your partner will evolve.',exHe:'עם מספיק תרגול, השותף שלך יתפתח.'}
+          {en:'sloth',he:'עצלן',pron:'SLOTH',ex:'A sloth sleeps most of the day and moves very slowly.',exHe:'עצלן ישן רוב היום וזז לאט מאוד.'},
+          {en:'bee',he:'דבורה',pron:'BEE',ex:'A bee visits hundreds of flowers every day.',exHe:'דבורה מבקרת מאות פרחים בכל יום.'},
+          {en:'honey',he:'דבש',pron:'HUN-ee',ex:'Bees make sweet honey from flower nectar.',exHe:'דבורים מייצרות דבש מתוק מצוף פרחים.'},
+          {en:'flower',he:'פרח',pron:'FLOW-er',ex:'Every flower in the garden opens in the morning.',exHe:'כל פרח בגן נפתח בבוקר.'},
+          {en:'forest',he:'יער',pron:'FOR-ist',ex:'The rainforest is warm, wet, and full of life.',exHe:'יער הגשם חם, רטוב ומלא חיים.'},
+          {en:'wake',he:'להתעורר',pron:'WAYK',ex:'Frogs wake up and sing after the rain.',exHe:'צפרדעים מתעוררות ושרות אחרי הגשם.'},
+          {en:'quiet',he:'שקט',pron:'KWY-et',ex:'The forest is very quiet at night.',exHe:'היער שקט מאוד בלילה.'}
         ],
         reading:{
-          title:'יום אימונים מצחיק בדרך לאליפות',
-          passage:'Every morning starts with energy and laughter for Maayan and his Pokemon team. First, Pikachu runs around the lake chasing giant soap bubbles to practice speed. Next, Squirtle aims its Water Gun at target cans — but accidentally splashes Maayan’s hair instead! Everyone giggles, and Maayan shakes water off his head like a puppy. In the evening, the whole team sits by the campfire, eats warm snacks, and tells funny stories before dreaming about winning the Pokemon League Championship trophy.',
+          title:'יום אחד ביער הגשם',
+          passage:'The rainforest wakes up early. Birds sing in the tall trees, and monkeys climb from branch to branch. A big sloth sleeps near the top of a tree, because a sloth sleeps for almost twenty hours every day. In the afternoon, a jaguar walks quietly near the river, and colorful frogs jump into the water. Then the rain starts, and everything smells fresh. In the evening, fireflies light up the dark forest like tiny lamps, and bats fly between the trees. The forest never really sleeps!',
           vocabulary:[
-            {en:'laughter',he:'צחוק'},{en:'chasing',he:'רודף אחרי'},{en:'bubbles',he:'בועות'},{en:'aims',he:'מכוון'},
-            {en:'accidentally',he:'בטעות'},{en:'splashes',he:'משפריץ'},{en:'giggles',he:'מצחקק'},{en:'shakes',he:'מנער'},
-            {en:'campfire',he:'מדורה'},{en:'snacks',he:'חטיפים'},{en:'stories',he:'סיפורים'},{en:'trophy',he:'גביע'}
+            {en:'rainforest',he:'יער גשם'},{en:'branch',he:'ענף'},{en:'sloth',he:'עצלן'},{en:'afternoon',he:'אחר הצהריים'},
+            {en:'jaguar',he:'יגואר'},{en:'quietly',he:'בשקט'},{en:'frogs',he:'צפרדעים'},{en:'fireflies',he:'גחליליות'},
+            {en:'light up',he:'מאירות'},{en:'bats',he:'עטלפים'},{en:'lamps',he:'מנורות'},{en:'fresh',he:'רענן'}
           ],
           questions:[
-            {q:'מה קורה בטעות כשסקוורטל מתאמן עם אקדח המים שלו?',opts:['הוא משפריץ בטעות על השיער של מעיין וכולם מצחקקים','הוא נרדם ליד האגם','הוא קופץ לתוך תיק הגב'],ans:'הוא משפריץ בטעות על השיער של מעיין וכולם מצחקקים',why:'בקטע כתוב: accidentally splashes Maayan’s hair instead! Everyone giggles.'},
-            {q:'מה הצוות עושה בערב ליד המדורה?',opts:['אוכלים חטיפים חמים ומספרים סיפורים מצחיקים','לומדים מתמטיקה','הולכים לקניות בקניון'],ans:'אוכלים חטיפים חמים ומספרים סיפורים מצחיקים',why:'בקטע כתוב: eats warm snacks, and tells funny stories.'}
+            {q:'כמה שעות ביום ישן עצלן?',opts:['כמעט עשרים שעות','שעתיים','שמונה שעות'],ans:'כמעט עשרים שעות',why:'בקטע כתוב: a sloth sleeps for almost twenty hours every day.'},
+            {q:'מה עושות הגחליליות בערב?',opts:['מאירות את היער החשוך כמו מנורות קטנות','ישנות על העצים','בורחות מהנהר'],ans:'מאירות את היער החשוך כמו מנורות קטנות',why:'בקטע כתוב: fireflies light up the dark forest like tiny lamps.'},
+            {q:'מה קורה ליער כשיורד גשם?',opts:['הכול מריח רענן','כל החיות נרדמות','העצים נופלים'],ans:'הכול מריח רענן',why:'בקטע כתוב: Then the rain starts, and everything smells fresh.'}
           ]
         },
         grammar:[
-          {t:'mcq',id:'u4.x1',skill:'grammar',rule:'a1-ps-pokemon',q:'Pikachu ___ after giant bubbles every morning.',opts:['runs','run','is run'],ans:'runs',why:'נושא יחיד (Pikachu = it) מקבל s בסוף הפועל: runs.',hint:'יחיד → תוספת s.'},
-          {t:'mcq',id:'u4.x2',skill:'grammar',rule:'a1-ps-pokemon',q:'Maayan and his friends ___ at funny Pokemon jokes.',opts:['laugh','laughs','is laugh'],ans:'laugh',why:'נושא ברבים (they) מקבל פועל בסיסי ללא s: laugh.',hint:'רבים → ללא s.'},
-          {t:'type',id:'u4.x3',skill:'grammar',rule:'a1-ps-pokemon',q:'הוסף s לפועל עבור גוף שלישי: Squirtle ___ (giggle) after every splash.',ans:['giggles'],why:'giggle מקבל s בסוף: giggles.',hint:'giggles.'},
-          {t:'scr',id:'u4.x4',skill:'grammar',rule:'a1-ps-pokemon',q:'סדר את המשפט: אנחנו מתאמנים וצוחקים בכל בוקר.',sentence:'We train and laugh every morning.',ans:['We train and laugh every morning.'],why:'We + train and laugh + every morning.',hint:'מתחילים ב-We.'},
-          {t:'gap',id:'u4.x5',skill:'grammar',rule:'a1-ps-pokemon',q:'השלם את הפועל ב-Present Simple עבור נושא ברבים:',sentence:'They ___ wild Pokemon in the forest.',ans:['catch'],why:'עם They הפועל נשאר בצורת המקור catch.',hint:'פועל בצורת המקור catch.'}
+          {t:'mcq',id:'u4.x1',skill:'grammar',rule:'a1-ps-pokemon',q:'A sloth ___ for almost twenty hours every day.',opts:['sleeps','sleep','is sleep'],ans:'sleeps',why:'נושא יחיד (it) מקבל s בסוף הפועל: sleeps.',hint:'יחיד → תוספת s.'},
+          {t:'mcq',id:'u4.x2',skill:'grammar',rule:'a1-ps-pokemon',q:'Monkeys ___ from branch to branch every morning.',opts:['jump','jumps','is jump'],ans:'jump',why:'נושא ברבים (they) מקבל פועל בסיסי ללא s: jump.',hint:'רבים → ללא s.'},
+          {t:'type',id:'u4.x3',skill:'grammar',rule:'a1-ps-pokemon',q:'הוסף s לפועל עבור גוף שלישי: A bee ___ (visit) hundreds of flowers.',ans:['visits'],why:'visit מקבל s בסוף: visits.',hint:'visits.'},
+          {t:'scr',id:'u4.x4',skill:'grammar',rule:'a1-ps-pokemon',q:'סדר את המשפט: ציפורים שרות ביער בכל בוקר.',sentence:'Birds sing in the forest every morning.',ans:['Birds sing in the forest every morning.'],why:'Birds + sing + in the forest + every morning.',hint:'מתחילים ב-Birds.'},
+          {t:'gap',id:'u4.x5',skill:'grammar',rule:'a1-ps-pokemon',q:'השלם את הפועל ב-Present Simple עבור נושא ברבים:',sentence:'Fireflies ___ up the dark forest at night.',ans:['light'],why:'עם They (רבים) הפועל נשאר בצורת המקור light.',hint:'light (5 אותיות).'}
         ]
       }
     ];
@@ -1440,34 +1443,34 @@ function defaultScenariosForProfile(){
         words:[{en:'silly',he:'שטותי'},{en:'sleepy',he:'ישנוני'},{en:'laugh',he:'לצחוק'}]
       },
       {
-        id:'maayan-comedy', icon:'😂', title:'מועדון הבדיחות של פיקאצ\'ו', en:'Pikachu Comedy Club',
-        who:'Comic Max', role:'מנחה סטנדאפ לפוקימונים', level, focus:'can / can\'t & Funny Jokes', unit:'u2',
-        desc:'מקס מזמין אותך למועדון הצחוקים של הפוקימונים — ממציאים בדיחות ותעלולים מטורפים באנגלית!',
-        opening:'Welcome to the Pikachu Comedy Club, Maayan! Here is joke number one: why can’t Snorlax win a running race? Because it falls asleep at the start line! Haha! Can your Pokemon do a funny trick?',
-        openingHe:'ברוך הבא למועדון הצחוקים של פיקאצ\'ו, מעיין! הנה בדיחה מספר אחת: למה סנורלקס לא יכול לנצח במרוץ ריצה? כי הוא נרדם על קו הזינוק! חחח! הפוקימון שלך יכול לעשות טריק מצחיק?',
-        startWords:[{en:'joke',he:'בדיחה'},{en:'trick',he:'תעלול'}],
+        id:'maayan-wild', icon:'🐘', title:'מועדון עובדות מדהימות על בעלי חיים', en:'Amazing Animal Facts Club',
+        who:'Ranger Noa', role:'שומרת טבע שאוספת עובדות מדהימות', level, focus:'can / can\'t & Animal Facts', unit:'u2',
+        desc:'נועה מזמינה אותך למועדון עובדות הטבע — מגלים מה בעלי חיים יכולים לעשות ומה בכלל לא, באנגלית.',
+        opening:'Welcome to the Animal Facts Club, Maayan! Here is fact number one: a flea can jump one hundred times its own body length! Can you guess which big animal can\'t jump at all?',
+        openingHe:'ברוך הבא למועדון עובדות הטבע, מעיין! הנה עובדה מספר אחת: פרעוש יכול לקפוץ פי מאה מאורך הגוף שלו! אתה יכול לנחש איזה בעל חיים גדול בכלל לא יכול לקפוץ?',
+        startWords:[{en:'cheetah',he:'צ\'יטה'},{en:'penguin',he:'פינגווין'}],
         steps:[
-          {bot:'Hahaha that is brilliant! Imagine Jigglypuff sings and everyone falls asleep. What funny face would it draw on Team Rocket?',he:'חחח זה גאוני! דמיין שג\'יגליפאף שר וכולם נרדמים. איזה פרצוף מצחיק הוא יצייר על צוות רוקט?',suggestions:['It can draw giant curly mustaches and funny glasses!','Jigglypuff draws silly stars and a clown nose!','Meowth wakes up and looks like a funny panda!']},
-          {bot:'I am crying from laughing! What is one crazy thing a Pokemon CANNOT do?',he:'אני בוכה מצחוק! מהו דבר מטורף אחד שפוקימון לא יכול לעשות?',suggestions:['Snorlax can’t jump high or climb a tiny tree!','Psyduck can’t remember where it hid its snacks!','Squirtle can’t fly, so it rides a skateboard instead!']},
-          {bot:'You are a true comedy champion, Maayan! Tell me one funny adventure you want to have with Pikachu tomorrow.',he:'אתה אלוף הומור אמיתי, מעיין! ספר לי על הרפתקה מצחיקה אחת שאתה רוצה לעבור עם פיקאצ\'ו מחר.',suggestions:['We want to chase giant soap bubbles in the park!','We have a pizza party and Snorlax eats ten boxes!','Pikachu and I play a funny prank on Brock!']}
+          {bot:'Exactly! An elephant is huge, but it can\'t jump even one centimeter. Which animal fact surprises you the most?',he:'בדיוק! פיל הוא ענק, אבל הוא לא יכול לקפוץ אפילו סנטימטר אחד. איזו עובדה על בעלי חיים הכי מפתיעה אותך?',suggestions:['A cheetah can run faster than a car in the city.','A penguin can swim very fast, but it can\'t fly.','A dolphin can sleep with one eye open.']},
+          {bot:'Amazing! Now imagine you meet a penguin at the beach. What can it do, and what can\'t it do?',he:'מדהים! עכשיו תדמיין שאתה פוגש פינגווין על החוף. מה הוא יכול לעשות ומה הוא לא יכול לעשות?',suggestions:['It can swim and dive deep, but it can\'t fly.','A penguin can walk on ice, but it can\'t climb trees.','It can catch fish, but it can\'t run fast.']},
+          {bot:'You are a real animal expert, Maayan! If you could have one animal super power, which one would you choose?',he:'אתה מומחה אמיתי לבעלי חיים, מעיין! אם היית יכול לקבל כוח-על אחד של בעל חיים, איזה היית בוחר?',suggestions:['I want to run like a cheetah and win every race!','I want to hear like an elephant and find lost things.','I want to swim like a dolphin and dive very deep.']}
         ],
-        more:['What is the funniest Pokemon you know?','Can Pikachu juggle three Poke Balls?','What makes you laugh the loudest?'],
-        words:[{en:'giggle',he:'לצחקק'},{en:'surprise',he:'הפתעה'},{en:'smile',he:'לחייך'}]
+        more:['Can a bat see in the dark?','Which animal sleeps the most hours?','Can a camel live for weeks without water?'],
+        words:[{en:'cheetah',he:'צ\'יטה'},{en:'wing',he:'כנף'},{en:'climb',he:'לטפס'}]
       },
       {
-        id:'maayan-brock', icon:'🥊', title:'קרב מכון פיוטר המצחיק', en:'Pewter Gym Fun Battle',
-        who:'Gym Leader Brock', role:'מנהיג מכון סלע עם חוש הומור', level, focus:'can / can\'t & Present Simple', unit:'u4',
-        desc:'מנהיג המכון ברוק מאתגר אותך בקרב משעשע במכון הסלע על התג הראשון.',
-        opening:'Welcome to the Pewter Gym, Maayan! Watch out for that banana peel — Onix just slipped on it! Are you and Pikachu ready for a fun battle?',
-        openingHe:'ברוך הבא למכון פיוטר, מעיין! תיזהר מקליפת הבננה הזאת — אוניקס הרגע החליק עליה! אתה ופיקאצ\'ו מוכנים לקרב כיפי?',
-        startWords:[{en:'dodge',he:'להתחמק'},{en:'team',he:'צוות'}],
+        id:'maayan-world', icon:'🌍', title:'תחנת הטבע של ריינג\'ר דן', en:'Ranger Dan\'s Wildlife Station',
+        who:'Ranger Dan', role:'חוקר טבע שאוהב עובדות מוזרות', level, focus:'Present Simple & World Animal Facts', unit:'u4',
+        desc:'דן מציג לך יום שלם ביער הגשם ומספר עובדות מדהימות על בעלי חיים ועל העולם.',
+        opening:'Welcome to the wildlife station, Maayan! Every morning the rainforest wakes up: birds sing, monkeys climb, and a sloth goes back to sleep. What do you do every morning?',
+        openingHe:'ברוך הבא לתחנת הטבע, מעיין! בכל בוקר יער הגשם מתעורר: ציפורים שרות, קופים מטפסים, ועצלן חוזר לישון. מה אתה עושה בכל בוקר?',
+        startWords:[{en:'sloth',he:'עצלן'},{en:'rainforest',he:'יער גשם'}],
         steps:[
-          {bot:'My Onix rolls toward you like a giant bowling ball! What is your battle command for Pikachu?',he:'האוניקס שלי מתגלגל אליך כמו כדור באולינג ענק! מה פקודת הקרב שלך לפיקאצ\'ו?',suggestions:['Pikachu, jump high and dodge the giant rock!','Use Quick Tickle Attack on Onix’s nose!','Pikachu runs super fast and surprises Onix!']},
-          {bot:'Haha, Onix sneezed so loudly the whole gym shook! How do you and Pikachu practice every day?',he:'חחח, אוניקס התעטש כל כך חזק שכל המכון רעד! איך אתה ופיקאצ\'ו מתאמנים כל יום?',suggestions:['Every morning we train, laugh, and chase bubbles!','Pikachu runs fast and practices cool electric tricks.','We train hard and then eat giant snacks together!']},
-          {bot:'You earned my respect and the Boulder Badge! Where does your funny team go next?',he:'הרווחת את הכבוד שלי ואת תג הסלע! לאן הצוות המצחיק שלך ממשיך הלאה?',suggestions:['We go to the forest to find Snorlax and my sandwich!','We travel to the next gym for another crazy adventure!','We celebrate our victory with pizza and funny jokes!']}
+          {bot:'Here is a wild fact: a sloth sleeps about twenty hours a day and comes down from the tree only once a week. What does a busy bee do every day?',he:'הנה עובדה מטורפת: עצלן ישן בערך עשרים שעות ביום ויורד מהעץ רק פעם בשבוע. מה עושה דבורה עסוקה בכל יום?',suggestions:['A bee visits hundreds of flowers and makes honey.','It flies from flower to flower all day.','Bees work together in a big team.']},
+          {bot:'Wonderful! Now tell me about your own day. What do you do every morning before school?',he:'נהדר! עכשיו ספר לי על היום שלך. מה אתה עושה בכל בוקר לפני בית הספר?',suggestions:['I wake up early and eat breakfast with my family.','I brush my teeth and pack my backpack.','I listen to music and walk to school with friends.']},
+          {bot:'You know so much about the world, Maayan! What is the most amazing animal fact you have ever heard?',he:'אתה יודע כל כך הרבה על העולם, מעיין! מהי העובדה המדהימה ביותר על בעלי חיים ששמעת אי פעם?',suggestions:['An octopus has three hearts and blue blood.','A blue whale has a heart the size of a car.','Fireflies light up the forest like tiny lamps.']}
         ],
-        more:['Do you have snacks in your backpack?','Can flying Pokemon dodge water splashes?','Who is the funniest trainer in your team?'],
-        words:[{en:'champion',he:'אלוף'},{en:'victory',he:'ניצחון'},{en:'adventure',he:'הרפתקה'}]
+        more:['Why do birds sing in the morning?','What does a camel have in its hump?','How long can a whale hold its breath?'],
+        words:[{en:'sloth',he:'עצלן'},{en:'honey',he:'דבש'},{en:'forest',he:'יער'}]
       }
     ];
   }
@@ -4471,6 +4474,16 @@ function speakBtn(text,label){
 function heTranslitLabel(text){
   return heTranslitText(String(text||'')).replace(/\s+/g,' ').trim();
 }
+/* Latin transliteration of Hebrew words is only for learners of Hebrew whose interface is not Hebrew.
+   Hebrew speakers learning English (or any other language) read the Hebrew directly — no transliteration. */
+function showHebrewTranslit(){
+  return needsHebrewTranslit();
+}
+/* Latin pronunciation respelling (FREND, MYOO-zik) belongs to foreign-language courses.
+   In the English course the Hebrew meaning plus the audio button are enough — no transliteration noise. */
+function showWordPron(){
+  return (CURRENT_LEARNER_PROFILE?.learningLanguage||'English')!=='English';
+}
 /* A Hebrew word the learner can tap to hear it read aloud in Hebrew. */
 function heWordChip(text,label){
   return `<button type="button" class="he-word" data-say="${escA(text)}" aria-label="${escA('🔊 '+(label||text))}">${esc(text)}</button>`;
@@ -4479,7 +4492,8 @@ function heWordChip(text,label){
 function targetWordHTML(word){
   const text=String(word||'');
   if(/[\u0590-\u05FF]/.test(text)){
-    return `<b class="he-target" dir="rtl"><button type="button" class="tap-word" data-say="${escA(text)}" aria-label="${escA('🔊 '+text)}">${esc(text)}</button></b><span class="q-translit" dir="ltr">${esc(heTranslitLabel(text))}</span>`;
+    const translit=showHebrewTranslit()?`<span class="q-translit" dir="ltr">${esc(heTranslitLabel(text))}</span>`:'';
+    return `<b class="he-target" dir="rtl"><button type="button" class="tap-word" data-say="${escA(text)}" aria-label="${escA('🔊 '+text)}">${esc(text)}</button></b>${translit}`;
   }
   return `<b class="en">${text}</b>`;
 }
@@ -4716,6 +4730,22 @@ function wordTranslation(word,vocabulary=[]){
   if(window.GEFEN_DICTIONARY?.get){
     const d=window.GEFEN_DICTIONARY.get(raw, CURRENT_UI_LANGUAGE);
     if(d) return d;
+  }
+  if(CURRENT_UI_LANGUAGE!=='es'){
+    const gloss=localGloss(raw);
+    if(gloss) return gloss;
+  }
+  return '';
+}
+/* Built-in English→Hebrew gloss (public/en-he-gloss.js) so every tap resolves instantly, offline. */
+function localGloss(word){
+  const gloss=window.LAMDA_EN_HE_GLOSS;
+  if(!gloss) return '';
+  const base=String(word||'').toLowerCase().replace(/[’]/g,"'").trim();
+  if(!base) return '';
+  const candidates=[base,base.replace(/'s$/,''),base.replace(/ies$/,'y'),base.replace(/es$/,''),base.replace(/s$/,''),base.replace(/ed$/,''),base.replace(/ed$/,'e'),base.replace(/ing$/,''),base.replace(/ing$/,'e')];
+  for(const key of candidates){
+    if(key && Object.prototype.hasOwnProperty.call(gloss,key)) return gloss[key];
   }
   return '';
 }
@@ -5039,7 +5069,7 @@ function buildVocabExercises(u){
       t:'type', id:`${u.id}.t.${w.en}`, unit:u.id, skill:'vocab', word:w.en, rule:'',
       q:isSpanish?`¿Cómo se escribe ${targetLangEs}: <b>${w.he}</b>?`:`איך כותבים ${targetLangHe}: <b>${w.he}</b>?`,
       ans:[w.en], why:`<b class="en">${w.en}</b> = ${w.he}. <span class="en">${w.ex}</span> — ${w.exHe}`,
-      hint:isSpanish?`${w.en.length} letras, empieza por ${w.en[0].toUpperCase()}.${w.pron?` Pronunciación: ${w.pron}`:''}`:`${w.en.length} אותיות, מתחילה ב-${w.en[0].toUpperCase()}.${w.pron?` הגייה: ${w.pron}`:''}`
+      hint:isSpanish?`${w.en.length} letras, empieza por ${w.en[0].toUpperCase()}.${w.pron&&showWordPron()?` Pronunciación: ${w.pron}`:''}`:`${w.en.length} אותיות, מתחילה ב-${w.en[0].toUpperCase()}.${w.pron&&showWordPron()?` הגייה: ${w.pron}`:''}`
     });
   });
   const gapWords = u.words.map(w=>{
@@ -5891,12 +5921,14 @@ function pageUnit(unitId, section){
       <p class="tiny muted" style="margin-bottom:6px">לחץ 🔊 לשמוע. כל מילה שנפגוש בתרגול נכנסת אוטומטית למעגל החזרות.</p>
       ${u.words.map(w=>{
         const heWord=/[\u0590-\u05FF]/.test(String(w.en||''));
-        const translit=String(w.pron||'').trim()||(heWord?heTranslitLabel(w.en):'');
+        const heTranslit=heWord&&showHebrewTranslit()?heTranslitLabel(w.en):'';
+        const translit=(showWordPron()?String(w.pron||'').trim():'')||heTranslit;
+        const heExTranslit=heWord&&showHebrewTranslit()?heTranslitLabel(w.ex):'';
         const head=heWord
           ? `${heWordChip(w.en)}${translit?`<span class="pron" dir="ltr"> · ${esc(translit)}</span>`:''}`
           : `<span class="en word-en">${esc(w.en)}</span>${translit?`<span class="pron" dir="ltr"> · ${esc(translit)}</span>`:''}`;
         const exBlock=heWord
-          ? `<span dir="ltr">${esc(w.ex)}</span> <span dir="ltr" class="muted" style="opacity:.75">(${esc(heTranslitLabel(w.ex))})</span><span class="he-note">${esc(w.exHe||'')}</span>`
+          ? `<span dir="ltr">${esc(w.ex)}</span>${heExTranslit?` <span dir="ltr" class="muted" style="opacity:.75">(${esc(heExTranslit)})</span>`:''}<span class="he-note">${esc(w.exHe||'')}</span>`
           : `<span class="en">${esc(w.ex)}</span><span class="he">${esc(w.exHe)}</span>`;
         return `<div class="word">
         <div class="word-main" data-no-translit>
@@ -6355,7 +6387,7 @@ function exerciseCardHTML(){
     const isHeOpt=/[\u0590-\u05FF]/.test(String(o||''));
     const hasLatin=/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(String(o||''));
     const showSay=ex.t!=='listenmcq'&&!isHeOpt&&hasLatin&&!(isEs&&/[¿¡áéíóúñÁÉÍÓÚÑ]/.test(String(o||'')));
-    const translit=isHeOpt?heTranslitLabel(o):'';
+    const translit=isHeOpt&&showHebrewTranslit()?heTranslitLabel(o):'';
     const arTranslit=arTranslitHTML(o);
     const btn=`<button class="opt ${QS.choice===o?(QS.choiceCorrect?'correct':'wrong'):''}" data-opt="${escA(o)}" ${disabled} data-no-i18n>
         <span class="k">${'ABCD'[i]||i+1}</span><span class="${isHeOpt?'he-opt':'en'}">${esc(o)}</span>${translit?`<span class="opt-translit" dir="ltr">${esc(translit)}</span>`:''}</button>`;
@@ -6385,11 +6417,11 @@ function exerciseCardHTML(){
     const gapChips=(QS.gapBank&&QS.gapBank.length)?`<div class="gap-bank-wrap">
         <div class="gap-bank-label"><span>🧩 ${isEs?'Toca la palabra correcta para insertarla:':'לחץ על המילה הנכונה כדי לשתול אותה בשדה החסר:'}</span></div>
         <div class="gap-bank" role="group" aria-label="בנק מילים להשלמה">
-          ${QS.gapBank.map(w=>{const t=/[\u0590-\u05FF]/.test(String(w))?heTranslitLabel(w):'';return `<button type="button" class="gap-chip" data-gap-chip="${escA(w)}" ${disabled} data-no-i18n>${esc(w)}${t?`<span class="gap-translit" dir="ltr">${esc(t)}</span>`:''}</button>`;}).join('')}
+          ${QS.gapBank.map(w=>{const t=/[\u0590-\u05FF]/.test(String(w))&&showHebrewTranslit()?heTranslitLabel(w):'';return `<button type="button" class="gap-chip" data-gap-chip="${escA(w)}" ${disabled} data-no-i18n>${esc(w)}${t?`<span class="gap-translit" dir="ltr">${esc(t)}</span>`:''}</button>`;}).join('')}
         </div>
       </div>`:'';
     body=`      <div class="ex-sentence" data-no-i18n data-no-translit>${sentence.split(/_{3,}/).map((part,i,arr)=>clickableQuestionHTML(esc(part),{audioOnly:true,forceAllLatin:true})+(i<arr.length-1?'<span class="blank" data-blank-slot role="status" aria-live="polite" aria-label="מילה חסרה">______</span>':'')).join('')}</div>
-      ${/[\u0590-\u05FF]/.test(sentence)?`<div class="ex-translit" dir="ltr">${esc(heTranslitLabel(sentence.replace(/_{3,}/g,'___')))}</div>`:''}
+      ${/[\u0590-\u05FF]/.test(sentence)&&showHebrewTranslit()?`<div class="ex-translit" dir="ltr">${esc(heTranslitLabel(sentence.replace(/_{3,}/g,'___')))}</div>`:''}
       ${arTranslitHTML(sentence.replace(/_{3,}/g,''))}
       ${gapChips}
       <input class="txt" id="answer-input" placeholder="${gapPlaceholder}" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="הקלד את המילה החסרה">`;
@@ -7668,7 +7700,7 @@ function initMatchGame(unitFilter){
       id: `en-${idx}`,
       pairId: idx,
       text: w.en,
-      sub: w.pron || '',
+      sub: showWordPron() ? (w.pron || '') : '',
       isTarget: true,
       flipped: false,
       matched: false,
@@ -9821,6 +9853,10 @@ function knownWordTranslation(word){
   if (window.GEFEN_DICTIONARY) {
     const dictTrans = window.GEFEN_DICTIONARY.get(cleanWord, CURRENT_UI_LANGUAGE);
     if (dictTrans) return dictTrans;
+  }
+  if (CURRENT_UI_LANGUAGE !== 'es') {
+    const gloss = localGloss(cleanWord);
+    if (gloss) return gloss;
   }
   const key = cleanWord.toLowerCase();
   const found = wordByKey(key);
