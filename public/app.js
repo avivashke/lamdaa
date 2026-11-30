@@ -8695,7 +8695,8 @@ function renderAdminWhatsApp(){
   const autosend=ADMIN_WA_DATA.autosend||{};
   const greenApi=ADMIN_WA_DATA.greenApi||{};
   const sendMode=ADMIN_WA_DATA.sendMode||'none';
-  const autosendActive=Boolean(autosend.configured&&sendMode!=='none');
+  const localBotActive=sendMode==='none'&&autosend.lastAutoSendSummary?.via==='local-bot';
+  const autosendActive=Boolean(autosend.configured&&sendMode!=='none')||localBotActive;
   const lastAutoSendSummary=autosend.lastAutoSendSummary||{};
   const students=ADMIN_WA_DATA.students||[];
   const pendingResets=students.filter(s=>s.pendingReset);
@@ -8736,9 +8737,11 @@ function renderAdminWhatsApp(){
         ${teacherPhone?`<span class="tiny muted">מספר מוגדר: <b dir="ltr">${esc(teacherPhone)}</b></span>`:'<span class="tiny muted">טרם הוגדר מספר מורה</span>'}
       </div>
       <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bg2);border:1px dashed var(--border);font-size:.85rem;line-height:1.6">
-        ${sendMode!=='none'
-          ? `✅ <b>אמצעי שליחה מוגדר</b> (${sendMode==='greenapi'?'Green API — מהמספר שלך':'Webhook'}) — הדוחות יישלחו לבד לפי התדירות של כל תלמיד/ה.${autosend.configured?'':` <b>אבל</b> חסר הסוד <code>WHATSAPP_AUTOSEND_SECRET</code> בשרת, ולכן התזמון האוטומטי לא יפעל.`}${autosend.lastAutoSendAt?`<div class="tiny muted">ריצה אחרונה: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))} · ${Number(lastAutoSendSummary.reportsSent)||0} דוחות נשלחו מתוך ${Number(lastAutoSendSummary.due)||0} שהגיע זמנם.</div>`:'<div class="tiny muted">טרם רצה ריצה אוטומטית.</div>'}`
-          : `⚠️ <b>עדיין אין אמצעי שליחה</b> — הדוחות יישארו ממתינים. הזן את ה-Instance ID וה-Token מ-Green API ולחץ שמירה, או הזן כתובת Webhook.`}
+        ${localBotActive
+          ? `✅ <b>שליחה אוטומטית פעילה — בוט מקומי</b> מהמספר שלך (תיקיית <code>sender/</code>). הדוחות נשלחים לבד לפי התדירות של כל תלמיד/ה כל עוד הבוט רץ.${autosend.lastAutoSendAt?`<div class="tiny muted">דוח אחרון נשלח: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))}.</div>`:''}`
+          : sendMode!=='none'
+          ? `✅ <b>אמצעי שליחה מוגדר</b> (${sendMode==='greenapi'?'Green API — מהמספר שלך':'Webhook'}) — הדוחות יישלחו לבד לפי התדירות של כל תלמיד/ה.${autosend.configured?'':` <b>אבל</b> חסר הסוד <code>WHATSAPP_AUTOSEND_SECRET</code> בשרת.`}${autosend.lastAutoSendAt?`<div class="tiny muted">ריצה אחרונה: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))} · ${Number(lastAutoSendSummary.reportsSent)||0} דוחות נשלחו מתוך ${Number(lastAutoSendSummary.due)||0} שהגיע זמנם.</div>`:'<div class="tiny muted">טרם רצה ריצה אוטומטית.</div>'}`
+          : `⚠️ <b>עדיין אין אמצעי שליחה</b> — הפעל את הבוט המקומי (תיקיית <code>sender/</code>, הוראות ב-README) או חבר Green API/Webhook.`}
       </div>
     </div>
 
