@@ -25,14 +25,23 @@ Cloudflare Pages Functions cannot run on a cron trigger, so
 learner's configured frequency (`daily`, `every_2_days` … `weekly`, set in the
 teacher dashboard), and works even when the learner made no progress at all.
 
-Delivery goes through the **Webhook URL** configured in the dashboard, which is
-what actually posts the message from the teacher's WhatsApp number (Make.
-com / Zapier / WhatsApp Cloud API). Without a webhook the endpoint answers
-`409` and reports stay manual. The webhook receives:
+Delivery uses the sender configured in the dashboard, in this order:
+
+1. **Green API** (`Instance ID` + `Token`, saved in the dashboard settings). The
+   teacher scans one QR code at green-api.com, and messages then go out from
+   their own WhatsApp number with no approved template and no Meta business
+   account. The server posts to
+   `https://api.green-api.com/waInstance{id}/sendMessage/{token}` with
+   `{ chatId: "<phone>@c.us", message }`. Can also be supplied as the
+   `GREEN_API_INSTANCE_ID` / `GREEN_API_TOKEN` secrets instead.
+2. **Webhook URL** (Make / Zapier / WhatsApp Cloud API). It receives:
+
 
 ```json
 { "type": "parent_progress_report", "from": "<teacher number>", "to": "<parent number>", "studentKey": "...", "username": "...", "message": "<full report>" }
 ```
+
+With neither configured the endpoint answers `409` and reports stay manual.
 
 Setup: generate a token (`openssl rand -hex 24`), add it as
 `WHATSAPP_AUTOSEND_SECRET` in Cloudflare, add the **same** value under

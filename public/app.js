@@ -8693,7 +8693,9 @@ function renderAdminWhatsApp(){
   const teacherPhone=ADMIN_WA_DATA.teacherPhone||'';
   const webhookUrl=ADMIN_WA_DATA.webhookUrl||'';
   const autosend=ADMIN_WA_DATA.autosend||{};
-  const autosendActive=Boolean(autosend.configured&&autosend.webhookConfigured);
+  const greenApi=ADMIN_WA_DATA.greenApi||{};
+  const sendMode=ADMIN_WA_DATA.sendMode||'none';
+  const autosendActive=Boolean(autosend.configured&&sendMode!=='none');
   const lastAutoSendSummary=autosend.lastAutoSendSummary||{};
   const students=ADMIN_WA_DATA.students||[];
   const pendingResets=students.filter(s=>s.pendingReset);
@@ -8708,7 +8710,7 @@ function renderAdminWhatsApp(){
       </div>
       <p class="small muted" style="margin-bottom:12px">
         הגדר את מספר הוואטסאפ שלך (שממנו יישלחו הדוחות להורים וקודי האימות לתלמידים ששכחו סיסמה).
-        ניתן גם לחבר Webhook (אופציונלי, למשל Make / Zapier / WhatsApp Cloud API) לשליחה אוטומטית ברקע.
+        כדי שהדוחות יישלחו לבד בלי שתפתח כלום — חבר את המספר דרך <b>Green API</b> (סריקת QR חד-פעמית, חינמי לניסיון) והדבק למטה Instance ID ו-Token.
       </p>
       <div class="auth-fields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
         <div class="field">
@@ -8716,7 +8718,15 @@ function renderAdminWhatsApp(){
           <input id="wa-teacher-phone" type="tel" dir="ltr" value="${escA(teacherPhone)}" placeholder="050-1234567 או 972501234567">
         </div>
         <div class="field">
-          <label for="wa-webhook-url">כתובת Webhook לשליחה אוטומטית (אופציונלי)</label>
+          <label for="wa-green-id">Green API — Instance ID</label>
+          <input id="wa-green-id" dir="ltr" value="${escA(greenApi.instanceId||'')}" placeholder="1101000000" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="wa-green-token">Green API — Token</label>
+          <input id="wa-green-token" type="password" dir="ltr" autocomplete="new-password" spellcheck="false" placeholder="${greenApi.hasToken?'•••••••• (שמור) — השאר ריק כדי לא לשנות':'הדבק את הטוקן מ-Green API'}">
+        </div>
+        <div class="field">
+          <label for="wa-webhook-url">או: כתובת Webhook (מתקדם, אופציונלי)</label>
           <input id="wa-webhook-url" type="url" dir="ltr" value="${escA(webhookUrl)}" placeholder="https://hook.eu1.make.com/...">
         </div>
       </div>
@@ -8726,9 +8736,9 @@ function renderAdminWhatsApp(){
         ${teacherPhone?`<span class="tiny muted">מספר מוגדר: <b dir="ltr">${esc(teacherPhone)}</b></span>`:'<span class="tiny muted">טרם הוגדר מספר מורה</span>'}
       </div>
       <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bg2);border:1px dashed var(--border);font-size:.85rem;line-height:1.6">
-        ${autosendActive
-          ? `✅ <b>שליחה אוטומטית פעילה</b> — המערכת בודקת כל שעה אילו דוחות הגיע זמנם ושולחת אותם לבד דרך ה-Webhook, לפי התדירות שהוגדרה לכל תלמיד/ה.${autosend.lastAutoSendAt?`<div class="tiny muted">ריצה אחרונה: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))} · ${Number(lastAutoSendSummary.reportsSent)||0} דוחות נשלחו מתוך ${Number(lastAutoSendSummary.due)||0} שהגיע זמנם.</div>`:'<div class="tiny muted">טרם רצה ריצה אוטומטית.</div>'}`
-          : `⚠️ <b>שליחה אוטומטית כבויה</b> — ${!webhookUrl?'חסרה כתובת Webhook (דרכה יוצאות ההודעות מהמספר שלך)':'חסר הסוד <code>WHATSAPP_AUTOSEND_SECRET</code> בשרת'}. עד שתשלים את ההגדרה הדוחות יישארו ממתינים לשליחה ידנית.`}
+        ${sendMode!=='none'
+          ? `✅ <b>אמצעי שליחה מוגדר</b> (${sendMode==='greenapi'?'Green API — מהמספר שלך':'Webhook'}) — הדוחות יישלחו לבד לפי התדירות של כל תלמיד/ה.${autosend.configured?'':` <b>אבל</b> חסר הסוד <code>WHATSAPP_AUTOSEND_SECRET</code> בשרת, ולכן התזמון האוטומטי לא יפעל.`}${autosend.lastAutoSendAt?`<div class="tiny muted">ריצה אחרונה: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))} · ${Number(lastAutoSendSummary.reportsSent)||0} דוחות נשלחו מתוך ${Number(lastAutoSendSummary.due)||0} שהגיע זמנם.</div>`:'<div class="tiny muted">טרם רצה ריצה אוטומטית.</div>'}`
+          : `⚠️ <b>עדיין אין אמצעי שליחה</b> — הדוחות יישארו ממתינים. הזן את ה-Instance ID וה-Token מ-Green API ולחץ שמירה, או הזן כתובת Webhook.`}
       </div>
     </div>
 
@@ -9000,9 +9010,16 @@ async function saveAdminWhatsAppGlobal(){
   if(ADMIN_WA_BUSY) return;
   const teacherPhone=$('#wa-teacher-phone')?.value?.trim()||'';
   const webhookUrl=$('#wa-webhook-url')?.value?.trim()||'';
+  const greenApiInstanceId=$('#wa-green-id')?.value?.trim()||'';
+  const greenApiToken=$('#wa-green-token')?.value?.trim()||'';
   ADMIN_WA_BUSY=true; ADMIN_WA_ERROR=''; render();
   try{
-    await window.adminApi.saveWhatsAppReports({ teacherPhone, webhookUrl });
+    await window.adminApi.saveWhatsAppReports({
+      teacherPhone,
+      webhookUrl,
+      greenApiInstanceId,
+      ...(greenApiToken?{greenApiToken}:{}),
+    });
     toast('מספר הוואטסאפ והגדרות המורה נשמרו ✓');
     await refreshAdminWhatsApp();
   }catch(e){
@@ -9046,6 +9063,18 @@ async function saveAdminWhatsAppStudent(key){
 async function sendAdminWhatsAppReport(key, phone, parentName=''){
   const item=(ADMIN_WA_DATA?.students||[]).find(s=>s.key===key);
   if(!item) return;
+  // כשמוגדר אמצעי שליחה (Green API / Webhook) השרת שולח בעצמו — אין צורך לפתוח וואטסאפ.
+  if((ADMIN_WA_DATA?.sendMode||'none')!=='none'){
+    try{
+      const result=await window.adminApi.markWhatsAppReportSent(key);
+      const sentCount=Number(result?.webhookSent)||0;
+      toast(sentCount>0?`הדוח נשלח בוואטסאפ ל${sentCount} מספרים ✓`:'השליחה נכשלה — בדוק את חיבור Green API');
+      await refreshAdminWhatsApp();
+    }catch(e){
+      toast(`שליחת הדוח נכשלה: ${e.message}`);
+    }
+    return;
+  }
   const cleanPhone=String(phone||'').replace(/\D+/g,'');
   const greeting=parentName?`היי ${parentName} 👋\n\n`:'';
   const text=greeting+(item.reportText||'');

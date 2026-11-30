@@ -1615,7 +1615,17 @@ async function loadWhatsAppConfig() {
     pendingResets: (base.pendingResets && typeof base.pendingResets === 'object') ? base.pendingResets : {},
     lastAutoSendAt: base.lastAutoSendAt || null,
     lastAutoSendSummary: (base.lastAutoSendSummary && typeof base.lastAutoSendSummary === 'object') ? base.lastAutoSendSummary : null,
+    // Green API (green-api.com): sends from the teacher's own WhatsApp number
+    // after scanning a QR once — no approved templates and no Meta business account.
+    greenApiInstanceId: String(base.greenApiInstanceId || process.env.GREEN_API_INSTANCE_ID || '').trim(),
+    greenApiToken: String(base.greenApiToken || process.env.GREEN_API_TOKEN || '').trim(),
   };
+}
+
+function whatsappSendMode(cfg) {
+  if (cfg?.greenApiInstanceId && cfg?.greenApiToken) return 'greenapi';
+  if (cfg?.webhookUrl) return 'webhook';
+  return 'none';
 }
 
 async function saveWhatsAppConfig(cfg) {
@@ -1626,6 +1636,8 @@ async function saveWhatsAppConfig(cfg) {
     pendingResets: cfg.pendingResets || {},
     lastAutoSendAt: cfg.lastAutoSendAt || null,
     lastAutoSendSummary: cfg.lastAutoSendSummary || null,
+    greenApiInstanceId: String(cfg.greenApiInstanceId || '').trim(),
+    greenApiToken: String(cfg.greenApiToken || '').trim(),
     updatedAt: new Date().toISOString(),
   });
 }
@@ -1867,6 +1879,11 @@ export async function handleAdminGetWhatsAppReports(req, res) {
     res.json({
       teacherPhone: cfg.teacherPhone,
       webhookUrl: cfg.webhookUrl,
+      sendMode: whatsappSendMode(cfg),
+      greenApi: {
+        instanceId: cfg.greenApiInstanceId || '',
+        hasToken: Boolean(cfg.greenApiToken),
+      },
       autosend: {
         configured: whatsappAutosendSecret().length >= 16,
         webhookConfigured: Boolean(cfg.webhookUrl),
@@ -1938,6 +1955,14 @@ export async function handleAdminSaveWhatsAppReports(req, res) {
     if (body.webhookUrl !== undefined) {
       cfg.webhookUrl = String(body.webhookUrl || '').trim().slice(0, 500);
     }
+    if (body.greenApiInstanceId !== undefined) {
+      cfg.greenApiInstanceId = String(body.greenApiInstanceId || '').trim().slice(0, 40);
+    }
+    // Empty/undefined token keeps the saved one; the dashboard never receives it back.
+    if (typeof body.greenApiToken === 'string' && body.greenApiToken.trim()) {
+      cfg.greenApiToken = body.greenApiToken.trim().slice(0, 200);
+    }
+    if (body.clearGreenApiToken) cfg.greenApiToken = '';
     if (body.students && typeof body.students === 'object') {
       for (const [key, entry] of Object.entries(body.students)) {
         if (!entry || typeof entry !== 'object') continue;
@@ -1968,28 +1993,51 @@ export async function handleAdminSaveWhatsAppReports(req, res) {
 
 const WHATSAPP_AUTOSEND_SECRET_ENV = 'WHATSAPP_AUTOSEND_SECRET';
 
+async function sendWhatsAppText(cfg, to, text, student = {}) {
+  const mode = whatsappSendMode(cfg);
+  if (mode === 'greenapi') {
+    const url = `https://api.green-api.com/waInstance${encodeURIComponent(cfg.greenApiInstanceId)}/sendMessage/${encodeURIComponent(cfg.greenApiToken)}`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({ chatId: `${to}@c.us`, message: text }),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw Object.assign(new Error(`Green API ${response.status}: ${detail.slice(0, 160)}`), { status: 502 });
+    }
+    return 'greenapi';
+  }
+  if (mode === 'webhook') {
+    const response = await fetch(cfg.webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({
+        type: 'parent_progress_report',
+        from: cfg.teacherPhone,
+        to,
+        studentKey: student.key || '',
+        username: student.username || '',
+        message: text,
+      }),
+    });
+    if (!response.ok) throw Object.assign(new Error(`Webhook ${response.status}`), { status: 502 });
+    return 'webhook';
+  }
+  throw Object.assign(new Error('לא הוגדר אמצעי שליחה לוואטסאפ'), { status: 409 });
+}
+
 async function sendReportToParents(cfg, studentCfg, student, report) {
   const phones = (studentCfg?.parentPhones || []).filter(Boolean);
-  if (!cfg.webhookUrl || !phones.length) return { sent: 0, failed: [] };
+  if (whatsappSendMode(cfg) === 'none' || !phones.length) return { sent: 0, failed: [] };
   let sent = 0;
   const failed = [];
   for (const to of phones) {
     try {
-      const response = await fetch(cfg.webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(8000),
-        body: JSON.stringify({
-          type: 'parent_progress_report',
-          from: cfg.teacherPhone,
-          to,
-          studentKey: student.key,
-          username: student.username,
-          message: report.text,
-        }),
-      });
-      if (response.ok) sent += 1;
-      else failed.push({ to, status: response.status });
+      await sendWhatsAppText(cfg, to, report.text, student);
+      sent += 1;
     } catch (error) {
       failed.push({ to, error: error.message });
     }
@@ -2014,8 +2062,8 @@ export async function handleCronWhatsAppReports(req, res) {
   try {
     const dryRun = String(req.query?.dryRun || '') === '1';
     const cfg = await loadWhatsAppConfig();
-    if (!cfg.webhookUrl) {
-      return fail(res, 409, 'לא הוגדרה כתובת Webhook — דרכה נשלחות ההודעות האוטומטיות להורים בוואטסאפ');
+    if (whatsappSendMode(cfg) === 'none') {
+      return fail(res, 409, 'לא הוגדר אמצעי שליחה — חברו את המספר ב-Green API (Instance ID + Token) או הזינו כתובת Webhook');
     }
     const allStudents = await getAllStudents();
     const nowIso = new Date().toISOString();
