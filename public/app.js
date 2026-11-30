@@ -5173,6 +5173,8 @@ function updateHeader(){
   logoutBtn.forEach(b=>b.style.display=account?'inline-flex':'none');
   const loginBtn=$('#topbar-login-btn');
   if(loginBtn) loginBtn.style.display=account?'none':'inline-flex';
+  const signupBtn=$('#topbar-signup-btn');
+  if(signupBtn) signupBtn.style.display=account?'none':'inline-flex';
   const topBrand=$('#topbar-brand-name');
   if(topBrand) topBrand.textContent=account?(S.name||account.username||'Lamdaa'):'Lamdaa';
 
@@ -5184,7 +5186,7 @@ function updateHeader(){
       const isCloud=storage==='netlify-blobs'||storage==='supabase';
       syncInd.innerHTML=isCloud?'☁️ <span class="hide-mobile" style="color:var(--lime);font-size:.72rem;font-weight:900">ענן</span>':'💾 <span class="hide-mobile" style="color:var(--gold);font-size:.72rem;font-weight:900">שרת</span>';
       syncInd.title=isCloud?'מסונכרן בענן — ההתקדמות נשמרת בין מכשירים':'נשמר בשרת מקומי';
-      syncInd.style.borderColor='rgba(34,197,94,.4)';
+      syncInd.style.borderColor='';
     }else{
       syncInd.innerHTML='☁️';
       syncInd.title='לא מחובר לחשבון תלמיד — לחץ להתחברות ושמירה בענן';
@@ -5701,6 +5703,11 @@ function pageHome(){
   const dailyPct=Math.min(100,Math.round((S.daily.xp||0)/goal*100));
   const u=nextUnit();
   const allDone=allUnitsCompleted();
+  const contTotal=u.exercises?.length||0;
+  const contPos=clamp(S.unitPos[u.id]||0,0,Math.max(0,contTotal-1));
+  const contLeft=Math.max(1,contTotal-unitDoneCount(u));
+  const contMinutes=Math.max(1,Math.round(contLeft*0.4));
+  const contNext=UNITS[UNITS.indexOf(u)+1]||null;
   const activeLangId=CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English';
   const activeLangMeta=LEARNING_LANGUAGE_OPTIONS.find(l=>l.id===activeLangId)||LEARNING_LANGUAGE_OPTIONS[0];
   const isSpanishUI=CURRENT_UI_LANGUAGE==='es';
@@ -5728,6 +5735,20 @@ function pageHome(){
         </div>
       </div>
     </div>`:''}
+    <div class="duo-continue">
+      <div class="duo-continue-txt">
+        <span class="duo-continue-kicker">${allDone?'המסלול הושלם':'המשך מאיפה שעצרת'}</span>
+        <b class="duo-continue-title">${u.icon} יחידה ${u.n} · ${esc(u.he)}</b>
+        <span class="duo-continue-meta">${allDone?'כל היחידות הושלמו — אפשר לגשת למבחן המסכם':'תרגיל '+(contPos+1)+' מתוך '+contTotal+' · כ־'+contMinutes+' דקות · '+unitPct(u)+'% הושלמו'}</span>
+      </div>
+      <div class="duo-continue-actions">
+        ${allDone
+          ? `<button type="button" class="btn primary" data-go="#/exam">🏁 למבחן המסכם</button>`
+          : `<button type="button" class="btn primary" data-go="#/unit/${u.id}/practice">▶ המשך</button>`}
+        ${!allDone && contNext && unitComplete(u)?`<button type="button" class="btn ghost" data-go="#/unit/${contNext.id}/explain">${contNext.icon} ליחידה ${contNext.n}</button>`:''}
+      </div>
+    </div>
+    ${ds.due?`<button type="button" class="duo-due" data-go="#/review">🔁 <b>${ds.due}</b> ${ds.due===1?'מילה מחכה':'מילים מחכות'} לחזרה חכמה <span aria-hidden="true">→</span></button>`:''}
     ${renderHomeLanguagesStrip()}
     <div class="duo-top">
       <div>
@@ -5745,14 +5766,16 @@ function pageHome(){
       ${UNITS.map(unit=>{
         const pct=unitPct(unit), done=unitComplete(unit), active=unit.id===u.id&&!done;
         const locked=!done&&!active;
+        const prevUnit=UNITS[UNITS.indexOf(unit)-1]||null;
+        const lockNeedAttr=prevUnit?` data-need="${prevUnit.n}" data-need-title="${escA(String(prevUnit.he||'').replace(/\s*\([^)]*\)\s*$/,''))}"`:'';
         const rem=Math.max(0,(unit.exercises?.length||0)-unitDoneCount(unit));
         const infoId=`step-info-${unit.id}`;
         const practiceLabel=done?'חזור לתרגול':(pct>0?'המשך תרגול':'התחל תרגול');
         const practiceBtn=locked
-          ? `<button type="button" class="btn xs duo-locked-link" data-act="step-locked">🔒 פתיחת התרגול נעולה</button>`
+          ? `<button type="button" class="btn xs duo-locked-link" data-act="step-locked"${lockNeedAttr}>🔒 פתיחת התרגול נעולה</button>`
           : `<button type="button" class="btn xs primary" data-go="#/unit/${unit.id}/practice">▶ ${practiceLabel}</button>`;
         const explainBtn=locked
-          ? `<button type="button" class="btn xs duo-locked-link" data-act="step-locked">🔒 ההסבר ייפתח אחרי היחידה הקודמת</button>`
+          ? `<button type="button" class="btn xs duo-locked-link" data-act="step-locked"${lockNeedAttr}>🔒 ההסבר ייפתח אחרי היחידה הקודמת</button>`
           : `<button type="button" class="btn xs ghost" data-go="#/unit/${unit.id}/explain">${done?'חזור על ההסבר':'הסבר מלא'}</button>`;
         return `<div class="duo-step ${done?'done':''} ${active?'active':''} ${locked?'locked':''}">
           <button type="button" class="duo-node" data-act="toggle-step-info" aria-expanded="false" aria-controls="${infoId}" aria-label="מידע על יחידה ${unit.n} ${escA(unit.he)}">
@@ -5972,7 +5995,7 @@ function pageUnit(unitId, section){
     <div class="page-head">
       <button class="back" data-go="#/learn" aria-label="חזרה למסלול">→</button>
       <div><div class="unit-kicker">יחידה ${u.n} · ${u.cefr}</div><h1 class="page-title">${u.he}</h1><div class="page-sub" style="margin:0">${u.title}</div></div>
-      <span class="tag lime" style="margin-inline-start:auto">${pct}%</span>
+      <span class="tag lime" style="margin-inline-start:auto">${pct}% הושלמו</span>
     </div>
     <div class="bar" style="margin-bottom:14px"><i style="width:${pct}%"></i></div>
     <div class="seg">
@@ -5990,7 +6013,11 @@ function pageUnit(unitId, section){
 }
 
 /* ================= read-aloud warmup (pronunciation coach) ================= */
-let READ_ALOUD_STATE={unitId:'', listening:false, open:true, rec:null, results:{}};
+let READ_ALOUD_STATE={unitId:'', listening:false, open:null, rec:null, results:{}};
+function readAloudOpenFor(u){
+  if(READ_ALOUD_STATE.open!==null) return READ_ALOUD_STATE.open;
+  return !(u && unitDoneCount(u)>0);
+}
 
 function unitReadAloudText(u){
   if(!u) return '';
@@ -6074,6 +6101,8 @@ function readAloudWarmupHTML(u){
   const res=READ_ALOUD_STATE.results[u.id]||null;
   const isListening=READ_ALOUD_STATE.listening && READ_ALOUD_STATE.unitId===u.id;
   const isRtl=/[\u0600-\u06FF]/.test(text);
+  const isOpen=readAloudOpenFor(u);
+  const preview=String(text).split(/(?<=[.!?])\s+/)[0].slice(0,90);
   const passageHtml=res
     ? res.wordStates.map(w=>`<span class="ra-word ${w.ok?'ok':'miss'}">${esc(w.raw)}</span>`).join(' ')
     : clickableEnglish(text, u.words||[]);
@@ -6085,10 +6114,11 @@ function readAloudWarmupHTML(u){
       </div>
       <div class="row" style="gap:6px">
         ${res?`<span class="tag ${res.score>=80?'lime':res.score>=60?'gold':''}">ציון: ${res.score}%</span>`:''}
-        <button type="button" class="btn xs ghost" data-act="ra-toggle">${READ_ALOUD_STATE.open?'▲ הסתר':'▼ פתח הקראה'}</button>
+        <button type="button" class="btn xs ghost" data-act="ra-toggle">${isOpen?'▲ הסתר':'▼ פתח הקראה'}</button>
       </div>
     </div>
-    ${READ_ALOUD_STATE.open?`
+    ${!isOpen?`<div class="ra-collapsed" dir="ltr">${esc(preview)}${String(text).length>preview.length?'…':''}</div>`:''}
+    ${isOpen?`
       <div class="ra-passage ${isRtl?'ra-rtl':''}" data-no-i18n>${passageHtml}</div>
       ${arTranslitHTML(text)}
       <div class="row" style="gap:8px;flex-wrap:wrap">
@@ -6186,7 +6216,7 @@ function refreshUnitReadAloudUI(u){
 
 /* ================= exercise engine ================= */
 let QS=null;
-let PRACTICE_RULE_OPEN = true;
+let PRACTICE_RULE_OPEN = false;
 function currentUnitExercise(u){
   const pos=clamp(S.unitPos[u.id]||0,0,u.exercises.length-1);
   return {ex:u.exercises[pos],index:pos};
@@ -6198,18 +6228,38 @@ function practiceHTML(u){
   const activeRule = (ex && ex.rule ? RULE_MAP[ex.rule] : null) || (u.rules && u.rules[0]) || null;
   return `${readAloudWarmupHTML(u)}
     <div class="card flat" style="margin-bottom:12px">
-      <div class="row"><span class="tag">${u.icon} ${u.he}</span><span class="tag lime">${done}/${u.exercises.length} הושלמו</span>
+      <div class="row"><span class="tag">${u.icon} ${u.he}</span><span class="tag lime">הושלמו ${done} מתוך ${u.exercises.length}</span>
       <button class="btn xs ghost" style="margin-inline-start:auto" data-act="toggle-map">מפה</button></div>
       <div class="ex-map ${S.seen.mapOpen?'':'hide'}" id="ex-map">${u.exercises.map((e,i)=>{
         const p=S.prog[e.id];
         return `<button data-act="jump" data-idx="${i}" class="${p&&p.done?'done':''} ${i===index?'cur':''} ${p&&p.wrong&&!p.correct?'wrong':''}" title="תרגיל ${i+1}">${i+1}</button>`;
       }).join('')}</div>
     </div>
-    ${allDone && !S.seen.retryPractice ? `<div class="card center">
-      <div style="font-size:2rem">🏁</div><h2 style="margin:6px 0">סיימת את היחידה!</h2>
-      <p class="muted small">${unitCorrectCount(u)} מתוך ${u.exercises.length} נכונים. המילים נכנסו למעגל החזרה – שם הן יהפכו ליציבות.</p>
-      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-go="#/review">🔁 לחזרה החכמה</button><button class="btn ghost" data-act="re-practice">תרגל שוב</button><button class="btn ghost" data-go="#/unit/${u.id}/chat">💬 שיחה</button></div>
-    </div>` : `
+    ${allDone && !S.seen.retryPractice ? (()=>{
+      const total=u.exercises.length||1;
+      const firstTry=u.exercises.filter(e=>S.prog[e.id]&&S.prog[e.id].first).length;
+      const acc=Math.round(firstTry/total*100);
+      const nextUnitObj=UNITS[UNITS.indexOf(u)+1]||null;
+      const weak=(u.words||[]).filter(w=>{const st=S.words[w.en];return !st||(st.box||0)<2;}).slice(0,6).map(w=>w.en);
+      const level=acc>=80?'מעולה — היחידה הזאת יושבת לך טוב.':acc>=50?'יפה מאוד — עוד סבב קצר והכל מתקבע.':'בסדר גמור — הגענו לסוף, ועכשיו נחזק את מה שפחות חלק.';
+      return `<div class="card center unit-done-card">
+      <div style="font-size:2rem" aria-hidden="true">🏁</div>
+      <h2 style="margin:6px 0">סיימת את יחידה ${u.n}!</h2>
+      <p class="muted small">${esc(level)}</p>
+      <div class="unit-done-stats">
+        <div><b>${unitCorrectCount(u)}/${u.exercises.length}</b><span>תרגילים נכונים</span></div>
+        <div><b>${acc}%</b><span>דיוק בניסיון ראשון</span></div>
+        <div><b>${(u.words||[]).length}</b><span>מילים חדשות ביחידה</span></div>
+      </div>
+      ${weak.length?`<div class="unit-done-words"><b>עוד כדאי לחזק:</b><div class="en unit-done-wordlist" dir="ltr">${weak.map(w=>esc(w)).join(' · ')}</div></div>`:`<div class="unit-done-words"><b>כל המילים של היחידה כבר בכיס.</b></div>`}
+      <p class="tiny muted" style="margin-top:8px">המילים נכנסו למעגל החזרה החכמה — שם הן הופכות ליציבות לאורך זמן.</p>
+      <div class="row" style="justify-content:center;margin-top:12px">
+        ${nextUnitObj?`<button class="btn primary" data-go="#/unit/${nextUnitObj.id}/explain">${nextUnitObj.icon} ליחידה ${nextUnitObj.n}</button>`:''}
+        <button class="btn ${nextUnitObj?'ghost':'primary'}" data-go="#/review">🔁 חזרה חכמה</button>
+        <button class="btn ghost" data-act="re-practice">תרגל שוב</button>
+        <button class="btn ghost" data-go="#/unit/${u.id}/chat">💬 שיחה</button>
+      </div>
+    </div>`;})() : `
       <div class="card linguistic-rule-guide">
         <div class="row" style="justify-content:space-between;align-items:center">
           <div class="row" style="gap:6px">
@@ -6461,7 +6511,7 @@ function exerciseCardHTML(){
     </div>
     <div class="ex-progress"><i style="width:${ctx.total?Math.round(((ctx.index+(QS.answered?1:0))/ctx.total)*100):0}%"></i></div>
     <div class="ex-card">
-      <div class="ex-num">${ctx.scope==='exam'?'שאלת מבחן':ctx.scope==='review'?'כרטיס חזרה':ctx.scope==='reading'?'שאלת הבנת הנקרא':'תרגיל'} ${ctx.index+1}${ctx.total?' / '+ctx.total:''}</div>
+      <div class="ex-num">${ctx.scope==='exam'?'שאלת מבחן':ctx.scope==='review'?'כרטיס חזרה':ctx.scope==='reading'?'שאלת הבנת הנקרא':'תרגיל'} ${ctx.index+1}${ctx.total?' מתוך '+ctx.total:''}</div>
       <div class="ex-q" data-no-i18n>${questionHtml}</div>
       ${audioHint}
       ${body}
@@ -10253,8 +10303,8 @@ function handleGlobalClick(e){
       startUnitReadAloud(act.dataset.unit||QS?.ctx?.unitId||S.last?.unit);
       break;
     case 'ra-toggle': {
-      READ_ALOUD_STATE.open=!READ_ALOUD_STATE.open;
       const u=UNITS.find(x=>x.id===(QS?.ctx?.unitId||S.last?.unit));
+      READ_ALOUD_STATE.open=!readAloudOpenFor(u);
       if(u) refreshUnitReadAloudUI(u);
       break;
     }
@@ -10316,7 +10366,11 @@ function handleGlobalClick(e){
       break;
     }
     case 'step-locked':{
-      toast('שלב זה עדיין נעול 🔒 · סיים את היחידה הנוכחית כדי לעבור לשלב הבא.');
+      const need=act.dataset.need;
+      const needTitle=act.dataset.needTitle;
+      toast(need
+        ? `🔒 קודם משלימים את יחידה ${need}${needTitle?` («${needTitle}»)`:''} — ואז השלב הזה נפתח.`
+        : 'שלב זה עדיין נעול 🔒 · סיים את היחידה הנוכחית כדי לעבור לשלב הבא.');
       break;
     }
     default: if(typeof handleChatAction==='function') handleChatAction(a,act);
