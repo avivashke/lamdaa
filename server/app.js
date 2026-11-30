@@ -2049,6 +2049,81 @@ function whatsappAutosendSecret() {
   return String(process.env[WHATSAPP_AUTOSEND_SECRET_ENV] || '');
 }
 
+function automationAuthorized(req) {
+  const expected = whatsappAutosendSecret();
+  if (expected.length < 16) return false;
+  const header = String(req.headers?.authorization || '');
+  const provided = header.startsWith('Bearer ') ? header.slice(7) : '';
+  return secureEqual(provided, expected);
+}
+
+// נקרא על ידי הבוט המקומי (sender/bot.mjs): מחזיר אילו דוחות הגיע זמנם, כולל הטקסט המלא.
+export async function handleAutomationDueReports(req, res) {
+  if (whatsappAutosendSecret().length < 16) {
+    return fail(res, 503, `יש להגדיר ${WHATSAPP_AUTOSEND_SECRET_ENV} בשרת`);
+  }
+  if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
+  try {
+    const cfg = await loadWhatsAppConfig();
+    const allStudents = await getAllStudents();
+    const reports = [];
+    for (const student of allStudents) {
+      const stCfg = cfg.students[student.key] || {};
+      const [account, progress] = await Promise.all([
+        getStudentRecord(student.key),
+        getProgressRecord(student.key),
+      ]);
+      const reportFrequency = VALID_REPORT_FREQUENCIES.has(stCfg.reportFrequency) ? stCfg.reportFrequency : 'weekly';
+      if (!isReportDue({ ...stCfg, reportFrequency }, progress)) continue;
+      const parentPhones = (stCfg.parentPhones || []).filter(Boolean);
+      if (!parentPhones.length) continue;
+      const parentNames = Array.isArray(stCfg.parentNames) ? stCfg.parentNames : [];
+      const report = buildParentProgressReport(student, account, progress);
+      reports.push({
+        key: student.key,
+        username: student.username,
+        displayName: student.displayName || student.username,
+        reportFrequency,
+        parentPhones,
+        parentNames: parentPhones.map((phone) => {
+          const index = (stCfg.parentPhones || []).indexOf(phone);
+          return parentNames[index] || '';
+        }),
+        text: report.text,
+      });
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, due: reports.length, reports });
+  } catch (e) {
+    fail(res, e.status || 500, `שליפת הדוחות שנשלחו נכשלה: ${e.message}`);
+  }
+}
+
+// נקרא על ידי הבוט המקומי אחרי שליחה מוצלחת — מסמן שהדוח נשלח.
+export async function handleAutomationReportSent(req, res) {
+  if (whatsappAutosendSecret().length < 16) {
+    return fail(res, 503, `יש להגדיר ${WHATSAPP_AUTOSEND_SECRET_ENV} בשרת`);
+  }
+  if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
+  const key = String(req.body?.key || '').trim();
+  const delivered = Number(req.body?.delivered) || 0;
+  const student = key ? await findStudentByKey(key) : null;
+  if (!student) return fail(res, 404, 'תלמיד לא נמצא');
+  if (delivered <= 0) return fail(res, 400, 'לא נשלחה אף הודעה — הדוח יישאר ממתין');
+  try {
+    const cfg = await loadWhatsAppConfig();
+    const stCfg = cfg.students[student.key] || {};
+    const sentAt = new Date().toISOString();
+    cfg.students[student.key] = { ...stCfg, lastReportSentAt: sentAt };
+    cfg.lastAutoSendAt = sentAt;
+    cfg.lastAutoSendSummary = { due: 1, reportsSent: 1, via: 'local-bot' };
+    await saveWhatsAppConfig(cfg);
+    res.json({ ok: true, lastReportSentAt: sentAt });
+  } catch (e) {
+    fail(res, e.status || 500, `עדכון השליחה נכשל: ${e.message}`);
+  }
+}
+
 // נקרא על ידי מתזמן חיצוני (GitHub Actions / cron-job) ושולח את כל הדוחות שהגיע זמנם.
 export async function handleCronWhatsAppReports(req, res) {
   const expected = whatsappAutosendSecret();
@@ -4093,6 +4168,8 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.put('/api/admin/whatsapp-reports', handleAdminSaveWhatsAppReports);
   app.post('/api/admin/whatsapp-reports/:key/mark-sent', handleAdminMarkReportSent);
   app.post('/api/cron/whatsapp-reports', handleCronWhatsAppReports);
+  app.post('/api/automation/due-reports', handleAutomationDueReports);
+  app.post('/api/automation/report-sent', handleAutomationReportSent);
   app.get('/api/admin/students', handleAdminStudents);
   app.post('/api/admin/students/:key/impersonate', handleAdminImpersonateStudent);
   app.post('/api/admin/students/:key/reset-code', handleAdminResetCode);

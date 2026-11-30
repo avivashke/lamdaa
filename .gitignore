@@ -8,3 +8,9 @@ pocketbase/pocketbase/pb_data/
 Thumbs.db
 .andromity/
 .wrangler/
+sender/node_modules/
+sender/.auth/
+sender/qr.png
+sender/.env
+sender/bot.log
+sender/sent.log

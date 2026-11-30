@@ -1,0 +1,14 @@
+{
+  "name": "lamdaa-whatsapp-bot",
+  "private": true,
+  "type": "module",
+  "description": "שולח אוטומטית את דוחות ההורים של Lamdaa מהוואטסאפ האישי, בלי שירות בתשלום",
+  "scripts": {
+    "start": "node bot.mjs"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.9",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
