@@ -1,5 +1,50 @@
 # Lamda — Deployment
 
+## Cloudflare Pages (current deployment)
+
+Production runs on the Cloudflare Pages project `gefen-ai-app` (domains
+`lamdaa.org`, `www.lamdaa.org`). `.github/workflows/deploy.yml` deploys `public/`
+with `wrangler pages deploy` on every push to `main`; `functions/api/` holds the
+API. Set these as **Secret** variables in the Pages project
+(Settings → Variables and secrets) — a secret change only reaches the running
+deployment after the next deploy:
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `ADMIN_USERNAME` | Yes | Teacher dashboard username |
+| `ADMIN_PASSWORD` | Yes | Teacher dashboard password |
+| `ADMIN_SESSION_SECRET` | Yes | 32+ chars; signs admin sessions and encrypts saved AI keys — keep it stable |
+| `AUTH_TOKEN_SECRET` | Yes | 32+ chars; signs learner sessions (changing it signs everyone out) |
+| `WHATSAPP_AUTOSEND_SECRET` | For automatic reports | 16+ chars; bearer token for `POST /api/cron/whatsapp-reports` |
+
+### Automatic WhatsApp parent reports
+
+Cloudflare Pages Functions cannot run on a cron trigger, so
+`.github/workflows/whatsapp-reports.yml` calls the app hourly (and on demand via
+**Run workflow**). The endpoint sends every report that is due, per each
+learner's configured frequency (`daily`, `every_2_days` … `weekly`, set in the
+teacher dashboard), and works even when the learner made no progress at all.
+
+Delivery goes through the **Webhook URL** configured in the dashboard, which is
+what actually posts the message from the teacher's WhatsApp number (Make.
+com / Zapier / WhatsApp Cloud API). Without a webhook the endpoint answers
+`409` and reports stay manual. The webhook receives:
+
+```json
+{ "type": "parent_progress_report", "from": "<teacher number>", "to": "<parent number>", "studentKey": "...", "username": "...", "message": "<full report>" }
+```
+
+Setup: generate a token (`openssl rand -hex 24`), add it as
+`WHATSAPP_AUTOSEND_SECRET` in Cloudflare, add the **same** value under
+GitHub → Settings → Secrets and variables → Actions →
+`WHATSAPP_AUTOSEND_SECRET`, then redeploy. Verify with a dry run, which lists
+the reports that are due without sending anything:
+
+```bash
+curl -sS -X POST 'https://lamdaa.org/api/cron/whatsapp-reports?dryRun=1' \
+  -H "Authorization: Bearer $WHATSAPP_AUTOSEND_SECRET"
+```
+
 ## Netlify deployment
 
 The app is configured for Netlify. Connect this repository to Netlify and deploy

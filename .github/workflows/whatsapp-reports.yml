@@ -1,0 +1,50 @@
+name: Automatic WhatsApp parent reports
+
+# Cloudflare Pages Functions have no cron trigger, so this schedule calls the
+# app's own endpoint, which sends every report that is due (per each learner's
+# configured frequency — daily / every 2 days / … / weekly) through the
+# WhatsApp webhook configured in the teacher dashboard.
+on:
+  schedule:
+    - cron: '0 * * * *' # every hour, on the hour (UTC)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only list which reports are due — send nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: whatsapp-reports
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Send due reports
+        env:
+          AUTOSEND_SECRET: ${{ secrets.WHATSAPP_AUTOSEND_SECRET }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: |
+          if [ -z "$AUTOSEND_SECRET" ]; then
+            echo "::error::Repository secret WHATSAPP_AUTOSEND_SECRET is missing. Add it under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          url="https://lamdaa.org/api/cron/whatsapp-reports"
+          if [ "$DRY_RUN" = "1" ]; then url="$url?dryRun=1"; fi
+          status=$(curl -sS -o /tmp/report-run.json -w '%{http_code}' \
+            -X POST "$url" \
+            -H "Authorization: Bearer $AUTOSEND_SECRET" \
+            -H 'Content-Type: application/json' \
+            --max-time 120 --retry 2 --retry-delay 5)
+          echo "HTTP $status"
+          cat /tmp/report-run.json
+          if [ "$status" != "200" ]; then
+            echo "::error::Automatic report dispatch failed with HTTP $status"
+            exit 1
+          fi

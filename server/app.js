@@ -1613,6 +1613,8 @@ async function loadWhatsAppConfig() {
     webhookUrl: String(base.webhookUrl || '').trim(),
     students: (base.students && typeof base.students === 'object') ? base.students : {},
     pendingResets: (base.pendingResets && typeof base.pendingResets === 'object') ? base.pendingResets : {},
+    lastAutoSendAt: base.lastAutoSendAt || null,
+    lastAutoSendSummary: (base.lastAutoSendSummary && typeof base.lastAutoSendSummary === 'object') ? base.lastAutoSendSummary : null,
   };
 }
 
@@ -1622,18 +1624,22 @@ async function saveWhatsAppConfig(cfg) {
     webhookUrl: String(cfg.webhookUrl || '').trim().slice(0, 500),
     students: cfg.students || {},
     pendingResets: cfg.pendingResets || {},
+    lastAutoSendAt: cfg.lastAutoSendAt || null,
+    lastAutoSendSummary: cfg.lastAutoSendSummary || null,
     updatedAt: new Date().toISOString(),
   });
 }
 
-function isReportDue(studentCfg, progressRecord) {
+export function isReportDue(studentCfg, progressRecord) {
   const freq = studentCfg?.reportFrequency || 'weekly';
   const lastSentMs = Date.parse(studentCfg?.lastReportSentAt || '') || 0;
   const lastActivityMs = Date.parse(progressRecord?.updated || '') || 0;
-  if (!lastActivityMs) return false;
   if (freq === 'session') {
-    return lastActivityMs > lastSentMs + 60_000;
+    // "אחרי כל מפגש" — דוח רק אם באמת היה מפגש חדש מאז הדוח הקודם.
+    return Boolean(lastActivityMs) && lastActivityMs > lastSentMs + 60_000;
   }
+  // דוחות לפי לוח זמנים (יומי/כל יומיים/שבועי…) נשלחים גם כשלא נרשמה התקדמות:
+  // ההורים מקבלים עדכון תקופתי קבוע, גם אם הילד/ה לא נכנס/ה לאפליקציה בכלל.
   const days = FREQUENCY_DAYS[freq] ?? 7;
   if (!lastSentMs) return true;
   return (Date.now() - lastSentMs) >= days * 86_400_000;
@@ -1656,6 +1662,7 @@ export function buildParentProgressReport(student, account, progressRecord) {
   const totalAnswers = Number(stats.answers) || Object.keys(prog).length || 0;
   const totalCorrect = Number(stats.correct) || Object.values(prog).filter((p) => p?.correct > 0).length || 0;
   const accuracyPct = totalAnswers > 0 ? Math.round((totalCorrect / totalAnswers) * 100) : 0;
+  const noActivity = totalAnswers === 0 && !(Number(stats.totalMinutes) > 0) && !(Number(stats.chats) > 0);
 
   // Usage time in minutes (tracked explicitly or estimated from answers/sessions)
   const trackedMinutes = Number(stats.totalMinutes) || 0;
@@ -1719,6 +1726,9 @@ export function buildParentProgressReport(student, account, progressRecord) {
     `📊 *דוח התקדמות פדגוגי — ${heName}${name !== heName ? ` (${name})` : ''}*`,
     `📚 ${studiedLangs.size > 1 ? 'שפות בתרגול' : 'שפה'}: ${langLabel} | רמה פדגוגית נוכחית: *${level}* (שלב ${stage})`,
     `🎯 משמעות הרמה: ${pedSummary}`,
+    ...(noActivity
+      ? ['', '🕒 *מצב הפעילות:* עדיין לא נרשמה פעילות באפליקציה מאז פתיחת החשבון. נשמח שנעודד את הילד/ה להיכנס לתרגול הראשון — גם 5 דקות ביום מתחילות את הדרך.']
+      : []),
     '',
     `⏱️ *זמן שימוש באפליקציה:* ${estimatedMinutes} דקות סה״כ${todayMinutes ? ` (${todayMinutes} דק׳ היום)` : ''}`,
     `✏️ *תרגילים שנפתרו:* ${totalAnswers} תרגילים (דיוק: ${accuracyPct}% · רצף ימים: ${Number(state.streak) || 0})`,
@@ -1857,6 +1867,12 @@ export async function handleAdminGetWhatsAppReports(req, res) {
     res.json({
       teacherPhone: cfg.teacherPhone,
       webhookUrl: cfg.webhookUrl,
+      autosend: {
+        configured: whatsappAutosendSecret().length >= 16,
+        webhookConfigured: Boolean(cfg.webhookUrl),
+        lastAutoSendAt: cfg.lastAutoSendAt || null,
+        lastAutoSendSummary: cfg.lastAutoSendSummary || null,
+      },
       students: items,
     });
   } catch (e) {
@@ -1950,6 +1966,117 @@ export async function handleAdminSaveWhatsAppReports(req, res) {
   }
 }
 
+const WHATSAPP_AUTOSEND_SECRET_ENV = 'WHATSAPP_AUTOSEND_SECRET';
+
+async function sendReportToParents(cfg, studentCfg, student, report) {
+  const phones = (studentCfg?.parentPhones || []).filter(Boolean);
+  if (!cfg.webhookUrl || !phones.length) return { sent: 0, failed: [] };
+  let sent = 0;
+  const failed = [];
+  for (const to of phones) {
+    try {
+      const response = await fetch(cfg.webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({
+          type: 'parent_progress_report',
+          from: cfg.teacherPhone,
+          to,
+          studentKey: student.key,
+          username: student.username,
+          message: report.text,
+        }),
+      });
+      if (response.ok) sent += 1;
+      else failed.push({ to, status: response.status });
+    } catch (error) {
+      failed.push({ to, error: error.message });
+    }
+  }
+  return { sent, failed };
+}
+
+function whatsappAutosendSecret() {
+  return String(process.env[WHATSAPP_AUTOSEND_SECRET_ENV] || '');
+}
+
+// נקרא על ידי מתזמן חיצוני (GitHub Actions / cron-job) ושולח את כל הדוחות שהגיע זמנם.
+export async function handleCronWhatsAppReports(req, res) {
+  const expected = whatsappAutosendSecret();
+  if (expected.length < 16) {
+    return fail(res, 503, `שליחה אוטומטית כבויה: יש להגדיר ${WHATSAPP_AUTOSEND_SECRET_ENV} בשרת (16 תווים לפחות)`);
+  }
+  const header = String(req.headers?.authorization || '');
+  const provided = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!secureEqual(provided, expected)) return fail(res, 401, 'אסימון השליחה האוטומטית שגוי');
+
+  try {
+    const dryRun = String(req.query?.dryRun || '') === '1';
+    const cfg = await loadWhatsAppConfig();
+    if (!cfg.webhookUrl) {
+      return fail(res, 409, 'לא הוגדרה כתובת Webhook — דרכה נשלחות ההודעות האוטומטיות להורים בוואטסאפ');
+    }
+    const allStudents = await getAllStudents();
+    const nowIso = new Date().toISOString();
+    const results = [];
+    const skippedNoPhone = [];
+    for (const student of allStudents) {
+      const stCfg = cfg.students[student.key] || {};
+      const [account, progress] = await Promise.all([
+        getStudentRecord(student.key),
+        getProgressRecord(student.key),
+      ]);
+      const reportFrequency = VALID_REPORT_FREQUENCIES.has(stCfg.reportFrequency) ? stCfg.reportFrequency : 'weekly';
+      if (!isReportDue({ ...stCfg, reportFrequency }, progress)) continue;
+      if (!(stCfg.parentPhones || []).filter(Boolean).length) {
+        skippedNoPhone.push({ key: student.key, username: student.username });
+        continue;
+      }
+      if (dryRun) {
+        results.push({ key: student.key, username: student.username, status: 'due' });
+        continue;
+      }
+      const report = buildParentProgressReport(student, account, progress);
+      const { sent, failed } = await sendReportToParents(cfg, stCfg, student, report);
+      // נסמן "נשלח" רק אם יצאה הודעה אחת לפחות, כדי שלא נבלע דוחות שנכשלו.
+      if (sent > 0) {
+        cfg.students[student.key] = { ...stCfg, reportFrequency, lastReportSentAt: nowIso };
+      }
+      results.push({
+        key: student.key,
+        username: student.username,
+        status: sent > 0 ? 'sent' : 'failed',
+        sent,
+        ...(failed.length ? { failed } : {}),
+      });
+    }
+    const reportsSent = results.filter((item) => item.status === 'sent').length;
+    if (!dryRun) {
+      cfg.lastAutoSendAt = nowIso;
+      cfg.lastAutoSendSummary = {
+        due: results.length,
+        reportsSent,
+        skippedNoParentPhone: skippedNoPhone.length,
+        students: results,
+      };
+      await saveWhatsAppConfig(cfg);
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      dryRun,
+      ranAt: nowIso,
+      due: results.length,
+      reportsSent,
+      results,
+      skippedNoParentPhone: skippedNoPhone,
+    });
+  } catch (e) {
+    fail(res, e.status || 500, `שליחת הדוחות האוטומטית נכשלה: ${e.message}`);
+  }
+}
+
 export async function handleAdminMarkReportSent(req, res) {
   if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
   const student = await findStudentByKey(req.params.key);
@@ -1964,28 +2091,7 @@ export async function handleAdminMarkReportSent(req, res) {
     const report = buildParentProgressReport(student, account, progress);
 
     // Optional automated webhook dispatch to all configured parent numbers
-    let webhookSent = 0;
-    if (cfg.webhookUrl) {
-      const phones = (stCfg.parentPhones || []).filter(Boolean);
-      for (const to of phones) {
-        try {
-          const r = await fetch(cfg.webhookUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(8000),
-            body: JSON.stringify({
-              type: 'parent_progress_report',
-              from: cfg.teacherPhone,
-              to,
-              studentKey: student.key,
-              username: student.username,
-              message: report.text,
-            }),
-          });
-          if (r.ok) webhookSent++;
-        } catch {}
-      }
-    }
+    const { sent: webhookSent } = await sendReportToParents(cfg, stCfg, student, report);
 
     stCfg.lastReportSentAt = new Date().toISOString();
     cfg.students[student.key] = stCfg;
@@ -3938,6 +4044,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.get('/api/admin/whatsapp-reports', handleAdminGetWhatsAppReports);
   app.put('/api/admin/whatsapp-reports', handleAdminSaveWhatsAppReports);
   app.post('/api/admin/whatsapp-reports/:key/mark-sent', handleAdminMarkReportSent);
+  app.post('/api/cron/whatsapp-reports', handleCronWhatsAppReports);
   app.get('/api/admin/students', handleAdminStudents);
   app.post('/api/admin/students/:key/impersonate', handleAdminImpersonateStudent);
   app.post('/api/admin/students/:key/reset-code', handleAdminResetCode);

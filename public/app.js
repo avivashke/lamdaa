@@ -8692,6 +8692,9 @@ function renderAdminWhatsApp(){
   }
   const teacherPhone=ADMIN_WA_DATA.teacherPhone||'';
   const webhookUrl=ADMIN_WA_DATA.webhookUrl||'';
+  const autosend=ADMIN_WA_DATA.autosend||{};
+  const autosendActive=Boolean(autosend.configured&&autosend.webhookConfigured);
+  const lastAutoSendSummary=autosend.lastAutoSendSummary||{};
   const students=ADMIN_WA_DATA.students||[];
   const pendingResets=students.filter(s=>s.pendingReset);
   const dueCount=students.filter(s=>s.reportDue).length;
@@ -8721,6 +8724,11 @@ function renderAdminWhatsApp(){
         <button class="btn sm primary" data-act="admin-wa-save-global" ${ADMIN_WA_BUSY?'disabled':''}>${ADMIN_WA_BUSY?'שומר…':'💾 שמירת מספר המורה והגדרות'}</button>
         <button class="btn sm" style="background:#16a34a;color:#fff;border:none" data-act="admin-wa-test-self">🧪 שלח לי טסט לוואטסאפ (התלמיד הכי פעיל)</button>
         ${teacherPhone?`<span class="tiny muted">מספר מוגדר: <b dir="ltr">${esc(teacherPhone)}</b></span>`:'<span class="tiny muted">טרם הוגדר מספר מורה</span>'}
+      </div>
+      <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bg2);border:1px dashed var(--border);font-size:.85rem;line-height:1.6">
+        ${autosendActive
+          ? `✅ <b>שליחה אוטומטית פעילה</b> — המערכת בודקת כל שעה אילו דוחות הגיע זמנם ושולחת אותם לבד דרך ה-Webhook, לפי התדירות שהוגדרה לכל תלמיד/ה.${autosend.lastAutoSendAt?`<div class="tiny muted">ריצה אחרונה: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))} · ${Number(lastAutoSendSummary.reportsSent)||0} דוחות נשלחו מתוך ${Number(lastAutoSendSummary.due)||0} שהגיע זמנם.</div>`:'<div class="tiny muted">טרם רצה ריצה אוטומטית.</div>'}`
+          : `⚠️ <b>שליחה אוטומטית כבויה</b> — ${!webhookUrl?'חסרה כתובת Webhook (דרכה יוצאות ההודעות מהמספר שלך)':'חסר הסוד <code>WHATSAPP_AUTOSEND_SECRET</code> בשרת'}. עד שתשלים את ההגדרה הדוחות יישארו ממתינים לשליחה ידנית.`}
       </div>
     </div>
 
