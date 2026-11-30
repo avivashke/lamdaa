@@ -2911,30 +2911,55 @@ html[data-color-mode="light"] .gemini-msg-foot{border-top-color:var(--line)}
 }
 .duo-step-main{flex:1;min-width:0;background:rgba(17,29,47,.55);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
 .duo-step.active .duo-step-main{border-color:rgba(198,242,78,.45);background:rgba(22,36,58,.82)}
-.duo-step-head{display:flex;align-items:center;gap:8px;position:relative}
+.duo-step-head{
+  width:100%;display:flex;align-items:center;gap:8px;position:relative;
+  background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;
+  text-align:start;cursor:pointer;border-radius:10px;
+}
+.duo-step-head:hover .duo-chev{border-color:rgba(61,220,245,.45)}
+.duo-step-head:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 .duo-step-title{flex:1;min-width:0;font-weight:800;font-size:.94rem;line-height:1.35;overflow-wrap:anywhere}
 .duo-step-title small{display:block;font-weight:600;font-size:.72rem;color:var(--mu);margin-top:1px}
-.duo-info{flex:none}
-.duo-info[open]{position:static}
-.duo-info summary{
-  list-style:none;cursor:pointer;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;
+.duo-chev{
+  flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;
   background:rgba(61,220,245,.08);border:1px solid rgba(61,220,245,.18);color:var(--cyan);
-  font-weight:900;font-size:.85rem;transition:transform .18s ease,background .18s ease;
+  font-weight:900;font-size:.85rem;transition:transform .18s ease,background .18s ease,border-color .18s ease;
 }
-.duo-info summary::-webkit-details-marker{display:none}
-.duo-info[open] summary{transform:rotate(180deg);background:rgba(61,220,245,.2)}
-/* The expanded step info is a full-width panel under the step, so long
-   explanations wrap inside the card instead of in a squeezed column. */
-.duo-info-body{
-  position:absolute;top:calc(100% + 8px);inset-inline:0;z-index:30;
-  background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:12px 14px;
-  box-shadow:0 18px 40px rgba(0,0,0,.5);max-height:min(62vh,360px);overflow:auto;
-  font-size:.8rem;color:var(--mu);line-height:1.6;animation:fadeUp .2s ease both;
+.duo-step.open .duo-chev{transform:rotate(180deg);background:rgba(61,220,245,.2)}
+.duo-step.open{align-items:flex-start}
+/* The expanded step info sits inline under the step card, so it grows with the
+   card instead of covering the next steps. */
+.duo-step-info{
+  display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;
+  border-top:1px dashed var(--line2);font-size:.8rem;color:var(--mu);line-height:1.6;
+  animation:fadeUp .18s ease both;
 }
-.duo-info-body p{color:var(--tx);font-size:.83rem;margin-bottom:2px}
-.duo-info-body ul{margin:6px 0 0;padding-inline-start:16px}
-.duo-info-body li{margin-bottom:2px}
-.duo-info-meta{font-size:.72rem;color:var(--mu2);margin-top:6px}
+.duo-step-info[hidden]{display:none}
+.duo-step-info p{color:var(--tx);font-size:.83rem;margin-bottom:2px}
+.duo-step-info ul{margin:0;padding-inline-start:16px}
+.duo-step-info li{margin-bottom:2px}
+.duo-info-meta{font-size:.72rem;color:var(--mu2);margin-top:2px}
+.duo-step-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.duo-locked-link{opacity:.72;border-style:dashed;color:var(--mu)}
+.duo-locked-link:hover{opacity:.92}
+
+/* Arabic → Hebrew transliteration reveal button */
+.ar-translit-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:6px;max-width:100%}
+.vocab-tooltip-translit{display:block;font-size:.72rem;font-weight:700;color:var(--cyan);margin-top:2px}
+.ar-translit-btn{
+  display:inline-flex;align-items:center;gap:4px;font-size:.7rem;font-weight:700;
+  padding:3px 9px;border-radius:99px;border:1px dashed rgba(61,220,245,.45);
+  background:rgba(61,220,245,.08);color:var(--cyan);cursor:pointer;transition:.15s;
+}
+.ar-translit-btn:hover{background:rgba(61,220,245,.16)}
+.ar-translit-btn[aria-expanded="true"]{border-style:solid;background:rgba(61,220,245,.2)}
+.ar-translit-inline{
+  width:100%;font-size:.88rem;line-height:1.75;color:var(--tx);direction:rtl;text-align:right;
+  background:rgba(61,220,245,.07);border:1px solid rgba(61,220,245,.22);
+  border-radius:10px;padding:6px 10px;
+}
+.ar-translit-inline[hidden]{display:none}
+.opt-wrap{display:flex;flex-direction:column;gap:4px}
 .duo-step-bar{height:6px;border-radius:99px;background:rgba(45,68,98,.7);overflow:hidden;margin-top:8px}
 .duo-step-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--lime));transition:width .4s}
 .duo-current-badge{display:inline-block;margin-inline-start:8px;padding:2px 8px;border-radius:99px;background:var(--lime);color:#080e18;font-size:.62rem;font-weight:900;letter-spacing:.3px;white-space:nowrap;box-shadow:0 2px 6px rgba(198,242,78,.35)}

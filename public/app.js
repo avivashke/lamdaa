@@ -4544,14 +4544,103 @@ function learningLangInHe(lang){
 function stripArabicDiacritics(s){
   return String(s||'').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').trim();
 }
+/* Word-level Hebrew transliteration taken from the pedagogical dictionary
+   (each entry stores its pronunciation in parentheses, e.g. 'קפה (אַהְוֶוה)'). */
+function arabicWordTranslit(word){
+  const raw=String(word||'').replace(/[^\u0621-\u064A\u0671-\u06D3]/g,'');
+  const key=stripArabicDiacritics(raw);
+  if(!key) return '';
+  const tries=[key, key.replace(/^(?:و|ب|ل|ال|وال|بال|لل|عال)/,'')];
+  for(const k of tries){
+    const entry=COMMON_ARABIC_TRANSLATIONS[k];
+    if(!entry) continue;
+    const text=String(entry).trim();
+    const m=text.match(/\(([^()]*[\u0590-\u05FF][^()]*)\)/);
+    if(m) return m[1].trim();
+    if(/^[\u0590-\u05FF\s׳\u05F3]+$/.test(text)) return text;
+  }
+  return '';
+}
 function arabicToHebrewTranslit(text){
   const map={
     'ا':'א','أ':'א','إ':'א','آ':'אָא','ب':'בּ','ت':'ת','ث':'ת׳','ج':'ג׳','ح':'ח','خ':'ח׳',
     'د':'ד','ذ':'ד׳','ر':'ר','ز':'ז','س':'ס','ش':'ש','ص':'ס','ض':'ד','ط':'ט','ظ':'ז',
     'ع':'ע','غ':'ע׳','ف':'פֿ','ق':'א','ك':'כּ','ل':'ל','م':'מ','ن':'נ','ه':'ה','ة':'ה',
-    'و':'ו','ي':'י','ى':'א','ئ':'א','ؤ':'ו','ء':'א'
+    'و':'ו','ي':'י','ى':'א','ئ':'א','ؤ':'ו','ء':'א',
+    '،':',','؟':'?','؛':';','٪':'%'
   };
-  return String(text||'').replace(/[\u064B-\u065F\u0670\u0640]/g,'').split('').map(ch=>map[ch]!==undefined?map[ch]:ch).join('');
+  const translateOther=chunk=>chunk.split('').map(ch=>map[ch]!==undefined?map[ch]:ch).join('');
+  return String(text||'').replace(/[\u064B-\u065F\u0670\u0640]/g,'').split(/(\s+)/).map(part=>{
+    if(!part||/^\s+$/.test(part)) return part;
+    const letters=part.replace(/[^\u0621-\u064A\u0671-\u06D3]/g,'');
+    const rest=part.replace(/[\u0621-\u064A\u0671-\u06D3]/g,'');
+    const known=letters?arabicWordTranslit(letters):'';
+    return (known || translateOther(letters)) + translateOther(rest);
+  }).join('');
+}
+/* Hebrew transliteration of an Arabic string: prefers a transliteration already
+   embedded in parentheses, then the word dictionary, then letter-by-letter. */
+function arabicTranslitFor(text){
+  const raw=String(text||'');
+  const m=raw.match(/\(([^()]*[\u0590-\u05FF][^()]*)\)/);
+  if(m&&m[1].trim()) return m[1].trim();
+  return arabicToHebrewTranslit(raw).trim();
+}
+function isArabicCourse(){
+  return (CURRENT_LEARNER_PROFILE&&CURRENT_LEARNER_PROFILE.learningLanguage==='Palestinian Arabic')
+    || (S&&S.activeLanguage==='Palestinian Arabic');
+}
+let AR_TRANSLIT_SEQ=0;
+/* A small button under an Arabic text that reveals its Hebrew transliteration. */
+function arTranslitHTML(text){
+  if(!isArabicCourse()) return '';
+  const raw=String(text||'');
+  if(!/[\u0600-\u06FF]/.test(raw)) return '';
+  const translit=arabicTranslitFor(raw);
+  if(!translit) return '';
+  const id=`ar-translit-${++AR_TRANSLIT_SEQ}`;
+  return `<div class="ar-translit-wrap" data-no-i18n><button type="button" class="ar-translit-btn" data-act="ar-translit-toggle" aria-expanded="false" aria-controls="${id}">🔤 תעתיק עברי</button><div class="ar-translit-inline" id="${id}" dir="rtl" hidden>${esc(translit)}</div></div>`;
+}
+const AR_LETTER_TEST=/[\u0600-\u06FF]/;
+/* Safety net: after every render, any Arabic text that does not already have a
+   transliteration button gets one. Word-tappable areas are skipped on purpose —
+   there every word is already tappable for audio, transliteration and translation. */
+function arEnhanceTranslit(root){
+  if(!isArabicCourse()) return;
+  const scope=(root&&root.querySelectorAll)?root:document.getElementById('main');
+  if(!scope) return;
+  const SKIP='.ar-translit-wrap,.reading-text,.ra-passage,.ex-sentence,.opts,.opt-wrap,.gap-translit,.opt-translit,[data-no-translit],input,textarea,select,script,style';
+  const groups=new Map();
+  for(const el of scope.querySelectorAll('li,p,div,span,td,th,dd,dt,h1,h2,h3,h4,small,b,strong,button')){
+    if(el.dataset.arTranslitDone==='1') continue;
+    if(el.closest(SKIP)) continue;
+    let own='';
+    for(const node of el.childNodes){ if(node.nodeType===3) own+=' '+node.nodeValue; }
+    if(!own.trim()) continue;
+    const arabic=own.split(/\s+/).filter(t=>AR_LETTER_TEST.test(t)).join(' ').trim();
+    if(!arabic) continue;
+    const bank=el.closest('.gap-bank,.scr-bank,.scr-zone,.reading-vocab-strip,.reading-card');
+    const anchor=bank || el.closest('.opt-row') || el.closest('button') || el.closest('li,p,div,dd') || el;
+    if(anchor.dataset.arTranslitDone==='1') continue;
+    const list=groups.get(anchor)||[];
+    list.push(arabic);
+    groups.set(anchor,list);
+  }
+  for(const [anchor,list] of groups){
+    if(anchor.dataset.arTranslitDone==='1') continue;
+    const html=arTranslitHTML(list.join(' '));
+    if(!html) continue;
+    anchor.dataset.arTranslitDone='1';
+    const holder=document.createElement('div');
+    holder.innerHTML=html;
+    const wrap=holder.firstElementChild;
+    if(!wrap) continue;
+    if(anchor.tagName==='LI' || anchor.classList.contains('reading-card') || /^(UL|OL|TBODY|TR|TABLE)$/.test(anchor.parentElement?.tagName||'')){
+      anchor.appendChild(wrap);
+    }else{
+      anchor.insertAdjacentElement('afterend',wrap);
+    }
+  }
 }
 const COMMON_ARABIC_TRANSLATIONS={
   'مرحبا':'שלום / הי (מַרְחַבַּא)','انا':'אני (אַנַא)','انت':'אתה (אִנְתֶּ)','انتي':'את (אִנְתִּי)',
@@ -5627,31 +5716,32 @@ function pageHome(){
         const pct=unitPct(unit), done=unitComplete(unit), active=unit.id===u.id&&!done;
         const locked=!done&&!active;
         const rem=Math.max(0,(unit.exercises?.length||0)-unitDoneCount(unit));
-        const goUrl=`#/unit/${unit.id}/${pct>0?'practice':'explain'}`;
-        const nodeAttrs = locked ? `data-act="step-locked"` : `data-go="${goUrl}"`;
-        return `<div class="duo-step ${done?'done':''} ${active?'active':''} ${locked?'locked':''}" data-act="toggle-step-info" aria-label="יחידה ${unit.n} ${escA(unit.he)}">
-          <button class="duo-node" ${nodeAttrs} aria-label="${escA(unit.he)}">
+        const infoId=`step-info-${unit.id}`;
+        const practiceLabel=done?'חזור לתרגול':(pct>0?'המשך תרגול':'התחל תרגול');
+        const practiceBtn=locked
+          ? `<button type="button" class="btn xs duo-locked-link" data-act="step-locked">🔒 פתיחת התרגול נעולה</button>`
+          : `<button type="button" class="btn xs primary" data-go="#/unit/${unit.id}/practice">▶ ${practiceLabel}</button>`;
+        const explainBtn=locked
+          ? `<button type="button" class="btn xs duo-locked-link" data-act="step-locked">🔒 ההסבר ייפתח אחרי היחידה הקודמת</button>`
+          : `<button type="button" class="btn xs ghost" data-go="#/unit/${unit.id}/explain">${done?'חזור על ההסבר':'הסבר מלא'}</button>`;
+        return `<div class="duo-step ${done?'done':''} ${active?'active':''} ${locked?'locked':''}">
+          <button type="button" class="duo-node" data-act="toggle-step-info" aria-expanded="false" aria-controls="${infoId}" aria-label="מידע על יחידה ${unit.n} ${escA(unit.he)}">
             <span class="duo-node-ic">${done?'✓':locked?'🔒':unit.icon}</span>
             ${active?`<span class="duo-start">המשך</span>`:''}
             ${locked?`<span class="duo-lock">נעול</span>`:''}
           </button>
           <div class="duo-step-main">
-            <div class="duo-step-head">
-              <div class="duo-step-title">${esc(unit.he)}<small>יחידה ${unit.n} · ${pct}%${done?' · הושלם ✓':locked?' · נעול':''}</small></div>
-              <details class="duo-info">
-                <summary aria-label="הסבר קצר על ${escA(unit.he)}" title="הסבר קצר">▾</summary>
-                <div class="duo-info-body">
-                  <p>${esc(unit.lead||'')}</p>
-                  ${(unit.canDo&&unit.canDo.length)?`<ul>${unit.canDo.map(c=>`<li>${c}</li>`).join('')}</ul>`:''}
-                  <div class="duo-info-meta">${unit.words?.length||0} מילים · ${unit.exercises?.length||0} תרגילים${done?' · הושלם':rem?` · נותרו ${rem}`:''}</div>
-                  <div class="row" style="margin-top:8px;gap:6px">
-                    ${locked?`<button class="btn xs" disabled style="opacity:.6;border-color:var(--line2);color:var(--mu2)">נעול</button>`:`<button class="btn xs primary" data-go="#/unit/${unit.id}/practice">${done?'חזור לתרגול':'לתרגול'}</button>`}
-                    <button class="btn xs ghost" data-go="#/unit/${unit.id}/explain">${done?'חזור על ההסבר':'הסבר מלא'}</button>
-                  </div>
-                </div>
-              </details>
-            </div>
+            <button type="button" class="duo-step-head" data-act="toggle-step-info" aria-expanded="false" aria-controls="${infoId}">
+              <span class="duo-step-title">${esc(unit.he)}<small>יחידה ${unit.n} · ${pct}%${done?' · הושלם ✓':locked?' · נעול · לחץ לפרטים':' · לחץ לפרטים'}</small></span>
+              <span class="duo-chev" aria-hidden="true">▾</span>
+            </button>
             <div class="duo-step-bar"><i style="width:${pct}%"></i></div>
+            <div class="duo-step-info" id="${infoId}" hidden>
+              ${unit.lead?`<p>${esc(unit.lead)}</p>`:''}
+              ${(unit.canDo&&unit.canDo.length)?`<ul>${unit.canDo.map(c=>`<li>${c}</li>`).join('')}</ul>`:''}
+              <div class="duo-info-meta">${unit.words?.length||0} מילים · ${unit.exercises?.length||0} תרגילים${done?' · הושלם':rem?` · נותרו ${rem}`:''}</div>
+              <div class="duo-step-actions">${practiceBtn}${explainBtn}</div>
+            </div>
           </div>
         </div>`;
       }).join('')}
@@ -5785,7 +5875,7 @@ function pageUnit(unitId, section){
         <div class="rule-body">
           <p>${r.body}</p>
           <div class="formula">${esc(r.formula)}</div>
-          <ul class="ex-list">${r.examples.map(ex=>`<li><span class="en">${ex.en}</span> ${speakBtn(ex.en)}<span class="he">${ex.he}</span></li>`).join('')}</ul>
+          <ul class="ex-list">${r.examples.map(ex=>`<li data-no-translit><span class="en">${ex.en}</span> ${speakBtn(ex.en)}<span class="he">${ex.he}</span>${arTranslitHTML(ex.en)}</li>`).join('')}</ul>
           <div class="mistake"><b>⚠️ הטעות הנפוצה:</b> ${r.mistake}</div>
           <div class="hook"><b>💡 טריק לזכור:</b> ${r.hook}</div>
         </div>
@@ -5809,9 +5899,11 @@ function pageUnit(unitId, section){
           ? `<span dir="ltr">${esc(w.ex)}</span> <span dir="ltr" class="muted" style="opacity:.75">(${esc(heTranslitLabel(w.ex))})</span><span class="he-note">${esc(w.exHe||'')}</span>`
           : `<span class="en">${esc(w.ex)}</span><span class="he">${esc(w.exHe)}</span>`;
         return `<div class="word">
-        <div class="word-main">
+        <div class="word-main" data-no-translit>
           <div data-no-i18n>${head}<span class="word-he">${esc(w.he)}</span></div>
+          ${arTranslitHTML(w.en)}
           <div class="word-ex" data-no-i18n>${exBlock}</div>
+          ${arTranslitHTML(w.ex)}
           <div class="row" style="margin-top:5px">${masteryDots(w.en)}<span class="tiny muted">${(S.words[w.en.toLowerCase()]&&S.words[w.en.toLowerCase()].box>=4)?'יציבה בזיכרון':'במעגל החזרה'}</span></div>
         </div>
         ${speakBtn(w.ex,w.en)}
@@ -5966,6 +6058,7 @@ function readAloudWarmupHTML(u){
     </div>
     ${READ_ALOUD_STATE.open?`
       <div class="ra-passage ${isRtl?'ra-rtl':''}" data-no-i18n>${passageHtml}</div>
+      ${arTranslitHTML(text)}
       <div class="row" style="gap:8px;flex-wrap:wrap">
         <button type="button" class="btn sm primary ra-mic-btn ${isListening?'recording':''}" data-act="ra-mic" data-unit="${escA(u.id)}">
           ${isListening?'⏹ עצור הקלטה (מאזין…)':'🎤 הקרא למיקרופון'}
@@ -6241,6 +6334,7 @@ function mountExercise(host,ex,ctx){
   }
   host.innerHTML=exerciseCardHTML();
   personalizeVisibleText(host);
+  arEnhanceTranslit(host);
   bindExerciseControls();
 }
 function isChoiceExercise(ex){
@@ -6262,11 +6356,13 @@ function exerciseCardHTML(){
     const hasLatin=/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(String(o||''));
     const showSay=ex.t!=='listenmcq'&&!isHeOpt&&hasLatin&&!(isEs&&/[¿¡áéíóúñÁÉÍÓÚÑ]/.test(String(o||'')));
     const translit=isHeOpt?heTranslitLabel(o):'';
+    const arTranslit=arTranslitHTML(o);
     const btn=`<button class="opt ${QS.choice===o?(QS.choiceCorrect?'correct':'wrong'):''}" data-opt="${escA(o)}" ${disabled} data-no-i18n>
         <span class="k">${'ABCD'[i]||i+1}</span><span class="${isHeOpt?'he-opt':'en'}">${esc(o)}</span>${translit?`<span class="opt-translit" dir="ltr">${esc(translit)}</span>`:''}</button>`;
-    if(!showSay && !isHeOpt) return btn;
+    if(!arTranslit && !showSay && !isHeOpt) return btn;
     const sayLabel=isEs?`Escuchar: ${o}`:`השמע: ${o}`;
-    return `<div class="opt-row">${btn}<button type="button" class="opt-say" data-say="${escA(o)}" aria-label="${escA(sayLabel)}" title="${escA(sayLabel)}">🔊</button></div>`;
+    const row=`<div class="opt-row">${btn}${showSay||isHeOpt?`<button type="button" class="opt-say" data-say="${escA(o)}" aria-label="${escA(sayLabel)}" title="${escA(sayLabel)}">🔊</button>`:''}</div>`;
+    return arTranslit?`<div class="opt-wrap">${row}${arTranslit}</div>`:row;
   };
   if(ex.t==='readmcq'){
     const reading=ex.reading||{};
@@ -6276,6 +6372,7 @@ function exerciseCardHTML(){
           ${reading.passage?`<button class="btn xs ghost" type="button" data-say="${escA(reading.passage)}">🔊 ${isEs?'Escuchar texto':'האזנה לקטע'}</button>`:''}
         </div>
         <div class="reading-text" data-no-i18n>${clickableEnglish(reading.passage||'',reading.vocabulary)}</div>
+        ${arTranslitHTML(reading.passage||'')}
         <div class="tiny muted" style="margin-top:8px">${isEs?'Toca cualquier palabra para escucharla y ver su traducción.':'לחץ על כל מילה כדי לשמוע אותה ולראות את התרגום.'}</div>
       </section>`;
     body=`${passageBlock}
@@ -6291,8 +6388,9 @@ function exerciseCardHTML(){
           ${QS.gapBank.map(w=>{const t=/[\u0590-\u05FF]/.test(String(w))?heTranslitLabel(w):'';return `<button type="button" class="gap-chip" data-gap-chip="${escA(w)}" ${disabled} data-no-i18n>${esc(w)}${t?`<span class="gap-translit" dir="ltr">${esc(t)}</span>`:''}</button>`;}).join('')}
         </div>
       </div>`:'';
-    body=`<div class="ex-sentence" data-no-i18n>${sentence.split(/_{3,}/).map((part,i,arr)=>clickableQuestionHTML(esc(part),{audioOnly:true,forceAllLatin:true})+(i<arr.length-1?'<span class="blank" data-blank-slot role="status" aria-live="polite" aria-label="מילה חסרה">______</span>':'')).join('')}</div>
+    body=`      <div class="ex-sentence" data-no-i18n data-no-translit>${sentence.split(/_{3,}/).map((part,i,arr)=>clickableQuestionHTML(esc(part),{audioOnly:true,forceAllLatin:true})+(i<arr.length-1?'<span class="blank" data-blank-slot role="status" aria-live="polite" aria-label="מילה חסרה">______</span>':'')).join('')}</div>
       ${/[\u0590-\u05FF]/.test(sentence)?`<div class="ex-translit" dir="ltr">${esc(heTranslitLabel(sentence.replace(/_{3,}/g,'___')))}</div>`:''}
+      ${arTranslitHTML(sentence.replace(/_{3,}/g,''))}
       ${gapChips}
       <input class="txt" id="answer-input" placeholder="${gapPlaceholder}" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="הקלד את המילה החסרה">`;
   }else if(ex.t==='type'||ex.t==='listen'){
@@ -7837,11 +7935,12 @@ function flashcardViewHTML(){
             </div>
           </div>
           
-          <div class="flashcard-body">
+          <div class="flashcard-body" data-no-translit>
             <div class="row" style="justify-content:center;gap:10px">
               <span class="flashcard-word">${card.en}</span>
               <button class="btn-voice sm" data-act="card-speak" data-word="${escA(card.en)}" title="השמעה" style="margin-top:4px">🔊</button>
             </div>
+            ${arTranslitHTML([card.en, card.ex].filter(Boolean).join(' '))}
             ${card.pron ? `<div class="flashcard-pron">[ ${card.pron} ]</div>` : ''}
             ${highlightedEx ? `<div class="flashcard-ex">${highlightedEx}</div>` : ''}
             <div id="card-hint-box" class="flashcard-hint-text ${CARDS_STATE.hintVisible?'':'hide'}">${hintText}</div>
@@ -7863,7 +7962,7 @@ function flashcardViewHTML(){
             <button class="flashcard-star ${isStarred?'active':''}" data-act="card-star" data-key="${escA(card.key)}" title="סמן בכוכב">⭐</button>
           </div>
           
-          <div class="flashcard-body">
+          <div class="flashcard-body" data-no-translit>
             <div class="row" style="justify-content:center;gap:8px">
               <span class="flashcard-word" style="background:none;-webkit-text-fill-color:initial;color:var(--lime);font-size:2.2rem">${card.he}</span>
               <button class="btn-voice sm" data-act="card-speak" data-word="${escA(card.en)}" title="השמעה">🔊</button>
@@ -7972,6 +8071,7 @@ function renderCardsPage(){
   const host = $('#cards-main-view');
   if(host){
     host.innerHTML = CARDS_STATE.mode === 'flip' ? flashcardViewHTML() : matchGameHTML();
+    arEnhanceTranslit(host);
   } else {
     render();
   }
@@ -9670,6 +9770,7 @@ function render(){
     if(root==='admin'&&window.adminApi?.isEnabled()&&!ADMIN_STUDENTS) loadAdminDashboard();
     if(root==='admin'&&!window.adminApi?.isEnabled()){ setTimeout(()=>$('#admin-username')?.focus(),0); }
   }
+  arEnhanceTranslit(main);
   if(root!=='admin'){ S.last.route=location.hash||'#/home'; save(); }
   window.scrollTo({top:0,behavior:'instant'});
 }
@@ -9702,7 +9803,9 @@ function showVocabTooltip(anchor,word,translation='טוען תרגום…'){
   tooltip.setAttribute('role','status');
   tooltip.setAttribute('aria-live','polite');
   tooltip.style.direction=CURRENT_UI_LANGUAGE==='he'?'rtl':'ltr';
-  tooltip.innerHTML=`<div class="vocab-tooltip-text"><span class="vocab-tooltip-word">${esc(word)}</span><span class="vocab-tooltip-translation">${esc(translation)}</span></div><button class="iconbtn" data-vocab-say="${escA(word)}" aria-label="${escA(localizedText('השמעה'))}" title="${escA(localizedText('השמעה'))}">🔊</button>`;
+  const arTranslitRaw=(isArabicCourse()&&AR_LETTER_TEST.test(String(word||'')))?arabicTranslitFor(word):'';
+  const arTranslitLine=(arTranslitRaw && !String(translation).includes(arTranslitRaw))?arTranslitRaw:'';
+  tooltip.innerHTML=`<div class="vocab-tooltip-text"><span class="vocab-tooltip-word" dir="rtl">${esc(word)}</span><span class="vocab-tooltip-translation">${esc(translation)}</span>${arTranslitLine?`<span class="vocab-tooltip-translit" dir="rtl">🔤 ${esc(arTranslitLine)}</span>`:''}</div><button class="iconbtn" data-vocab-say="${escA(word)}" aria-label="${escA(localizedText('השמעה'))}" title="${escA(localizedText('השמעה'))}">🔊</button>`;
   document.body.appendChild(tooltip);
   const rect=anchor.getBoundingClientRect();
   const above=rect.top>90;
@@ -9829,12 +9932,19 @@ function handleGlobalClick(e){
     const bubble=document.createElement('span');
     bubble.className='word-translation-bubble';
     bubble.setAttribute('role','status');
-    const translation=readingWord.dataset.wordTranslation||'';
-    bubble.textContent=translation||localizedText('טוען תרגום…');
+    const spoken=readingWord.dataset.wordAudio||'';
+    const meaning=readingWord.dataset.wordTranslation||'';
+    const translit=(isArabicCourse()&&AR_LETTER_TEST.test(spoken))?arabicTranslitFor(spoken):'';
+    const bubbleText=value=>{
+      if(!value) return translit;
+      if(translit && value.includes(translit)) return value;
+      return [translit,value].filter(Boolean).join(' · ');
+    };
+    bubble.textContent=bubbleText(meaning)||localizedText('טוען תרגום…');
     readingWord.appendChild(bubble);
-    if(!translation) translateVocabWord(readingWord.dataset.wordAudio).then(result=>{
-      if(bubble.isConnected) bubble.textContent=result||localizedText('תרגום לא זמין');
-    }).catch(()=>{ if(bubble.isConnected) bubble.textContent=localizedText('התרגום לא זמין כרגע. נסי שוב.'); });
+    if(!meaning) translateVocabWord(spoken).then(result=>{
+      if(bubble.isConnected) bubble.textContent=bubbleText(result)||localizedText('תרגום לא זמין');
+    }).catch(()=>{ if(bubble.isConnected) bubble.textContent=bubbleText('')||localizedText('התרגום לא זמין כרגע. נסי שוב.'); });
     wordBubbleTimer=setTimeout(()=>bubble.remove(),4000);
     speak(readingWord.dataset.wordAudio);
     return;
@@ -10152,11 +10262,21 @@ function handleGlobalClick(e){
     case 'chat-report': openChatReport(); break;
     case 'toggle-step-info':{
       const st=act.closest('.duo-step');
-      const d=st&&st.querySelector('details.duo-info');
-      if(!d) break;
-      const tgt=e.target;
-      if(tgt && (tgt.tagName==='SUMMARY' || tgt.closest('summary'))) break; // הסיכום מטפל בפתיחה באופן טבעי
-      d.open=!d.open;
+      const box=st&&st.querySelector('.duo-step-info');
+      if(!box) break;
+      const willOpen=box.hasAttribute('hidden');
+      if(willOpen) box.removeAttribute('hidden'); else box.setAttribute('hidden','');
+      st.classList.toggle('open', willOpen);
+      st.querySelectorAll('[data-act="toggle-step-info"]').forEach(btn=>btn.setAttribute('aria-expanded', willOpen?'true':'false'));
+      break;
+    }
+    case 'ar-translit-toggle':{
+      const box=document.getElementById(act.getAttribute('aria-controls')||'');
+      if(!box) break;
+      const willOpen=box.hasAttribute('hidden');
+      if(willOpen) box.removeAttribute('hidden'); else box.setAttribute('hidden','');
+      act.setAttribute('aria-expanded', willOpen?'true':'false');
+      act.textContent=willOpen?'🙈 הסתר תעתיק':'🔤 תעתיק עברי';
       break;
     }
     case 'step-locked':{
@@ -10569,6 +10689,7 @@ function renderChatMessages(){
   const box=$('#msgs'); if(!box) return;
   box.innerHTML=chatMessagesHTML();
   personalizeVisibleText(box);
+  arEnhanceTranslit(box);
   scrollChat();
 }
 
