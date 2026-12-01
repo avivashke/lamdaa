@@ -550,6 +550,11 @@
     saveAiModels: adminSaveAiModels,
     testAiModel: adminTestAiModel,
     getWhatsAppReports: () => adminRequest('/admin/whatsapp-reports'),
+    getWhatsAppBot: () => adminRequest('/admin/whatsapp-bot'),
+    pairWhatsAppBot: (phone, cancel) => adminRequest('/admin/whatsapp-bot/pair', {
+      method: 'POST',
+      body: JSON.stringify(cancel ? { cancel: true } : { phone }),
+    }),
     saveWhatsAppReports: (payload) => adminRequest('/admin/whatsapp-reports', {
       method: 'PUT',
       body: JSON.stringify(payload || {}),

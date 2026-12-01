@@ -14,3 +14,7 @@ sender/qr.png
 sender/.env
 sender/bot.log
 sender/sent.log
+sender/bot-status.json
+sender/pair-phone.txt
+sender/bot.out
+sender/qr-server.log

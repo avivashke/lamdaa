@@ -8686,28 +8686,98 @@ function renderAdminAiModels(){
     </div>
   </div>`;
 }
+function adminBotBridgeBody(bridge){
+  const b=bridge||{};
+  const qr=b.qrDataUrl||'';
+  const connected=Boolean(b.connected);
+  const pairCode=b.pairCode||'';
+  const pairPhone=b.pairCodePhone?`<span dir="ltr">${esc(b.pairCodePhone)}</span>`:'';
+  const lastSeen=b.lastSeenAt?`<span class="tiny muted">הבוט דיווח לאחרונה: ${esc(formatRelativeTimeHe(b.lastSeenAt))}</span>`:'';
+  const phoneLine=b.phone?`<span dir="ltr">${esc(b.phone)}</span>`:'';
+  if(connected){
+    return `<div>✅ <b>הוואטסאפ מחובר לבוט</b>${phoneLine?` — ${phoneLine}`:''}. הדוחות נשלחים מהמספר שלך כל עוד הבוט רץ במחשב.</div>
+      <div class="row" style="margin-top:8px">${lastSeen}</div>`;
+  }
+  let body=`<p class="small muted" style="margin:0 0 10px">הבוט לא מחובר כרגע. אפשר לסרוק ברקוד (מתחלף כל ~20 שניות — התצוגה כאן מתרעננת לבד) או להתחבר לפי מספר טלפון עם קוד התאמה.</p>`;
+  if(pairCode){
+    body=`<div style="padding:12px;border-radius:12px;background:var(--bg2);border:1px dashed var(--border)">
+      <div style="font-size:.9rem;margin-bottom:4px">🔢 <b>קוד התאמה</b> ${pairPhone?`למספר ${pairPhone}`:''}</div>
+      <div style="font-size:2rem;font-weight:800;letter-spacing:6px;direction:ltr">${esc(pairCode)}</div>
+      <div class="tiny muted" style="margin-top:6px">בטלפון: <b>וואטסאפ → הגדרות → מכשירים מקושרים → קישור עם מספר טלפון</b>, והזן את הקוד. הקוד מתחלף לבד; אם פג תוקף — לחץ שוב על „שלח קוד התאמה”.</div>
+      <button class="btn xs ghost" data-act="admin-wa-pair-cancel" style="margin-top:10px">✋ ביטול — חזור לברקוד</button>
+    </div>`;
+  }
+  if(qr && !pairCode){
+    body+=`<div style="background:#fff;border-radius:14px;padding:12px;display:inline-block;margin-top:10px"><img id="wa-bot-qr-img" src="${escA(qr)}" alt="ברקוד לחיבור וואטסאפ" width="280" height="280" style="display:block;width:280px;height:280px;image-rendering:pixelated"></div>
+      <p class="small muted" style="margin:10px 0 0">סרוק: <b>וואטסאפ → הגדרות → מכשירים מקושרים → קישור מכשיר</b>.</p>`;
+  }else if(!pairCode){
+    body+=`<p class="small muted">⚠️ הבוט עדיין לא דיווח על חיבור. הפעל אותו מהמחשב (<code>cd sender && npm start</code>) והברקוד יופיע כאן לבד אחרי כמה שניות.</p>`;
+  }
+  return `${body}<div class="row" style="margin-top:8px">${lastSeen}</div>`;
+}
 function renderAdminBotBridge(autosend){
   const bridge=autosend?.botBridge||{};
-  const qr=bridge.qrDataUrl||'';
-  const connected=Boolean(bridge.connected);
-  const lastSeen=bridge.lastSeenAt?formatRelativeTimeHe(bridge.lastSeenAt):'';
-  const phoneLine=bridge.phone?`<span dir="ltr">${esc(bridge.phone)}</span>`:'';
-  const body=connected
-    ? `✅ <b>הוואטסאפ מחובר לבוט</b>${phoneLine?` — ${phoneLine}`:''}. הדוחות נשלחים מהמספר שלך כל עוד הבוט רץ במחשב.`
-    : qr
-      ? `<p class="small muted" style="margin:0 0 10px">סרוק את הברקוד מהטלפון: <b>וואטסאפ → הגדרות → מכשירים מקושרים → קישור מכשיר</b>. אחרי הסריקה הבוט מתחבר ומתחיל לשלוח. הברקוד מתחלף כל ~20 שניות — אם הוא לא נקרא, לחץ "רענון ברקוד".</p>
-        <div style="background:#fff;border-radius:14px;padding:12px;display:inline-block"><img src="${escA(qr)}" alt="ברקוד לחיבור וואטסאפ" width="280" height="280" style="display:block;width:280px;height:280px;image-rendering:pixelated"></div>`
-      : `⚠️ הבוט עדיין לא דיווח על חיבור. הפעל אותו מהמחשב (<code>cd sender && npm start</code>) והברקוד יופיע כאן לבד אחרי כמה שניות.`;
+  ensureAdminBotPolling();
   return `<div class="card section">
     <div class="section-head">
-      <h2>📷 חיבור הוואטסאפ לבוט — ברקוד לסריקה</h2>
+      <h2>📷 חיבור הוואטסאפ לבוט — ברקוד או מספר טלפון</h2>
     </div>
-    ${body}
-    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap;align-items:center">
-      <button class="btn sm ghost" data-act="admin-wa-refresh-qr">🔄 רענון ברקוד</button>
-      ${lastSeen?`<span class="tiny muted">הבוט דיווח לאחרונה: ${esc(lastSeen)}</span>`:''}
+    <div id="wa-bot-bridge-body">${adminBotBridgeBody(bridge)}</div>
+    <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <div class="field" style="margin:0;flex:1;min-width:220px">
+        <label for="wa-pair-phone">חיבור לפי מספר טלפון (בלי סריקה)</label>
+        <input id="wa-pair-phone" type="tel" dir="ltr" placeholder="972501234567">
+        <div class="help">הזן את מספר הוואטסאפ שאליו תתחבר ולחץ על הכפתור — יופיע קוד התאמה להזנה בטלפון.</div>
+      </div>
+      <button class="btn sm primary" data-act="admin-wa-pair">🔢 שלח קוד התאמה</button>
+      <button class="btn sm ghost" data-act="admin-wa-refresh-qr">🔄 רענון</button>
     </div>
   </div>`;
+}
+let ADMIN_BOT_POLL_TIMER=null;
+function ensureAdminBotPolling(){
+  if(ADMIN_BOT_POLL_TIMER) return;
+  ADMIN_BOT_POLL_TIMER=setInterval(async()=>{
+    if(typeof parts!=='function'||parts()[0]!=='admin'||ADMIN_TAB!=='whatsapp'||!window.adminApi?.isEnabled()) return;
+    const box=document.getElementById('wa-bot-bridge-body');
+    if(!box) return;
+    try{
+      const res=await window.adminApi.getWhatsAppBot();
+      const bridge=res?.botBridge||{};
+      if(ADMIN_WA_DATA) ADMIN_WA_DATA.autosend={...(ADMIN_WA_DATA.autosend||{}),botBridge:bridge};
+      box.innerHTML=adminBotBridgeBody(bridge);
+    }catch{}
+  },4000);
+}
+async function cancelAdminWhatsAppPair(){
+  try{
+    const res=await window.adminApi.pairWhatsAppBot('', true);
+    if(res?.botBridge){
+      if(ADMIN_WA_DATA) ADMIN_WA_DATA.autosend={...(ADMIN_WA_DATA.autosend||{}),botBridge:res.botBridge};
+      const box=document.getElementById('wa-bot-bridge-body');
+      if(box) box.innerHTML=adminBotBridgeBody(res.botBridge);
+    }
+    toast('החיבור לפי מספר בוטל');
+  }catch(e){ toast(`שגיאה: ${e.message}`); }
+}
+async function pairAdminWhatsAppBot(){
+  const phone=$('#wa-pair-phone')?.value?.trim()||'';
+  if(phone.replace(/\D+/g,'').length<9){ toast('הזן מספר טלפון מלא, למשל 972501234567'); return; }
+  const btn=document.querySelector('[data-act="admin-wa-pair"]');
+  if(btn){ btn.disabled=true; btn.textContent='שולח…'; }
+  try{
+    const res=await window.adminApi.pairWhatsAppBot(phone);
+    if(res?.botBridge){
+      if(ADMIN_WA_DATA) ADMIN_WA_DATA.autosend={...(ADMIN_WA_DATA.autosend||{}),botBridge:res.botBridge};
+      const box=document.getElementById('wa-bot-bridge-body');
+      if(box) box.innerHTML=adminBotBridgeBody(res.botBridge);
+    }
+    toast('הבקשה נשלחה — הקוד יופיע כאן תוך כמה שניות');
+  }catch(e){
+    toast(`שגיאה: ${e.message}`);
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent='🔢 שלח קוד התאמה'; }
+  }
 }
 function renderAdminWhatsApp(){
   if(!ADMIN_WA_DATA){
@@ -10295,6 +10365,8 @@ function handleGlobalClick(e){
       break;
     case 'admin-wa-save-global': saveAdminWhatsAppGlobal(); break;
     case 'admin-wa-refresh-qr': refreshAdminWhatsApp(); break;
+    case 'admin-wa-pair': pairAdminWhatsAppBot(); break;
+    case 'admin-wa-pair-cancel': cancelAdminWhatsAppPair(); break;
     case 'admin-wa-test-self': sendAdminWhatsAppTestMostActive(); break;
     case 'admin-wa-save-student': saveAdminWhatsAppStudent(act.dataset.key); break;
     case 'admin-wa-toggle-preview': ADMIN_WA_PREVIEW[act.dataset.key]=!ADMIN_WA_PREVIEW[act.dataset.key]; render(); break;

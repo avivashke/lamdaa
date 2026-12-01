@@ -11,6 +11,8 @@ const AUTH_DIR = path.join(HERE, '.auth');
 const QR_PATH = path.join(HERE, 'qr.png');
 const LOG_PATH = path.join(HERE, 'bot.log');
 const SENT_LOG = path.join(HERE, 'sent.log');
+const PAIR_PHONE_FILE = path.join(HERE, 'pair-phone.txt');
+const STATUS_PATH = path.join(HERE, 'bot-status.json');
 
 function loadEnvFile() {
   const file = path.join(HERE, '.env');
@@ -82,8 +84,123 @@ const silentLogger = {
 let sock = null;
 let isOpen = false;
 let syncing = false;
+let pairRequestedFor = '';
+let handledPairRequestId = '';
+let handledCancelAt = '';
+let lastPairAttemptAt = 0;
+let pairAttempts = 0;
+
+// מספר טלפון לחיבור לפי קוד התאמה (כמו "קישור עם מספר טלפון" בוואטסאפ).
+function normalizePairPhone(raw) {
+  let digits = String(raw || '').replace(/\D+/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('0')) digits = `972${digits.slice(1)}`;
+  return digits.length >= 10 ? digits : '';
+}
+
+let activePairPhone = normalizePairPhone(process.env.LAMDA_PAIR_PHONE || '');
+
+function readPairPhoneFile() {
+  try {
+    if (!fs.existsSync(PAIR_PHONE_FILE)) return '';
+    const value = normalizePairPhone(fs.readFileSync(PAIR_PHONE_FILE, 'utf8'));
+    fs.rmSync(PAIR_PHONE_FILE, { force: true });
+    return value;
+  } catch {
+    return '';
+  }
+}
+
+function writeStatus(patch) {
+  const state = {
+    status: isOpen ? 'connected' : 'waiting',
+    phone: '',
+    pairCode: '',
+    updatedAt: new Date().toISOString(),
+    ...patch,
+  };
+  try { fs.writeFileSync(STATUS_PATH, `${JSON.stringify(state, null, 2)}\n`); } catch {}
+  return state;
+}
+
+// מבקש מוואטסאפ קוד התאמה בן 8 תווים עבור המספר, ומעלה אותו ללוח האדמין.
+async function requestPairingCode() {
+  const phone = activePairPhone;
+  if (!phone || !sock || isOpen) return;
+  if (pairRequestedFor === phone) return;
+  // לא מציפים את וואטסאפ בבקשות קוד — ניסיון אחד לדקה, ועד 3 ניסיונות למספר.
+  if (Date.now() - lastPairAttemptAt < 45_000) return;
+  if (pairAttempts >= 3) {
+    activePairPhone = '';
+    log('⚠️ לא הצלחתי לקבל קוד התאמה למספר הזה — חוזר לברקוד. בדוק שהמספר תקין ונסה שוב מהלוח.');
+    return;
+  }
+  lastPairAttemptAt = Date.now();
+  pairAttempts += 1;
+  pairRequestedFor = phone;
+  try {
+    const code = await sock.requestPairingCode(phone);
+    const pretty = String(code || '').trim();
+    if (!pretty) throw new Error('וואטסאפ לא החזיר קוד');
+    pairAttempts = 0;
+    log(`🔢 קוד התאמה למספר ${phone}: ${pretty} — הזן אותו בוואטסאפ: הגדרות → מכשירים מקושרים → קישור עם מספר טלפון.`);
+    writeStatus({ status: 'pairing', phone, pairCode: pretty });
+    await reportBotStatus({ status: 'pairing', phone, pairCode: pretty });
+  } catch (error) {
+    pairRequestedFor = '';
+    log(`⚠️ בקשת קוד התאמה נכשלה (${error.message}) — מנסה שוב בסבב הבא.`);
+  }
+}
+
+// בודק אם הלוח ביקש חיבור לפי מספר, וגם קובץ מקומי (sender/pair-phone.txt).
+async function pollPairRequest() {
+  const fromFile = readPairPhoneFile();
+  if (fromFile) {
+    activePairPhone = fromFile;
+    pairRequestedFor = '';
+    pairAttempts = 0;
+    log(`📥 התקבל מספר לחיבור מקומי: ${fromFile}`);
+  }
+  try {
+    const res = await apiGet('/api/automation/bot-command');
+    const cancelAt = res.json?.pairCancelAt || '';
+    if (cancelAt && cancelAt !== handledCancelAt) {
+      handledCancelAt = cancelAt;
+      if (activePairPhone) {
+        activePairPhone = '';
+        pairRequestedFor = '';
+        pairAttempts = 0;
+        log('✋ בוטל החיבור לפי מספר טלפון — חזרתי לברקוד.');
+      }
+    }
+    const request = res.json?.pairRequest;
+    if (request?.phone && request.id && request.id !== handledPairRequestId) {
+      handledPairRequestId = request.id;
+      const phone = normalizePairPhone(request.phone);
+      if (phone) {
+        activePairPhone = phone;
+        pairRequestedFor = '';
+        pairAttempts = 0;
+        log(`📥 הלוח ביקש לחבר את המספר ${phone} בקוד התאמה.`);
+      }
+    }
+  } catch {}
+  if (activePairPhone && !isOpen) await requestPairingCode();
+}
 
 const AUTHORIZED = { 'Content-Type': 'application/json', Authorization: `Bearer ${SECRET}` };
+
+async function apiGet(pathname) {
+  const response = await fetch(`${API_BASE}${pathname}`, {
+    headers: AUTHORIZED,
+    signal: AbortSignal.timeout(20000),
+  });
+  const text = await response.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch {}
+  return { ok: response.ok, status: response.status, json, text };
+}
 
 async function apiPost(pathname, body = {}) {
   const response = await fetch(`${API_BASE}${pathname}`, {
@@ -176,6 +293,7 @@ async function connect() {
     markOnlineOnConnect: false,
   });
 
+  pairRequestedFor = '';
   sock.ev.on('creds.update', saveCreds);
 
   sock.ev.on('connection.update', async (update) => {
@@ -188,15 +306,21 @@ async function connect() {
         const dataUrl = await QRCode.toDataURL(qr, { width: 460, margin: 1 });
         const uploaded = await reportBotStatus({ status: 'qr', qrPng: dataUrl });
         if (uploaded.ok) log('🔗 הברקוד הועלה ללוח האדמין → דוחות וואטסאפ → חיבור הוואטסאפ לבוט.');
+        writeStatus({ status: 'qr' });
       } catch (error) {
         log(`לא הצלחתי לשמור את ה-QR לתמונה (${error.message}) — סרוק את הקוד שמודפס למעלה.`);
       }
+      // אם הוגדר מספר טלפון — מבקשים קוד התאמה במקום לסרוק.
+      if (activePairPhone) await requestPairingCode();
     }
     if (connection === 'open') {
       isOpen = true;
       log('✅ הוואטסאפ מחובר. הבוט פעיל וישלח דוחות כל ' + POLL_MINUTES + ' דקות.');
       try { fs.existsSync(QR_PATH) && fs.unlinkSync(QR_PATH); } catch {}
       const ownPhone = String(sock.user?.id || '').split('@')[0].split(':')[0];
+      activePairPhone = '';
+      pairRequestedFor = '';
+      writeStatus({ status: 'connected', phone: ownPhone, pairCode: '' });
       await reportBotStatus({ status: 'connected', phone: ownPhone });
       await syncNow();
     }
@@ -222,6 +346,8 @@ process.on('SIGINT', () => {
   process.exit(0);
 });
 
-log(`מתחבר… (שרת: ${API_BASE}, בדיקה כל ${POLL_MINUTES} דקות)`);
+log(`מתחבר… (שרת: ${API_BASE}, בדיקה כל ${POLL_MINUTES} דקות${activePairPhone ? `, חיבור לפי מספר ${activePairPhone}` : ''})`);
+writeStatus({ status: 'starting' });
 await connect();
 setInterval(syncNow, POLL_MINUTES * 60 * 1000);
+setInterval(() => { pollPairRequest().catch(() => {}); }, 10_000);

@@ -1627,12 +1627,42 @@ async function loadWhatsAppConfig() {
 function normalizeBotBridge(raw) {
   const bridge = (raw && typeof raw === 'object') ? raw : {};
   const qrPng = String(bridge.qrPng || '');
+  const pairRequest = (bridge.pairRequest && typeof bridge.pairRequest === 'object')
+    ? {
+      id: String(bridge.pairRequest.id || '').slice(0, 40),
+      phone: String(bridge.pairRequest.phone || '').slice(0, 32),
+      at: bridge.pairRequest.at || null,
+    }
+    : null;
   return {
     connected: Boolean(bridge.connected),
     phone: String(bridge.phone || '').slice(0, 32),
     qrPng: qrPng.startsWith('data:image/png;base64,') ? qrPng.slice(0, 400_000) : '',
     qrUpdatedAt: bridge.qrUpdatedAt || null,
     lastSeenAt: bridge.lastSeenAt || null,
+    // חיבור לפי מספר טלפון (קוד התאמה) — חלופה לסריקת ברקוד.
+    pairCode: String(bridge.pairCode || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 16),
+    pairCodePhone: String(bridge.pairCodePhone || '').slice(0, 32),
+    pairCodeAt: bridge.pairCodeAt || null,
+    pairCancelAt: bridge.pairCancelAt || null,
+    pairRequest,
+  };
+}
+
+// מה שנשלח ללוח האדמין על מצב הבוט (בלי שדות פנימיים).
+function publicBotBridge(bridge) {
+  const b = normalizeBotBridge(bridge);
+  return {
+    connected: b.connected,
+    phone: b.phone,
+    qrDataUrl: b.qrPng,
+    qrUpdatedAt: b.qrUpdatedAt,
+    lastSeenAt: b.lastSeenAt,
+    pairCode: b.pairCode,
+    pairCodePhone: b.pairCodePhone,
+    pairCodeAt: b.pairCodeAt,
+    pairCancelAt: b.pairCancelAt,
+    pairRequestedAt: b.pairRequest?.at || null,
   };
 }
 
@@ -1904,13 +1934,7 @@ export async function handleAdminGetWhatsAppReports(req, res) {
         webhookConfigured: Boolean(cfg.webhookUrl),
         lastAutoSendAt: cfg.lastAutoSendAt || null,
         lastAutoSendSummary: cfg.lastAutoSendSummary || null,
-        botBridge: {
-          connected: Boolean(cfg.botBridge?.connected),
-          phone: cfg.botBridge?.phone || '',
-          qrDataUrl: cfg.botBridge?.qrPng || '',
-          qrUpdatedAt: cfg.botBridge?.qrUpdatedAt || null,
-          lastSeenAt: cfg.botBridge?.lastSeenAt || null,
-        },
+        botBridge: publicBotBridge(cfg.botBridge),
       },
       students: items,
     });
@@ -2153,7 +2177,7 @@ export async function handleAutomationBotStatus(req, res) {
   }
   if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
   const status = String(req.body?.status || '').trim();
-  if (!['qr', 'connected', 'loggedout'].includes(status)) return fail(res, 400, 'סטטוס לא מוכר');
+  if (!['qr', 'connected', 'loggedout', 'pairing'].includes(status)) return fail(res, 400, 'סטטוס לא מוכר');
   try {
     const cfg = await loadWhatsAppConfig();
     const now = new Date().toISOString();
@@ -2165,15 +2189,33 @@ export async function handleAutomationBotStatus(req, res) {
       bridge.connected = false;
       bridge.qrPng = qrPng;
       bridge.qrUpdatedAt = now;
+    } else if (status === 'pairing') {
+      const pairCode = String(req.body?.pairCode || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 16);
+      if (!pairCode) return fail(res, 400, 'חסר קוד התאמה');
+      bridge.connected = false;
+      bridge.qrPng = '';
+      bridge.qrUpdatedAt = null;
+      bridge.pairCode = pairCode;
+      bridge.pairCodePhone = normalizeWhatsAppPhone(req.body?.phone || '');
+      bridge.pairCodeAt = now;
+      // הבקשה טופלה — מנקים אותה כדי שהבוט לא יבקש קוד שוב ושוב.
+      bridge.pairRequest = null;
     } else if (status === 'connected') {
       bridge.connected = true;
       bridge.qrPng = '';
       bridge.qrUpdatedAt = null;
+      bridge.pairCode = '';
+      bridge.pairCodePhone = '';
+      bridge.pairCodeAt = null;
+      bridge.pairRequest = null;
       bridge.phone = normalizeWhatsAppPhone(req.body?.phone || '');
     } else {
       bridge.connected = false;
       bridge.qrPng = '';
       bridge.qrUpdatedAt = null;
+      bridge.pairCode = '';
+      bridge.pairCodePhone = '';
+      bridge.pairCodeAt = null;
       bridge.phone = '';
     }
     cfg.botBridge = bridge;
@@ -2182,6 +2224,76 @@ export async function handleAutomationBotStatus(req, res) {
     res.json({ ok: true, connected: bridge.connected });
   } catch (e) {
     fail(res, e.status || 500, `עדכון מצב הבוט נכשל: ${e.message}`);
+  }
+}
+
+// הבוט המקומי שואל כאן אם הלוח ביקש לחבר אותו לפי מספר טלפון (קוד התאמה).
+export async function handleAutomationBotCommand(req, res) {
+  if (whatsappAutosendSecret().length < 16) {
+    return fail(res, 503, `יש להגדיר ${WHATSAPP_AUTOSEND_SECRET_ENV} בשרת`);
+  }
+  if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
+  try {
+    const cfg = await loadWhatsAppConfig();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      connected: Boolean(cfg.botBridge?.connected),
+      pairRequest: cfg.botBridge?.pairRequest || null,
+      pairCancelAt: cfg.botBridge?.pairCancelAt || null,
+    });
+  } catch (e) {
+    fail(res, e.status || 500, `שליפת פקודות הבוט נכשלה: ${e.message}`);
+  }
+}
+
+// הלוח מבקש לחבר את הוואטסאפ לפי מספר טלפון במקום ברקוד.
+export async function handleAdminPairWhatsAppBot(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
+  const cancel = Boolean(req.body?.cancel);
+  const phone = normalizeWhatsAppPhone(req.body?.phone || '');
+  if (!cancel && !phone) return fail(res, 400, 'מספר טלפון לא תקין — הזן מספר בינלאומי, למשל 972501234567');
+  try {
+    const cfg = await loadWhatsAppConfig();
+    const bridge = { ...normalizeBotBridge(cfg.botBridge) };
+    if (cancel) {
+      bridge.pairRequest = null;
+      bridge.pairCode = '';
+      bridge.pairCodePhone = '';
+      bridge.pairCodeAt = null;
+      bridge.pairCancelAt = new Date().toISOString();
+      cfg.botBridge = bridge;
+      await saveWhatsAppConfig(cfg);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ ok: true, botBridge: publicBotBridge(bridge) });
+      return;
+    }
+    bridge.pairRequest = {
+      id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      phone,
+      at: new Date().toISOString(),
+    };
+    bridge.pairCode = '';
+    bridge.pairCodePhone = '';
+    bridge.pairCodeAt = null;
+    cfg.botBridge = bridge;
+    await saveWhatsAppConfig(cfg);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, botBridge: publicBotBridge(bridge) });
+  } catch (e) {
+    fail(res, e.status || 500, `בקשת חיבור לפי מספר נכשלה: ${e.message}`);
+  }
+}
+
+// מצב הבוט בלבד — לקריאה חוזרת קלה מהלוח בלי לטעון את כל הדוחות.
+export async function handleAdminGetWhatsAppBot(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
+  try {
+    const cfg = await loadWhatsAppConfig();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, botBridge: publicBotBridge(cfg.botBridge) });
+  } catch (e) {
+    fail(res, e.status || 500, `שליפת מצב הבוט נכשלה: ${e.message}`);
   }
 }
 
@@ -4232,6 +4344,9 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/automation/due-reports', handleAutomationDueReports);
   app.post('/api/automation/report-sent', handleAutomationReportSent);
   app.post('/api/automation/bot-status', handleAutomationBotStatus);
+  app.get('/api/automation/bot-command', handleAutomationBotCommand);
+  app.get('/api/admin/whatsapp-bot', handleAdminGetWhatsAppBot);
+  app.post('/api/admin/whatsapp-bot/pair', handleAdminPairWhatsAppBot);
   app.get('/api/admin/students', handleAdminStudents);
   app.post('/api/admin/students/:key/impersonate', handleAdminImpersonateStudent);
   app.post('/api/admin/students/:key/reset-code', handleAdminResetCode);
