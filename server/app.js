@@ -1646,6 +1646,16 @@ function normalizeBotBridge(raw) {
     pairCodeAt: bridge.pairCodeAt || null,
     pairCancelAt: bridge.pairCancelAt || null,
     pairRequest,
+    // בקשת שליחה ידנית של דוח בודד מהלוח (נשלחת על ידי הבוט, בלי לפתוח וואטסאפ).
+    manualSend: (bridge.manualSend && typeof bridge.manualSend === 'object' && bridge.manualSend.id)
+      ? {
+        id: String(bridge.manualSend.id).slice(0, 40),
+        key: String(bridge.manualSend.key || '').slice(0, 80),
+        phone: String(bridge.manualSend.phone || '').slice(0, 32),
+        parentName: String(bridge.manualSend.parentName || '').slice(0, 60),
+        at: bridge.manualSend.at || null,
+      }
+      : null,
   };
 }
 
@@ -2266,6 +2276,47 @@ function automationAuthorized(req) {
   return secureEqual(provided, expected);
 }
 
+// הבוט מקבל כאן את הדוח המדויק של בקשת שליחה ידנית מהלוח.
+export async function handleAutomationManualReport(req, res) {
+  if (whatsappAutosendSecret().length < 16) {
+    return fail(res, 503, `יש להגדיר ${WHATSAPP_AUTOSEND_SECRET_ENV} בשרת`);
+  }
+  if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
+  const id = String(req.body?.id || '');
+  try {
+    const cfg = await loadWhatsAppConfig();
+    const bridge = normalizeBotBridge(cfg.botBridge);
+    const manual = bridge.manualSend;
+    if (!manual || !id || manual.id !== id) return fail(res, 404, 'בקשת השליחה לא נמצאה');
+    const requestedAt = Date.parse(manual.at || '') || 0;
+    if (requestedAt && Date.now() - requestedAt > 10 * 60_000) {
+      bridge.manualSend = null;
+      cfg.botBridge = bridge;
+      await saveWhatsAppConfig(cfg);
+      return fail(res, 410, 'בקשת השליחה פגה — שלח שוב מהלוח');
+    }
+    const student = await findStudentByKey(manual.key);
+    if (!student) return fail(res, 404, 'תלמיד לא נמצא');
+    const [account, progress] = await Promise.all([
+      getStudentRecord(student.key),
+      getProgressRecord(student.key),
+    ]);
+    const report = buildParentProgressReport(student, account, progress);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      manualSendId: manual.id,
+      key: student.key,
+      displayName: student.displayName || student.username,
+      phone: manual.phone,
+      parentName: manual.parentName || '',
+      text: report.text,
+    });
+  } catch (e) {
+    fail(res, e.status || 500, `שליפת הדוח הידני נכשלה: ${e.message}`);
+  }
+}
+
 // נקרא על ידי הבוט המקומי (sender/bot.mjs): מחזיר אילו דוחות הגיע זמנם, כולל הטקסט המלא.
 export async function handleAutomationDueReports(req, res) {
   if (whatsappAutosendSecret().length < 16) {
@@ -2318,14 +2369,41 @@ export async function handleAutomationReportSent(req, res) {
   const delivered = Number(req.body?.delivered) || 0;
   const student = key ? await findStudentByKey(key) : null;
   if (!student) return fail(res, 404, 'תלמיד לא נמצא');
-  if (delivered <= 0) return fail(res, 400, 'לא נשלחה אף הודעה — הדוח יישאר ממתין');
+  const manualIdHeader = String(req.body?.manualId || '');
+  if (delivered <= 0) {
+    // שליחה ידנית שנכשלה — משחררים את הבקשה כדי שלא תיתקע בלוח.
+    if (manualIdHeader) {
+      try {
+        const cfgFailed = await loadWhatsAppConfig();
+        const bridgeFailed = normalizeBotBridge(cfgFailed.botBridge);
+        if (bridgeFailed.manualSend?.id === manualIdHeader) {
+          bridgeFailed.manualSend = null;
+          cfgFailed.botBridge = bridgeFailed;
+          await saveWhatsAppConfig(cfgFailed);
+        }
+        res.json({ ok: true, cleared: true });
+      } catch (e) {
+        fail(res, e.status || 500, `שחרור בקשת השליחה נכשל: ${e.message}`);
+      }
+      return;
+    }
+    return fail(res, 400, 'לא נשלחה אף הודעה — הדוח יישאר ממתין');
+  }
   try {
     const cfg = await loadWhatsAppConfig();
     const stCfg = cfg.students[student.key] || {};
     const sentAt = new Date().toISOString();
+    const manualId = String(req.body?.manualId || '');
     cfg.students[student.key] = { ...stCfg, lastReportSentAt: sentAt };
     cfg.lastAutoSendAt = sentAt;
-    cfg.lastAutoSendSummary = { due: 1, reportsSent: 1, via: 'local-bot' };
+    cfg.lastAutoSendSummary = { due: 1, reportsSent: 1, via: manualId ? 'manual-bot' : 'local-bot' };
+    if (manualId) {
+      const bridge = normalizeBotBridge(cfg.botBridge);
+      if (bridge.manualSend?.id === manualId) {
+        bridge.manualSend = null;
+        cfg.botBridge = bridge;
+      }
+    }
     await saveWhatsAppConfig(cfg);
     res.json({ ok: true, lastReportSentAt: sentAt });
   } catch (e) {
@@ -2398,12 +2476,21 @@ export async function handleAutomationBotCommand(req, res) {
   if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
   try {
     const cfg = await loadWhatsAppConfig();
+    const bridge = normalizeBotBridge(cfg.botBridge);
+    // הבוט שואל כל 10 שניות — מסמן שהוא חי (כתיבה מרוסנת לפעם בדקה).
+    const lastSeenMs = Date.parse(bridge.lastSeenAt || '') || 0;
+    if (bridge.connected && Date.now() - lastSeenMs > 60_000) {
+      bridge.lastSeenAt = new Date().toISOString();
+      cfg.botBridge = bridge;
+      await saveWhatsAppConfig(cfg);
+    }
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
-      connected: Boolean(cfg.botBridge?.connected),
-      pairRequest: cfg.botBridge?.pairRequest || null,
-      pairCancelAt: cfg.botBridge?.pairCancelAt || null,
+      connected: Boolean(bridge.connected),
+      pairRequest: bridge.pairRequest || null,
+      pairCancelAt: bridge.pairCancelAt || null,
+      manualSend: bridge.manualSend || null,
     });
   } catch (e) {
     fail(res, e.status || 500, `שליפת פקודות הבוט נכשלה: ${e.message}`);
@@ -2533,6 +2620,49 @@ export async function handleCronWhatsAppReports(req, res) {
     });
   } catch (e) {
     fail(res, e.status || 500, `שליחת הדוחות האוטומטית נכשלה: ${e.message}`);
+  }
+}
+
+// שליחה ידנית של דוח בודד להורה — הבוט שולח אותו מהמספר של המורה בלי לפתוח וואטסאפ.
+export async function handleAdminSendWhatsAppReportNow(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
+  const student = await findStudentByKey(req.params.key);
+  if (!student) return fail(res, 404, 'תלמיד לא נמצא');
+  try {
+    const cfg = await loadWhatsAppConfig();
+    const bridge = normalizeBotBridge(cfg.botBridge);
+    const stCfg = cfg.students[student.key] || {};
+    const parentPhones = (Array.isArray(stCfg.parentPhones) ? stCfg.parentPhones : [])
+      .map((phone) => normalizeWhatsAppPhone(phone))
+      .filter(Boolean);
+    if (!parentPhones.length) return fail(res, 400, 'לא הוגדר מספר וואטסאפ להורה');
+    const requested = normalizeWhatsAppPhone(req.body?.phone || '') || parentPhones[0];
+    // אפשר לשלוח גם למספר המורה עצמו (בדיקה עצמית), תמיד מהמספר שלו.
+    const ownPhone = normalizeWhatsAppPhone(cfg.teacherPhone || '');
+    if (!parentPhones.includes(requested) && requested !== ownPhone) {
+      return fail(res, 400, 'המספר אינו רשום אצל ההורים של התלמיד');
+    }
+    const lastSeenMs = Date.parse(bridge.lastSeenAt || '') || 0;
+    if (!bridge.connected || Date.now() - lastSeenMs > 3 * 60_000) {
+      return fail(res, 409, 'הבוט לא מחובר כרגע — חבר אותו בכרטיס „חיבור הוואטסאפ לבוט” ונסה שוב');
+    }
+    const parentNames = Array.isArray(stCfg.parentNames) ? stCfg.parentNames : [];
+    const parentIndex = (Array.isArray(stCfg.parentPhones) ? stCfg.parentPhones : [])
+      .map((phone) => normalizeWhatsAppPhone(phone))
+      .indexOf(requested);
+    bridge.manualSend = {
+      id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      key: student.key,
+      phone: requested,
+      parentName: String(req.body?.parentName || parentNames[parentIndex] || '').slice(0, 60),
+      at: new Date().toISOString(),
+    };
+    cfg.botBridge = bridge;
+    await saveWhatsAppConfig(cfg);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, queued: true, manualSendId: bridge.manualSend.id });
+  } catch (e) {
+    fail(res, e.status || 500, `שליחת הדוח הידנית נכשלה: ${e.message}`);
   }
 }
 
@@ -4506,6 +4636,8 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/cron/whatsapp-reports', handleCronWhatsAppReports);
   app.post('/api/automation/due-reports', handleAutomationDueReports);
   app.post('/api/automation/report-sent', handleAutomationReportSent);
+  app.post('/api/automation/manual-report', handleAutomationManualReport);
+  app.post('/api/admin/whatsapp-reports/:key/send-now', handleAdminSendWhatsAppReportNow);
   app.post('/api/automation/bot-status', handleAutomationBotStatus);
   app.get('/api/automation/bot-command', handleAutomationBotCommand);
   app.get('/api/admin/whatsapp-bot', handleAdminGetWhatsAppBot);

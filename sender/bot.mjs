@@ -90,6 +90,7 @@ let handledPairRequestId = '';
 let handledCancelAt = '';
 let lastPairAttemptAt = 0;
 let pairAttempts = 0;
+const handledManualSends = new Set();
 
 // מספר טלפון לחיבור לפי קוד התאמה (כמו "קישור עם מספר טלפון" בוואטסאפ).
 function normalizePairPhone(raw) {
@@ -186,6 +187,8 @@ async function pollPairRequest() {
         log(`📥 הלוח ביקש לחבר את המספר ${phone} בקוד התאמה.`);
       }
     }
+    const manual = res.json?.manualSend;
+    if (manual?.id) await processManualSend(manual);
   } catch {}
   if (activePairPhone && !isOpen) await requestPairingCode();
 }
@@ -277,6 +280,43 @@ async function syncNow() {
     log(`שגיאה בסבב השליחה: ${error.message}`);
   } finally {
     syncing = false;
+  }
+}
+
+// שליחה ידנית של דוח בודד מהלוח — הבוט שולח אותה בעצמו, בלי לפתוח וואטסאפ.
+async function processManualSend(request) {
+  const id = String(request?.id || '');
+  if (!id || !isOpen || !sock) return;
+  if (handledManualSends.has(id)) return;
+  const requestedAt = Date.parse(request.at || '') || 0;
+  // בקשה מלפני יותר מ-10 דקות לא נשלחת יותר — שהבוט לא ישלח דוח ישן כשהוא מתחבר מחדש.
+  if (requestedAt && Date.now() - requestedAt > 10 * 60 * 1000) {
+    handledManualSends.add(id);
+    return;
+  }
+  handledManualSends.add(id);
+  const res = await apiPost('/api/automation/manual-report', { id });
+  if (!res.ok) {
+    log(`⚠️ שליחה ידנית נכשלה (HTTP ${res.status}): ${String(res.json?.error || res.text).slice(0, 160)}`);
+    return;
+  }
+  const report = res.json || {};
+  const phone = normalizePhone(report.phone || '');
+  if (!phone) {
+    log('⚠️ בקשת שליחה ידנית בלי מספר טלפון תקין.');
+    return;
+  }
+  const parentName = String(report.parentName || '').trim();
+  const text = `${parentName ? `היי ${parentName} 👋\n\n` : ''}${report.text || ''}`;
+  try {
+    await sock.sendMessage(`${phone}@s.whatsapp.net`, { text });
+    log(`📤 דוח ידני נשלח: ${report.displayName || report.key} → ${phone}`);
+    try { fs.appendFileSync(SENT_LOG, `${new Date().toISOString()}\t${report.key}\t${phone}\tmanual\n`); } catch {}
+    await apiPost('/api/automation/report-sent', { key: report.key, delivered: 1, manualId: id });
+  } catch (error) {
+    log(`✖ שליחת הדוח הידני נכשלה: ${error.message}`);
+    // משחררים את הבקשה כדי שלא תיתקע בלוח.
+    await apiPost('/api/automation/report-sent', { key: report.key, delivered: 0, manualId: id });
   }
 }
 

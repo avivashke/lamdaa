@@ -8929,7 +8929,7 @@ function renderAdminWhatsApp(){
             <button class="btn sm ghost" data-act="admin-wa-toggle-preview" data-key="${escA(s.key)}">${showPreview?'🙈 הסתר דוח':'👁️ תצוגה מקדימה של הדוח'}</button>
             <button class="btn sm ghost" data-act="admin-wa-copy" data-key="${escA(s.key)}">📋 העתק דוח</button>
             ${configuredPhones.length
-              ? configuredPhones.map(x=>`<button class="btn sm" style="background:#16a34a;color:#fff;border:none" data-act="admin-wa-send" data-key="${escA(s.key)}" data-phone="${escA(x.phone)}" data-parent-name="${escA(x.name)}">📲 שלח ל${x.name?`־${esc(x.name)}`:`הורה ${x.idx}`}</button>`).join('')
+              ? configuredPhones.map(x=>`<button class="btn sm" style="background:#16a34a;color:#fff;border:none" data-act="admin-wa-send" data-key="${escA(s.key)}" data-phone="${escA(x.phone)}" data-parent-name="${escA(x.name)}" title="שליחה ישירה מהמספר שלך, בלי לפתוח וואטסאפ">📲 שלח עכשיו ל${x.name?`־${esc(x.name)}`:`הורה ${x.idx}`}</button>`).join('')
               : '<span class="tiny muted" style="align-self:center">הזן ושמור מספר הורה אחד לפחות לשליחה ב-1 קליק</span>'}
           </div>
 
@@ -9173,19 +9173,17 @@ async function sendAdminWhatsAppReport(key, phone, parentName=''){
     }
     return;
   }
-  const cleanPhone=String(phone||'').replace(/\D+/g,'');
-  const greeting=parentName?`היי ${parentName} 👋\n\n`:'';
-  const text=greeting+(item.reportText||'');
-  if(cleanPhone){
-    const url=`https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
-    window.open(url, '_blank', 'noopener');
-  }
+  // שליחה ישירה דרך הבוט המקומי — בלי לפתוח וואטסאפ ובלי ללחוץ שליחה.
+  const btn=document.querySelector(`[data-act="admin-wa-send"][data-key="${key}"][data-phone="${phone}"]`);
+  if(btn){ btn.disabled=true; btn.dataset.label=btn.textContent; btn.textContent='שולח…'; }
   try{
-    await window.adminApi.markWhatsAppReportSent(key);
-    toast(`הדוח נפתח בוואטסאפ וסומן כנשלח ✓`);
-    await refreshAdminWhatsApp();
+    await window.adminApi.sendWhatsAppReportNow(key, phone, parentName);
+    toast('📤 הדוח נשלח לבוט — הוא יישלח לוואטסאפ של ההורה תוך שניות ✓');
+    ensureAdminBotPolling();
   }catch(e){
-    toast(`הדוח נפתח בוואטסאפ (שמירת תאריך שליחה נכשלה: ${e.message})`);
+    toast(`שליחת הדוח נכשלה: ${e.message}`);
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent=btn.dataset.label||'📲 שלח עכשיו'; }
   }
 }
 function copyAdminWhatsAppReport(key){
