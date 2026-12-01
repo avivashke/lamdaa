@@ -50,6 +50,20 @@ const baileys = await import('@whiskeysockets/baileys');
 const makeWASocket = baileys.default?.default ?? baileys.default ?? baileys.makeWASocket;
 const useMultiFileAuthState = baileys.useMultiFileAuthState ?? baileys.default?.useMultiFileAuthState;
 const DisconnectReason = baileys.DisconnectReason ?? baileys.default?.DisconnectReason;
+const fetchLatestBaileysVersion = baileys.fetchLatestBaileysVersion ?? baileys.default?.fetchLatestBaileysVersion;
+const Browsers = baileys.Browsers ?? baileys.default?.Browsers;
+
+// גרסת וואטסאפ ווב עדכנית — גרסה ישנה גורמת לניתוק 405 מיד אחרי הסריקה.
+let WA_VERSION;
+try {
+  const latest = await fetchLatestBaileysVersion();
+  if (latest?.version) {
+    WA_VERSION = latest.version;
+    console.log(`גרסת וואטסאפ ווב: ${WA_VERSION.join('.')}`);
+  }
+} catch (error) {
+  console.log(`לא הצלחתי לבדוק גרסת וואטסאפ ווב (${error.message}) — ממשיך עם ברירת המחדל.`);
+}
 const qrcodeTerminal = (await import('qrcode-terminal')).default;
 const QRCode = (await import('qrcode')).default;
 
@@ -82,6 +96,18 @@ async function apiPost(pathname, body = {}) {
   let json = null;
   try { json = JSON.parse(text); } catch {}
   return { ok: response.ok, status: response.status, json, text };
+}
+
+// מדווח לשרת את מצב החיבור (ברקוד / מחובר / מנותק) כדי שיוצג בלוח האדמין.
+async function reportBotStatus(body) {
+  try {
+    const res = await apiPost('/api/automation/bot-status', body);
+    if (!res.ok) log(`⚠️ עדכון מצב הבוט בלוח האדמין נכשל (HTTP ${res.status}).`);
+    return res;
+  } catch (error) {
+    log(`⚠️ עדכון מצב הבוט בלוח האדמין נכשל: ${error.message}`);
+    return { ok: false };
+  }
 }
 
 function normalizePhone(raw) {
@@ -141,9 +167,11 @@ async function connect() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   sock = makeWASocket({
     auth: state,
+    ...(WA_VERSION ? { version: WA_VERSION } : {}),
     logger: silentLogger,
     printQRInTerminal: false,
-    browser: ['Lamdaa Reports', 'Chrome', '1.0.0'],
+    // פלטפורמת macOS נדרשת — עם WEB וואטסאפ מחזיר 405 לפני יצירת ברקוד.
+    browser: Browsers.macOS('Desktop'),
     syncFullHistory: false,
     markOnlineOnConnect: false,
   });
@@ -157,6 +185,9 @@ async function connect() {
       try {
         await QRCode.toFile(QR_PATH, qr, { width: 460, margin: 1 });
         log('📱 נוצר QR חדש — נשמר בקובץ sender/qr.png. סרוק אותו מהטלפון: וואטסאפ → הגדרות → מכשירים מקושרים → קישור מכשיר.');
+        const dataUrl = await QRCode.toDataURL(qr, { width: 460, margin: 1 });
+        const uploaded = await reportBotStatus({ status: 'qr', qrPng: dataUrl });
+        if (uploaded.ok) log('🔗 הברקוד הועלה ללוח האדמין → דוחות וואטסאפ → חיבור הוואטסאפ לבוט.');
       } catch (error) {
         log(`לא הצלחתי לשמור את ה-QR לתמונה (${error.message}) — סרוק את הקוד שמודפס למעלה.`);
       }
@@ -165,6 +196,8 @@ async function connect() {
       isOpen = true;
       log('✅ הוואטסאפ מחובר. הבוט פעיל וישלח דוחות כל ' + POLL_MINUTES + ' דקות.');
       try { fs.existsSync(QR_PATH) && fs.unlinkSync(QR_PATH); } catch {}
+      const ownPhone = String(sock.user?.id || '').split('@')[0].split(':')[0];
+      await reportBotStatus({ status: 'connected', phone: ownPhone });
       await syncNow();
     }
     if (connection === 'close') {
@@ -173,6 +206,7 @@ async function connect() {
       const loggedOut = statusCode === DisconnectReason?.loggedOut || statusCode === 401;
       if (loggedOut) {
         log('❌ החיבור בוטל מהטלפון (המכשיר הוסר מהמכשירים המקושרים). מפעיל מחדש כדי להציג QR חדש…');
+        await reportBotStatus({ status: 'loggedout' });
         try { fs.rmSync(AUTH_DIR, { recursive: true, force: true }); } catch {}
         setTimeout(() => connect().catch((error) => log('שגיאה בהתחברות:', error.message)), 3000);
       } else {

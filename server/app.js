@@ -1619,6 +1619,20 @@ async function loadWhatsAppConfig() {
     // after scanning a QR once — no approved templates and no Meta business account.
     greenApiInstanceId: String(base.greenApiInstanceId || process.env.GREEN_API_INSTANCE_ID || '').trim(),
     greenApiToken: String(base.greenApiToken || process.env.GREEN_API_TOKEN || '').trim(),
+    // מצב הבוט המקומי (sender/): האם הוואטסאפ מחובר, והברקוד האחרון שדווח ללוח האדמין.
+    botBridge: normalizeBotBridge(base.botBridge),
+  };
+}
+
+function normalizeBotBridge(raw) {
+  const bridge = (raw && typeof raw === 'object') ? raw : {};
+  const qrPng = String(bridge.qrPng || '');
+  return {
+    connected: Boolean(bridge.connected),
+    phone: String(bridge.phone || '').slice(0, 32),
+    qrPng: qrPng.startsWith('data:image/png;base64,') ? qrPng.slice(0, 400_000) : '',
+    qrUpdatedAt: bridge.qrUpdatedAt || null,
+    lastSeenAt: bridge.lastSeenAt || null,
   };
 }
 
@@ -1638,6 +1652,7 @@ async function saveWhatsAppConfig(cfg) {
     lastAutoSendSummary: cfg.lastAutoSendSummary || null,
     greenApiInstanceId: String(cfg.greenApiInstanceId || '').trim(),
     greenApiToken: String(cfg.greenApiToken || '').trim(),
+    botBridge: normalizeBotBridge(cfg.botBridge),
     updatedAt: new Date().toISOString(),
   });
 }
@@ -1889,6 +1904,13 @@ export async function handleAdminGetWhatsAppReports(req, res) {
         webhookConfigured: Boolean(cfg.webhookUrl),
         lastAutoSendAt: cfg.lastAutoSendAt || null,
         lastAutoSendSummary: cfg.lastAutoSendSummary || null,
+        botBridge: {
+          connected: Boolean(cfg.botBridge?.connected),
+          phone: cfg.botBridge?.phone || '',
+          qrDataUrl: cfg.botBridge?.qrPng || '',
+          qrUpdatedAt: cfg.botBridge?.qrUpdatedAt || null,
+          lastSeenAt: cfg.botBridge?.lastSeenAt || null,
+        },
       },
       students: items,
     });
@@ -2121,6 +2143,45 @@ export async function handleAutomationReportSent(req, res) {
     res.json({ ok: true, lastReportSentAt: sentAt });
   } catch (e) {
     fail(res, e.status || 500, `עדכון השליחה נכשל: ${e.message}`);
+  }
+}
+
+// נקרא על ידי הבוט המקומי: מדווח על מצב החיבור ומעלה את הברקוד שמוצג בלוח האדמין.
+export async function handleAutomationBotStatus(req, res) {
+  if (whatsappAutosendSecret().length < 16) {
+    return fail(res, 503, `יש להגדיר ${WHATSAPP_AUTOSEND_SECRET_ENV} בשרת`);
+  }
+  if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
+  const status = String(req.body?.status || '').trim();
+  if (!['qr', 'connected', 'loggedout'].includes(status)) return fail(res, 400, 'סטטוס לא מוכר');
+  try {
+    const cfg = await loadWhatsAppConfig();
+    const now = new Date().toISOString();
+    const bridge = { ...cfg.botBridge, lastSeenAt: now };
+    if (status === 'qr') {
+      const qrPng = String(req.body?.qrPng || '');
+      if (!qrPng.startsWith('data:image/png;base64,')) return fail(res, 400, 'חסרה תמונת ברקוד');
+      if (qrPng.length > 400_000) return fail(res, 413, 'תמונת הברקוד גדולה מדי');
+      bridge.connected = false;
+      bridge.qrPng = qrPng;
+      bridge.qrUpdatedAt = now;
+    } else if (status === 'connected') {
+      bridge.connected = true;
+      bridge.qrPng = '';
+      bridge.qrUpdatedAt = null;
+      bridge.phone = normalizeWhatsAppPhone(req.body?.phone || '');
+    } else {
+      bridge.connected = false;
+      bridge.qrPng = '';
+      bridge.qrUpdatedAt = null;
+      bridge.phone = '';
+    }
+    cfg.botBridge = bridge;
+    await saveWhatsAppConfig(cfg);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, connected: bridge.connected });
+  } catch (e) {
+    fail(res, e.status || 500, `עדכון מצב הבוט נכשל: ${e.message}`);
   }
 }
 
@@ -4170,6 +4231,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/cron/whatsapp-reports', handleCronWhatsAppReports);
   app.post('/api/automation/due-reports', handleAutomationDueReports);
   app.post('/api/automation/report-sent', handleAutomationReportSent);
+  app.post('/api/automation/bot-status', handleAutomationBotStatus);
   app.get('/api/admin/students', handleAdminStudents);
   app.post('/api/admin/students/:key/impersonate', handleAdminImpersonateStudent);
   app.post('/api/admin/students/:key/reset-code', handleAdminResetCode);

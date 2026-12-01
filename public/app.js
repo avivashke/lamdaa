@@ -8686,6 +8686,29 @@ function renderAdminAiModels(){
     </div>
   </div>`;
 }
+function renderAdminBotBridge(autosend){
+  const bridge=autosend?.botBridge||{};
+  const qr=bridge.qrDataUrl||'';
+  const connected=Boolean(bridge.connected);
+  const lastSeen=bridge.lastSeenAt?formatRelativeTimeHe(bridge.lastSeenAt):'';
+  const phoneLine=bridge.phone?`<span dir="ltr">${esc(bridge.phone)}</span>`:'';
+  const body=connected
+    ? `✅ <b>הוואטסאפ מחובר לבוט</b>${phoneLine?` — ${phoneLine}`:''}. הדוחות נשלחים מהמספר שלך כל עוד הבוט רץ במחשב.`
+    : qr
+      ? `<p class="small muted" style="margin:0 0 10px">סרוק את הברקוד מהטלפון: <b>וואטסאפ → הגדרות → מכשירים מקושרים → קישור מכשיר</b>. אחרי הסריקה הבוט מתחבר ומתחיל לשלוח. הברקוד מתחלף כל ~20 שניות — אם הוא לא נקרא, לחץ "רענון ברקוד".</p>
+        <div style="background:#fff;border-radius:14px;padding:12px;display:inline-block"><img src="${escA(qr)}" alt="ברקוד לחיבור וואטסאפ" width="280" height="280" style="display:block;width:280px;height:280px;image-rendering:pixelated"></div>`
+      : `⚠️ הבוט עדיין לא דיווח על חיבור. הפעל אותו מהמחשב (<code>cd sender && npm start</code>) והברקוד יופיע כאן לבד אחרי כמה שניות.`;
+  return `<div class="card section">
+    <div class="section-head">
+      <h2>📷 חיבור הוואטסאפ לבוט — ברקוד לסריקה</h2>
+    </div>
+    ${body}
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap;align-items:center">
+      <button class="btn sm ghost" data-act="admin-wa-refresh-qr">🔄 רענון ברקוד</button>
+      ${lastSeen?`<span class="tiny muted">הבוט דיווח לאחרונה: ${esc(lastSeen)}</span>`:''}
+    </div>
+  </div>`;
+}
 function renderAdminWhatsApp(){
   if(!ADMIN_WA_DATA){
     return `<div class="card section"><p class="small muted">${ADMIN_WA_ERROR?esc(ADMIN_WA_ERROR):'טוען הגדרות דוחות וואטסאפ להורים…'}</p></div>`;
@@ -8744,6 +8767,8 @@ function renderAdminWhatsApp(){
           : `⚠️ <b>עדיין אין אמצעי שליחה</b> — הפעל את הבוט המקומי (תיקיית <code>sender/</code>, הוראות ב-README) או חבר Green API/Webhook.`}
       </div>
     </div>
+
+    ${renderAdminBotBridge(autosend)}
 
     ${pendingResets.length?`
       <div class="card section" style="border:2px solid var(--warn,#f59e0b)">
@@ -9024,7 +9049,6 @@ async function saveAdminWhatsAppGlobal(){
       ...(greenApiToken?{greenApiToken}:{}),
     });
     toast('מספר הוואטסאפ והגדרות המורה נשמרו ✓');
-    await refreshAdminWhatsApp();
   }catch(e){
     ADMIN_WA_ERROR=`שמירת הגדרות המורה נכשלה: ${e.message}`;
     toast(ADMIN_WA_ERROR);
@@ -9054,7 +9078,6 @@ async function saveAdminWhatsAppStudent(key){
       },
     });
     toast('פרטי ההורים והתדירות נשמרו ✓');
-    await refreshAdminWhatsApp();
   }catch(e){
     ADMIN_WA_ERROR=`שמירת הגדרות התלמיד נכשלה: ${e.message}`;
     toast(ADMIN_WA_ERROR);
@@ -10271,6 +10294,7 @@ function handleGlobalClick(e){
       render();
       break;
     case 'admin-wa-save-global': saveAdminWhatsAppGlobal(); break;
+    case 'admin-wa-refresh-qr': refreshAdminWhatsApp(); break;
     case 'admin-wa-test-self': sendAdminWhatsAppTestMostActive(); break;
     case 'admin-wa-save-student': saveAdminWhatsAppStudent(act.dataset.key); break;
     case 'admin-wa-toggle-preview': ADMIN_WA_PREVIEW[act.dataset.key]=!ADMIN_WA_PREVIEW[act.dataset.key]; render(); break;
