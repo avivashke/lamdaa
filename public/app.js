@@ -4886,6 +4886,8 @@ function courseSnapshot(){
       title:unit.title,
       he:unit.he,
       exerciseCount:unit.exercises?.length||0,
+      // מילות היעד של הרמה — נשמרות כדי שדוח ההורים יוכל לדווח שליטה מדויקת בכל מילה.
+      words:(unit.words||[]).map(word=>({en:word.en,he:word.he||''})),
       rules:(unit.rules||[]).map(rule=>({id:rule.id,title:rule.title}))
     }))
   };

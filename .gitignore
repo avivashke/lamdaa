@@ -18,3 +18,5 @@ sender/bot-status.json
 sender/pair-phone.txt
 sender/bot.out
 sender/qr-server.log
+sender/bot.err
+sender/bot.pid

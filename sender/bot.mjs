@@ -13,6 +13,7 @@ const LOG_PATH = path.join(HERE, 'bot.log');
 const SENT_LOG = path.join(HERE, 'sent.log');
 const PAIR_PHONE_FILE = path.join(HERE, 'pair-phone.txt');
 const STATUS_PATH = path.join(HERE, 'bot-status.json');
+const PID_PATH = path.join(HERE, 'bot.pid');
 
 function loadEnvFile() {
   const file = path.join(HERE, '.env');
@@ -341,10 +342,26 @@ async function connect() {
   });
 }
 
+function removePidFile() {
+  try {
+    if (fs.existsSync(PID_PATH) && Number(fs.readFileSync(PID_PATH, 'utf8')) === process.pid) {
+      fs.rmSync(PID_PATH, { force: true });
+    }
+  } catch {}
+}
+
 process.on('SIGINT', () => {
   log('הבוט נעצר.');
+  removePidFile();
   process.exit(0);
 });
+process.on('SIGTERM', () => {
+  log('הבוט נעצר.');
+  removePidFile();
+  process.exit(0);
+});
+
+try { fs.writeFileSync(PID_PATH, `${process.pid}\n`); } catch {}
 
 log(`מתחבר… (שרת: ${API_BASE}, בדיקה כל ${POLL_MINUTES} דקות${activePairPhone ? `, חיבור לפי מספר ${activePairPhone}` : ''})`);
 writeStatus({ status: 'starting' });

@@ -1706,61 +1706,141 @@ export function buildParentProgressReport(student, account, progressRecord) {
   const state = (progressRecord && progressRecord.data && typeof progressRecord.data === 'object')
     ? progressRecord.data
     : {};
-  const isMale = student.gender === 'male';
   const name = student.displayName || student.username;
   const heName = student.username;
-  const stats = state.stats || {};
-  const daily = state.daily || {};
-  const prog = state.prog || {};
-  const wordsObj = state.words || {};
-  const rulesObj = state.rules || {};
-  const snapshot = state.courseSnapshot || {};
+  const stats = (state.stats && typeof state.stats === 'object') ? state.stats : {};
+  const daily = (state.daily && typeof state.daily === 'object') ? state.daily : {};
+  const prog = (state.prog && typeof state.prog === 'object') ? state.prog : {};
+  const wordsObj = (state.words && typeof state.words === 'object') ? state.words : {};
+  const rulesObj = (state.rules && typeof state.rules === 'object') ? state.rules : {};
+  const snapshot = (state.courseSnapshot && typeof state.courseSnapshot === 'object') ? state.courseSnapshot : {};
+  const units = Array.isArray(snapshot.units) ? snapshot.units : [];
 
-  const totalAnswers = Number(stats.answers) || Object.keys(prog).length || 0;
-  const totalCorrect = Number(stats.correct) || Object.values(prog).filter((p) => p?.correct > 0).length || 0;
+  // --- פעילות מדויקת (בלי אומדנים) ---
+  const totalAnswers = Number(stats.answers) || 0;
+  const totalCorrect = Number(stats.correct) || 0;
   const accuracyPct = totalAnswers > 0 ? Math.round((totalCorrect / totalAnswers) * 100) : 0;
-  const noActivity = totalAnswers === 0 && !(Number(stats.totalMinutes) > 0) && !(Number(stats.chats) > 0);
-
-  // Usage time in minutes (tracked explicitly or estimated from answers/sessions)
+  const progEntries = Object.values(prog).filter((p) => p && typeof p === 'object');
+  const completedExercises = progEntries.filter((p) => p.done).length;
+  const firstTryCount = progEntries.filter((p) => p.first).length;
+  const firstTryPct = completedExercises > 0 ? Math.round((firstTryCount / completedExercises) * 100) : 0;
+  const totalExercisesInCourse = Number(snapshot.totalExercises)
+    || units.reduce((sum, u) => sum + (Number(u.exerciseCount) || 0), 0)
+    || 0;
   const trackedMinutes = Number(stats.totalMinutes) || 0;
-  const estimatedMinutes = trackedMinutes > 0 ? trackedMinutes : Math.max(totalAnswers > 0 ? Math.ceil(totalAnswers * 0.6) : 0, (Number(stats.chats) || 0) * 3);
-  const todayMinutes = Number(daily.minutes) || (Number(daily.answers) > 0 ? Math.max(1, Math.ceil(Number(daily.answers) * 0.6)) : 0);
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayMinutes = daily.date === todayKey ? (Number(daily.minutes) || 0) : 0;
+  const streak = Number(stats.streak) || 0;
+  const bestStreak = Number(stats.bestStreak) || 0;
+  const chats = Number(stats.chats) || 0;
+  const noActivity = totalAnswers === 0 && completedExercises === 0 && chats === 0;
 
-  // Vocabulary mastery & word lists
-  const wordEntries = Object.entries(wordsObj);
-  const masteredWords = wordEntries.filter(([, w]) => (Number(w?.box) || 0) >= 4).map(([k]) => k);
-  const practicingWords = wordEntries.filter(([, w]) => (Number(w?.box) || 0) > 0 && (Number(w?.box) || 0) < 4).map(([k]) => k);
-  const totalWords = wordEntries.length;
-  const vocabMasteryPct = totalWords > 0 ? Math.round((masteredWords.length / totalWords) * 100) : 0;
+  const skillLabels = { vocab: 'אוצר מילים', grammar: 'דקדוק', reading: 'הבנת הנקרא', listening: 'שמיעה' };
+  const bySkill = (stats.bySkill && typeof stats.bySkill === 'object') ? stats.bySkill : {};
+  const skillParts = [];
+  for (const [id, skill] of Object.entries(bySkill)) {
+    const answers = Number(skill?.a) || 0;
+    const correct = Number(skill?.c) || 0;
+    if (answers <= 0) continue;
+    skillParts.push(`${skillLabels[id] || id} ${Math.round((correct / answers) * 100)}% (${correct}/${answers})`);
+  }
 
-  // Rule/grammar title lookup from course snapshot
+  // --- דקדוק: הנושאים של הרמה + מה שתורגל בפועל ---
   const ruleTitles = {};
-  for (const u of (snapshot.units || [])) {
-    for (const r of (u.rules || [])) {
-      if (r?.id) ruleTitles[r.id] = r.title || r.id;
+  const requiredRules = [];
+  const requiredRuleIds = new Set();
+  for (const unit of units) {
+    for (const rule of (Array.isArray(unit?.rules) ? unit.rules : [])) {
+      if (!rule?.id) continue;
+      ruleTitles[rule.id] = String(rule.title || rule.id);
+      if (!requiredRuleIds.has(rule.id)) {
+        requiredRuleIds.add(rule.id);
+        requiredRules.push({ id: rule.id, title: ruleTitles[rule.id] });
+      }
     }
   }
-  const ruleEntries = Object.entries(rulesObj).map(([id, r]) => {
-    const seen = Number(r?.seen) || (Number(r?.ok || 0) + Number(r?.bad || 0));
-    const ok = Number(r?.ok) || 0;
-    const pct = seen > 0 ? Math.round((ok / seen) * 100) : 0;
-    return { id, title: ruleTitles[id] || id, seen, ok, pct };
-  }).filter((r) => r.seen > 0);
+  const ruleStats = [];
+  for (const [id, raw] of Object.entries(rulesObj)) {
+    const rule = raw && typeof raw === 'object' ? raw : {};
+    // האפליקציה שומרת correct/wrong; גרסאות ישנות שמרו ok/bad.
+    const ok = Number(rule.correct ?? rule.ok) || 0;
+    const bad = Number(rule.wrong ?? rule.bad) || 0;
+    const seen = Number(rule.seen) || (ok + bad);
+    if (seen <= 0) continue;
+    ruleStats.push({
+      id,
+      title: ruleTitles[id] || '',
+      seen,
+      ok,
+      bad,
+      pct: Math.round((ok / seen) * 100),
+    });
+  }
+  const titledRules = ruleStats.filter((rule) => rule.title);
+  const strongRules = titledRules.filter((rule) => rule.seen >= 3 && rule.pct >= 80).sort((a, b) => b.pct - a.pct);
+  const weakRules = titledRules.filter((rule) => rule.seen >= 2 && rule.pct < 70).sort((a, b) => a.pct - b.pct || b.seen - a.seen);
+  const unpracticedRules = requiredRules.filter((rule) => !ruleStats.some((stat) => stat.id === rule.id));
+  const grammarSkill = bySkill.grammar && Number(bySkill.grammar.a) > 0 ? bySkill.grammar : null;
 
-  const strongRules = ruleEntries.filter((r) => r.pct >= 75).sort((a, b) => b.pct - a.pct).slice(0, 4);
-  const weakRules = ruleEntries.filter((r) => r.pct < 75).sort((a, b) => a.pct - b.pct).slice(0, 4);
+  // --- אוצר מילים: מילות היעד של הרמה מתוך מסלול הלימוד ---
+  const wordEntries = Object.entries(wordsObj).map(([key, raw]) => {
+    const word = raw && typeof raw === 'object' ? raw : {};
+    return {
+      key,
+      en: String(word.en || key),
+      he: String(word.he || ''),
+      box: Number(word.box) || 0,
+      seen: Number(word.seen) || 0,
+      correct: Number(word.correct) || 0,
+      wrong: Number(word.wrong) || 0,
+    };
+  });
+  const wordMap = new Map();
+  for (const entry of wordEntries) {
+    wordMap.set(entry.key.toLowerCase(), entry);
+    if (entry.en) wordMap.set(entry.en.toLowerCase(), entry);
+  }
+  const requiredWords = [];
+  const requiredWordKeys = new Set();
+  for (const unit of units) {
+    for (const raw of (Array.isArray(unit?.words) ? unit.words : [])) {
+      const en = String(raw?.en || '').trim();
+      if (!en) continue;
+      const key = en.toLowerCase();
+      if (requiredWordKeys.has(key)) continue;
+      requiredWordKeys.add(key);
+      requiredWords.push({ key, en, he: String(raw?.he || '').trim() });
+    }
+  }
+  const targetBasis = requiredWords.length ? 'required' : 'practiced';
+  const targetWords = requiredWords.length
+    ? requiredWords
+    : wordEntries.filter((word) => word.seen > 0).map((word) => ({ key: word.key, en: word.en, he: word.he }));
 
-  const level = account?.level || student.level || 'A1';
-  const stage = Number(account?.moduleStage) || 1;
-  const levelDescMap = {
-    'Pre-A1': 'ראשית הדרך — היכרות עם מילות בסיס, צלילים ומשפטים קצרים ראשונים',
-    'A1': 'רמת מתחילים — בניית אוצר מילים יומיומי, משפטים בסיסיים והבנת הנקרא קצרה',
-    'A1+': 'מתחילים מתקדם — חיבור משפטים, שאלות ושיחה בסיסית בביטחון',
-    'A2': 'רמה בסיסית מתקדמת — זמני עבר/עתיד, השוואות והבנת קטעים ארוכים יותר',
-    'B1': 'רמה עצמאית — הבעת דעה, טקסטים מחוברים ושיחה שוטפת',
-    'B2': 'רמה מתקדמת — ניואנסים לשוניים, דיון מורכב והבנה מעמיקה',
+  const masteredWords = [];
+  const learningWords = [];
+  const strugglingWords = [];
+  const notStartedWords = [];
+  for (const target of targetWords) {
+    const entry = wordMap.get(target.key) || wordMap.get(target.en.toLowerCase());
+    if (!entry || !entry.seen) {
+      notStartedWords.push(target);
+      continue;
+    }
+    const item = { en: target.en, he: target.he || entry.he, seen: entry.seen, correct: entry.correct, wrong: entry.wrong, box: entry.box };
+    if (entry.box >= 4) masteredWords.push(item);
+    // box 0 (או יותר טעויות מנכונות) = עוד לא התקבעה; box 1–3 = עדיין בתרגול.
+    else if (entry.box === 0 || entry.wrong > entry.correct) strugglingWords.push(item);
+    else learningWords.push(item);
+  }
+  const vocabMasteryPct = targetWords.length ? Math.round((masteredWords.length / targetWords.length) * 100) : 0;
+
+  const wordLabel = (word) => {
+    const gloss = String(word.he || '').split(/\s*[/(]/)[0].trim().slice(0, 36);
+    return gloss ? `${word.en} (${gloss})` : word.en;
   };
-  const pedSummary = levelDescMap[level] || `רמה ${level} · שלב ${stage}`;
+  const joinWords = (list, limit) => list.slice(0, limit).map(wordLabel).join(', ');
+
   const langLabelsMap = {
     English: 'אנגלית',
     Hebrew: 'עברית',
@@ -1768,53 +1848,136 @@ export function buildParentProgressReport(student, account, progressRecord) {
     French: 'צרפתית',
     'Palestinian Arabic': 'ערבית מדוברת (פלסטינית עירונית)',
   };
-  const primaryLang = state.activeLanguage || student.learningLanguage || 'English';
-  const studiedLangs = new Set([primaryLang]);
-  if (state.langProfiles && typeof state.langProfiles === 'object') {
-    for (const [langId, prof] of Object.entries(state.langProfiles)) {
-      if (prof && ((prof.prog && Object.keys(prof.prog).length > 0) || (prof.words && Object.keys(prof.words).length > 0))) {
-        studiedLangs.add(langId);
-      }
+  const level = account?.level || student.level || snapshot.level || 'A1';
+  const stage = Number(account?.moduleStage) || Number(snapshot.moduleStage) || 1;
+  const langLabel = langLabelsMap[state.activeLanguage || student.learningLanguage || 'English']
+    || String(state.activeLanguage || student.learningLanguage || 'English');
+  const now = new Date();
+  const dateLabel = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+
+  // --- מה כדאי לשפר: המלצות שמבוססות על הנתונים עצמם ---
+  const improvements = [];
+  if (noActivity) {
+    improvements.push('לא נרשמה פעילות. להתחיל בסבב קצר של 10 דקות, 3 פעמים בשבוע — כל יחידה בנויה לתרגול של 10–15 דקות.');
+    if (notStartedWords.length) {
+      improvements.push(`לפתוח את אוצר המילים של הרמה, ביניהן: ${joinWords(notStartedWords, 6)}.`);
+    }
+  } else {
+    if (weakRules.length) {
+      const weakest = weakRules[0];
+      improvements.push(`לחזק את ${weakest.title}: דיוק ${weakest.pct}% (${weakest.ok}/${weakest.seen}). לתרגל שוב את תרגילי הנושא הזה ואת "חזרה חכמה".`);
+    }
+    if (strugglingWords.length === 1) {
+      improvements.push(`לחזור על המילה ${wordLabel(strugglingWords[0])} — היא עדיין לא התקבעה.`);
+    } else if (strugglingWords.length > 1) {
+      improvements.push(`לחזור על ${strugglingWords.length} מילים שעדיין לא התקבעו: ${joinWords(strugglingWords, 6)}.`);
+    }
+    if (notStartedWords.length === 1) {
+      improvements.push(`להוסיף מילת יעד אחת שטרם נלמדה: ${wordLabel(notStartedWords[0])}.`);
+    } else if (notStartedWords.length > 1) {
+      improvements.push(`להוסיף ${notStartedWords.length} מילות יעד שטרם נלמדו, ביניהן: ${joinWords(notStartedWords, 5)}.`);
+    }
+    if (accuracyPct < 70 && totalAnswers >= 10) {
+      improvements.push(`הדיוק הכולל ${accuracyPct}% — כדאי לעבוד בקצב איטי יותר, להשתמש ברמז ולקרוא את ההסבר אחרי כל טעות.`);
+    }
+    if (unpracticedRules.length) {
+      improvements.push(`${unpracticedRules.length === 1 ? 'נושא שטרם תורגל' : 'נושאים שטרם תורגלו'}: ${unpracticedRules.slice(0, 4).map((rule) => rule.title).join(', ')}.`);
+    }
+    if (chats === 0 && completedExercises >= 8) {
+      improvements.push('להוסיף שיחה אחת עם המאמנת (5 דקות) — היא מתרגלת את מה שכבר נלמד ביחידות.');
     }
   }
-  const langLabel = Array.from(studiedLangs).map((l) => langLabelsMap[l] || l).join(' + ');
 
-  const lines = [
-    `📊 *דוח התקדמות פדגוגי — ${heName}${name !== heName ? ` (${name})` : ''}*`,
-    `📚 ${studiedLangs.size > 1 ? 'שפות בתרגול' : 'שפה'}: ${langLabel} | רמה פדגוגית נוכחית: *${level}* (שלב ${stage})`,
-    `🎯 משמעות הרמה: ${pedSummary}`,
-    ...(noActivity
-      ? ['', '🕒 *מצב הפעילות:* עדיין לא נרשמה פעילות באפליקציה מאז פתיחת החשבון. נשמח שנעודד את הילד/ה להיכנס לתרגול הראשון — גם 5 דקות ביום מתחילות את הדרך.']
-      : []),
-    '',
-    `⏱️ *זמן שימוש באפליקציה:* ${estimatedMinutes} דקות סה״כ${todayMinutes ? ` (${todayMinutes} דק׳ היום)` : ''}`,
-    `✏️ *תרגילים שנפתרו:* ${totalAnswers} תרגילים (דיוק: ${accuracyPct}% · רצף ימים: ${Number(state.streak) || 0})`,
-    `🔤 *שליטה באוצר מילים:* ${vocabMasteryPct}% (${masteredWords.length} מילים יציבות מתוך ${totalWords})`,
-    masteredWords.length ? `✅ *מילים שנלמדו ושולט${isMale ? '' : 'ת'} בהן:* ${masteredWords.slice(0, 10).join(', ')}` : '✅ *מילים שנלמדו:* בתחילת צבירת אוצר המילים',
-    practicingWords.length ? `🔄 *מילים בתרגול כרגע:* ${practicingWords.slice(0, 10).join(', ')}` : '🔄 *מילים בתרגול כרגע:* אין מילים פתוחות כרגע',
-    '',
-    strongRules.length
-      ? `💪 *נושאים דקדוקיים ולשוניים בשליטה:* ${strongRules.map((r) => `${r.title} (${r.pct}%)`).join(' · ')}`
-      : '💪 *נושאים דקדוקיים בשליטה:* נאספים תוך כדי התרגולים הראשונים',
-    weakRules.length
-      ? `🎯 *נושאים שעדיין דורשים חיזוק ותרגול:* ${weakRules.map((r) => `${r.title} (${r.pct}%)`).join(' · ')}`
-      : '🎯 *נושאים לחיזוק:* התקדמות מאוזנת — ממשיכים לחזק בשוטף!',
-    '',
-    '✨ נשלח מ-Lamdaa Language Coach',
-  ];
+  const lines = [];
+  lines.push(`דוח התקדמות — ${heName}${name !== heName ? ` (${name})` : ''}`);
+  lines.push(`תאריך: ${dateLabel} · רמה: ${level} · שלב: ${stage} · שפה: ${langLabel}`);
+  lines.push('');
+
+  lines.push('*פעילות בתרגול*');
+  if (noActivity) {
+    lines.push('לא נרשמה פעילות באפליקציה מאז פתיחת החשבון.');
+  } else {
+    lines.push(`תרגולים שנענו: ${totalAnswers} · נכונים: ${totalCorrect} · דיוק: ${accuracyPct}%`);
+    lines.push(totalExercisesInCourse
+      ? `תרגילים שהושלמו: ${completedExercises} מתוך ${totalExercisesInCourse}`
+      : `תרגילים שהושלמו: ${completedExercises}`);
+    if (completedExercises > 0) {
+      lines.push(`פתרון בניסיון ראשון: ${firstTryCount} מתוך ${completedExercises} (${firstTryPct}%)`);
+    }
+    if (trackedMinutes > 0) {
+      lines.push(`זמן תרגול: ${trackedMinutes} דקות${todayMinutes ? ` · היום: ${todayMinutes} דקות` : ''}`);
+    }
+    lines.push(`רצף ימים: ${streak}${bestStreak ? ` (שיא ${bestStreak})` : ''} · שיחות עם המאמנת: ${chats}`);
+    if (skillParts.length) lines.push(`דיוק לפי מיומנות: ${skillParts.join(' · ')}`);
+  }
+  lines.push('');
+
+  lines.push('*דקדוק — שליטה בנושאים*');
+  if (!titledRules.length) {
+    lines.push('טרם נרשמו תשובות בנושאי דקדוק.');
+  } else {
+    const orderedRules = [...titledRules].sort((a, b) => b.pct - a.pct || b.seen - a.seen);
+    for (const rule of orderedRules.slice(0, 8)) {
+      lines.push(`• ${rule.title}: ${rule.pct}% (${rule.ok}/${rule.seen})`);
+    }
+    if (orderedRules.length > 8) lines.push(`• ועוד ${orderedRules.length - 8} נושאים שתורגלו`);
+  }
+  if (grammarSkill) {
+    lines.push(`דיוק כולל בדקדוק: ${Math.round((Number(grammarSkill.c) / Number(grammarSkill.a)) * 100)}% (${Number(grammarSkill.c)}/${Number(grammarSkill.a)})`);
+  }
+  if (unpracticedRules.length) {
+    lines.push(`${unpracticedRules.length === 1 ? 'נושא שטרם תורגל' : 'נושאים שטרם תורגלו'}: ${unpracticedRules.slice(0, 6).map((rule) => rule.title).join(', ')}`);
+  }
+  lines.push('');
+
+  lines.push(`*אוצר מילים — ${targetBasis === 'required' ? `מילות היעד של הרמה (${level})` : 'מילים שתורגלו'}*`);
+  if (!targetWords.length) {
+    lines.push('טרם נרשמו מילים בתרגול.');
+  } else {
+    lines.push(`שליטה יציבה: ${masteredWords.length} מתוך ${targetWords.length} (${vocabMasteryPct}%)`);
+    if (masteredWords.length) lines.push(`מילים יציבות: ${joinWords(masteredWords, 10)}`);
+    if (learningWords.length) lines.push(`בתרגול: ${joinWords(learningWords, 8)}`);
+    if (strugglingWords.length) lines.push(`דורשות חזרה: ${joinWords(strugglingWords, 8)}`);
+    if (notStartedWords.length) lines.push(`טרם נלמדו: ${joinWords(notStartedWords, 8)}`);
+  }
+  lines.push('');
+
+  lines.push('*מה כדאי לשפר*');
+  if (!improvements.length) {
+    lines.push('1. להמשיך באותה שגרה — הנתונים מאוזנים ואין פער בולט.');
+  } else {
+    improvements.slice(0, 4).forEach((text, index) => lines.push(`${index + 1}. ${text}`));
+  }
 
   return {
-    text: lines.join('\n'),
+    text: lines.join('\n').trim(),
     metrics: {
-      estimatedMinutes,
-      todayMinutes,
       totalAnswers,
+      totalCorrect,
       accuracyPct,
-      vocabMasteryPct,
-      masteredWordsCount: masteredWords.length,
-      practicingWordsCount: practicingWords.length,
+      completedExercises,
+      totalExercisesInCourse,
+      firstTryCount,
+      firstTryPct,
+      trackedMinutes,
+      estimatedMinutes: trackedMinutes,
+      todayMinutes,
+      streak,
+      bestStreak,
+      chats,
       level,
       stage,
+      noActivity,
+      targetWordsCount: targetWords.length,
+      masteredWordsCount: masteredWords.length,
+      learningWordsCount: learningWords.length,
+      strugglingWordsCount: strugglingWords.length,
+      notStartedWordsCount: notStartedWords.length,
+      practicingWordsCount: learningWords.length + strugglingWords.length,
+      vocabMasteryPct,
+      strongRulesCount: strongRules.length,
+      weakRulesCount: weakRules.length,
+      unpracticedRulesCount: unpracticedRules.length,
     },
   };
 }
