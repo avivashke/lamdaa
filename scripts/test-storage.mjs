@@ -9,16 +9,21 @@ process.env.AUTH_TOKEN_SECRET = 'test-auth-token-secret-at-least-32-characters';
 process.env.ADMIN_USERNAME = 'teacher';
 process.env.ADMIN_PASSWORD = 'test-admin-password';
 process.env.ADMIN_SESSION_SECRET = 'test-admin-session-secret-at-least-32-characters';
+process.env.WHATSAPP_AUTOSEND_SECRET = 'test-autosend-secret-at-least-24-chars';
 process.env.AI_PROXY_URL = 'https://ai.example/v1';
 delete process.env.NETLIFY;
 delete process.env.NETLIFY_SITE_ID;
 delete process.env.AWS_LAMBDA_FUNCTION_NAME;
 
 const {
+  collectDueParentReports,
+  computeReportScheduleStatus,
+  getAllStudents,
   handleActivateStudent,
   handleAdaptiveBooster,
   handleAdminAdvanceModuleStage,
   handleAdminApproveNextCurriculum,
+  handleAdminGetWhatsAppReports,
   handleAdminLogin,
   handleAdminCurriculumReports,
   handleAdminGenerateCurriculum,
@@ -26,18 +31,23 @@ const {
   handleAdminImpersonateStudent,
   handleAdminResetCode,
   handleAdminSaveAiModels,
+  handleAdminSaveWhatsAppReports,
   handleAdminStudents,
   handleAdminTestAiModel,
   handleAdvanceModuleStage,
   handleAiChat,
+  handleAutomationReportSent,
   handleConfig,
   handleGetCurriculum,
   handleMe,
   handleGetProgress,
   handleLogin,
   handleSaveProgress,
+  isReportDue,
+  normalizeWhatsAppPhone,
   refreshAiTarget,
   resolveCaller,
+  resolveConfiguredParents,
 } = await import('../server/app.js');
 const {
   compareAndSetProgressRecord,
@@ -737,7 +747,167 @@ try {
   assert.equal(shakedAdminAdvance.body.moduleStage, 3);
   assert.equal(shakedAdminAdvance.body.courseId, 'stage-3');
 
-  console.log('Storage/auth, curriculum, continuation modules, admin progress, and adaptive AI flow passed.');
+  // --- WhatsApp Daily 18:00 Israel Schedule & All-Parents Delivery Tests ---
+  // 1. Phone normalization edge cases (Israeli 05x, +972 05x typo, 00972, 9-digit 5x)
+  assert.equal(normalizeWhatsAppPhone('050-123-4567'), '972501234567');
+  assert.equal(normalizeWhatsAppPhone('+972 052-765-4321'), '972527654321');
+  assert.equal(normalizeWhatsAppPhone('00972541112222'), '972541112222');
+  assert.equal(normalizeWhatsAppPhone('501234567'), '972501234567');
+  assert.equal(normalizeWhatsAppPhone(''), '');
+
+  // 2. Strict 18:00 Israel time gate (Winter UTC+2: 18:00 IST = 16:00 UTC; Summer UTC+3: 18:00 IDT = 15:00 UTC)
+  const winter1759 = Date.parse('2026-12-02T15:59:00Z'); // 17:59 IST
+  const winter1800 = Date.parse('2026-12-02T16:00:00Z'); // 18:00 IST
+  const winter1830 = Date.parse('2026-12-02T16:30:00Z'); // 18:30 IST
+  const nextDay1759 = Date.parse('2026-12-03T15:59:00Z'); // 17:59 IST next day
+  const nextDay1800 = Date.parse('2026-12-03T16:00:00Z'); // 18:00 IST next day
+  const summer1759 = Date.parse('2026-07-15T14:59:00Z'); // 17:59 IDT
+  const summer1800 = Date.parse('2026-07-15T15:00:00Z'); // 18:00 IDT
+
+  const gefenSampleCfg = {
+    reportFrequency: 'daily',
+    parentPhones: ['050-1111111', '+972 052-2222222', ''],
+    parentNames: ['אמא', 'אבא', ''],
+  };
+  assert.equal(resolveConfiguredParents(gefenSampleCfg).length, 2);
+  assert.equal(isReportDue(gefenSampleCfg, null, winter1759), false, 'Must NOT send before 18:00 IST');
+  assert.equal(isReportDue(gefenSampleCfg, null, winter1800), true, 'Must send at 18:00 IST');
+  assert.equal(isReportDue(gefenSampleCfg, null, summer1759), false, 'Must NOT send before 18:00 IDT (summer)');
+  assert.equal(isReportDue(gefenSampleCfg, null, summer1800), true, 'Must send at 18:00 IDT (summer)');
+
+  // Even if sent yesterday at 18:25, today at 18:00 (23h35m later) it MUST still fire on time without 24h drift!
+  const sentYesterdayLate = {
+    ...gefenSampleCfg,
+    lastScheduledReportDate: '2026-12-01',
+    lastReportSentAt: '2026-12-01T16:25:00Z',
+  };
+  assert.equal(isReportDue(sentYesterdayLate, null, winter1759), false);
+  assert.equal(isReportDue(sentYesterdayLate, null, winter1800), true, 'Must fire at 18:00 sharp without 24h drift');
+
+  // Once sent today (2026-12-02), must NOT fire again today at 18:30 or tomorrow at 17:59, and MUST fire tomorrow at 18:00!
+  const sentTodayCfg = {
+    ...gefenSampleCfg,
+    lastScheduledReportDate: '2026-12-02',
+    lastReportSentAt: '2026-12-02T16:00:30Z',
+  };
+  assert.equal(isReportDue(sentTodayCfg, null, winter1830), false, 'Must send at most ONCE per day');
+  assert.equal(isReportDue(sentTodayCfg, null, nextDay1759), false, 'Must wait for 18:00 tomorrow');
+  assert.equal(isReportDue(sentTodayCfg, null, nextDay1800), true, 'Must fire again tomorrow at 18:00');
+
+  // 3. Save parents for GEFEN (2 parents) and BARRY (1 parent) via admin API
+  const waSaveRes = await call(handleAdminSaveWhatsAppReports, {
+    headers: adminHeaders,
+    body: {
+      teacherPhone: '050-9999999',
+      students: {
+        GEFEN: {
+          reportFrequency: 'daily',
+          parentPhones: ['050-1111111', '+972 052-2222222', ''],
+          parentNames: ['דנה', 'יוסי', ''],
+        },
+        BARRY: {
+          reportFrequency: 'daily',
+          parentPhones: ['054-3333333', '', ''],
+          parentNames: ['מיכל', '', ''],
+        },
+      },
+    },
+  });
+  assert.equal(waSaveRes.statusCode, 200);
+
+  // 4. Manual send for GEFEN must NOT block GEFEN's scheduled 18:00 daily report!
+  const autoHeaders = { authorization: `Bearer ${process.env.WHATSAPP_AUTOSEND_SECRET}` };
+  const manualAck = await call(handleAutomationReportSent, {
+    headers: autoHeaders,
+    body: { key: 'GEFEN', delivered: 1, manualId: 'manual-test-1' },
+  });
+  assert.equal(manualAck.statusCode, 200);
+  assert.equal(manualAck.body.manual, true);
+
+  // At 17:59 IST: NO students should be due
+  const savedWaCfgBefore = await getAppSetting('whatsapp_parent_reports');
+  const allStudentsList = await getAllStudents();
+  const before18 = await collectDueParentReports(structuredClone(savedWaCfgBefore), allStudentsList, winter1759, { dryRun: true });
+  assert.equal(before18.reports.length, 0, 'No scheduled reports before 18:00 IST');
+
+  // At 18:00 IST: BOTH GEFEN (2 parents) AND BARRY (1 parent) MUST be due!
+  const at18 = await collectDueParentReports(structuredClone(savedWaCfgBefore), allStudentsList, winter1800, { dryRun: true });
+  assert.equal(at18.reports.length, 2, 'Both GEFEN and BARRY must be due at 18:00 IST');
+  const gefenDue = at18.reports.find((r) => r.key === 'GEFEN');
+  const barryDue = at18.reports.find((r) => r.key === 'BARRY');
+  assert.deepEqual(gefenDue.parentPhones, ['972501111111', '972522222222']);
+  assert.deepEqual(gefenDue.parentNames, ['דנה', 'יוסי']);
+  assert.deepEqual(barryDue.parentPhones, ['972543333333']);
+  assert.deepEqual(barryDue.parentNames, ['מיכל']);
+
+  // 5. Partial failure retry: Parent 1 of GEFEN succeeds, Parent 2 fails -> next poll sends ONLY to Parent 2 (no duplicate to Parent 1!)
+  const partialAck = await call(handleAutomationReportSent, {
+    headers: autoHeaders,
+    body: {
+      key: 'GEFEN',
+      reportDate: '2026-12-02',
+      delivered: 1,
+      deliveredPhones: ['972501111111'],
+      failedPhones: [{ phone: '972522222222', error: 'timeout', permanent: false }],
+    },
+  });
+  assert.equal(partialAck.statusCode, 200);
+  assert.equal(partialAck.body.completedToday, false);
+  assert.equal(partialAck.body.remainingCount, 1);
+
+  const savedWaCfgPartial = await getAppSetting('whatsapp_parent_reports');
+  const retryAt1805 = await collectDueParentReports(structuredClone(savedWaCfgPartial), allStudentsList, Date.parse('2026-12-02T16:05:00Z'), { dryRun: true });
+  const gefenRetry = retryAt1805.reports.find((r) => r.key === 'GEFEN');
+  assert.deepEqual(gefenRetry.parentPhones, ['972522222222'], 'Retry must ONLY send to the missed parent');
+  assert.deepEqual(gefenRetry.parentNames, ['יוסי']);
+
+  // Second parent succeeds -> GEFEN is now marked completed for 2026-12-02!
+  const finalAck = await call(handleAutomationReportSent, {
+    headers: autoHeaders,
+    body: {
+      key: 'GEFEN',
+      reportDate: '2026-12-02',
+      delivered: 1,
+      deliveredPhones: ['972522222222'],
+      failedPhones: [],
+    },
+  });
+  assert.equal(finalAck.statusCode, 200);
+  assert.equal(finalAck.body.completedToday, true);
+  assert.equal(finalAck.body.sentCount, 2);
+
+  // Legacy bot compatibility for BARRY (sends only { key, delivered: 1 } without deliveredPhones)
+  const legacyAck = await call(handleAutomationReportSent, {
+    headers: autoHeaders,
+    body: { key: 'BARRY', reportDate: '2026-12-02', delivered: 1 },
+  });
+  assert.equal(legacyAck.statusCode, 200);
+  assert.equal(legacyAck.body.completedToday, true);
+
+  // After both completed, zero reports due at 18:30 today, and BOTH due again tomorrow at 18:00!
+  const savedWaCfgDone = await getAppSetting('whatsapp_parent_reports');
+  const afterDoneToday = await collectDueParentReports(structuredClone(savedWaCfgDone), allStudentsList, winter1830, { dryRun: true });
+  assert.equal(afterDoneToday.reports.length, 0, 'No duplicate sends on same day');
+  const tomorrowAt18 = await collectDueParentReports(structuredClone(savedWaCfgDone), allStudentsList, nextDay1800, { dryRun: true });
+  assert.equal(tomorrowAt18.reports.length, 2, 'Both GEFEN and BARRY due again tomorrow at 18:00 IST');
+
+  // Verify admin GET WhatsApp reports exposes schedule status cleanly
+  const adminWaRes = await call(handleAdminGetWhatsAppReports, { headers: adminHeaders });
+  assert.equal(adminWaRes.statusCode, 200);
+  assert.equal(adminWaRes.body.schedule.sendHour, 18);
+  assert.equal(adminWaRes.body.schedule.timezone, 'Asia/Jerusalem');
+  const gefenAdminWa = adminWaRes.body.students.find((s) => s.key === 'GEFEN');
+  assert.equal(gefenAdminWa.scheduleStatus.configuredParentsCount, 2);
+  const shakedAdminWa = adminWaRes.body.students.find((s) => s.key === 'SHAKED');
+  assert.equal(shakedAdminWa.reportDue, false, 'Students without parent phones must never show reportDue=true');
+
+  // Verify schedule status label before 18:00 shows "היום בשעה 18:00"
+  const statusBefore18 = computeReportScheduleStatus(gefenSampleCfg, null, winter1759);
+  assert.equal(statusBefore18.scheduledForToday, true);
+  assert.equal(statusBefore18.dueNow, false);
+  assert.equal(statusBefore18.nextSendLabel, 'היום בשעה 18:00');
+
+  console.log('Storage/auth, curriculum, continuation modules, admin progress, adaptive AI, and WhatsApp 18:00 daily reports passed.');
 } finally {
   globalThis.fetch = originalFetch;
   fs.rmSync(dataDir, { recursive: true, force: true });

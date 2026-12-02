@@ -1448,7 +1448,7 @@ export async function handleSignup(req, res) {
             ...prev,
             parentPhones: [cleanedPhones[0] || '', cleanedPhones[1] || '', cleanedPhones[2] || ''],
             parentNames: [cleanedNames[0] || '', cleanedNames[1] || '', cleanedNames[2] || ''],
-            reportFrequency: prev.reportFrequency || 'weekly',
+            reportFrequency: prev.reportFrequency || DEFAULT_REPORT_FREQUENCY,
           };
           await saveWhatsAppConfig(waCfg);
         } catch {}
@@ -1590,19 +1590,137 @@ const FREQUENCY_DAYS = {
   weekly: 7,
 };
 
+export const REPORT_TIMEZONE = 'Asia/Jerusalem';
+export const REPORT_SEND_HOUR = 18;
+export const DEFAULT_REPORT_FREQUENCY = 'daily';
+const REPORT_IN_FLIGHT_LEASE_MS = 90_000;
+const MAX_DAILY_PHONE_ATTEMPTS = 3;
+
+export function getIsraelDateTime(dateInput = Date.now()) {
+  const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: REPORT_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const map = {};
+  for (const part of parts) {
+    if (part.type !== 'literal') map[part.type] = part.value;
+  }
+  const year = Number(map.year);
+  const month = Number(map.month);
+  const day = Number(map.day);
+  const hour = Number(map.hour) % 24;
+  const minute = Number(map.minute);
+  return {
+    dateStr: `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+    dateLabel: `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`,
+    timeLabel: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+    year,
+    month,
+    day,
+    hour,
+    minute,
+  };
+}
+
+export function calendarDayDiff(fromDateStr, toDateStr) {
+  if (!fromDateStr || !toDateStr) return Infinity;
+  const [fy, fm, fd] = String(fromDateStr).split('-').map(Number);
+  const [ty, tm, td] = String(toDateStr).split('-').map(Number);
+  if (!fy || !fm || !fd || !ty || !tm || !td) return Infinity;
+  const fromUtc = Date.UTC(fy, fm - 1, fd);
+  const toUtc = Date.UTC(ty, tm - 1, td);
+  return Math.round((toUtc - fromUtc) / 86_400_000);
+}
+
+function addCalendarDays(dateStr, days) {
+  const [y, m, d] = String(dateStr || '').split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
 export function normalizeWhatsAppPhone(raw) {
-  const digits = String(raw || '').replace(/\D+/g, '');
+  let digits = String(raw || '').replace(/\D+/g, '');
   if (!digits) return '';
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  // Common Israeli typo: +972 050-1234567 -> 9720501234567 -> 972501234567
+  if (digits.startsWith('9720') && digits.length >= 12 && digits.length <= 13) {
+    digits = `972${digits.slice(4)}`;
+  }
   if (digits.startsWith('0') && digits.length >= 9 && digits.length <= 10) {
     return `972${digits.slice(1)}`;
   }
-  if (digits.startsWith('972') && digits.length >= 11 && digits.length <= 13) {
+  // 9-digit Israeli mobile pasted without leading 0 (e.g. 501234567)
+  if (digits.length === 9 && digits.startsWith('5')) {
+    return `972${digits}`;
+  }
+  if (digits.startsWith('972') && digits.length >= 11 && digits.length <= 12) {
     return digits;
   }
   if (digits.length >= 9 && digits.length <= 15) {
     return digits;
   }
   return '';
+}
+
+export function resolveConfiguredParents(studentCfg) {
+  const rawPhones = Array.isArray(studentCfg?.parentPhones) ? studentCfg.parentPhones : [];
+  const rawNames = Array.isArray(studentCfg?.parentNames) ? studentCfg.parentNames : [];
+  const seen = new Set();
+  const parents = [];
+  for (let i = 0; i < rawPhones.length; i += 1) {
+    const phone = normalizeWhatsAppPhone(rawPhones[i]);
+    if (!phone || seen.has(phone)) continue;
+    seen.add(phone);
+    parents.push({
+      phone,
+      name: String(rawNames[i] || '').trim(),
+      index: i,
+    });
+  }
+  return parents;
+}
+
+function lastScheduledIsraelDate(studentCfg) {
+  if (typeof studentCfg?.lastScheduledReportDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(studentCfg.lastScheduledReportDate)) {
+    return studentCfg.lastScheduledReportDate;
+  }
+  const iso = studentCfg?.lastScheduledReportAt || studentCfg?.lastReportSentAt || '';
+  if (iso) {
+    return getIsraelDateTime(iso)?.dateStr || null;
+  }
+  return null;
+}
+
+export function getPendingScheduledParents(studentCfg, now = Date.now()) {
+  const parents = resolveConfiguredParents(studentCfg);
+  if (!parents.length) return [];
+  const today = getIsraelDateTime(now)?.dateStr;
+  const delivery = studentCfg?.scheduledDelivery;
+  if (!delivery || delivery.date !== today) return parents;
+  const sentSet = new Set(
+    (Array.isArray(delivery.sentPhones) ? delivery.sentPhones : [])
+      .map((p) => normalizeWhatsAppPhone(p))
+      .filter(Boolean),
+  );
+  const permanentFailed = new Set(
+    (Array.isArray(delivery.permanentFailedPhones) ? delivery.permanentFailedPhones : [])
+      .map((p) => normalizeWhatsAppPhone(p))
+      .filter(Boolean),
+  );
+  const failedCounts = (delivery.failedCounts && typeof delivery.failedCounts === 'object') ? delivery.failedCounts : {};
+  return parents.filter((parent) => (
+    !sentSet.has(parent.phone)
+    && !permanentFailed.has(parent.phone)
+    && (Number(failedCounts[parent.phone]) || 0) < MAX_DAILY_PHONE_ATTEMPTS
+  ));
 }
 
 async function loadWhatsAppConfig() {
@@ -1697,19 +1815,93 @@ async function saveWhatsAppConfig(cfg) {
   });
 }
 
-export function isReportDue(studentCfg, progressRecord) {
-  const freq = studentCfg?.reportFrequency || 'weekly';
-  const lastSentMs = Date.parse(studentCfg?.lastReportSentAt || '') || 0;
+export function isReportDue(studentCfg, progressRecord, now = Date.now()) {
+  const freq = VALID_REPORT_FREQUENCIES.has(studentCfg?.reportFrequency)
+    ? studentCfg.reportFrequency
+    : DEFAULT_REPORT_FREQUENCY;
   const lastActivityMs = Date.parse(progressRecord?.updated || '') || 0;
   if (freq === 'session') {
+    const lastSentMs = Date.parse(studentCfg?.lastScheduledReportAt || studentCfg?.lastReportSentAt || '') || 0;
     // "אחרי כל מפגש" — דוח רק אם באמת היה מפגש חדש מאז הדוח הקודם.
     return Boolean(lastActivityMs) && lastActivityMs > lastSentMs + 60_000;
   }
-  // דוחות לפי לוח זמנים (יומי/כל יומיים/שבועי…) נשלחים גם כשלא נרשמה התקדמות:
-  // ההורים מקבלים עדכון תקופתי קבוע, גם אם הילד/ה לא נכנס/ה לאפליקציה בכלל.
-  const days = FREQUENCY_DAYS[freq] ?? 7;
-  if (!lastSentMs) return true;
-  return (Date.now() - lastSentMs) >= days * 86_400_000;
+
+  // דוחות לפי לוח זמנים (יומי/כל יומיים/שבועי…) נשלחים אך ורק החל משעה 18:00 (שעון ישראל),
+  // ולכל היותר פעם אחת ביום מתוזמן (לפי תאריך לוח שנה — ללא סחיפה של 24 שעות).
+  const ilNow = getIsraelDateTime(now);
+  if (!ilNow || ilNow.hour < REPORT_SEND_HOUR) return false;
+
+  const days = FREQUENCY_DAYS[freq] ?? 1;
+  const lastDate = lastScheduledIsraelDate(studentCfg);
+  if (lastDate) {
+    const diffDays = calendarDayDiff(lastDate, ilNow.dateStr);
+    if (diffDays < days) return false;
+  }
+
+  // אם הוגדרו הורים — מוודאים שנותר לפחות הורה אחד שטרם קיבל היום (ולא נחסם אחרי 3 ניסיונות).
+  const parents = resolveConfiguredParents(studentCfg);
+  if (parents.length > 0 && getPendingScheduledParents(studentCfg, now).length === 0) {
+    return false;
+  }
+  return true;
+}
+
+export function computeReportScheduleStatus(studentCfg, progressRecord, now = Date.now()) {
+  const ilNow = getIsraelDateTime(now) || { dateStr: '', hour: 0, minute: 0, timeLabel: '00:00' };
+  const freq = VALID_REPORT_FREQUENCIES.has(studentCfg?.reportFrequency)
+    ? studentCfg.reportFrequency
+    : DEFAULT_REPORT_FREQUENCY;
+  const parents = resolveConfiguredParents(studentCfg);
+  const delivery = studentCfg?.scheduledDelivery?.date === ilNow.dateStr ? studentCfg.scheduledDelivery : null;
+  const sentTodayPhones = delivery && Array.isArray(delivery.sentPhones)
+    ? delivery.sentPhones.map((p) => normalizeWhatsAppPhone(p)).filter(Boolean)
+    : [];
+  const failedToday = delivery && Array.isArray(delivery.failedDetails) ? delivery.failedDetails : [];
+  const lastDate = lastScheduledIsraelDate(studentCfg);
+  const sentToday = Boolean(lastDate && lastDate === ilNow.dateStr);
+  const dueNow = parents.length > 0 && isReportDue({ ...studentCfg, reportFrequency: freq }, progressRecord, now);
+  const days = FREQUENCY_DAYS[freq] ?? 1;
+  const diffDays = lastDate ? calendarDayDiff(lastDate, ilNow.dateStr) : Infinity;
+
+  let nextSendDate = '';
+  let nextSendLabel = '';
+  if (!parents.length) {
+    nextSendLabel = 'אין מספרי הורים מוגדרים';
+  } else if (freq === 'session') {
+    nextSendLabel = dueNow ? 'ממתין לשליחה (אחרי מפגש)' : 'יישלח אחרי המפגש הבא';
+  } else if (dueNow) {
+    nextSendDate = ilNow.dateStr;
+    nextSendLabel = `ממתין לשליחה עכשיו (${REPORT_SEND_HOUR}:00+)`;
+  } else if (!sentToday && diffDays >= days && ilNow.hour < REPORT_SEND_HOUR) {
+    nextSendDate = ilNow.dateStr;
+    nextSendLabel = `היום בשעה ${REPORT_SEND_HOUR}:00`;
+  } else {
+    const baseDate = lastDate || ilNow.dateStr;
+    nextSendDate = addCalendarDays(baseDate, Math.max(1, days));
+    const daysUntil = calendarDayDiff(ilNow.dateStr, nextSendDate);
+    if (daysUntil <= 1) {
+      nextSendLabel = `מחר בשעה ${REPORT_SEND_HOUR}:00`;
+    } else {
+      const [, mm, dd] = nextSendDate.split('-');
+      nextSendLabel = `ב-${dd}/${mm} בשעה ${REPORT_SEND_HOUR}:00`;
+    }
+  }
+
+  return {
+    hasParents: parents.length > 0,
+    configuredParentsCount: parents.length,
+    sentTodayCount: sentToday ? parents.length : sentTodayPhones.filter((p) => parents.some((x) => x.phone === p)).length,
+    sentToday,
+    dueNow,
+    scheduledForToday: Boolean(parents.length > 0 && freq !== 'session' && !sentToday && diffDays >= days),
+    failedToday,
+    nextSendDate,
+    nextSendLabel,
+    sendHour: REPORT_SEND_HOUR,
+    timezone: REPORT_TIMEZONE,
+    lastScheduledReportDate: lastDate,
+    lastManualReportSentAt: studentCfg?.lastManualReportSentAt || null,
+  };
 }
 
 export function buildParentProgressReport(student, account, progressRecord) {
@@ -1738,7 +1930,8 @@ export function buildParentProgressReport(student, account, progressRecord) {
     || units.reduce((sum, u) => sum + (Number(u.exerciseCount) || 0), 0)
     || 0;
   const trackedMinutes = Number(stats.totalMinutes) || 0;
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const ilToday = getIsraelDateTime();
+  const todayKey = ilToday?.dateStr || new Date().toISOString().slice(0, 10);
   const todayMinutes = daily.date === todayKey ? (Number(daily.minutes) || 0) : 0;
   const streak = Number(stats.streak) || 0;
   const bestStreak = Number(stats.bestStreak) || 0;
@@ -1863,7 +2056,7 @@ export function buildParentProgressReport(student, account, progressRecord) {
   const langLabel = langLabelsMap[state.activeLanguage || student.learningLanguage || 'English']
     || String(state.activeLanguage || student.learningLanguage || 'English');
   const now = new Date();
-  const dateLabel = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+  const dateLabel = ilToday?.dateLabel || `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
 
   // --- מה כדאי לשפר: המלצות שמבוססות על הנתונים עצמם ---
   const improvements = [];
@@ -2062,6 +2255,8 @@ export async function handleAdminGetWhatsAppReports(req, res) {
   try {
     const cfg = await loadWhatsAppConfig();
     const allStudents = await getAllStudents();
+    const now = Date.now();
+    const ilNow = getIsraelDateTime(now);
     const items = await Promise.all(allStudents.map(async (student) => {
       const [account, progress] = await Promise.all([
         getStudentRecord(student.key),
@@ -2074,10 +2269,13 @@ export async function handleAdminGetWhatsAppReports(req, res) {
       const parentNames = Array.isArray(stCfg.parentNames)
         ? [stCfg.parentNames[0] || '', stCfg.parentNames[1] || '', stCfg.parentNames[2] || '']
         : ['', '', ''];
-      const reportFrequency = VALID_REPORT_FREQUENCIES.has(stCfg.reportFrequency) ? stCfg.reportFrequency : 'weekly';
+      const reportFrequency = VALID_REPORT_FREQUENCIES.has(stCfg.reportFrequency)
+        ? stCfg.reportFrequency
+        : DEFAULT_REPORT_FREQUENCY;
       const report = buildParentProgressReport(student, account, progress);
       const pendingReset = cfg.pendingResets[student.key] || null;
-      const resetValid = pendingReset && Date.parse(pendingReset.expiresAt || '') > Date.now() ? pendingReset : null;
+      const resetValid = pendingReset && Date.parse(pendingReset.expiresAt || '') > now ? pendingReset : null;
+      const scheduleStatus = computeReportScheduleStatus({ ...stCfg, reportFrequency }, progress, now);
       return {
         key: student.key,
         username: student.username,
@@ -2086,8 +2284,10 @@ export async function handleAdminGetWhatsAppReports(req, res) {
         parentPhones,
         parentNames,
         reportFrequency,
-        lastReportSentAt: stCfg.lastReportSentAt || null,
-        reportDue: isReportDue({ ...stCfg, reportFrequency }, progress),
+        lastReportSentAt: stCfg.lastScheduledReportAt || stCfg.lastReportSentAt || null,
+        lastManualReportSentAt: stCfg.lastManualReportSentAt || null,
+        reportDue: scheduleStatus.dueNow,
+        scheduleStatus,
         reportText: report.text,
         metrics: report.metrics,
         pendingReset: resetValid,
@@ -2098,6 +2298,12 @@ export async function handleAdminGetWhatsAppReports(req, res) {
       teacherPhone: cfg.teacherPhone,
       webhookUrl: cfg.webhookUrl,
       sendMode: whatsappSendMode(cfg),
+      schedule: {
+        timezone: REPORT_TIMEZONE,
+        sendHour: REPORT_SEND_HOUR,
+        currentIsraelDate: ilNow?.dateStr || '',
+        currentIsraelTime: ilNow?.timeLabel || '',
+      },
       greenApi: {
         instanceId: cfg.greenApiInstanceId || '',
         hasToken: Boolean(cfg.greenApiToken),
@@ -2129,7 +2335,7 @@ export async function handleStudentGetParentPhones(req, res) {
       ? [stCfg.parentNames[0] || '', stCfg.parentNames[1] || '', stCfg.parentNames[2] || '']
       : ['', '', ''];
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, parentPhones: phones, parentNames: names, reportFrequency: stCfg.reportFrequency || 'weekly' });
+    res.json({ ok: true, parentPhones: phones, parentNames: names, reportFrequency: stCfg.reportFrequency || DEFAULT_REPORT_FREQUENCY });
   } catch (e) {
     fail(res, e.status || 500, `טעינת מספרי ההורים נכשלה: ${e.message}`);
   }
@@ -2153,7 +2359,7 @@ export async function handleStudentSaveParentPhones(req, res) {
       ...prev,
       parentPhones: phones,
       parentNames: names,
-      reportFrequency: prev.reportFrequency || 'weekly',
+      reportFrequency: prev.reportFrequency || DEFAULT_REPORT_FREQUENCY,
     };
     await saveWhatsAppConfig(cfg);
     res.setHeader('Cache-Control', 'no-store');
@@ -2183,6 +2389,7 @@ export async function handleAdminSaveWhatsAppReports(req, res) {
     }
     if (body.clearGreenApiToken) cfg.greenApiToken = '';
     if (body.students && typeof body.students === 'object') {
+      const today = getIsraelDateTime()?.dateStr || '';
       for (const [key, entry] of Object.entries(body.students)) {
         if (!entry || typeof entry !== 'object') continue;
         const prev = cfg.students[key] || {};
@@ -2194,13 +2401,33 @@ export async function handleAdminSaveWhatsAppReports(req, res) {
           : (Array.isArray(prev.parentNames) ? prev.parentNames : ['', '', '']);
         const freq = VALID_REPORT_FREQUENCIES.has(entry.reportFrequency)
           ? entry.reportFrequency
-          : (prev.reportFrequency || 'weekly');
-        cfg.students[key] = {
+          : (prev.reportFrequency || DEFAULT_REPORT_FREQUENCY);
+        const nextEntry = {
           ...prev,
           parentPhones: [phones[0] || '', phones[1] || '', phones[2] || ''],
           parentNames: [names[0] || '', names[1] || '', names[2] || ''],
           reportFrequency: freq,
         };
+        // אם המורה עדכן מספר טלפון — מנקים כשלונות קודמים של היום כדי שהמספר המתוקן יישלח.
+        if (Array.isArray(entry.parentPhones) && nextEntry.scheduledDelivery?.date === today) {
+          nextEntry.scheduledDelivery = {
+            ...nextEntry.scheduledDelivery,
+            failedCounts: {},
+            permanentFailedPhones: [],
+            failedDetails: [],
+          };
+        }
+        // אפשרות יזומה מהדשבורד לאפס שליחה של היום (למקרה שטסט קודם חסם את התלמיד להיום).
+        if (entry.resetTodaySchedule) {
+          if (lastScheduledIsraelDate(nextEntry) === today) {
+            nextEntry.lastScheduledReportDate = addCalendarDays(today, -1);
+            nextEntry.lastScheduledReportAt = null;
+            nextEntry.lastReportSentAt = null;
+          }
+          nextEntry.scheduledDelivery = null;
+          nextEntry.scheduledInFlightAt = null;
+        }
+        cfg.students[key] = nextEntry;
       }
     }
     await saveWhatsAppConfig(cfg);
@@ -2248,20 +2475,111 @@ async function sendWhatsAppText(cfg, to, text, student = {}) {
   throw Object.assign(new Error('לא הוגדר אמצעי שליחה לוואטסאפ'), { status: 409 });
 }
 
-async function sendReportToParents(cfg, studentCfg, student, report) {
-  const phones = (studentCfg?.parentPhones || []).filter(Boolean);
-  if (whatsappSendMode(cfg) === 'none' || !phones.length) return { sent: 0, failed: [] };
+async function sendReportToParents(cfg, studentCfg, student, report, parentsOverride = null) {
+  const parents = Array.isArray(parentsOverride) ? parentsOverride : resolveConfiguredParents(studentCfg);
+  if (whatsappSendMode(cfg) === 'none' || !parents.length) {
+    return { sent: 0, deliveredPhones: [], failed: [] };
+  }
   let sent = 0;
+  const deliveredPhones = [];
   const failed = [];
-  for (const to of phones) {
+  for (const parent of parents) {
+    const message = `${parent.name ? `היי ${parent.name} 👋\n\n` : ''}${report.text}`;
     try {
-      await sendWhatsAppText(cfg, to, report.text, student);
+      await sendWhatsAppText(cfg, parent.phone, message, student);
       sent += 1;
+      deliveredPhones.push(parent.phone);
     } catch (error) {
-      failed.push({ to, error: error.message });
+      failed.push({ phone: parent.phone, to: parent.phone, error: error.message });
     }
   }
-  return { sent, failed };
+  return { sent, deliveredPhones, failed };
+}
+
+function recordScheduledDeliveryOutcome(stCfg, { reportDate, sentAt, deliveredPhones = [], failedPhones = [], legacyAllDelivered = false }) {
+  const parents = resolveConfiguredParents(stCfg);
+  const allConfiguredPhones = parents.map((p) => p.phone);
+  const prevDelivery = stCfg?.scheduledDelivery?.date === reportDate
+    ? stCfg.scheduledDelivery
+    : { date: reportDate, sentPhones: [], failedCounts: {}, permanentFailedPhones: [], failedDetails: [] };
+
+  const sentSet = new Set(
+    (Array.isArray(prevDelivery.sentPhones) ? prevDelivery.sentPhones : [])
+      .map((p) => normalizeWhatsAppPhone(p))
+      .filter(Boolean),
+  );
+  const permanentSet = new Set(
+    (Array.isArray(prevDelivery.permanentFailedPhones) ? prevDelivery.permanentFailedPhones : [])
+      .map((p) => normalizeWhatsAppPhone(p))
+      .filter(Boolean),
+  );
+  const failedCounts = { ...(prevDelivery.failedCounts && typeof prevDelivery.failedCounts === 'object' ? prevDelivery.failedCounts : {}) };
+  const failedDetailsMap = new Map(
+    (Array.isArray(prevDelivery.failedDetails) ? prevDelivery.failedDetails : [])
+      .filter((d) => d && d.phone)
+      .map((d) => [normalizeWhatsAppPhone(d.phone), d]),
+  );
+
+  if (legacyAllDelivered) {
+    for (const phone of allConfiguredPhones) {
+      sentSet.add(phone);
+      failedDetailsMap.delete(phone);
+    }
+  } else {
+    for (const rawPhone of deliveredPhones) {
+      const phone = normalizeWhatsAppPhone(rawPhone);
+      if (!phone) continue;
+      sentSet.add(phone);
+      delete failedCounts[phone];
+      permanentSet.delete(phone);
+      failedDetailsMap.delete(phone);
+    }
+    for (const item of failedPhones) {
+      const phone = normalizeWhatsAppPhone(item?.phone || item?.to || '');
+      if (!phone || sentSet.has(phone)) continue;
+      failedCounts[phone] = (Number(failedCounts[phone]) || 0) + 1;
+      if (item?.permanent) permanentSet.add(phone);
+      failedDetailsMap.set(phone, {
+        phone,
+        error: String(item?.error || 'שגיאת שליחה').slice(0, 160),
+        permanent: Boolean(item?.permanent),
+        attempts: failedCounts[phone],
+        at: sentAt,
+      });
+    }
+  }
+
+  const nextDelivery = {
+    date: reportDate,
+    sentPhones: Array.from(sentSet),
+    failedCounts,
+    permanentFailedPhones: Array.from(permanentSet),
+    failedDetails: Array.from(failedDetailsMap.values()),
+  };
+
+  const remainingRetryable = allConfiguredPhones.filter((phone) => (
+    !sentSet.has(phone)
+    && !permanentSet.has(phone)
+    && (Number(failedCounts[phone]) || 0) < MAX_DAILY_PHONE_ATTEMPTS
+  ));
+  const completedToday = legacyAllDelivered || (allConfiguredPhones.length > 0 && remainingRetryable.length === 0 && sentSet.size > 0);
+
+  return {
+    nextCfg: {
+      ...stCfg,
+      scheduledInFlightAt: null,
+      scheduledDelivery: nextDelivery,
+      ...(completedToday ? {
+        lastScheduledReportDate: reportDate,
+        lastScheduledReportAt: sentAt,
+        lastReportSentAt: sentAt,
+      } : {}),
+    },
+    completedToday,
+    remainingCount: remainingRetryable.length,
+    sentCount: sentSet.size,
+    totalParents: allConfiguredPhones.length,
+  };
 }
 
 function whatsappAutosendSecret() {
@@ -2317,6 +2635,67 @@ export async function handleAutomationManualReport(req, res) {
   }
 }
 
+export async function collectDueParentReports(cfg, allStudents, now = Date.now(), { dryRun = false } = {}) {
+  const ilNow = getIsraelDateTime(now);
+  const reportDate = ilNow?.dateStr || new Date(now).toISOString().slice(0, 10);
+  const nowIso = new Date(now).toISOString();
+  const reports = [];
+  const skippedNoPhone = [];
+  const leasedKeys = [];
+
+  for (const student of allStudents) {
+    try {
+      const stCfg = cfg.students[student.key] || {};
+      const reportFrequency = VALID_REPORT_FREQUENCIES.has(stCfg.reportFrequency)
+        ? stCfg.reportFrequency
+        : DEFAULT_REPORT_FREQUENCY;
+      const parents = resolveConfiguredParents(stCfg);
+      if (!parents.length) {
+        skippedNoPhone.push({ key: student.key, username: student.username });
+        continue;
+      }
+
+      // מונע שליחה כפולה אם שני מופעים של הבוט שואלים באותו רגע.
+      if (!dryRun && stCfg.scheduledInFlightAt) {
+        const leaseMs = Date.parse(stCfg.scheduledInFlightAt) || 0;
+        if (leaseMs && (now - leaseMs) < REPORT_IN_FLIGHT_LEASE_MS) continue;
+      }
+
+      const [account, progress] = await Promise.all([
+        getStudentRecord(student.key),
+        getProgressRecord(student.key),
+      ]);
+      if (!isReportDue({ ...stCfg, reportFrequency }, progress, now)) continue;
+
+      const pendingParents = reportFrequency === 'session'
+        ? parents
+        : getPendingScheduledParents(stCfg, now);
+      if (!pendingParents.length) continue;
+
+      const report = buildParentProgressReport(student, account, progress);
+      reports.push({
+        key: student.key,
+        username: student.username,
+        displayName: student.displayName || student.username,
+        reportFrequency,
+        reportDate,
+        parentPhones: pendingParents.map((p) => p.phone),
+        parentNames: pendingParents.map((p) => p.name),
+        totalConfiguredParents: parents.length,
+        text: report.text,
+      });
+      if (!dryRun) {
+        cfg.students[student.key] = { ...stCfg, reportFrequency, scheduledInFlightAt: nowIso };
+        leasedKeys.push(student.key);
+      }
+    } catch (studentErr) {
+      console.warn(`[whatsapp-reports] Error evaluating student ${student?.key}:`, studentErr.message);
+    }
+  }
+
+  return { reports, skippedNoPhone, reportDate, ilNow, leasedKeys };
+}
+
 // נקרא על ידי הבוט המקומי (sender/bot.mjs): מחזיר אילו דוחות הגיע זמנם, כולל הטקסט המלא.
 export async function handleAutomationDueReports(req, res) {
   if (whatsappAutosendSecret().length < 16) {
@@ -2324,42 +2703,29 @@ export async function handleAutomationDueReports(req, res) {
   }
   if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
   try {
+    const dryRun = String(req.query?.dryRun || '') === '1';
     const cfg = await loadWhatsAppConfig();
     const allStudents = await getAllStudents();
-    const reports = [];
-    for (const student of allStudents) {
-      const stCfg = cfg.students[student.key] || {};
-      const [account, progress] = await Promise.all([
-        getStudentRecord(student.key),
-        getProgressRecord(student.key),
-      ]);
-      const reportFrequency = VALID_REPORT_FREQUENCIES.has(stCfg.reportFrequency) ? stCfg.reportFrequency : 'weekly';
-      if (!isReportDue({ ...stCfg, reportFrequency }, progress)) continue;
-      const parentPhones = (stCfg.parentPhones || []).filter(Boolean);
-      if (!parentPhones.length) continue;
-      const parentNames = Array.isArray(stCfg.parentNames) ? stCfg.parentNames : [];
-      const report = buildParentProgressReport(student, account, progress);
-      reports.push({
-        key: student.key,
-        username: student.username,
-        displayName: student.displayName || student.username,
-        reportFrequency,
-        parentPhones,
-        parentNames: parentPhones.map((phone) => {
-          const index = (stCfg.parentPhones || []).indexOf(phone);
-          return parentNames[index] || '';
-        }),
-        text: report.text,
-      });
+    const now = Date.now();
+    const { reports, reportDate, ilNow, leasedKeys } = await collectDueParentReports(cfg, allStudents, now, { dryRun });
+    if (!dryRun && leasedKeys.length > 0) {
+      await saveWhatsAppConfig(cfg);
     }
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, due: reports.length, reports });
+    res.json({
+      ok: true,
+      due: reports.length,
+      reportDate,
+      israelTime: ilNow?.timeLabel || '',
+      sendHour: REPORT_SEND_HOUR,
+      reports,
+    });
   } catch (e) {
-    fail(res, e.status || 500, `שליפת הדוחות שנשלחו נכשלה: ${e.message}`);
+    fail(res, e.status || 500, `שליפת הדוחות לשליחה נכשלה: ${e.message}`);
   }
 }
 
-// נקרא על ידי הבוט המקומי אחרי שליחה מוצלחת — מסמן שהדוח נשלח.
+// נקרא על ידי הבוט המקומי אחרי שליחה מוצלחת (או חלקית) — מסמן אילו הורים קיבלו את הדוח.
 export async function handleAutomationReportSent(req, res) {
   if (whatsappAutosendSecret().length < 16) {
     return fail(res, 503, `יש להגדיר ${WHATSAPP_AUTOSEND_SECRET_ENV} בשרת`);
@@ -2369,43 +2735,73 @@ export async function handleAutomationReportSent(req, res) {
   const delivered = Number(req.body?.delivered) || 0;
   const student = key ? await findStudentByKey(key) : null;
   if (!student) return fail(res, 404, 'תלמיד לא נמצא');
-  const manualIdHeader = String(req.body?.manualId || '');
-  if (delivered <= 0) {
-    // שליחה ידנית שנכשלה — משחררים את הבקשה כדי שלא תיתקע בלוח.
-    if (manualIdHeader) {
-      try {
-        const cfgFailed = await loadWhatsAppConfig();
-        const bridgeFailed = normalizeBotBridge(cfgFailed.botBridge);
-        if (bridgeFailed.manualSend?.id === manualIdHeader) {
-          bridgeFailed.manualSend = null;
-          cfgFailed.botBridge = bridgeFailed;
-          await saveWhatsAppConfig(cfgFailed);
-        }
-        res.json({ ok: true, cleared: true });
-      } catch (e) {
-        fail(res, e.status || 500, `שחרור בקשת השליחה נכשל: ${e.message}`);
-      }
-      return;
-    }
-    return fail(res, 400, 'לא נשלחה אף הודעה — הדוח יישאר ממתין');
-  }
+  const manualId = String(req.body?.manualId || '');
+  const hasPerPhoneList = Array.isArray(req.body?.deliveredPhones) || Array.isArray(req.body?.failedPhones);
+  const deliveredPhones = Array.isArray(req.body?.deliveredPhones) ? req.body.deliveredPhones : [];
+  const failedPhones = Array.isArray(req.body?.failedPhones) ? req.body.failedPhones : [];
+
   try {
     const cfg = await loadWhatsAppConfig();
     const stCfg = cfg.students[student.key] || {};
     const sentAt = new Date().toISOString();
-    const manualId = String(req.body?.manualId || '');
-    cfg.students[student.key] = { ...stCfg, lastReportSentAt: sentAt };
-    cfg.lastAutoSendAt = sentAt;
-    cfg.lastAutoSendSummary = { due: 1, reportsSent: 1, via: manualId ? 'manual-bot' : 'local-bot' };
+
+    // שליחה ידנית מהדשבורד (כפתור "שלח עכשיו"): לעולם לא חוסמת את הדוח היומי של 18:00!
     if (manualId) {
       const bridge = normalizeBotBridge(cfg.botBridge);
       if (bridge.manualSend?.id === manualId) {
         bridge.manualSend = null;
         cfg.botBridge = bridge;
       }
+      if (delivered > 0) {
+        cfg.students[student.key] = { ...stCfg, lastManualReportSentAt: sentAt };
+      }
+      await saveWhatsAppConfig(cfg);
+      res.json({ ok: true, manual: true, delivered, lastManualReportSentAt: delivered > 0 ? sentAt : null });
+      return;
+    }
+
+    if (!hasPerPhoneList && delivered <= 0) {
+      // משחרר נעילה אם השליחה נכשלה לחלוטין כדי שיתאפשר ניסיון חוזר.
+      if (stCfg.scheduledInFlightAt) {
+        cfg.students[student.key] = { ...stCfg, scheduledInFlightAt: null };
+        await saveWhatsAppConfig(cfg);
+      }
+      return fail(res, 400, 'לא נשלחה אף הודעה — הדוח יישאר ממתין');
+    }
+
+    const todayIsrael = getIsraelDateTime()?.dateStr || sentAt.slice(0, 10);
+    const reportDate = (typeof req.body?.reportDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.reportDate))
+      ? req.body.reportDate
+      : todayIsrael;
+
+    const outcome = recordScheduledDeliveryOutcome(stCfg, {
+      reportDate,
+      sentAt,
+      deliveredPhones,
+      failedPhones,
+      legacyAllDelivered: !hasPerPhoneList && delivered > 0,
+    });
+
+    cfg.students[student.key] = outcome.nextCfg;
+    if (delivered > 0 || deliveredPhones.length > 0) {
+      cfg.lastAutoSendAt = sentAt;
+      cfg.lastAutoSendSummary = {
+        due: outcome.totalParents || 1,
+        reportsSent: outcome.completedToday ? 1 : 0,
+        deliveredParents: outcome.sentCount,
+        remainingParents: outcome.remainingCount,
+        via: 'local-bot',
+      };
     }
     await saveWhatsAppConfig(cfg);
-    res.json({ ok: true, lastReportSentAt: sentAt });
+    res.json({
+      ok: true,
+      completedToday: outcome.completedToday,
+      sentCount: outcome.sentCount,
+      totalParents: outcome.totalParents,
+      remainingCount: outcome.remainingCount,
+      lastReportSentAt: outcome.completedToday ? sentAt : (stCfg.lastScheduledReportAt || stCfg.lastReportSentAt || null),
+    });
   } catch (e) {
     fail(res, e.status || 500, `עדכון השליחה נכשל: ${e.message}`);
   }
@@ -2547,7 +2943,7 @@ export async function handleAdminGetWhatsAppBot(req, res) {
   }
 }
 
-// נקרא על ידי מתזמן חיצוני (GitHub Actions / cron-job) ושולח את כל הדוחות שהגיע זמנם.
+// נקרא על ידי מתזמן חיצוני (GitHub Actions / cron-job) ושולח את כל הדוחות שהגיע זמנם (החל מ-18:00 שעון ישראל).
 export async function handleCronWhatsAppReports(req, res) {
   const expected = whatsappAutosendSecret();
   if (expected.length < 16) {
@@ -2564,47 +2960,50 @@ export async function handleCronWhatsAppReports(req, res) {
       return fail(res, 409, 'לא הוגדר אמצעי שליחה — חברו את המספר ב-Green API (Instance ID + Token) או הזינו כתובת Webhook');
     }
     const allStudents = await getAllStudents();
-    const nowIso = new Date().toISOString();
+    const now = Date.now();
+    const nowIso = new Date(now).toISOString();
+    const { reports: dueReports, skippedNoPhone, reportDate, ilNow } = await collectDueParentReports(cfg, allStudents, now, { dryRun: true });
     const results = [];
-    const skippedNoPhone = [];
-    for (const student of allStudents) {
-      const stCfg = cfg.students[student.key] || {};
-      const [account, progress] = await Promise.all([
-        getStudentRecord(student.key),
-        getProgressRecord(student.key),
-      ]);
-      const reportFrequency = VALID_REPORT_FREQUENCIES.has(stCfg.reportFrequency) ? stCfg.reportFrequency : 'weekly';
-      if (!isReportDue({ ...stCfg, reportFrequency }, progress)) continue;
-      if (!(stCfg.parentPhones || []).filter(Boolean).length) {
-        skippedNoPhone.push({ key: student.key, username: student.username });
-        continue;
-      }
+    for (const item of dueReports) {
       if (dryRun) {
-        results.push({ key: student.key, username: student.username, status: 'due' });
+        results.push({ key: item.key, username: item.username, status: 'due', parentsCount: item.parentPhones.length });
         continue;
       }
-      const report = buildParentProgressReport(student, account, progress);
-      const { sent, failed } = await sendReportToParents(cfg, stCfg, student, report);
-      // נסמן "נשלח" רק אם יצאה הודעה אחת לפחות, כדי שלא נבלע דוחות שנכשלו.
-      if (sent > 0) {
-        cfg.students[student.key] = { ...stCfg, reportFrequency, lastReportSentAt: nowIso };
-      }
+      const stCfg = cfg.students[item.key] || {};
+      const parentsToSend = item.parentPhones.map((phone, idx) => ({
+        phone,
+        name: item.parentNames[idx] || '',
+      }));
+      const { sent, deliveredPhones, failed } = await sendReportToParents(
+        cfg,
+        stCfg,
+        { key: item.key, username: item.username },
+        { text: item.text },
+        parentsToSend,
+      );
+      const outcome = recordScheduledDeliveryOutcome(
+        { ...stCfg, reportFrequency: item.reportFrequency },
+        { reportDate, sentAt: nowIso, deliveredPhones, failedPhones: failed },
+      );
+      cfg.students[item.key] = outcome.nextCfg;
       results.push({
-        key: student.key,
-        username: student.username,
-        status: sent > 0 ? 'sent' : 'failed',
+        key: item.key,
+        username: item.username,
+        status: outcome.completedToday ? 'sent' : (sent > 0 ? 'partial' : 'failed'),
         sent,
+        totalParents: outcome.totalParents,
         ...(failed.length ? { failed } : {}),
       });
     }
     const reportsSent = results.filter((item) => item.status === 'sent').length;
-    if (!dryRun) {
+    if (!dryRun && results.length > 0) {
       cfg.lastAutoSendAt = nowIso;
       cfg.lastAutoSendSummary = {
         due: results.length,
         reportsSent,
         skippedNoParentPhone: skippedNoPhone.length,
         students: results,
+        via: whatsappSendMode(cfg),
       };
       await saveWhatsAppConfig(cfg);
     }
@@ -2613,6 +3012,9 @@ export async function handleCronWhatsAppReports(req, res) {
       ok: true,
       dryRun,
       ranAt: nowIso,
+      reportDate,
+      israelTime: ilNow?.timeLabel || '',
+      sendHour: REPORT_SEND_HOUR,
       due: results.length,
       reportsSent,
       results,
@@ -2632,9 +3034,8 @@ export async function handleAdminSendWhatsAppReportNow(req, res) {
     const cfg = await loadWhatsAppConfig();
     const bridge = normalizeBotBridge(cfg.botBridge);
     const stCfg = cfg.students[student.key] || {};
-    const parentPhones = (Array.isArray(stCfg.parentPhones) ? stCfg.parentPhones : [])
-      .map((phone) => normalizeWhatsAppPhone(phone))
-      .filter(Boolean);
+    const parents = resolveConfiguredParents(stCfg);
+    const parentPhones = parents.map((p) => p.phone);
     if (!parentPhones.length) return fail(res, 400, 'לא הוגדר מספר וואטסאפ להורה');
     const requested = normalizeWhatsAppPhone(req.body?.phone || '') || parentPhones[0];
     // אפשר לשלוח גם למספר המורה עצמו (בדיקה עצמית), תמיד מהמספר שלו.
@@ -2646,15 +3047,12 @@ export async function handleAdminSendWhatsAppReportNow(req, res) {
     if (!bridge.connected || Date.now() - lastSeenMs > 3 * 60_000) {
       return fail(res, 409, 'הבוט לא מחובר כרגע — חבר אותו בכרטיס „חיבור הוואטסאפ לבוט” ונסה שוב');
     }
-    const parentNames = Array.isArray(stCfg.parentNames) ? stCfg.parentNames : [];
-    const parentIndex = (Array.isArray(stCfg.parentPhones) ? stCfg.parentPhones : [])
-      .map((phone) => normalizeWhatsAppPhone(phone))
-      .indexOf(requested);
+    const matchedParent = parents.find((p) => p.phone === requested);
     bridge.manualSend = {
       id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       key: student.key,
       phone: requested,
-      parentName: String(req.body?.parentName || parentNames[parentIndex] || '').slice(0, 60),
+      parentName: String(req.body?.parentName || matchedParent?.name || '').slice(0, 60),
       at: new Date().toISOString(),
     };
     cfg.botBridge = bridge;
@@ -2672,20 +3070,26 @@ export async function handleAdminMarkReportSent(req, res) {
   if (!student) return fail(res, 404, 'תלמיד לא נמצא');
   try {
     const cfg = await loadWhatsAppConfig();
-    const stCfg = cfg.students[student.key] || { parentPhones: ['', '', ''], reportFrequency: 'weekly' };
+    const stCfg = cfg.students[student.key] || { parentPhones: ['', '', ''], reportFrequency: DEFAULT_REPORT_FREQUENCY };
     const [account, progress] = await Promise.all([
       getStudentRecord(student.key),
       getProgressRecord(student.key),
     ]);
     const report = buildParentProgressReport(student, account, progress);
 
-    // Optional automated webhook dispatch to all configured parent numbers
+    // Optional automated webhook/Green API dispatch to all configured parent numbers
     const { sent: webhookSent } = await sendReportToParents(cfg, stCfg, student, report);
-
-    stCfg.lastReportSentAt = new Date().toISOString();
+    const nowIso = new Date().toISOString();
+    // שליחה ידנית אינה חוסמת את השליחה המתוזמנת של 18:00 אלא אם המורה סימן במפורש.
+    stCfg.lastManualReportSentAt = nowIso;
+    if (req.body?.countAsScheduled) {
+      stCfg.lastReportSentAt = nowIso;
+      stCfg.lastScheduledReportAt = nowIso;
+      stCfg.lastScheduledReportDate = getIsraelDateTime()?.dateStr || nowIso.slice(0, 10);
+    }
     cfg.students[student.key] = stCfg;
     await saveWhatsAppConfig(cfg);
-    res.json({ ok: true, lastReportSentAt: stCfg.lastReportSentAt, webhookSent });
+    res.json({ ok: true, lastReportSentAt: stCfg.lastReportSentAt || null, lastManualReportSentAt: nowIso, webhookSent });
   } catch (e) {
     fail(res, e.status || 500, `עדכון שליחת הדוח נכשל: ${e.message}`);
   }

@@ -8458,14 +8458,14 @@ let ADMIN_WA_BUSY=false;
 let ADMIN_WA_ERROR='';
 let ADMIN_WA_PREVIEW={};
 const WA_FREQUENCY_OPTIONS=[
+  ['daily','יומי (פעם ביום בשעה 18:00)'],
+  ['every_2_days','כל יומיים (בשעה 18:00)'],
+  ['every_3_days','כל 3 ימים (בשעה 18:00)'],
+  ['every_4_days','כל 4 ימים (בשעה 18:00)'],
+  ['every_5_days','כל 5 ימים (בשעה 18:00)'],
+  ['every_6_days','כל 6 ימים (בשעה 18:00)'],
+  ['weekly','שבועי (כל 7 ימים בשעה 18:00)'],
   ['session','לאחר כל סיום סשן באפליקציה'],
-  ['daily','יומי (פעם ביום)'],
-  ['every_2_days','כל יומיים'],
-  ['every_3_days','כל 3 ימים'],
-  ['every_4_days','כל 4 ימים'],
-  ['every_5_days','כל 5 ימים'],
-  ['every_6_days','כל 6 ימים'],
-  ['weekly','שבועי (כל 7 ימים)'],
 ];
 function formatRelativeTimeHe(iso){
   if(!iso) return 'טרם התחיל/ה';
@@ -8808,14 +8808,18 @@ function renderAdminWhatsApp(){
   const teacherPhone=ADMIN_WA_DATA.teacherPhone||'';
   const webhookUrl=ADMIN_WA_DATA.webhookUrl||'';
   const autosend=ADMIN_WA_DATA.autosend||{};
+  const bridge=autosend.botBridge||{};
   const greenApi=ADMIN_WA_DATA.greenApi||{};
   const sendMode=ADMIN_WA_DATA.sendMode||'none';
-  const localBotActive=sendMode==='none'&&autosend.lastAutoSendSummary?.via==='local-bot';
-  const autosendActive=Boolean(autosend.configured&&sendMode!=='none')||localBotActive;
+  const schedule=ADMIN_WA_DATA.schedule||{ sendHour: 18, timezone: 'Asia/Jerusalem', currentIsraelTime: '' };
+  const botSeenRecently=Boolean(bridge.connected && bridge.lastSeenAt && (Date.now()-Date.parse(bridge.lastSeenAt))<5*60_000);
+  const localBotActive=sendMode==='none'&&(botSeenRecently||autosend.lastAutoSendSummary?.via==='local-bot'||autosend.lastAutoSendSummary?.via==='manual-bot');
   const lastAutoSendSummary=autosend.lastAutoSendSummary||{};
   const students=ADMIN_WA_DATA.students||[];
   const pendingResets=students.filter(s=>s.pendingReset);
   const dueCount=students.filter(s=>s.reportDue).length;
+  const withParents=students.filter(s=>(s.parentPhones||[]).some(Boolean));
+  const nonDailyWithParents=withParents.filter(s=>s.reportFrequency!=='daily');
 
   return `<div class="section">
     ${ADMIN_WA_ERROR?`<div class="auth-error" role="alert" style="margin-bottom:12px">${esc(ADMIN_WA_ERROR)}</div>`:''}
@@ -8826,7 +8830,7 @@ function renderAdminWhatsApp(){
       </div>
       <p class="small muted" style="margin-bottom:12px">
         הגדר את מספר הוואטסאפ שלך (שממנו יישלחו הדוחות להורים וקודי האימות לתלמידים ששכחו סיסמה).
-        כדי שהדוחות יישלחו לבד בלי שתפתח כלום — חבר את המספר דרך <b>Green API</b> (סריקת QR חד-פעמית, חינמי לניסיון) והדבק למטה Instance ID ו-Token.
+        כל הדוחות המתוזמנים נשלחים <b>פעם אחת ביום בשעה ${Number(schedule.sendHour)||18}:00 שעון ישראל</b> לכל ההורים המוגדרים לכל תלמיד/ה (שליחה ידנית לא מבטלת את דוח 18:00).
       </p>
       <div class="auth-fields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
         <div class="field">
@@ -8853,9 +8857,9 @@ function renderAdminWhatsApp(){
       </div>
       <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bg2);border:1px dashed var(--border);font-size:.85rem;line-height:1.6">
         ${localBotActive
-          ? `✅ <b>שליחה אוטומטית פעילה — בוט מקומי</b> מהמספר שלך (תיקיית <code>sender/</code>). הדוחות נשלחים לבד לפי התדירות של כל תלמיד/ה כל עוד הבוט רץ.${autosend.lastAutoSendAt?`<div class="tiny muted">דוח אחרון נשלח: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))}.</div>`:''}`
+          ? `✅ <b>שליחה אוטומטית פעילה — בוט מקומי</b> מהמספר שלך (תיקיית <code>sender/</code>). הדוחות נשלחים אוטומטית בשעה <b>${Number(schedule.sendHour)||18}:00 שעון ישראל</b> פעם אחת ביום לכל ההורים המוגדרים.${schedule.currentIsraelTime?` (השעה בישראל כעת: <b>${esc(schedule.currentIsraelTime)}</b>)`:''}${autosend.lastAutoSendAt?`<div class="tiny muted">דוח מתוזמן אחרון נשלח: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))}.</div>`:''}`
           : sendMode!=='none'
-          ? `✅ <b>אמצעי שליחה מוגדר</b> (${sendMode==='greenapi'?'Green API — מהמספר שלך':'Webhook'}) — הדוחות יישלחו לבד לפי התדירות של כל תלמיד/ה.${autosend.configured?'':` <b>אבל</b> חסר הסוד <code>WHATSAPP_AUTOSEND_SECRET</code> בשרת.`}${autosend.lastAutoSendAt?`<div class="tiny muted">ריצה אחרונה: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))} · ${Number(lastAutoSendSummary.reportsSent)||0} דוחות נשלחו מתוך ${Number(lastAutoSendSummary.due)||0} שהגיע זמנם.</div>`:'<div class="tiny muted">טרם רצה ריצה אוטומטית.</div>'}`
+          ? `✅ <b>אמצעי שליחה מוגדר</b> (${sendMode==='greenapi'?'Green API — מהמספר שלך':'Webhook'}) — הדוחות יישלחו אוטומטית בשעה <b>${Number(schedule.sendHour)||18}:00 שעון ישראל</b>.${autosend.configured?'':` <b>אבל</b> חסר הסוד <code>WHATSAPP_AUTOSEND_SECRET</code> בשרת.`}${autosend.lastAutoSendAt?`<div class="tiny muted">ריצה אחרונה: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))} · ${Number(lastAutoSendSummary.reportsSent)||0} דוחות נשלחו מתוך ${Number(lastAutoSendSummary.due)||0} שהגיע זמנם.</div>`:'<div class="tiny muted">טרם רצה ריצה אוטומטית.</div>'}`
           : `⚠️ <b>עדיין אין אמצעי שליחה</b> — הפעל את הבוט המקומי (תיקיית <code>sender/</code>, הוראות ב-README) או חבר Green API/Webhook.`}
       </div>
     </div>
@@ -8891,32 +8895,46 @@ function renderAdminWhatsApp(){
       </div>
     `:''}
 
-    <div class="section-head" style="margin-top:16px">
-      <h2>👨‍👩‍👧‍👦 הגדרת דוחות וואטסאפ לפי תלמיד (${students.length})</h2>
-      ${dueCount?`<span class="pill" style="background:var(--warn,#f59e0b);color:#111;font-weight:700">🔔 ${dueCount} דוחות ממתינים לשליחה</span>`:''}
+    <div class="section-head" style="margin-top:16px;flex-wrap:wrap;gap:8px">
+      <h2>👨‍👩‍👧‍👦 הגדרת דוחות וואטסאפ לפי תלמיד (${withParents.length}/${students.length} עם הורים מוגדרים)</h2>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-inline-start:auto">
+        ${dueCount?`<span class="pill" style="background:var(--warn,#f59e0b);color:#111;font-weight:700">🔔 ${dueCount} ממתינים לשליחה עכשיו</span>`:''}
+        ${nonDailyWithParents.length?`<button class="btn sm primary" data-act="admin-wa-set-all-daily" ${ADMIN_WA_BUSY?'disabled':''}>⏰ הגדר "יומי ב-18:00" לכל ${withParents.length} התלמידים עם הורים (${nonDailyWithParents.length} לא על יומי)</button>`:''}
+      </div>
     </div>
     <p class="small muted" style="margin-bottom:12px">
-      לכל תלמיד ניתן להגדיר עד 3 מספרי וואטסאפ של הורים ותדירות שליחת דוח פדגוגי מלא (זמן שימוש, תרגילים, אוצר מילים, נושאים חזקים וחלשים, ורמה פדגוגית).
+      לכל תלמיד ניתן להגדיר עד 3 מספרי וואטסאפ של הורים ותדירות שליחת דוח פדגוגי מלא. דוחות יומיים/תקופתיים נשלחים אוטומטית פעם אחת ביום בשעה <b>18:00 שעון ישראל</b> לכל ההורים המוגדרים.
     </p>
 
     <div style="display:flex;flex-direction:column;gap:14px">
       ${students.map(s=>{
         const m=s.metrics||{};
+        const ss=s.scheduleStatus||{};
         const phones=s.parentPhones||['','',''];
         const names=s.parentNames||['','',''];
         const showPreview=!!ADMIN_WA_PREVIEW[s.key];
         const configuredPhones=phones.map((p,i)=>({phone:p, name:names[i]||'', idx:i+1})).filter(x=>x.phone);
+        const failedToday=Array.isArray(ss.failedToday)?ss.failedToday:[];
+        const statusBadge=!configuredPhones.length
+          ? '<span class="tiny muted">אין מספרי הורים מוגדרים</span>'
+          : s.reportDue
+            ? `<span class="pill" style="background:var(--warn,#f59e0b);color:#111;font-weight:700">🔔 ממתין לשליחה עכשיו (${configuredPhones.length} הורים)</span>`
+            : ss.sentToday
+              ? `<span class="pill" style="background:#16a34a;color:#fff;font-weight:700">✅ נשלח היום (${ss.sentTodayCount||configuredPhones.length}/${configuredPhones.length}) · הבא: ${esc(ss.nextSendLabel||'מחר ב-18:00')}</span>`
+              : `<span class="pill" style="background:var(--bg2);border:1px solid var(--line);font-weight:600">⏰ הבא: ${esc(ss.nextSendLabel||'היום ב-18:00')} (${configuredPhones.length} הורים)</span>`;
         return `<div class="card" id="wa-student-${escA(s.key)}">
           <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
             <div>
               <b style="font-size:1.05rem">${esc(s.username)}</b>
               <span class="tiny muted">(${esc(s.displayName)} · רמה ${esc(s.level||'A1')})</span>
             </div>
-            <div class="row" style="gap:6px;flex-wrap:wrap">
-              ${s.reportDue?'<span class="pill" style="background:var(--warn,#f59e0b);color:#111;font-weight:700">🔔 דוח ממתין לשליחה</span>':''}
-              <span class="tiny muted">${s.lastReportSentAt?`דוח אחרון: ${esc(formatRelativeTimeHe(s.lastReportSentAt))}`:'טרם נשלח דוח'}</span>
+            <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
+              ${statusBadge}
+              <span class="tiny muted">${s.lastReportSentAt?`דוח מתוזמן אחרון: ${esc(formatRelativeTimeHe(s.lastReportSentAt))}`:'טרם נשלח דוח מתוזמן'}</span>
             </div>
           </div>
+
+          ${failedToday.length?`<div class="auth-error" style="margin-bottom:10px;font-size:.82rem">⚠️ שגיאת שליחה היום אצל חלק מההורים: ${failedToday.map(f=>`<span dir="ltr">${esc(f.phone)}</span> (${esc(f.error||'נכשל')})`).join(' · ')}</div>`:''}
 
           <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:8px 10px;border-radius:10px;background:var(--bg2);font-size:.85rem">
             <span>⏱️ <b>${m.estimatedMinutes||0}</b> דק׳ (${m.todayMinutes||0} היום)</span>
@@ -8925,7 +8943,7 @@ function renderAdminWhatsApp(){
             <span>🎯 רמה: <b>${esc(m.level||s.level||'A1')}</b> (שלב ${m.stage||1})</span>
           </div>
 
-          <div class="field" style="margin-bottom:10px;max-width:320px">
+          <div class="field" style="margin-bottom:10px;max-width:340px">
             <label for="wa-freq-${escA(s.key)}">תדירות שליחת דוח להורים</label>
             <select id="wa-freq-${escA(s.key)}">
               ${WA_FREQUENCY_OPTIONS.map(([val,lbl])=>`<option value="${val}" ${s.reportFrequency===val?'selected':''}>${lbl}</option>`).join('')}
@@ -8948,8 +8966,9 @@ function renderAdminWhatsApp(){
             <button class="btn sm primary" data-act="admin-wa-save-student" data-key="${escA(s.key)}" ${ADMIN_WA_BUSY?'disabled':''}>💾 שמור הגדרות</button>
             <button class="btn sm ghost" data-act="admin-wa-toggle-preview" data-key="${escA(s.key)}">${showPreview?'🙈 הסתר דוח':'👁️ תצוגה מקדימה של הדוח'}</button>
             <button class="btn sm ghost" data-act="admin-wa-copy" data-key="${escA(s.key)}">📋 העתק דוח</button>
+            ${ss.sentToday && configuredPhones.length?`<button class="btn sm ghost" data-act="admin-wa-reset-today" data-key="${escA(s.key)}" title="מאפשר שליחה חוזרת של הדוח המתוזמן של היום ב-18:00">↻ תזמן שוב להיום ב-18:00</button>`:''}
             ${configuredPhones.length
-              ? configuredPhones.map(x=>`<button class="btn sm" style="background:#16a34a;color:#fff;border:none" data-act="admin-wa-send" data-key="${escA(s.key)}" data-phone="${escA(x.phone)}" data-parent-name="${escA(x.name)}" title="שליחה ישירה מהמספר שלך, בלי לפתוח וואטסאפ">📲 שלח עכשיו ל${x.name?`־${esc(x.name)}`:`הורה ${x.idx}`}</button>`).join('')
+              ? configuredPhones.map(x=>`<button class="btn sm" style="background:#16a34a;color:#fff;border:none" data-act="admin-wa-send" data-key="${escA(s.key)}" data-phone="${escA(x.phone)}" data-parent-name="${escA(x.name)}" title="שליחה ידנית ישירה מהמספר שלך (לא מבטלת את הדוח היומי של 18:00)">📲 שלח עכשיו ל${x.name?`־${esc(x.name)}`:`הורה ${x.idx}`}</button>`).join('')
               : '<span class="tiny muted" style="align-self:center">הזן ושמור מספר הורה אחד לפחות לשליחה ב-1 קליק</span>'}
           </div>
 
@@ -9140,6 +9159,7 @@ async function saveAdminWhatsAppGlobal(){
       greenApiInstanceId,
       ...(greenApiToken?{greenApiToken}:{}),
     });
+    await refreshAdminWhatsApp();
     toast('מספר הוואטסאפ והגדרות המורה נשמרו ✓');
   }catch(e){
     ADMIN_WA_ERROR=`שמירת הגדרות המורה נכשלה: ${e.message}`;
@@ -9151,7 +9171,7 @@ async function saveAdminWhatsAppGlobal(){
 }
 async function saveAdminWhatsAppStudent(key){
   if(ADMIN_WA_BUSY||!key) return;
-  const freq=$(`#wa-freq-${key}`)?.value||'weekly';
+  const freq=$(`#wa-freq-${key}`)?.value||'daily';
   const p1=$(`#wa-p1-${key}`)?.value?.trim()||'';
   const p2=$(`#wa-p2-${key}`)?.value?.trim()||'';
   const p3=$(`#wa-p3-${key}`)?.value?.trim()||'';
@@ -9169,9 +9189,48 @@ async function saveAdminWhatsAppStudent(key){
         },
       },
     });
+    await refreshAdminWhatsApp();
     toast('פרטי ההורים והתדירות נשמרו ✓');
   }catch(e){
     ADMIN_WA_ERROR=`שמירת הגדרות התלמיד נכשלה: ${e.message}`;
+    toast(ADMIN_WA_ERROR);
+  }finally{
+    ADMIN_WA_BUSY=false;
+    render();
+  }
+}
+async function setAllAdminWhatsAppDaily(){
+  if(ADMIN_WA_BUSY||!ADMIN_WA_DATA) return;
+  const targets=(ADMIN_WA_DATA.students||[]).filter(s=>(s.parentPhones||[]).some(Boolean));
+  if(!targets.length){ toast('אין תלמידים עם מספרי הורים מוגדרים.'); return; }
+  const studentsPayload={};
+  for(const s of targets){
+    studentsPayload[s.key]={ reportFrequency:'daily' };
+  }
+  ADMIN_WA_BUSY=true; ADMIN_WA_ERROR=''; render();
+  try{
+    await window.adminApi.saveWhatsAppReports({ students: studentsPayload });
+    await refreshAdminWhatsApp();
+    toast(`הוגדר דוח יומי בשעה 18:00 לכל ${targets.length} התלמידים עם מספרי הורים ✓`);
+  }catch(e){
+    ADMIN_WA_ERROR=`עדכון התדירות נכשל: ${e.message}`;
+    toast(ADMIN_WA_ERROR);
+  }finally{
+    ADMIN_WA_BUSY=false;
+    render();
+  }
+}
+async function resetAdminWhatsAppStudentToday(key){
+  if(ADMIN_WA_BUSY||!key) return;
+  ADMIN_WA_BUSY=true; ADMIN_WA_ERROR=''; render();
+  try{
+    await window.adminApi.saveWhatsAppReports({
+      students: { [key]: { resetTodaySchedule: true } },
+    });
+    await refreshAdminWhatsApp();
+    toast('הדוח של התלמיד/ה יתוזמן שוב להיום בשעה 18:00 ✓');
+  }catch(e){
+    ADMIN_WA_ERROR=`איפוס התזמון להיום נכשל: ${e.message}`;
     toast(ADMIN_WA_ERROR);
   }finally{
     ADMIN_WA_BUSY=false;
@@ -9193,15 +9252,15 @@ async function sendAdminWhatsAppReport(key, phone, parentName=''){
     }
     return;
   }
-  // שליחה ישירה דרך הבוט המקומי — פשוט שולח ברקע, בלי לפתוח וואטסאפ ובלי לחכות ללחיצת שליחה ידנית.
+  // שליחה ישירה דרך הבוט המקומי — שולח ברקע, בלי לפתוח וואטסאפ ובלי לבטל את דוח 18:00 היומי.
   const btn=document.querySelector(`[data-act="admin-wa-send"][data-key="${key}"][data-phone="${phone}"]`);
   if(btn){ btn.disabled=true; btn.dataset.label=btn.textContent; btn.textContent='שולח ברקע…'; }
   try{
     await window.adminApi.sendWhatsAppReportNow(key, phone, parentName);
-    toast('📤 נשתגר לשליחה ברקע — הבוט ישלח את דוח ההורה ללא הפעלה מכללי'+(btn?' עם השם «'+parentName+'»':'')+' ✓');
+    toast(`📤 הדוח הועבר לבוט לשליחה מיידית${parentName?` אל ${parentName}`:''} (אינו מבטל את דוח 18:00) ✓`);
     ensureAdminBotPolling();
   }catch(e){
-    toast(`שליחת הדוח נכשלה ברקע: ${e.message}`);
+    toast(`שליחת הדוח נכשלה: ${e.message}`);
   }finally{
     if(btn){ btn.disabled=false; btn.textContent=btn.dataset.label||'📲 שלח עכשיו'; }
   }
@@ -10389,6 +10448,8 @@ function handleGlobalClick(e){
     case 'admin-wa-pair-cancel': cancelAdminWhatsAppPair(); break;
     case 'admin-wa-test-self': sendAdminWhatsAppTestMostActive(); break;
     case 'admin-wa-save-student': saveAdminWhatsAppStudent(act.dataset.key); break;
+    case 'admin-wa-set-all-daily': setAllAdminWhatsAppDaily(); break;
+    case 'admin-wa-reset-today': resetAdminWhatsAppStudentToday(act.dataset.key); break;
     case 'admin-wa-toggle-preview': ADMIN_WA_PREVIEW[act.dataset.key]=!ADMIN_WA_PREVIEW[act.dataset.key]; render(); break;
     case 'admin-wa-send': sendAdminWhatsAppReport(act.dataset.key, act.dataset.phone, act.dataset.parentName||''); break;
     case 'admin-wa-copy': copyAdminWhatsAppReport(act.dataset.key); break;

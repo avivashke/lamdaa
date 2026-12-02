@@ -35,8 +35,31 @@ loadEnvFile();
 
 const API_BASE = String(process.env.LAMDA_API_BASE || 'https://lamdaa.org').replace(/\/+$/, '');
 const SECRET = String(process.env.LAMDA_AUTOSEND_SECRET || '');
-const POLL_MINUTES = Number(process.env.LAMDA_POLL_MINUTES) || 15;
+const POLL_MINUTES = Number(process.env.LAMDA_POLL_MINUTES) || 5;
 const SEND_DELAY_MS = Number(process.env.LAMDA_SEND_DELAY_MS) || 2500;
+const REPORT_TIMEZONE = 'Asia/Jerusalem';
+const REPORT_SEND_HOUR = 18;
+
+function getIsraelClock(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: REPORT_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const map = {};
+  for (const part of parts) {
+    if (part.type !== 'literal') map[part.type] = part.value;
+  }
+  return {
+    dateStr: `${map.year}-${map.month}-${map.day}`,
+    hour: Number(map.hour) % 24,
+    minute: Number(map.minute),
+  };
+}
 
 function log(...parts) {
   const line = `[${new Date().toLocaleString('he-IL')}] ${parts.join(' ')}`;
@@ -90,6 +113,7 @@ let handledPairRequestId = '';
 let handledCancelAt = '';
 let lastPairAttemptAt = 0;
 let pairAttempts = 0;
+let lastExact18TriggerDate = '';
 const handledManualSends = new Set();
 
 // מספר טלפון לחיבור לפי קוד התאמה (כמו "קישור עם מספר טלפון" בוואטסאפ).
@@ -97,7 +121,9 @@ function normalizePairPhone(raw) {
   let digits = String(raw || '').replace(/\D+/g, '');
   if (!digits) return '';
   if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('9720') && digits.length >= 12 && digits.length <= 13) digits = `972${digits.slice(4)}`;
   if (digits.startsWith('0')) digits = `972${digits.slice(1)}`;
+  if (digits.length === 9 && digits.startsWith('5')) digits = `972${digits}`;
   return digits.length >= 10 ? digits : '';
 }
 
@@ -232,9 +258,31 @@ async function reportBotStatus(body) {
 }
 
 function normalizePhone(raw) {
-  const digits = String(raw || '').replace(/\D+/g, '');
+  let digits = String(raw || '').replace(/\D+/g, '');
   if (!digits) return '';
-  return digits.startsWith('0') ? `972${digits.slice(1)}` : digits;
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('9720') && digits.length >= 12 && digits.length <= 13) digits = `972${digits.slice(4)}`;
+  if (digits.startsWith('0') && digits.length >= 9 && digits.length <= 10) return `972${digits.slice(1)}`;
+  if (digits.length === 9 && digits.startsWith('5')) return `972${digits}`;
+  return digits;
+}
+
+async function resolveWhatsAppJid(phone) {
+  const fallbackJid = `${phone}@s.whatsapp.net`;
+  if (!sock || typeof sock.onWhatsApp !== 'function') {
+    return { jid: fallbackJid, exists: true };
+  }
+  try {
+    const results = await sock.onWhatsApp(phone);
+    const first = Array.isArray(results) ? results[0] : null;
+    if (first && first.exists === false) {
+      return { jid: fallbackJid, exists: false };
+    }
+    if (first?.jid) {
+      return { jid: first.jid, exists: true };
+    }
+  } catch {}
+  return { jid: fallbackJid, exists: true };
 }
 
 async function syncNow() {
@@ -251,9 +299,11 @@ async function syncNow() {
       log('אין דוחות שהגיע זמנם.');
       return;
     }
-    log(`נמצאו ${reports.length} דוחות לשליחה.`);
+    const defaultReportDate = due.json?.reportDate || getIsraelClock().dateStr;
+    log(`נמצאו ${reports.length} דוחות לשליחה (תאריך ${defaultReportDate}).`);
     for (const report of reports) {
-      let delivered = 0;
+      const deliveredPhones = [];
+      const failedPhones = [];
       const phones = report.parentPhones || [];
       for (let index = 0; index < phones.length; index += 1) {
         const phone = normalizePhone(phones[index]);
@@ -261,25 +311,56 @@ async function syncNow() {
         const parentName = String((report.parentNames || [])[index] || '').trim();
         const text = `${parentName ? `היי ${parentName} 👋\n\n` : ''}${report.text}`;
         try {
-          await sock.sendMessage(`${phone}@s.whatsapp.net`, { text });
-          delivered += 1;
-          log(`  ✔ ${report.displayName} → ${phone}`);
+          const resolved = await resolveWhatsAppJid(phone);
+          if (!resolved.exists) {
+            const msg = 'המספר לא רשום בוואטסאפ';
+            failedPhones.push({ phone, error: msg, permanent: true });
+            log(`  ✖ ${report.displayName} → ${phone}: ${msg}`);
+            continue;
+          }
+          await sock.sendMessage(resolved.jid, { text });
+          deliveredPhones.push(phone);
+          log(`  ✔ ${report.displayName} → ${phone}${parentName ? ` (${parentName})` : ''}`);
           try { fs.appendFileSync(SENT_LOG, `${new Date().toISOString()}\t${report.key}\t${phone}\n`); } catch {}
         } catch (error) {
+          failedPhones.push({ phone, error: error.message || 'שגיאת שליחה', permanent: false });
           log(`  ✖ ${report.displayName} → ${phone}: ${error.message}`);
         }
         await new Promise((resolve) => setTimeout(resolve, SEND_DELAY_MS));
       }
-      if (delivered > 0) {
-        const ack = await apiPost('/api/automation/report-sent', { key: report.key, delivered });
-        if (ack.ok) log(`  ✔ הדוח של ${report.displayName} סומן כנשלח`);
-        else log(`  ⚠ סימון "נשלח" נכשל (HTTP ${ack.status}) — הדוח יישלח שוב בסבב הבא`);
+      if (deliveredPhones.length > 0 || failedPhones.length > 0) {
+        const ack = await apiPost('/api/automation/report-sent', {
+          key: report.key,
+          reportDate: report.reportDate || defaultReportDate,
+          delivered: deliveredPhones.length,
+          deliveredPhones,
+          failedPhones,
+        });
+        if (ack.ok) {
+          if (ack.json?.completedToday) {
+            log(`  ✔ הדוח של ${report.displayName} נשלח לכל ההורים (${ack.json.sentCount}/${ack.json.totalParents}) וסומן כהושלם להיום`);
+          } else {
+            log(`  ⚠ הדוח של ${report.displayName} נשלח חלקית (${deliveredPhones.length}/${phones.length}) — ההורים שנותרו יישלחו בניסיון הבא`);
+          }
+        } else {
+          log(`  ⚠ סימון "נשלח" נכשל (HTTP ${ack.status}) — הדוח יישלח שוב בסבב הבא`);
+        }
       }
     }
   } catch (error) {
     log(`שגיאה בסבב השליחה: ${error.message}`);
   } finally {
     syncing = false;
+  }
+}
+
+function checkExactDailyTrigger() {
+  if (!isOpen || syncing) return;
+  const il = getIsraelClock();
+  if (il.hour === REPORT_SEND_HOUR && lastExact18TriggerDate !== il.dateStr) {
+    lastExact18TriggerDate = il.dateStr;
+    log(`⏰ הגיעה השעה ${REPORT_SEND_HOUR}:00 שעון ישראל — בודק ושולח דוחות יומיים לכל ההורים.`);
+    syncNow();
   }
 }
 
@@ -309,7 +390,11 @@ async function processManualSend(request) {
   const parentName = String(report.parentName || '').trim();
   const text = `${parentName ? `היי ${parentName} 👋\n\n` : ''}${report.text || ''}`;
   try {
-    await sock.sendMessage(`${phone}@s.whatsapp.net`, { text });
+    const resolved = await resolveWhatsAppJid(phone);
+    if (!resolved.exists) {
+      throw new Error('המספר לא רשום בוואטסאפ');
+    }
+    await sock.sendMessage(resolved.jid, { text });
     log(`📤 דוח ידני נשלח: ${report.displayName || report.key} → ${phone}`);
     try { fs.appendFileSync(SENT_LOG, `${new Date().toISOString()}\t${report.key}\t${phone}\tmanual\n`); } catch {}
     await apiPost('/api/automation/report-sent', { key: report.key, delivered: 1, manualId: id });
@@ -356,7 +441,7 @@ async function connect() {
     }
     if (connection === 'open') {
       isOpen = true;
-      log('✅ הוואטסאפ מחובר. הבוט פעיל וישלח דוחות כל ' + POLL_MINUTES + ' דקות.');
+      log(`✅ הוואטסאפ מחובר. הבוט פעיל וישלח דוחות יומיים בשעה ${REPORT_SEND_HOUR}:00 שעון ישראל (בדיקה כל ${POLL_MINUTES} דקות).`);
       try { fs.existsSync(QR_PATH) && fs.unlinkSync(QR_PATH); } catch {}
       const ownPhone = String(sock.user?.id || '').split('@')[0].split(':')[0];
       activePairPhone = '';
@@ -403,8 +488,9 @@ process.on('SIGTERM', () => {
 
 try { fs.writeFileSync(PID_PATH, `${process.pid}\n`); } catch {}
 
-log(`מתחבר… (שרת: ${API_BASE}, בדיקה כל ${POLL_MINUTES} דקות${activePairPhone ? `, חיבור לפי מספר ${activePairPhone}` : ''})`);
+log(`מתחבר… (שרת: ${API_BASE}, שעת שליחה יומית ${REPORT_SEND_HOUR}:00 שעון ישראל, בדיקה כל ${POLL_MINUTES} דקות${activePairPhone ? `, חיבור לפי מספר ${activePairPhone}` : ''})`);
 writeStatus({ status: 'starting' });
 await connect();
 setInterval(syncNow, POLL_MINUTES * 60 * 1000);
+setInterval(checkExactDailyTrigger, 30_000);
 setInterval(() => { pollPairRequest().catch(() => {}); }, 10_000);

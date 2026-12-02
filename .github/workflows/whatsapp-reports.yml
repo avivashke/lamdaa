@@ -32,6 +32,10 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
         run: |
           if [ -z "$AUTOSEND_SECRET" ]; then
+            if [ "${{ github.event_name }}" = "schedule" ]; then
+              echo "WHATSAPP_AUTOSEND_SECRET is not set — skipping cloud cron (local bot in sender/ handles 18:00 Israel delivery)."
+              exit 0
+            fi
             echo "::error::Repository secret WHATSAPP_AUTOSEND_SECRET is missing. Add it under Settings → Secrets and variables → Actions."
             exit 1
           fi
