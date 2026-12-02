@@ -1545,6 +1545,26 @@ const QUICK_PHRASES = [
   {en:'Can we talk slowly?',he:'אפשר לדבר לאט?'},
   {en:'That’s fun! Tell me more.',he:'כיף! ספרי לי עוד.'}
 ];
+const ARABIC_CHAT_TOPICS = [
+  {label:'☕ בית קפה', prompt:'خلّينا نحكي عن القهوة والماكولات في يافا/القدس.'},
+  {label:'🛍️ שוק', prompt:'أسألني عن الأسعار والتسوق في السوق.'},
+  {label:'🚕 עיר ותחבורה', prompt:'ساعدني بالاتجاهات والمواصلات في المدينة.'},
+  {label:'🤝 היכרות', prompt:'تعارف معي — اسألني عن الهوايات والعمل.'},
+  {label:'✈️ נסיעות', prompt:'احكيلي عن رحلة أو مكان بتحبه.'},
+  {label:'🍽️ אוכל', prompt:'ما أكلتك المفضلة؟ احكيلي عن الطبخ.'}
+];
+const ARABIC_QUICK_PHRASES = [
+  {en:'مرحبا! كيفك اليوم؟',he:'שלום! מה שלומך היום? (מַרְחַבַּא! כִּיפַכּ אִלְיוֹם?)'},
+  {en:'بدّي قهوة وسط لو سمحت.',he:'אני רוצה קפה בינוני, בבקשה. (בִּדִּי אַהְוֶוה וַסַט לַו סַמַחְתּ)'},
+  {en:'قدّيش الحساب؟',he:'כמה החשבון? (אַדֵּישׁ אִלְחִסָאבּ?)'},
+  {en:'وين المحطة؟',he:'איפה התחנה? (וֵין אִלְמַחַטַּה?)'},
+  {en:'ما فهمت، يمكن تعيد؟',he:'לא הבנתי, אפשר לחזור? (מַא פַהְמַת, יַכֶּן תַעִיד?)'},
+  {en:'يمكن تتحدث ببطء؟',he:'אפשר לדבר לאט? (יַכֶּן תַתַחַדַתּ בִּבַּטְא?)'},
+  {en:'يعطيك العافية!',he:'יישר כוח! (יַעְטִיכּ אִלְעָאפְיֶה!)'},
+  {en:'ما فيش مشكلة.',he:'אין בעיה. (מַא פִישׁ מֻשְׁכִּלֶה)'},
+  {en:'يسلمو كتير!',he:'תודה רבה! (יַסְלַמוּ כְּתִיר!)'},
+  {en:'شوي شوي، أنا بتعلّم عربي.',he:'לאט לאט, אני לומד ערבית. (שֻׁوִי שֻׁوִי, אַנַא בִּתְתְעַלַּם عַرַבִּי)'}
+];
 const LOCAL_FIXES = [
   {re:/\bi is\b/i, fix:()=>'I am', why:'עם I תמיד am: I am.'},
   {re:/\b(he|she|it) are\b/i, fix:m=>m[1]+' is', why:'עם he / she / it אומרים is.'},
@@ -9173,15 +9193,15 @@ async function sendAdminWhatsAppReport(key, phone, parentName=''){
     }
     return;
   }
-  // שליחה ישירה דרך הבוט המקומי — בלי לפתוח וואטסאפ ובלי ללחוץ שליחה.
+  // שליחה ישירה דרך הבוט המקומי — פשוט שולח ברקע, בלי לפתוח וואטסאפ ובלי לחכות ללחיצת שליחה ידנית.
   const btn=document.querySelector(`[data-act="admin-wa-send"][data-key="${key}"][data-phone="${phone}"]`);
-  if(btn){ btn.disabled=true; btn.dataset.label=btn.textContent; btn.textContent='שולח…'; }
+  if(btn){ btn.disabled=true; btn.dataset.label=btn.textContent; btn.textContent='שולח ברקע…'; }
   try{
     await window.adminApi.sendWhatsAppReportNow(key, phone, parentName);
-    toast('📤 הדוח נשלח לבוט — הוא יישלח לוואטסאפ של ההורה תוך שניות ✓');
+    toast('📤 נשתגר לשליחה ברקע — הבוט ישלח את דוח ההורה ללא הפעלה מכללי'+(btn?' עם השם «'+parentName+'»':'')+' ✓');
     ensureAdminBotPolling();
   }catch(e){
-    toast(`שליחת הדוח נכשלה: ${e.message}`);
+    toast(`שליחת הדוח נכשלה ברקע: ${e.message}`);
   }finally{
     if(btn){ btn.disabled=false; btn.textContent=btn.dataset.label||'📲 שלח עכשיו'; }
   }
@@ -10842,6 +10862,9 @@ function chatScreenHTML(sc){
           <button class="iconbtn ${S.settings.showTr?'speaking':''}" data-tool="translate" title="תרגום">🌐</button>
         </div>
       </div>
+      ${isArabicCourse()?`<div class="chat-topics" style="display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.06)">
+        ${ARABIC_CHAT_TOPICS.map(t=>`<button class="mini-chip" data-chat-topic="${escA(t.prompt)}">${t.label}</button>`).join('')}
+      </div>`:''}
       <div class="msgs" id="msgs">${chatMessagesHTML()}</div>
       <div class="composer">
         <div class="composer-tools">
@@ -10853,7 +10876,7 @@ function chatScreenHTML(sc){
         </div>
         <div class="composer-row">
           <button class="mic-btn" id="chat-mic" data-act="chat-mic" title="דברי למיקרופון" aria-label="קלט קולי">🎤</button>
-          <textarea id="chat-input" rows="1" placeholder="${langLabel==='צרפתית'?'Écris en français… (Enter לשליחה)':'Write in English… (Enter לשליחה)'}" aria-label="הודעה"></textarea>
+          <textarea id="chat-input" rows="1" placeholder="${isArabicCourse()?'اكتب بالعربية… (Enter للإرسال)':langLabel==='צרפתית'?'Écris en français… (Enter לשליחה)':'Write in English… (Enter לשליחה)'}" aria-label="הודעה"></textarea>
           <button class="send-btn" id="chat-send" data-act="chat-send" title="שלחי" aria-label="שלחי">➤</button>
         </div>
       </div>
@@ -10889,6 +10912,8 @@ function chatMessagesHTML(){
         <button class="iconbtn ${SPEAKING_CHAT_INDEX===i?'speaking':''}" data-chat-say="${i}" title="השמעה" aria-label="השמעה" aria-pressed="${SPEAKING_CHAT_INDEX===i?'true':'false'}">🔊</button>
         <button class="iconbtn stop-btn ${SPEAKING_CHAT_INDEX===i?'':'hide'}" data-chat-stop="${i}" title="עצירת השמעה" aria-label="עצירת השמעה">⏹️</button>
         <button class="iconbtn" data-chat-tr="${i}" title="תרגום" aria-label="תרגום">🌐</button>
+        <button class="iconbtn" data-chat-copy="${i}" title="העתקת טקסט" aria-label="העתקת טקסט">📋</button>
+        ${isArabicCourse()?`<button class="iconbtn" data-chat-translit="${i}" title="תעתיק עברי" aria-label="תעתיק עברי">🔤</button>`:''}
       </div>
       ${words}${sugg}
     </div>`;
@@ -11271,10 +11296,16 @@ function chatDelegatedClick(e){
   }
   const tr=e.target.closest('[data-chat-tr]');
   if(tr){ const i=+tr.dataset.chatTr; const el=document.querySelector('.msg[data-mi="'+i+'"]'); if(el) el.classList.toggle('show-tr'); e.stopPropagation(); return; }
+  const cp=e.target.closest('[data-chat-copy]');
+  if(cp){ const i=+cp.dataset.chatCopy; const m=S.chat.messages[i]; if(m){ const txt=String(m.text||''); if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(()=>toast('📋 הועתק')).catch(()=>toast('ההעתקה נכשלה')); } else { toast('ההעתקה לא נתמכת'); } } e.stopPropagation(); return; }
+  const tl=e.target.closest('[data-chat-translit]');
+  if(tl){ const i=+tl.dataset.chatTranslit; const m=S.chat.messages[i]; if(m){ const t=arabicTranslitFor(m.text||''); if(t) toast('🔤 '+t); } e.stopPropagation(); return; }
   const corr=e.target.closest('[data-set-corr]');
   if(corr){ S.settings.correction=corr.dataset.setCorr; saveNow(); render(); return; }
   const tool=e.target.closest('[data-tool]');
   if(tool){ chatTool(tool.dataset.tool); return; }
+  const topic=e.target.closest('[data-chat-topic]');
+  if(topic){ const p=topic.dataset.chatTopic; if(p && !CHAT_BUSY){ sendText(p); } e.stopPropagation(); return; }
   if(e.target.closest('[data-chat-learn]')){ addChatWordsToReview(); return; }
 }
 function chatTool(tool){
@@ -11333,8 +11364,10 @@ function chatTool(tool){
       S.chat.localTurn++;
     }
   }else if(tool==='phrases'){
-    openModal(`<button class="x" data-close>✕</button><h3>📖 ביטויים שיעזרו לך</h3><p class="small muted">קראי או האזיני לביטויים. כדי לתרגל, אמרי אותם בעצמך או הקלידי אותם.</p>
-      <div class="col" style="margin-top:10px">${QUICK_PHRASES.map(q=>`<div class="word"><div class="word-main"><span class="en" style="font-weight:700">${esc(q.en)}</span><span class="word-he">${esc(q.he)}</span></div>${speakBtn(q.en)}</div>`).join('')}</div>
+    const phrases=isArabicCourse()?ARABIC_QUICK_PHRASES:QUICK_PHRASES;
+    const title=isArabicCourse()?'📖 ביטויים במדוברת פלסטינית עירונית':'📖 ביטויים שיעזרו לך';
+    openModal(`<button class="x" data-close>✕</button><h3>${title}</h3><p class="small muted">קראי או האזיני לביטויים. כדי לתרגל, אמרי אותם בעצמך או הקלידי אותם. underneath each Arabic phrase there is a transliteration button.</p>
+      <div class="col" style="margin-top:10px">${phrases.map(q=>`<div class="word" data-no-translit><div class="word-main"><span class="en" style="font-weight:700" dir="auto">${esc(q.en)}</span><span class="word-he">${esc(q.he)}</span></div>${speakBtn(q.en)}${isArabicCourse()?arTranslitHTML(q.en):''}</div>`).join('')}</div>
       <button class="btn primary wide" style="margin-top:10px" data-close>חזרה לשיחה</button>`);
   }
 }
