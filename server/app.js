@@ -1576,6 +1576,7 @@ export async function handleActivateStudent(req, res) {
 }
 
 const WHATSAPP_REPORTS_SETTING_KEY = 'whatsapp_parent_reports';
+const WHATSAPP_BOT_BRIDGE_SETTING_KEY = 'whatsapp_bot_bridge';
 const VALID_REPORT_FREQUENCIES = new Set([
   'session', 'daily', 'every_2_days', 'every_3_days', 'every_4_days', 'every_5_days', 'every_6_days', 'weekly',
 ]);
@@ -1593,7 +1594,7 @@ const FREQUENCY_DAYS = {
 export const REPORT_TIMEZONE = 'Asia/Jerusalem';
 export const REPORT_SEND_HOUR = 18;
 export const DEFAULT_REPORT_FREQUENCY = 'daily';
-const REPORT_IN_FLIGHT_LEASE_MS = 90_000;
+const REPORT_IN_FLIGHT_LEASE_MS = 180_000;
 const MAX_DAILY_PHONE_ATTEMPTS = 3;
 
 export function getIsraelDateTime(dateInput = Date.now()) {
@@ -1723,13 +1724,37 @@ export function getPendingScheduledParents(studentCfg, now = Date.now()) {
   ));
 }
 
-async function loadWhatsAppConfig() {
+async function loadBotBridge(legacyBridge = null) {
+  const saved = await getAppSetting(WHATSAPP_BOT_BRIDGE_SETTING_KEY);
+  if (saved && typeof saved === 'object') {
+    return normalizeBotBridge(saved);
+  }
+  if (legacyBridge && typeof legacyBridge === 'object') {
+    return normalizeBotBridge(legacyBridge);
+  }
+  const legacyCfg = await getAppSetting(WHATSAPP_REPORTS_SETTING_KEY);
+  return normalizeBotBridge(legacyCfg?.botBridge);
+}
+
+async function saveBotBridge(bridge) {
+  const normalized = normalizeBotBridge(bridge);
+  await setAppSetting(WHATSAPP_BOT_BRIDGE_SETTING_KEY, {
+    ...normalized,
+    updatedAt: new Date().toISOString(),
+  });
+  return normalized;
+}
+
+async function loadWhatsAppConfig({ includeBridge = false } = {}) {
   const saved = await getAppSetting(WHATSAPP_REPORTS_SETTING_KEY);
   const base = (saved && typeof saved === 'object') ? saved : {};
-  return {
+  const students = (base.students && typeof base.students === 'object') ? { ...base.students } : {};
+  const migrations = (base.migrations && typeof base.migrations === 'object') ? { ...base.migrations } : {};
+
+  const cfg = {
     teacherPhone: normalizeWhatsAppPhone(base.teacherPhone || process.env.WHATSAPP_RESET_PHONE || process.env.TEACHER_WHATSAPP || ''),
     webhookUrl: String(base.webhookUrl || '').trim(),
-    students: (base.students && typeof base.students === 'object') ? base.students : {},
+    students,
     pendingResets: (base.pendingResets && typeof base.pendingResets === 'object') ? base.pendingResets : {},
     lastAutoSendAt: base.lastAutoSendAt || null,
     lastAutoSendSummary: (base.lastAutoSendSummary && typeof base.lastAutoSendSummary === 'object') ? base.lastAutoSendSummary : null,
@@ -1737,9 +1762,55 @@ async function loadWhatsAppConfig() {
     // after scanning a QR once — no approved templates and no Meta business account.
     greenApiInstanceId: String(base.greenApiInstanceId || process.env.GREEN_API_INSTANCE_ID || '').trim(),
     greenApiToken: String(base.greenApiToken || process.env.GREEN_API_TOKEN || '').trim(),
-    // מצב הבוט המקומי (sender/): האם הוואטסאפ מחובר, והברקוד האחרון שדווח ללוח האדמין.
-    botBridge: normalizeBotBridge(base.botBridge),
+    migrations,
+    botBridge: includeBridge ? await loadBotBridge(base.botBridge) : normalizeBotBridge(base.botBridge),
   };
+
+  // מיגרציה חד-פעמית: כל התלמידים שכבר הוגדרו להם מספרי הורים עוברים ל"יומי ב-18:00"
+  // (כי בעבר ברירת המחדל הייתה "שבועי"). שינויים עתידיים מהגדרות המשתמש יישמרו ולא יידרסו.
+  if (!migrations.daily18AllParentsV1) {
+    const ilNow = getIsraelDateTime();
+    let changed = false;
+    for (const [studentKey, rawEntry] of Object.entries(cfg.students)) {
+      if (!rawEntry || typeof rawEntry !== 'object') continue;
+      const parents = resolveConfiguredParents(rawEntry);
+      if (!parents.length) continue;
+      const nextEntry = {
+        ...rawEntry,
+        reportFrequency: 'daily',
+        scheduledInFlightAt: null,
+      };
+      if (nextEntry.scheduledDelivery?.date === ilNow?.dateStr) {
+        nextEntry.scheduledDelivery = {
+          ...nextEntry.scheduledDelivery,
+          failedCounts: {},
+          permanentFailedPhones: [],
+          failedDetails: [],
+        };
+      }
+      // אם יש סימון שליחה מהיום לפני 18:00 (מהמנגנון הישן או טסט), מאפשרים שליחה היום ב-18:00.
+      if (ilNow && ilNow.hour < REPORT_SEND_HOUR && lastScheduledIsraelDate(nextEntry) === ilNow.dateStr) {
+        nextEntry.lastScheduledReportDate = addCalendarDays(ilNow.dateStr, -1);
+        nextEntry.lastScheduledReportAt = null;
+        nextEntry.scheduledDelivery = null;
+      }
+      cfg.students[studentKey] = nextEntry;
+      changed = true;
+    }
+    // מפרידים גם את botBridge למפתח ייעודי אם קיים נתון ישן.
+    if (base.botBridge && typeof base.botBridge === 'object') {
+      const existingBridge = await getAppSetting(WHATSAPP_BOT_BRIDGE_SETTING_KEY);
+      if (!existingBridge) {
+        await saveBotBridge(base.botBridge).catch(() => {});
+      }
+    }
+    if (changed || Object.keys(base).length > 0) {
+      cfg.migrations = { ...migrations, daily18AllParentsV1: new Date().toISOString() };
+      await saveWhatsAppConfig(cfg).catch(() => {});
+    }
+  }
+
+  return cfg;
 }
 
 function normalizeBotBridge(raw) {
@@ -1810,7 +1881,7 @@ async function saveWhatsAppConfig(cfg) {
     lastAutoSendSummary: cfg.lastAutoSendSummary || null,
     greenApiInstanceId: String(cfg.greenApiInstanceId || '').trim(),
     greenApiToken: String(cfg.greenApiToken || '').trim(),
-    botBridge: normalizeBotBridge(cfg.botBridge),
+    migrations: (cfg.migrations && typeof cfg.migrations === 'object') ? cfg.migrations : {},
     updatedAt: new Date().toISOString(),
   });
 }
@@ -2253,7 +2324,7 @@ export async function handleStudentRequestReset(req, res) {
 export async function handleAdminGetWhatsAppReports(req, res) {
   if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
   try {
-    const cfg = await loadWhatsAppConfig();
+    const cfg = await loadWhatsAppConfig({ includeBridge: true });
     const allStudents = await getAllStudents();
     const now = Date.now();
     const ilNow = getIsraelDateTime(now);
@@ -2355,15 +2426,19 @@ export async function handleStudentSaveParentPhones(req, res) {
     const names = rawNames
       ? [0, 1, 2].map((i) => String(rawNames[i] || '').trim().slice(0, 40))
       : [prevNames[0] || '', prevNames[1] || '', prevNames[2] || ''];
+    const requestedFreq = String(req.body?.reportFrequency || '').trim();
+    const reportFrequency = VALID_REPORT_FREQUENCIES.has(requestedFreq)
+      ? requestedFreq
+      : (prev.reportFrequency || DEFAULT_REPORT_FREQUENCY);
     cfg.students[caller.id] = {
       ...prev,
       parentPhones: phones,
       parentNames: names,
-      reportFrequency: prev.reportFrequency || DEFAULT_REPORT_FREQUENCY,
+      reportFrequency,
     };
     await saveWhatsAppConfig(cfg);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, parentPhones: phones, parentNames: names });
+    res.json({ ok: true, parentPhones: phones, parentNames: names, reportFrequency });
   } catch (e) {
     fail(res, e.status || 500, `שמירת מספרי ההורים נכשלה: ${e.message}`);
   }
@@ -2602,15 +2677,13 @@ export async function handleAutomationManualReport(req, res) {
   if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
   const id = String(req.body?.id || '');
   try {
-    const cfg = await loadWhatsAppConfig();
-    const bridge = normalizeBotBridge(cfg.botBridge);
+    const bridge = await loadBotBridge();
     const manual = bridge.manualSend;
     if (!manual || !id || manual.id !== id) return fail(res, 404, 'בקשת השליחה לא נמצאה');
     const requestedAt = Date.parse(manual.at || '') || 0;
     if (requestedAt && Date.now() - requestedAt > 10 * 60_000) {
       bridge.manualSend = null;
-      cfg.botBridge = bridge;
-      await saveWhatsAppConfig(cfg);
+      await saveBotBridge(bridge);
       return fail(res, 410, 'בקשת השליחה פגה — שלח שוב מהלוח');
     }
     const student = await findStudentByKey(manual.key);
@@ -2741,24 +2814,27 @@ export async function handleAutomationReportSent(req, res) {
   const failedPhones = Array.isArray(req.body?.failedPhones) ? req.body.failedPhones : [];
 
   try {
-    const cfg = await loadWhatsAppConfig();
-    const stCfg = cfg.students[student.key] || {};
     const sentAt = new Date().toISOString();
 
     // שליחה ידנית מהדשבורד (כפתור "שלח עכשיו"): לעולם לא חוסמת את הדוח היומי של 18:00!
     if (manualId) {
-      const bridge = normalizeBotBridge(cfg.botBridge);
+      const bridge = await loadBotBridge();
       if (bridge.manualSend?.id === manualId) {
         bridge.manualSend = null;
-        cfg.botBridge = bridge;
+        await saveBotBridge(bridge);
       }
       if (delivered > 0) {
+        const cfg = await loadWhatsAppConfig();
+        const stCfg = cfg.students[student.key] || {};
         cfg.students[student.key] = { ...stCfg, lastManualReportSentAt: sentAt };
+        await saveWhatsAppConfig(cfg);
       }
-      await saveWhatsAppConfig(cfg);
       res.json({ ok: true, manual: true, delivered, lastManualReportSentAt: delivered > 0 ? sentAt : null });
       return;
     }
+
+    const cfg = await loadWhatsAppConfig();
+    const stCfg = cfg.students[student.key] || {};
 
     if (!hasPerPhoneList && delivered <= 0) {
       // משחרר נעילה אם השליחה נכשלה לחלוטין כדי שיתאפשר ניסיון חוזר.
@@ -2816,9 +2892,9 @@ export async function handleAutomationBotStatus(req, res) {
   const status = String(req.body?.status || '').trim();
   if (!['qr', 'connected', 'loggedout', 'pairing'].includes(status)) return fail(res, 400, 'סטטוס לא מוכר');
   try {
-    const cfg = await loadWhatsAppConfig();
+    const prevBridge = await loadBotBridge();
     const now = new Date().toISOString();
-    const bridge = { ...cfg.botBridge, lastSeenAt: now };
+    const bridge = { ...prevBridge, lastSeenAt: now };
     if (status === 'qr') {
       const qrPng = String(req.body?.qrPng || '');
       if (!qrPng.startsWith('data:image/png;base64,')) return fail(res, 400, 'חסרה תמונת ברקוד');
@@ -2855,8 +2931,7 @@ export async function handleAutomationBotStatus(req, res) {
       bridge.pairCodeAt = null;
       bridge.phone = '';
     }
-    cfg.botBridge = bridge;
-    await saveWhatsAppConfig(cfg);
+    await saveBotBridge(bridge);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, connected: bridge.connected });
   } catch (e) {
@@ -2871,14 +2946,12 @@ export async function handleAutomationBotCommand(req, res) {
   }
   if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
   try {
-    const cfg = await loadWhatsAppConfig();
-    const bridge = normalizeBotBridge(cfg.botBridge);
-    // הבוט שואל כל 10 שניות — מסמן שהוא חי (כתיבה מרוסנת לפעם בדקה).
+    const bridge = await loadBotBridge();
+    // הבוט שואל כל 10 שניות — מסמן שהוא חי במפתח הבוט הייעודי (ללא שום נגיעה בהגדרות ההורים).
     const lastSeenMs = Date.parse(bridge.lastSeenAt || '') || 0;
     if (bridge.connected && Date.now() - lastSeenMs > 60_000) {
       bridge.lastSeenAt = new Date().toISOString();
-      cfg.botBridge = bridge;
-      await saveWhatsAppConfig(cfg);
+      await saveBotBridge(bridge);
     }
     res.setHeader('Cache-Control', 'no-store');
     res.json({
@@ -2900,16 +2973,14 @@ export async function handleAdminPairWhatsAppBot(req, res) {
   const phone = normalizeWhatsAppPhone(req.body?.phone || '');
   if (!cancel && !phone) return fail(res, 400, 'מספר טלפון לא תקין — הזן מספר בינלאומי, למשל 972501234567');
   try {
-    const cfg = await loadWhatsAppConfig();
-    const bridge = { ...normalizeBotBridge(cfg.botBridge) };
+    const bridge = { ...(await loadBotBridge()) };
     if (cancel) {
       bridge.pairRequest = null;
       bridge.pairCode = '';
       bridge.pairCodePhone = '';
       bridge.pairCodeAt = null;
       bridge.pairCancelAt = new Date().toISOString();
-      cfg.botBridge = bridge;
-      await saveWhatsAppConfig(cfg);
+      await saveBotBridge(bridge);
       res.setHeader('Cache-Control', 'no-store');
       res.json({ ok: true, botBridge: publicBotBridge(bridge) });
       return;
@@ -2922,8 +2993,7 @@ export async function handleAdminPairWhatsAppBot(req, res) {
     bridge.pairCode = '';
     bridge.pairCodePhone = '';
     bridge.pairCodeAt = null;
-    cfg.botBridge = bridge;
-    await saveWhatsAppConfig(cfg);
+    await saveBotBridge(bridge);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, botBridge: publicBotBridge(bridge) });
   } catch (e) {
@@ -2935,9 +3005,9 @@ export async function handleAdminPairWhatsAppBot(req, res) {
 export async function handleAdminGetWhatsAppBot(req, res) {
   if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
   try {
-    const cfg = await loadWhatsAppConfig();
+    const bridge = await loadBotBridge();
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, botBridge: publicBotBridge(cfg.botBridge) });
+    res.json({ ok: true, botBridge: publicBotBridge(bridge) });
   } catch (e) {
     fail(res, e.status || 500, `שליפת מצב הבוט נכשלה: ${e.message}`);
   }
@@ -3031,8 +3101,7 @@ export async function handleAdminSendWhatsAppReportNow(req, res) {
   const student = await findStudentByKey(req.params.key);
   if (!student) return fail(res, 404, 'תלמיד לא נמצא');
   try {
-    const cfg = await loadWhatsAppConfig();
-    const bridge = normalizeBotBridge(cfg.botBridge);
+    const [cfg, bridge] = await Promise.all([loadWhatsAppConfig(), loadBotBridge()]);
     const stCfg = cfg.students[student.key] || {};
     const parents = resolveConfiguredParents(stCfg);
     const parentPhones = parents.map((p) => p.phone);
@@ -3055,8 +3124,7 @@ export async function handleAdminSendWhatsAppReportNow(req, res) {
       parentName: String(req.body?.parentName || matchedParent?.name || '').slice(0, 60),
       at: new Date().toISOString(),
     };
-    cfg.botBridge = bridge;
-    await saveWhatsAppConfig(cfg);
+    await saveBotBridge(bridge);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, queued: true, manualSendId: bridge.manualSend.id });
   } catch (e) {

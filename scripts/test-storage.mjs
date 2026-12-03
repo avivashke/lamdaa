@@ -36,6 +36,8 @@ const {
   handleAdminTestAiModel,
   handleAdvanceModuleStage,
   handleAiChat,
+  handleAutomationBotCommand,
+  handleAutomationBotStatus,
   handleAutomationReportSent,
   handleConfig,
   handleGetCurriculum,
@@ -43,6 +45,7 @@ const {
   handleGetProgress,
   handleLogin,
   handleSaveProgress,
+  handleStudentSaveParentPhones,
   isReportDue,
   normalizeWhatsAppPhone,
   refreshAiTarget,
@@ -54,6 +57,7 @@ const {
   getAppSetting,
   getProgressRecord,
   getStudentRecord,
+  setAppSetting,
 } = await import('../server/storage.js');
 const { STUDENTS } = await import('../server/students.js');
 refreshAiTarget();
@@ -906,6 +910,56 @@ try {
   assert.equal(statusBefore18.scheduledForToday, true);
   assert.equal(statusBefore18.dueNow, false);
   assert.equal(statusBefore18.nextSendLabel, 'היום בשעה 18:00');
+
+  // 6. Test one-time automatic migration (daily18AllParentsV1) for legacy DB records stuck on 'weekly'
+  await setAppSetting('whatsapp_parent_reports', {
+    teacherPhone: '972509999999',
+    students: {
+      GEFEN: { parentPhones: ['972501111111', '972522222222', ''], parentNames: ['דנה', 'יוסי', ''], reportFrequency: 'weekly' },
+      SHAKED: { parentPhones: ['972544444444', '', ''], parentNames: ['רונית', '', ''], reportFrequency: 'every_3_days' },
+      MIA: { parentPhones: ['', '', ''], parentNames: ['', '', ''], reportFrequency: 'weekly' },
+    },
+    botBridge: { connected: true, phone: '972509999999', lastSeenAt: new Date().toISOString() },
+  });
+  await setAppSetting('whatsapp_bot_bridge', null);
+
+  const migratedAdminRes = await call(handleAdminGetWhatsAppReports, { headers: adminHeaders });
+  assert.equal(migratedAdminRes.statusCode, 200);
+  assert.equal(migratedAdminRes.body.students.find((s) => s.key === 'GEFEN').reportFrequency, 'daily', 'Legacy GEFEN must auto-migrate to daily');
+  assert.equal(migratedAdminRes.body.students.find((s) => s.key === 'SHAKED').reportFrequency, 'daily', 'Legacy SHAKED with parents must auto-migrate to daily');
+  assert.equal(migratedAdminRes.body.autosend.botBridge.connected, true, 'Legacy botBridge must carry over');
+
+  // Subsequent changes from Admin OR Student Settings must persist and NEVER be overwritten by the one-time migration
+  const shakedFreqChange = await call(handleAdminSaveWhatsAppReports, {
+    headers: adminHeaders,
+    body: { students: { SHAKED: { reportFrequency: 'every_3_days' } } },
+  });
+  assert.equal(shakedFreqChange.statusCode, 200);
+
+  const gefenSettingsFreqChange = await call(handleStudentSaveParentPhones, {
+    headers: gefenHeaders,
+    body: {
+      parentPhones: ['050-1111111', '052-2222222', ''],
+      parentNames: ['דנה', 'יוסי', ''],
+      reportFrequency: 'every_2_days',
+    },
+  });
+  assert.equal(gefenSettingsFreqChange.statusCode, 200);
+  assert.equal(gefenSettingsFreqChange.body.reportFrequency, 'every_2_days');
+
+  // Bot status & command heartbeats write ONLY to whatsapp_bot_bridge and never clobber student settings
+  const botStatusRes = await call(handleAutomationBotStatus, {
+    headers: autoHeaders,
+    body: { status: 'connected', phone: '972509999999' },
+  });
+  assert.equal(botStatusRes.statusCode, 200);
+  const botCmdRes = await call(handleAutomationBotCommand, { headers: autoHeaders });
+  assert.equal(botCmdRes.statusCode, 200);
+  assert.equal(botCmdRes.body.connected, true);
+
+  const afterCustomChanges = await call(handleAdminGetWhatsAppReports, { headers: adminHeaders });
+  assert.equal(afterCustomChanges.body.students.find((s) => s.key === 'SHAKED').reportFrequency, 'every_3_days', 'Admin frequency change must persist');
+  assert.equal(afterCustomChanges.body.students.find((s) => s.key === 'GEFEN').reportFrequency, 'every_2_days', 'Settings frequency change must persist');
 
   console.log('Storage/auth, curriculum, continuation modules, admin progress, adaptive AI, and WhatsApp 18:00 daily reports passed.');
 } finally {

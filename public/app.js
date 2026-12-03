@@ -2939,11 +2939,13 @@ let PRIMARY_ASSIGNED_CURRICULUM=null;
 let PRIMARY_LEARNING_LANGUAGE='English';
 let STUDENT_PARENT_PHONES=['','',''];
 let STUDENT_PARENT_NAMES=['','',''];
+let STUDENT_PARENT_FREQ='daily';
 let STUDENT_PARENT_PHONES_LOADED=false;
 async function refreshStudentParentPhones(){
   if(!window.apiSync?.user?.() || !window.apiSync?.getParentPhones){
     STUDENT_PARENT_PHONES=['','',''];
     STUDENT_PARENT_NAMES=['','',''];
+    STUDENT_PARENT_FREQ='daily';
     STUDENT_PARENT_PHONES_LOADED=false;
     return;
   }
@@ -2953,6 +2955,7 @@ async function refreshStudentParentPhones(){
     const n=Array.isArray(res?.parentNames)?res.parentNames:['','',''];
     STUDENT_PARENT_PHONES=[p[0]||'',p[1]||'',p[2]||''];
     STUDENT_PARENT_NAMES=[n[0]||'',n[1]||'',n[2]||''];
+    STUDENT_PARENT_FREQ=res?.reportFrequency||'daily';
     STUDENT_PARENT_PHONES_LOADED=true;
     if(parts()[0]==='home') render();
   }catch{
@@ -2980,14 +2983,16 @@ async function saveStudentParentPhonesFrom(prefix, closeAfter=false){
   if(!window.apiSync?.saveParentPhones) return;
   const phones=[1,2,3].map(i=>$(`#${prefix}-p${i}`)?.value?.trim()||'');
   const names=[1,2,3].map(i=>$(`#${prefix}-n${i}`)?.value?.trim()||'');
+  const freq=$(`#${prefix}-freq`)?.value||STUDENT_PARENT_FREQ||'daily';
   try{
-    const res=await window.apiSync.saveParentPhones(phones, names);
+    const res=await window.apiSync.saveParentPhones(phones, names, freq);
     const savedP=Array.isArray(res?.parentPhones)?res.parentPhones:phones;
     const savedN=Array.isArray(res?.parentNames)?res.parentNames:names;
     STUDENT_PARENT_PHONES=[savedP[0]||'',savedP[1]||'',savedP[2]||''];
     STUDENT_PARENT_NAMES=[savedN[0]||'',savedN[1]||'',savedN[2]||''];
+    STUDENT_PARENT_FREQ=res?.reportFrequency||freq;
     STUDENT_PARENT_PHONES_LOADED=true;
-    toast('פרטי הוואטסאפ של ההורים נשמרו ✓');
+    toast('פרטי הוואטסאפ ותדירות הדוחות נשמרו ✓');
     if(closeAfter) closeModal();
     render();
   }catch(e){
@@ -3002,6 +3007,8 @@ async function loadStudentAccount(account){
   PRIMARY_LEARNING_LANGUAGE=account.learningLanguage||'English';
   PRIMARY_ASSIGNED_CURRICULUM=null;
   STUDENT_PARENT_PHONES=['','',''];
+  STUDENT_PARENT_NAMES=['','',''];
+  STUDENT_PARENT_FREQ='daily';
   STUDENT_PARENT_PHONES_LOADED=false;
   setStudentIdentity(account);
   try{
@@ -8819,6 +8826,8 @@ function renderAdminWhatsApp(){
   const pendingResets=students.filter(s=>s.pendingReset);
   const dueCount=students.filter(s=>s.reportDue).length;
   const withParents=students.filter(s=>(s.parentPhones||[]).some(Boolean));
+  const totalConfiguredParentPhones=withParents.reduce((sum,s)=>sum+(Number(s.scheduleStatus?.configuredParentsCount)||(s.parentPhones||[]).filter(Boolean).length),0);
+  const scheduledTodayCount=withParents.filter(s=>s.scheduleStatus?.scheduledForToday||s.reportDue).length;
   const nonDailyWithParents=withParents.filter(s=>s.reportFrequency!=='daily');
 
   return `<div class="section">
@@ -8857,10 +8866,10 @@ function renderAdminWhatsApp(){
       </div>
       <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bg2);border:1px dashed var(--border);font-size:.85rem;line-height:1.6">
         ${localBotActive
-          ? `✅ <b>שליחה אוטומטית פעילה — בוט מקומי</b> מהמספר שלך (תיקיית <code>sender/</code>). הדוחות נשלחים אוטומטית בשעה <b>${Number(schedule.sendHour)||18}:00 שעון ישראל</b> פעם אחת ביום לכל ההורים המוגדרים.${schedule.currentIsraelTime?` (השעה בישראל כעת: <b>${esc(schedule.currentIsraelTime)}</b>)`:''}${autosend.lastAutoSendAt?`<div class="tiny muted">דוח מתוזמן אחרון נשלח: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))}.</div>`:''}`
+          ? `✅ <b>שליחה אוטומטית פעילה — בוט מקומי</b> מהמספר שלך (תיקיית <code>sender/</code>). הדוחות נשלחים אוטומטית בשעה <b>${Number(schedule.sendHour)||18}:00 שעון ישראל</b> פעם אחת ביום לכל ההורים המוגדרים (${withParents.length} תלמידים · ${totalConfiguredParentPhones} מספרי הורים${scheduledTodayCount?` · ${scheduledTodayCount} מתוזמנים להיום`:''}).${schedule.currentIsraelTime?` השעה בישראל כעת: <b>${esc(schedule.currentIsraelTime)}</b>.`:''}${autosend.lastAutoSendAt?`<div class="tiny muted">דוח מתוזמן אחרון נשלח: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))}.</div>`:''}`
           : sendMode!=='none'
-          ? `✅ <b>אמצעי שליחה מוגדר</b> (${sendMode==='greenapi'?'Green API — מהמספר שלך':'Webhook'}) — הדוחות יישלחו אוטומטית בשעה <b>${Number(schedule.sendHour)||18}:00 שעון ישראל</b>.${autosend.configured?'':` <b>אבל</b> חסר הסוד <code>WHATSAPP_AUTOSEND_SECRET</code> בשרת.`}${autosend.lastAutoSendAt?`<div class="tiny muted">ריצה אחרונה: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))} · ${Number(lastAutoSendSummary.reportsSent)||0} דוחות נשלחו מתוך ${Number(lastAutoSendSummary.due)||0} שהגיע זמנם.</div>`:'<div class="tiny muted">טרם רצה ריצה אוטומטית.</div>'}`
-          : `⚠️ <b>עדיין אין אמצעי שליחה</b> — הפעל את הבוט המקומי (תיקיית <code>sender/</code>, הוראות ב-README) או חבר Green API/Webhook.`}
+          ? `✅ <b>אמצעי שליחה מוגדר</b> (${sendMode==='greenapi'?'Green API — מהמספר שלך':'Webhook'}) — הדוחות יישלחו אוטומטית בשעה <b>${Number(schedule.sendHour)||18}:00 שעון ישראל</b> (${withParents.length} תלמידים · ${totalConfiguredParentPhones} מספרי הורים).${autosend.configured?'':` <b>אבל</b> חסר הסוד <code>WHATSAPP_AUTOSEND_SECRET</code> בשרת.`}${autosend.lastAutoSendAt?`<div class="tiny muted">ריצה אחרונה: ${esc(formatRelativeTimeHe(autosend.lastAutoSendAt))} · ${Number(lastAutoSendSummary.reportsSent)||0} דוחות נשלחו מתוך ${Number(lastAutoSendSummary.due)||0} שהגיע זמנם.</div>`:'<div class="tiny muted">טרם רצה ריצה אוטומטית.</div>'}`
+          : `⚠️ <b>הבוט המקומי לא מחובר כרגע</b> (וגם לא הוגדר Green API/Webhook) — ודא שהבוט רץ על המחשב (<code>bash sender/install-autostart.sh</code>) ומופיע כ„מחובר” בכרטיס למטה כדי שהדוחות ייצאו ב-18:00.`}
       </div>
     </div>
 
@@ -9783,7 +9792,13 @@ function openSettings(){
 
     ${window.apiSync?.user?.()?`<div class="divider"></div>
     <h3 style="font-size:1rem">👨‍👩‍👧‍👦 פרטי הורים לדוחות וואטסאפ (אופציונלי)</h3>
-    <p class="tiny muted" style="margin:4px 0 8px">ניתן להזין שם ומספר וואטסאפ לעד 3 הורים (לא חובה). הדוחות יישלחו לפי התדירות שנקבעה על ידי המורה.</p>
+    <p class="tiny muted" style="margin:4px 0 8px">ניתן להזין שם ומספר וואטסאפ לעד 3 הורים ולבחור את תדירות שליחת הדוח (ברירת המחדל: כל יום בשעה 18:00 שעון ישראל).</p>
+    <div class="field" style="margin-bottom:8px">
+      <label for="set-parent-freq">תדירות שליחת הדוח להורים</label>
+      <select id="set-parent-freq">
+        ${WA_FREQUENCY_OPTIONS.map(([val,lbl])=>`<option value="${val}" ${(STUDENT_PARENT_FREQ||'daily')===val?'selected':''}>${lbl}</option>`).join('')}
+      </select>
+    </div>
     <div style="display:flex;flex-direction:column;gap:8px">
       ${[0,1,2].map(i=>`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <div class="field"><label for="set-parent-n${i+1}">שם הורה ${i+1}</label><input id="set-parent-n${i+1}" type="text" value="${escA((STUDENT_PARENT_NAMES||[])[i]||'')}" placeholder="${i===0?'אמא / דנה':i===1?'אבא / יוסי':'שם הורה'}"></div>
@@ -9791,7 +9806,7 @@ function openSettings(){
       </div>`).join('')}
     </div>
     <div class="row" style="margin-top:8px">
-      <button type="button" class="btn sm ghost" data-act="save-student-parent-phones">💾 שמור פרטי הורים</button>
+      <button type="button" class="btn sm ghost" data-act="save-student-parent-phones">💾 שמור פרטי הורים ותדירות</button>
     </div>`:''}
 
     <div class="divider"></div>

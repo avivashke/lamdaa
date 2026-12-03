@@ -275,13 +275,11 @@ async function resolveWhatsAppJid(phone) {
   try {
     const results = await sock.onWhatsApp(phone);
     const first = Array.isArray(results) ? results[0] : null;
-    if (first && first.exists === false) {
-      return { jid: fallbackJid, exists: false };
-    }
-    if (first?.jid) {
+    if (first?.exists && first?.jid) {
       return { jid: first.jid, exists: true };
     }
   } catch {}
+  // גם אם onWhatsApp לא החזיר תשובה חד-משמעית (למשל מגבלת קצב או LID), מנסים לשלוח ישירות ל-JID.
   return { jid: fallbackJid, exists: true };
 }
 
