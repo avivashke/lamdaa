@@ -14,6 +14,14 @@ npm start            # מפעיל את הבוט
 
 ### שליחה אוטומטית גם בלי לפתוח כלום
 
+**ב-Windows (PowerShell מתוך תיקיית הפרויקט):**
+```powershell
+powershell -ExecutionPolicy Bypass -File sender\install-autostart.ps1
+```
+מתקין משימה מתוזמנת ב-Windows (Task Scheduler) שמפעילה את הבוט ברקע בכל התחברות ומרימה אותו אוטומטית מחדש אם הוא נעצר.
+הסרה: `powershell -ExecutionPolicy Bypass -File sender\install-autostart.ps1 -Uninstall`.
+
+**ב-macOS:**
 ```bash
 bash sender/install-autostart.sh
 ```
