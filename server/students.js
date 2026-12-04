@@ -21,6 +21,19 @@ export const STUDENTS = Object.freeze([
     learningLanguage: 'English',
     interests: ['חיות', 'ציור ויצירה', 'משחקים', 'משפחה וחברים'],
   },
+  {
+    username: 'מיה ש.',
+    displayName: 'מיה ש.',
+    aliases: ['מיה ש', 'מיה שירן', 'מיה2', 'maya s', 'mia s'],
+    key: 'MIA_SHIRAN',
+    level: 'A1',
+    levelStage: 'תחילת A1',
+    gender: 'female',
+    nativeLanguage: 'Hebrew',
+    uiLanguage: 'he',
+    learningLanguage: 'English',
+    interests: ['חיות', 'טבע', 'סיפורים', 'מוזיקה', 'משחקים'],
+  },
 ]);
 
 export function studentByUsername(username) {

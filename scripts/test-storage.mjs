@@ -18,6 +18,7 @@ delete process.env.AWS_LAMBDA_FUNCTION_NAME;
 const {
   collectDueParentReports,
   computeReportScheduleStatus,
+  executeAiCompletion,
   getAllStudents,
   handleActivateStudent,
   handleAdaptiveBooster,
@@ -29,6 +30,7 @@ const {
   handleAdminGenerateCurriculum,
   handleAdminGetAiModels,
   handleAdminImpersonateStudent,
+  handleAdminOptimizeStudent,
   handleAdminResetCode,
   handleAdminSaveAiModels,
   handleAdminSaveWhatsAppReports,
@@ -49,6 +51,7 @@ const {
   isReportDue,
   normalizeWhatsAppPhone,
   refreshAiTarget,
+  resetAiProviderHealth,
   resolveCaller,
   resolveConfiguredParents,
 } = await import('../server/app.js');
@@ -73,6 +76,7 @@ assert.deepEqual(
     { username: 'יולי', level: 'B1', targetLevel: undefined, gender: 'female', interests: ['cocina', 'negocios', 'arquitectura', 'moda'] },
     { username: 'אביב', level: 'A2', targetLevel: undefined, gender: 'male', interests: [] },
     { username: 'מילא', level: 'Pre-A1', targetLevel: 'A1', gender: 'female', interests: ['חיות', 'ציור ויצירה', 'משחקים', 'משפחה וחברים'] },
+    { username: 'מיה ש.', level: 'A1', targetLevel: undefined, gender: 'female', interests: ['חיות', 'טבע', 'סיפורים', 'מוזיקה', 'משחקים'] },
   ],
 );
 assert.equal(STUDENTS.find((student) => student.key === 'YULI')?.nativeLanguage, 'Spanish');
@@ -82,6 +86,8 @@ assert.equal(STUDENTS.find((student) => student.key === 'AVIV')?.uiLanguage, 'he
 assert.equal(STUDENTS.find((student) => student.key === 'AVIV')?.learningLanguage, 'French');
 assert.equal(STUDENTS.find((student) => student.key === 'MILA')?.level, 'Pre-A1');
 assert.equal(STUDENTS.find((student) => student.key === 'MILA')?.learningLanguage, 'English');
+assert.equal(STUDENTS.find((student) => student.key === 'MIA_SHIRAN')?.username, 'מיה ש.');
+assert.equal(STUDENTS.find((student) => student.key === 'MIA_SHIRAN')?.learningLanguage, 'English');
 
 function generatedCurriculum(title, level = 'A1') {
   const words = ['apple', 'book', 'chair', 'dance', 'egg', 'friend'].map((en) => ({
@@ -834,15 +840,18 @@ try {
   const before18 = await collectDueParentReports(structuredClone(savedWaCfgBefore), allStudentsList, winter1759, { dryRun: true });
   assert.equal(before18.reports.length, 0, 'No scheduled reports before 18:00 IST');
 
-  // At 18:00 IST: BOTH GEFEN (2 parents) AND BARRY (1 parent) MUST be due!
+  // At 18:00 IST: GEFEN (2 parents), BARRY (1 parent), AND pre-seeded MIA_SHIRAN (Shiran) MUST be due!
   const at18 = await collectDueParentReports(structuredClone(savedWaCfgBefore), allStudentsList, winter1800, { dryRun: true });
-  assert.equal(at18.reports.length, 2, 'Both GEFEN and BARRY must be due at 18:00 IST');
+  assert.equal(at18.reports.length, 3, 'GEFEN, BARRY, and pre-seeded MIA_SHIRAN must be due at 18:00 IST');
   const gefenDue = at18.reports.find((r) => r.key === 'GEFEN');
   const barryDue = at18.reports.find((r) => r.key === 'BARRY');
+  const miaShiranDue = at18.reports.find((r) => r.key === 'MIA_SHIRAN');
   assert.deepEqual(gefenDue.parentPhones, ['972501111111', '972522222222']);
   assert.deepEqual(gefenDue.parentNames, ['דנה', 'יוסי']);
   assert.deepEqual(barryDue.parentPhones, ['972543333333']);
   assert.deepEqual(barryDue.parentNames, ['מיכל']);
+  assert.deepEqual(miaShiranDue.parentPhones, ['972542229091']);
+  assert.deepEqual(miaShiranDue.parentNames, ['שירן']);
 
   // 5. Partial failure retry: Parent 1 of GEFEN succeeds, Parent 2 fails -> next poll sends ONLY to Parent 2 (no duplicate to Parent 1!)
   const partialAck = await call(handleAutomationReportSent, {
@@ -888,12 +897,12 @@ try {
   assert.equal(legacyAck.statusCode, 200);
   assert.equal(legacyAck.body.completedToday, true);
 
-  // After both completed, zero reports due at 18:30 today, and BOTH due again tomorrow at 18:00!
+  // After GEFEN and BARRY completed, neither is due at 18:30 today (only un-sent MIA_SHIRAN remains), and all 3 are due tomorrow at 18:00!
   const savedWaCfgDone = await getAppSetting('whatsapp_parent_reports');
   const afterDoneToday = await collectDueParentReports(structuredClone(savedWaCfgDone), allStudentsList, winter1830, { dryRun: true });
-  assert.equal(afterDoneToday.reports.length, 0, 'No duplicate sends on same day');
+  assert.deepEqual(afterDoneToday.reports.map((r) => r.key), ['MIA_SHIRAN'], 'No duplicate sends on same day for GEFEN/BARRY');
   const tomorrowAt18 = await collectDueParentReports(structuredClone(savedWaCfgDone), allStudentsList, nextDay1800, { dryRun: true });
-  assert.equal(tomorrowAt18.reports.length, 2, 'Both GEFEN and BARRY due again tomorrow at 18:00 IST');
+  assert.equal(tomorrowAt18.reports.length, 3, 'GEFEN, BARRY, and MIA_SHIRAN due again tomorrow at 18:00 IST');
 
   // Verify admin GET WhatsApp reports exposes schedule status cleanly
   const adminWaRes = await call(handleAdminGetWhatsAppReports, { headers: adminHeaders });
@@ -961,7 +970,133 @@ try {
   assert.equal(afterCustomChanges.body.students.find((s) => s.key === 'SHAKED').reportFrequency, 'every_3_days', 'Admin frequency change must persist');
   assert.equal(afterCustomChanges.body.students.find((s) => s.key === 'GEFEN').reportFrequency, 'every_2_days', 'Settings frequency change must persist');
 
-  console.log('Storage/auth, curriculum, continuation modules, admin progress, adaptive AI, and WhatsApp 18:00 daily reports passed.');
+  // --- MIA_SHIRAN ("מיה ש.") ready password + Shiran (0542229091) daily 18:00 + first-message credentials ---
+  const miaWrongLogin = await call(handleLogin, { body: { username: 'מיה ש.', password: 'wrongpassword' } });
+  assert.equal(miaWrongLogin.statusCode, 401, 'Pre-seeded MIA_SHIRAN must reject wrong password');
+
+  const miaReadyLogin = await call(handleLogin, { body: { username: 'מיה ש.', password: 'maya2026' } });
+  assert.equal(miaReadyLogin.statusCode, 200, 'Pre-seeded MIA_SHIRAN must log in immediately with maya2026');
+  assert.equal(miaReadyLogin.body.user.id, 'MIA_SHIRAN');
+  assert.equal(miaReadyLogin.body.user.username, 'מיה ש.');
+
+  const miaWaEntry = afterCustomChanges.body.students.find((s) => s.key === 'MIA_SHIRAN');
+  assert.ok(miaWaEntry, 'MIA_SHIRAN must appear in WhatsApp reports');
+  assert.equal(miaWaEntry.parentPhones[0], '972542229091');
+  assert.equal(miaWaEntry.parentNames[0], 'שירן');
+  assert.equal(miaWaEntry.reportFrequency, 'daily');
+  assert.equal(miaWaEntry.welcomeNoticePending, true);
+  assert.ok(miaWaEntry.reportText.includes('מיה ש.'), 'First WhatsApp message to Shiran must include username מיה ש.');
+  assert.ok(miaWaEntry.reportText.includes('maya2026'), 'First WhatsApp message to Shiran must include ready password');
+  assert.ok(miaWaEntry.reportText.includes('https://lamdaa.org'), 'First WhatsApp message to Shiran must include app URL');
+
+  const miaCfgBeforeSend = await getAppSetting('whatsapp_parent_reports');
+  const miaDueFirst = await collectDueParentReports(miaCfgBeforeSend, await getAllStudents(), winter1800, { dryRun: true });
+  const miaReportFirst = miaDueFirst.reports.find((r) => r.key === 'MIA_SHIRAN');
+  assert.ok(miaReportFirst, 'MIA_SHIRAN must be due at 18:00 Israel time');
+  assert.deepEqual(miaReportFirst.parentPhones, ['972542229091']);
+  assert.ok(miaReportFirst.text.includes('maya2026'), 'First scheduled report must include welcome password');
+
+  // After Shiran receives the first WhatsApp report, welcome credentials are cleared
+  const miaDeliveredRes = await call(handleAutomationReportSent, {
+    headers: autoHeaders,
+    body: {
+      key: 'MIA_SHIRAN',
+      reportDate: '2026-01-15',
+      delivered: 1,
+      deliveredPhones: ['972542229091'],
+      failedPhones: [],
+    },
+  });
+  assert.equal(miaDeliveredRes.statusCode, 200);
+  assert.equal(miaDeliveredRes.body.completedToday, true);
+
+  const afterWelcomeSent = await call(handleAdminGetWhatsAppReports, { headers: adminHeaders });
+  const miaWaAfter = afterWelcomeSent.body.students.find((s) => s.key === 'MIA_SHIRAN');
+  assert.equal(miaWaAfter.welcomeNoticePending, false, 'welcomeNoticePending must clear after first delivery');
+  assert.ok(!miaWaAfter.reportText.includes('maya2026'), 'Subsequent reports must NOT repeat the password');
+
+  // --- Multi-provider AI Pool failover (Z.AI Worker -> Groq Worker) + Admin Pedagogical Optimization ---
+  const savePoolRes = await call(handleAdminSaveAiModels, {
+    headers: adminHeaders,
+    body: {
+      activeProviderId: 'zai-worker-1',
+      providers: [
+        {
+          id: 'zai-worker-1',
+          name: 'Cloudflare Worker (Z.AI)',
+          kind: 'worker',
+          apiUrl: 'https://lamda-zai.test.workers.dev/chat',
+          model: 'glm-4.7-flash',
+          isFree: true,
+        },
+        {
+          id: 'groq-worker-2',
+          name: 'Cloudflare Worker (Groq)',
+          kind: 'worker',
+          apiUrl: 'https://lamda-groq.test.workers.dev/chat',
+          model: 'llama-3.3-70b-versatile',
+          isFree: true,
+        },
+      ],
+    },
+  });
+  assert.equal(savePoolRes.statusCode, 200);
+  assert.equal(savePoolRes.body.providers.length, 2);
+  assert.ok(Array.isArray(savePoolRes.body.freeTierTemplates) && savePoolRes.body.freeTierTemplates.length >= 5);
+
+  resetAiProviderHealth();
+  const attemptedUrls = [];
+  let capturedOptimizeSystemPrompt = '';
+  globalThis.fetch = async (url, init) => {
+    attemptedUrls.push(String(url));
+    if (String(url).includes('lamda-zai.test.workers.dev')) {
+      return new Response('rate limited', { status: 429, headers: { 'Content-Type': 'text/plain' } });
+    }
+    const parsedBody = JSON.parse(String(init?.body || '{}'));
+    if (parsedBody?.messages?.[0]?.role === 'system') {
+      capturedOptimizeSystemPrompt = parsedBody.messages[0].content;
+    }
+    if (String(url).includes('lamda-groq.test.workers.dev')) {
+      return new Response(JSON.stringify({
+        choices: [{
+          message: {
+            role: 'assistant',
+            content: JSON.stringify({
+              title: 'חיזוק עבר ו-s שיוך',
+              insight: 'ניתחנו את התשובות שלך ובנינו אימון ממוקד.',
+              focusTip: 'אחרי didn’t הפועל חוזר למקור.',
+              words: [{ en: 'yesterday', he: 'אתמול', ex: 'Yesterday Maya went home.', exHe: 'אתמול מיה הלכה הביתה.' }],
+              exercises: [
+                { type: 'mcq', skill: 'grammar', rule: 'core-past-tense', q: 'בחרו עבר נכון:', opts: ['went', 'goed', 'go'], ans: 'went', why: 'go -> went', hint: 'יוצא דופן' },
+                { type: 'gap', skill: 'grammar', rule: 'core-possessive-s', q: 'השלימו שיוך:', sentence: "This is ___ bag.", ans: ["Maya's"], why: "בעלים + 's", hint: "Maya + 's" },
+                { type: 'scr', skill: 'grammar', rule: 'core-connectors-articles', q: 'סדרו משפט:', sentence: 'I want to drink a glass of water.', ans: ['I want to drink a glass of water.'], why: 'to + of', hint: 'I want to...' },
+              ],
+            }),
+          },
+        }],
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response('unexpected', { status: 500 });
+  };
+
+  const failoverRes = await executeAiCompletion([{ role: 'user', content: 'Say hello' }], { max_tokens: 3000 });
+  assert.equal(failoverRes._provider.id, 'groq-worker-2', 'AI pool must fail over from 1st configured provider to 2nd configured provider');
+  assert.ok(attemptedUrls.some((u) => u.includes('lamda-zai.test.workers.dev')));
+  assert.ok(attemptedUrls.some((u) => u.includes('lamda-groq.test.workers.dev')));
+
+  const optRes = await call(handleAdminOptimizeStudent, {
+    headers: adminHeaders,
+    params: { key: 'MIA_SHIRAN' },
+    body: {},
+  });
+  assert.equal(optRes.statusCode, 200, 'Admin pedagogical optimization must succeed via AI pool');
+  assert.equal(optRes.body.ok, true);
+  assert.equal(optRes.body.provider.id, 'groq-worker-2');
+  assert.ok(capturedOptimizeSystemPrompt.includes('MANDATORY CORE ENGLISH FOUNDATIONS'), 'Pedagogical optimization must enforce Core English Foundations');
+  const miaProgressAfterOpt = await getProgressRecord('MIA_SHIRAN');
+  assert.equal(miaProgressAfterOpt?.data?.adaptive?.lastBooster?.title, 'חיזוק עבר ו-s שיוך', 'Optimized booster must persist to student progress');
+
+  console.log('Storage/auth, curriculum, continuation modules, admin progress, adaptive AI, MIA_SHIRAN, AI pool failover, and WhatsApp 18:00 daily reports passed.');
 } finally {
   globalThis.fetch = originalFetch;
   fs.rmSync(dataDir, { recursive: true, force: true });

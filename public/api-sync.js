@@ -136,7 +136,7 @@
   async function geminiStream(messages, context = {}, onDelta = () => {}) {
     const headers = { 'Content-Type': 'application/json' };
     if (authToken) headers.Authorization = `Bearer ${authToken}`;
-    const res = await fetch(`${API_BASE}/ai/gemini-stream`, {
+    const res = await fetch('/api/ai/gemini-stream', {
       method: 'POST',
       headers,
       body: JSON.stringify({ messages, context }),
@@ -569,6 +569,10 @@
     issueResetCode: adminIssueResetCode,
     setPassword: adminSetPassword,
     generateCurriculum: adminGenerateCurriculum,
+    optimizeStudent: (key, focusTopic = '') => adminRequest(`/admin/students/${encodeURIComponent(key)}/optimize`, {
+      method: 'POST',
+      body: JSON.stringify(focusTopic ? { focusTopic } : {}),
+    }),
     approveNextCurriculum: adminApproveNextCurriculum,
     advanceModuleStage: adminAdvanceModuleStage,
     curriculumReports: adminCurriculumReports,

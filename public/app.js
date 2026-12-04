@@ -4897,6 +4897,73 @@ function buildData(){
     u.exercises = [...vocab, ...u.grammar.map(g=>({...g, unit:u.id, skill:g.skill||'grammar'})), ...readingExercises];
     u.exercises.forEach(e=>{ e.unit=u.id; EX_MAP[e.id]=e; });
   });
+  if(window.CORE_FOUNDATIONS){
+    const uiLang=typeof CURRENT_UI_LANGUAGE!=='undefined'?CURRENT_UI_LANGUAGE:'he';
+    window.CORE_FOUNDATIONS.getAllRules(uiLang).forEach(r=>{
+      RULE_MAP[r.id]={...r, unitId:'core', unitTitle:'Core Foundations'};
+    });
+    window.CORE_FOUNDATIONS.getAllExercises(uiLang).forEach(ex=>{
+      EX_MAP[ex.id]={...ex, unit:'core'};
+    });
+  }
+}
+function corePillarProgress(pillarId){
+  const m=S.rules?.[pillarId];
+  const seen=Number(m?.seen)||0;
+  const correct=Number(m?.correct)||0;
+  const wrong=Number(m?.wrong)||0;
+  const total=correct+wrong;
+  const pct=total?Math.round((correct/total)*100):0;
+  return {seen,correct,wrong,total,pct};
+}
+function renderCoreFoundationsSection({compact=false}={}){
+  if(!window.CORE_FOUNDATIONS) return '';
+  const activeLang=CURRENT_LEARNER_PROFILE?.learningLanguage||S.activeLanguage||'English';
+  if(activeLang!=='English') return '';
+  const isEs=CURRENT_UI_LANGUAGE==='es';
+  const pillars=window.CORE_FOUNDATIONS.getPillars(isEs?'es':'he');
+  const masteredCount=pillars.filter(p=>corePillarProgress(p.id).pct>=80 && corePillarProgress(p.id).total>=3).length;
+  const heading=isEs?'⭐ Pilares clave de inglés (práctica esencial)':'⭐ יסודות חובה באנגלית — תרגול ממוקד לכולם';
+  const sub=isEs
+    ?'Verbos en pasado, posesivo ’s, horas/días/números, describir objetos/eventos y uso exacto de to, of, are, is, a, an y conectores.'
+    :'דגש מיוחד לכל התלמידים: פעלים בעבר, s שיוך, תיאור אירועים בזמנים וימים (שעות ומספרים), תיאור חפצים ואירועים, ושימוש נכון ב-to, of, are, is, a, an ומילות קישור.';
+  const mixLabel=isEs?'⚡ Práctica mixta (los 5 pilares)':'⚡ אימון משולב (כל 5 היסודות)';
+  return `<section class="card core-foundations-card ${compact?'core-compact':''}" aria-label="${escA(heading)}">
+    <div class="core-head">
+      <div>
+        <div class="core-kicker">${isEs?'DOMINIO DE ORACIONES · TODOS LOS ALUMNOS':'שליטה בבניית משפטים · מוטמע לכל התלמידים'}</div>
+        <h2 class="core-title">${heading}</h2>
+        <p class="tiny muted" style="margin:4px 0 0;line-height:1.5">${sub}</p>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <span class="tag lime">${masteredCount}/${pillars.length} ${isEs?'dominados':'בשליטה'}</span>
+        <button type="button" class="btn xs primary" data-act="start-drill" data-kind="core-all">${mixLabel}</button>
+      </div>
+    </div>
+    <div class="core-grid">
+      ${pillars.map(p=>{
+        const st=corePillarProgress(p.id);
+        const badge=st.total===0
+          ?(isEs?'Nuevo':'חדש לתרגול')
+          :`${st.pct}% (${st.correct}/${st.total})`;
+        return `<article class="core-pill" style="--core-accent:${p.color}">
+          <div class="core-pill-top">
+            <span class="core-ic" aria-hidden="true">${p.icon}</span>
+            <div style="flex:1;min-width:0">
+              <div class="core-pill-title">${esc(p.title)}</div>
+              <div class="tiny muted core-pill-sub">${esc(p.subtitle)}</div>
+            </div>
+            <span class="core-pct ${st.pct>=80&&st.total>=3?'good':st.total>0&&st.pct<65?'warn':''}">${badge}</span>
+          </div>
+          <div class="core-bar"><i style="width:${st.total?st.pct:0}%"></i></div>
+          <div class="core-pill-actions">
+            <button type="button" class="btn xs primary" data-act="start-drill" data-kind="${escA(p.drillKind)}">▶ ${isEs?'Practicar':'תרגול עכשיו'}</button>
+            <button type="button" class="btn xs ghost" data-act="rule" data-rule="${escA(p.id)}">📘 ${isEs?'Ver regla':'הכלל ודוגמאות'}</button>
+          </div>
+        </article>`;
+      }).join('')}
+    </div>
+  </section>`;
 }
 let CURRENT_MODULE_STAGE=1;
 let ACTIVE_CONTINUATION_META=null;
@@ -5273,6 +5340,7 @@ function recordAdaptiveAnswer(ex, ok){
   const adaptive=ensureAdaptiveState();
   adaptive.answersSinceAdapt=(Number(adaptive.answersSinceAdapt)||0)+1;
   if(!ok && ex){
+    adaptive.mistakesSinceAdapt=(Number(adaptive.mistakesSinceAdapt)||0)+1;
     const ruleObj=ex.rule?RULE_MAP[ex.rule]:null;
     const expected=Array.isArray(ex.ans)?ex.ans[0]:(ex.ans||ex.sentence||'');
     const given=QS?.given||QS?.typed||QS?.choice||'';
@@ -5288,9 +5356,12 @@ function recordAdaptiveAnswer(ex, ok){
     });
     adaptive.mistakes=adaptive.mistakes.slice(0,15);
   }
-  // Automatically trigger silent background AI adaptation when enough answers accumulate
-  if(adaptive.answersSinceAdapt>=8 && canUseAI() && !ADAPTIVE_BUSY){
+  // Automatically trigger silent background AI adaptation when enough answers or mistakes accumulate
+  const lastAdaptMs=Date.parse(adaptive.lastAdaptedAt||'')||0;
+  const cooldownPassed=!lastAdaptMs || (Date.now()-lastAdaptMs)>5*60_000;
+  if(((adaptive.mistakesSinceAdapt>=4 && cooldownPassed) || adaptive.answersSinceAdapt>=8) && canUseAI() && !ADAPTIVE_BUSY){
     adaptive.answersSinceAdapt=0;
+    adaptive.mistakesSinceAdapt=0;
     generateAdaptiveBooster({silent:true});
   }
 }
@@ -5365,14 +5436,18 @@ function learnerAdaptiveSummary(){
 function buildLocalAdaptiveBooster(summary){
   const isEs=CURRENT_UI_LANGUAGE==='es';
   const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
+  const isEn=(CURRENT_LEARNER_PROFILE.learningLanguage||S.activeLanguage||'English')==='English';
   const id=`local-adapt-${Date.now()}`;
   const focusRule=summary.weakRules[0];
-  const pool=UNITS.flatMap(u=>u.exercises).filter(e=>['mcq','type','gap','scr'].includes(e.t));
+  const corePool=(isEn && window.CORE_FOUNDATIONS)?window.CORE_FOUNDATIONS.getAllExercises(isEs?'es':'he'):[];
+  const pool=[...UNITS.flatMap(u=>u.exercises).filter(e=>['mcq','type','gap','scr'].includes(e.t)), ...corePool];
   const weakPool=pool.filter(e=>{
     const p=S.prog[e.id];
     return (p&&p.wrong>0) || (focusRule&&e.rule===focusRule.id);
   });
-  const chosen=shuffle(weakPool.length>=3?weakPool:pool).slice(0,5).map((e,idx)=>({
+  const baseChosen=shuffle(weakPool.length>=3?weakPool:pool).slice(0,3);
+  const coreChosen=isEn&&corePool.length?shuffle(corePool.filter(e=>!baseChosen.some(b=>b.id===e.id))).slice(0,2):[];
+  const chosen=shuffle([...baseChosen,...coreChosen]).slice(0,5).map((e,idx)=>({
     ...JSON.parse(JSON.stringify(e)),
     id:`${id}.x${idx+1}`,
     adaptive:true
@@ -5830,6 +5905,18 @@ function pageHome(){
       <div class="duo-finish ${allDone?'done':''}">🏁 ${allDone?'כל היחידות הושלמו!':'סוף המסלול'}</div>
     </div>
 
+    ${S.adaptive?.lastBooster?.exercises?.length?`<div class="card flat" style="margin-top:14px;border-color:rgba(192,132,252,.4);background:rgba(192,132,252,.08)">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:200px">
+          <b class="small">🧠 ${esc(S.adaptive.lastBooster.title||(isSpanishUI?'Entrenamiento AI personalizado listo':'אימון חיזוק AI אישי מוכן עבורך'))}</b>
+          <div class="tiny muted" style="margin-top:3px">${esc(S.adaptive.lastBooster.insight||'')}</div>
+        </div>
+        <button type="button" class="btn xs primary" data-act="start-drill" data-kind="adaptive">▶ ${isSpanishUI?'Empezar':'התחל אימון'}</button>
+      </div>
+    </div>`:''}
+
+    ${renderCoreFoundationsSection({compact:true})}
+
     ${allDone && typeof canAdvanceContinuation==='function' && canAdvanceContinuation()?`<button class="btn primary wide" style="margin-top:14px" data-act="advance-continuation-module">🚀 פתח מודול המשך</button>`:''}
 
     <div class="duo-footer">
@@ -5916,6 +6003,8 @@ function pageLearn(){
         </button>`;
       }).join('')}
     </div>
+
+    ${renderCoreFoundationsSection()}
 
     ${continuationUnlockCardHTML(false)}
 
@@ -7295,6 +7384,7 @@ function reviewOverviewHTML(){
         </div>
       </div>
     </div>
+    ${renderCoreFoundationsSection()}
     <div class="card section">
       <div class="section-head"><h2>🧠 למה דווקא במעגלים?</h2></div>
       <p class="small" style="color:#dbe4f0;line-height:1.8">כשאת פוגשת מילה שוב אחרי יום, ואז אחרי שלושה, ואז אחרי שבוע – המוח מבין שזה חשוב ושומר אותה. אם מפספסים חזרה, המילה חוזרת מהר יותר. במסלול הזה כל מילה שלך עוברת בין 5 תחנות: פוגשת → מזהה → כותבת → משתמשת → יציב. את לא צריכה לנהל כלום – המערכת מזכירה לך.</p>
@@ -7357,14 +7447,31 @@ function mountReview(){
 /* ================= quick drills ================= */
 let DRILL=null;
 const DRILL_META={
-  sprint:{icon:'⚡',title:'ספרינט 5 דקות',desc:'10 שאלות מעורבות מכל המסלול. תרגול מהיר לכל המוחות.'},
+  sprint:{icon:'⚡',title:'ספרינט 5 דקות',desc:'10 שאלות מעורבות מכל המסלול ויסודות הדקדוק. תרגול מהיר לכל המוחות.'},
   listen:{icon:'👂',title:'אוזן חדה',desc:'שמיעה בלבד: הקשיבי, זהי ובחרי. תרגול לשמיעה חדה ומהירה.'},
   errors:{icon:'🕵️',title:'ציד טעויות',desc:'בכל שאלה מחכים שלושה משפטים – רק אחד נכון.'},
-  adaptive:{icon:'🧠',title:'אימון AI מותאם אישית',desc:'תרגילים שהבינה המלאכותית בנתה במיוחד עבורך לפי הטעויות, המילים והנושאים שדורשים חיזוק תוך כדי תנועה.'}
+  adaptive:{icon:'🧠',title:'אימון AI מותאם אישית',desc:'תרגילים שהבינה המלאכותית בנתה במיוחד עבורך לפי הטעויות, המילים והנושאים שדורשים חיזוק תוך כדי תנועה.'},
+  'core-all':{icon:'⭐',title:'אימון משולב — 5 יסודות הזהב',desc:'10 תרגילים ממוקדים: פעלים בעבר, s שיוך, זמנים/ימים/מספרים, תיאור חפצים ואירועים, ו-to/of/are/is/a/an ומילות קישור.'},
+  'core-past-tense':{icon:'⏮️',title:'פעלים בלשון עבר (Past Simple)',desc:'פעלים רגילים (-ed), יוצאי דופן (went, saw, ate, had), שלילה עם didn’t ושאלות עם Did.'},
+  'core-possessive-s':{icon:'🏷️',title:'s שיוך (Possessive ’s)',desc:'שימוש מדויק ב-’s ו-s’ לשיוך חפצים והבחנה מרבים ומקיצור של is.'},
+  'core-time-days-numbers':{icon:'🕒',title:'זמנים, ימים, שעות ומספרים',desc:'at לשעות, on לימים ותאריכים, in לחלקי יום וחודשים, אמירת שעות ומספרים מדויקים.'},
+  'core-describe-objects-events':{icon:'🎨',title:'תיאור חפצים ואירועים',desc:'סדר שמות תואר לפני שם עצם, There is/are, There was/were ותיאור אירועים וחוויות.'},
+  'core-connectors-articles':{icon:'🔗',title:'to, of, are, is, a, an ומילות קישור',desc:'בניית משפטים שלמים ומדויקים עם a/an, is/are, to/of ו-and/but/because/so/when/before.'},
 };
 function startDrill(kind){
   let pool=[];
   const adaptive=ensureAdaptiveState();
+  const isEs=CURRENT_UI_LANGUAGE==='es';
+  const uiLang=isEs?'es':'he';
+  const isEn=(CURRENT_LEARNER_PROFILE?.learningLanguage||S.activeLanguage||'English')==='English';
+  if(kind==='core-all' && window.CORE_FOUNDATIONS){
+    // לוקח 2 תרגילים מכל אחד מ-5 יסודות החובה, עם עדיפות ליסודות שעדיין לא בשליטה מלאה
+    const pillars=window.CORE_FOUNDATIONS.getPillars(uiLang);
+    pool=shuffle(pillars.flatMap(p=>shuffle(p.exercises).slice(0,2)));
+  }else if(String(kind||'').startsWith('core-') && window.CORE_FOUNDATIONS){
+    const pillar=window.CORE_FOUNDATIONS.getPillar(kind, uiLang);
+    if(pillar) pool=shuffle(pillar.exercises);
+  }
   if(kind==='adaptive'){
     pool=(adaptive.lastBooster?.exercises?.length?adaptive.lastBooster.exercises:adaptive.customExercises)||[];
     if(!pool.length){
@@ -7376,12 +7483,17 @@ function startDrill(kind){
     pool=pool.slice(0,8);
   }
   if(kind==='sprint'){
-    const custom=(adaptive.customExercises||[]).slice(0,4);
-    const base=shuffle(UNITS.flatMap(u=>u.exercises).filter(e=>['mcq','type','gap','scr'].includes(e.t))).slice(0,10-custom.length);
-    pool=shuffle([...custom,...base]);
+    const custom=(adaptive.customExercises||[]).slice(0,3);
+    const coreExs=(isEn && window.CORE_FOUNDATIONS)?shuffle(window.CORE_FOUNDATIONS.getAllExercises(uiLang)).slice(0,3):[];
+    const base=shuffle(UNITS.flatMap(u=>u.exercises).filter(e=>['mcq','type','gap','scr'].includes(e.t))).slice(0,Math.max(4,10-custom.length-coreExs.length));
+    pool=shuffle([...custom,...coreExs,...base]).slice(0,10);
   }
   if(kind==='listen') pool=shuffle(UNITS.flatMap(u=>u.exercises).filter(e=>['listen','listenmcq'].includes(e.t))).slice(0,10);
-  if(kind==='errors') pool=shuffle(UNITS.flatMap(u=>u.exercises).filter(e=>e.t==='mcq'&&e.q.includes('איזה משפט'))).slice(0,10);
+  if(kind==='errors'){
+    const unitErrors=UNITS.flatMap(u=>u.exercises).filter(e=>e.t==='mcq'&&e.q.includes('איזה משפט'));
+    const coreErrors=(isEn && window.CORE_FOUNDATIONS)?window.CORE_FOUNDATIONS.getAllExercises(uiLang).filter(e=>e.t==='mcq'):[];
+    pool=shuffle([...unitErrors,...coreErrors.slice(0,4)]).slice(0,10);
+  }
   if(pool.length<3) pool=shuffle(UNITS.flatMap(u=>u.exercises).filter(e=>e.t==='mcq')).slice(0,8);
   DRILL={kind,list:pool,idx:0,correct:0};
   go('#/drill/'+kind);
@@ -7391,11 +7503,21 @@ function drillAnswered(ok){
   if(ok) DRILL.correct++;
 }
 function pageDrill(kind){
-  const meta=DRILL_META[kind]||DRILL_META.sprint;
+  const isEs=CURRENT_UI_LANGUAGE==='es';
+  const corePillar=(String(kind||'').startsWith('core-') && kind!=='core-all' && window.CORE_FOUNDATIONS)
+    ? window.CORE_FOUNDATIONS.getPillar(kind, isEs?'es':'he')
+    : null;
+  const meta=corePillar
+    ? {icon:corePillar.icon, title:corePillar.title, desc:corePillar.subtitle}
+    : (DRILL_META[kind]||DRILL_META.sprint);
+  const backTarget=String(kind||'').startsWith('core-')?'#/home':'#/review';
   if(!DRILL||DRILL.kind!==kind){
-    return `<div class="page"><div class="page-head"><button class="back" data-go="#/review">→</button><div><h1 class="page-title">${meta.icon} ${meta.title}</h1></div></div>
-      <div class="card center"><div style="font-size:2.6rem">${meta.icon}</div><h2 style="margin:6px 0">${meta.title}</h2><p class="muted small">${meta.desc}</p>
-      <button class="btn primary" style="margin-top:14px" data-act="start-drill" data-kind="${kind}">▶ התחילי תרגול</button></div></div>`;
+    return `<div class="page"><div class="page-head"><button class="back" data-go="${backTarget}">→</button><div><h1 class="page-title">${meta.icon} ${esc(meta.title)}</h1></div></div>
+      <div class="card center"><div style="font-size:2.6rem">${meta.icon}</div><h2 style="margin:6px 0">${esc(meta.title)}</h2><p class="muted small">${esc(meta.desc)}</p>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:14px">
+        <button class="btn primary" data-act="start-drill" data-kind="${escA(kind)}">▶ ${isEs?'Empezar práctica':'התחילי תרגול'}</button>
+        ${corePillar?`<button class="btn ghost" data-act="rule" data-rule="${escA(corePillar.id)}">📘 ${isEs?'Ver regla':'הכלל ודוגמאות'}</button>`:''}
+      </div></div></div>`;
   }
   if(DRILL.idx>=DRILL.list.length){
     const pct=Math.round(DRILL.correct/DRILL.list.length*100);
@@ -7403,12 +7525,13 @@ function pageDrill(kind){
       <div style="font-size:2.2rem">${pct>=80?'🔥':pct>=50?'💪':'🌱'}</div>
       <div class="result-score">${pct}%</div><h2>${pct>=80?'תרגול חזק מאוד':'עוד תרגול קטן ואת שם'}</h2>
       <p class="muted small">${DRILL.correct} מתוך ${DRILL.list.length} נכונות.</p>
-      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="start-drill" data-kind="${kind}">🔁 עוד סיבוב</button><button class="btn ghost" data-go="#/review">לתפריט</button></div>
+      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="start-drill" data-kind="${escA(kind)}">🔁 עוד סיבוב</button><button class="btn ghost" data-go="${backTarget}">חזרה</button></div>
     </div></div></div>`;
   }
   const ex=DRILL.list[DRILL.idx];
   return `<div class="page"><div class="chat-summary">
-    <div class="page-head"><button class="back" data-go="#/review" aria-label="חזרה">→</button><div><h1 class="page-title">${meta.icon} ${meta.title}</h1><div class="page-sub" style="margin:0">${DRILL.idx+1} מתוך ${DRILL.list.length} · ${DRILL.correct} נכונות</div></div></div>
+    <div class="page-head"><button class="back" data-go="${backTarget}" aria-label="חזרה">→</button><div><h1 class="page-title">${meta.icon} ${esc(meta.title)}</h1><div class="page-sub" style="margin:0">${DRILL.idx+1} מתוך ${DRILL.list.length} · ${DRILL.correct} נכונות</div></div></div>
+    ${corePillar?`<div class="card flat" style="margin-bottom:10px;padding:10px 12px;border-color:rgba(96,165,250,.35)"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span class="tiny">💡 <b>${esc(corePillar.rule.short)}</b></span><button type="button" class="btn xs ghost" data-act="rule" data-rule="${escA(corePillar.id)}">📘 הכלל המלא</button></div></div>`:''}
     <div id="ex-host"></div>
   </div></div>`;
 }
@@ -8612,6 +8735,7 @@ function adminStudentCard(student){
 
     <div class="admin-student-actions row" style="flex-wrap:wrap;gap:6px">
       <button class="btn xs primary" data-act="admin-impersonate" data-key="${escA(student.key)}">${student.activated?'כניסה לחשבון':'בדיקת החשבון'}</button>
+      <button class="btn xs ghost" data-act="admin-optimize-student" data-key="${escA(student.key)}" title="ניתוח מילים וכללים חלשים ויצירת אימון חיזוק אישי דרך בריכת ה-AI">🧠 מיטוב פדגוגי AI</button>
       ${moduleStage<3?`<button class="btn xs ghost" data-act="admin-advance-module" data-key="${escA(student.key)}" title="פתח את מודול ההמשך המובנה לשלב ${moduleStage+1}">🚀 פתח שלב ${moduleStage+1}</button>`:''}
       <button class="btn xs ghost" data-act="admin-edit-curriculum" data-key="${escA(student.key)}" data-mode="replace">עריכת מסלול</button>
       <button class="btn xs ghost" data-act="admin-edit-curriculum" data-key="${escA(student.key)}" data-mode="next">✨ הכנת מודול AI הבא</button>
@@ -8663,55 +8787,270 @@ function renderAdminProgressTable(students){
     </table>
   </div>`;
 }
+const CLOUDFLARE_AI_PROXY_WORKER_CODE = `// Lamdaa AI Pool — Cloudflare Worker Proxy (Z.AI / Groq / OpenRouter / Gemini)
+// Settings -> Variables and Secrets:
+//   UPSTREAM_API_KEY (Secret) = מפתח ה-API שלך מ-Z.AI / Groq / OpenRouter
+//   UPSTREAM_URL     (Text)   = https://api.z.ai/api/paas/v4/chat/completions
+//                            או https://api.groq.com/openai/v1/chat/completions
+//   UPSTREAM_MODEL   (Text)   = glm-4.7-flash  |  llama-3.3-70b-versatile  |  openrouter/free
+//   ALLOWED_ORIGINS  (Text)   = https://lamdaa.org,https://wonderful-squirrel-816721.netlify.app
+
+const DEFAULT_ALLOWED = ['https://lamdaa.org', 'https://www.lamdaa.org', 'https://wonderful-squirrel-816721.netlify.app'];
+
+function corsHeaders(origin, list) {
+  const allow = !origin || list.includes('*') || list.includes(origin) ? (origin || '*') : list[0];
+  return {
+    'Access-Control-Allow-Origin': allow,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Max-Age': '86400',
+  };
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const list = String(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+    const cors = corsHeaders(request.headers.get('Origin') || '', list.length ? list : DEFAULT_ALLOWED);
+
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/health')) {
+      return new Response(JSON.stringify({ ok: true, model: env.UPSTREAM_MODEL || 'auto', configured: Boolean(env.UPSTREAM_API_KEY) }), {
+        headers: { ...cors, 'Content-Type': 'application/json' },
+      });
+    }
+    if (request.method !== 'POST' || !['/chat', '/v1/chat/completions', '/chat/completions'].includes(url.pathname)) {
+      return new Response(JSON.stringify({ error: 'Use POST /chat' }), { status: 404, headers: { ...cors, 'Content-Type': 'application/json' } });
+    }
+    if (!env.UPSTREAM_API_KEY) {
+      return new Response(JSON.stringify({ error: 'UPSTREAM_API_KEY secret missing' }), { status: 503, headers: { ...cors, 'Content-Type': 'application/json' } });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const upstreamUrl = String(env.UPSTREAM_URL || 'https://api.z.ai/api/paas/v4/chat/completions').trim();
+    const headers = { 'Content-Type': 'application/json', Authorization: \`Bearer \${env.UPSTREAM_API_KEY}\` };
+    if (upstreamUrl.includes('openrouter.ai')) {
+      headers['HTTP-Referer'] = 'https://lamdaa.org';
+      headers['X-Title'] = 'Lamdaa Language Coach';
+    }
+
+    const res = await fetch(upstreamUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: String(env.UPSTREAM_MODEL || body.model || 'glm-4.7-flash').trim(),
+        messages: Array.isArray(body.messages) ? body.messages : [],
+        temperature: typeof body.temperature === 'number' ? body.temperature : 0.7,
+        max_tokens: typeof body.max_tokens === 'number' ? Math.min(6000, Math.max(16, body.max_tokens)) : 1200,
+        ...(body.stream ? { stream: true } : {}),
+      }),
+    });
+
+    return new Response(res.body, {
+      status: res.status,
+      headers: { ...cors, 'Content-Type': res.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' },
+    });
+  },
+};`;
+
 function renderAdminAiModels(){
   if(ADMIN_AI_BUSY&&!ADMIN_AI_MODELS) return '<p class="small muted">טוען הגדרות AI…</p>';
   if(!ADMIN_AI_MODELS) return `<p class="small muted">${esc(ADMIN_AI_ERROR||'הגדרות המודלים עדיין לא נטענו.')}</p>`;
   const providers=ADMIN_AI_MODELS.providers||[];
-  const activeOptions=providers.map(provider=>`<option value="${escA(provider.id)}" ${ADMIN_AI_MODELS.activeProviderId===provider.id?'selected':''}>${esc(provider.name)} · ${esc(provider.model)}${provider.isFree?' (חינמי)':''}</option>`).join('');
-  const rows=providers.map(provider=>{
-    const isFree = Boolean(provider.isFree || provider.apiUrl?.includes('pollinations.ai') || provider.apiUrl?.includes('workers.dev'));
+  const poolHealth=ADMIN_AI_MODELS.poolHealth||{};
+  const freeBuiltInCount=(ADMIN_AI_MODELS.freePresets||[]).length||6;
+  const activeOptions=providers.map(provider=>`<option value="${escA(provider.id)}" ${ADMIN_AI_MODELS.activeProviderId===provider.id?'selected':''}>${esc(provider.name)} · ${esc(provider.model)}${provider.isFree?' (חינמי / Worker)':''}</option>`).join('');
+  const rows=providers.map((provider, idx)=>{
+    const isFree = Boolean(provider.isFree || provider.kind==='worker' || provider.apiUrl?.includes('pollinations.ai') || provider.apiUrl?.includes('workers.dev'));
+    const h=poolHealth[provider.id];
+    const healthTag=h
+      ?(h.coolingDown
+        ?`<span class="tag gold" title="${escA(h.lastError||'')}">⏳ קירור זמני (60ש׳)</span>`
+        :`<span class="tag lime">✅ תקין (${h.successCount||0} בקשות)</span>`)
+      :'';
     return `<article class="card section" data-admin-model-provider="${escA(provider.id)}" data-is-free="${isFree}">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+      <span class="tag">#${idx+1}</span>
       <b style="font-size:0.95rem">${esc(provider.name)}</b>
-      ${isFree?'<span class="tag success" style="font-size:0.75rem">✨ מודל חינמי (ללא מפתח)</span>':''}
+      ${ADMIN_AI_MODELS.activeProviderId===provider.id?'<span class="tag lime">⭐ ראשי בבריכה</span>':'<span class="tiny muted">גיבוי אוטומטי בבריכה</span>'}
+      ${isFree?'<span class="tag success" style="font-size:0.75rem">✨ ללא מפתח באפליקציה</span>':''}
+      ${healthTag}
     </div>
     <div class="grid two">
       <div class="field"><label>שם לתצוגה</label><input data-model-name value="${escA(provider.name)}" maxlength="80"></div>
-      <div class="field"><label>סוג ספק</label><select data-model-kind><option value="groq" ${provider.kind==='groq'?'selected':''}>Groq</option><option value="openai-compatible" ${provider.kind==='openai-compatible'?'selected':''}>OpenAI-compatible</option><option value="worker" ${provider.kind==='worker'?'selected':''}>Cloudflare Worker</option></select></div>
+      <div class="field"><label>סוג ספק</label><select data-model-kind>
+        <option value="worker" ${provider.kind==='worker'?'selected':''}>Cloudflare Worker Proxy (מומלץ)</option>
+        <option value="zai" ${provider.kind==='zai'?'selected':''}>Z.AI (GLM-4.7-Flash חינמי)</option>
+        <option value="groq" ${provider.kind==='groq'?'selected':''}>Groq (Llama 3.3 / 3.1 חינמי)</option>
+        <option value="openrouter" ${provider.kind==='openrouter'?'selected':''}>OpenRouter (openrouter/free)</option>
+        <option value="gemini" ${provider.kind==='gemini'?'selected':''}>Google Gemini (OpenAI API)</option>
+        <option value="openai-compatible" ${provider.kind==='openai-compatible'?'selected':''}>OpenAI-compatible / Pollinations</option>
+      </select></div>
     </div>
-    <div class="field"><label>כתובת API</label><input data-model-url class="ltr" type="url" value="${escA(provider.apiUrl)}" placeholder="https://api.groq.com/openai/v1/chat/completions"><div class="help">אפשר להזין כתובת בסיסית, שרת OpenAI-compatible, או כתובת Worker.</div></div>
+    <div class="field"><label>כתובת API</label><input data-model-url class="ltr" type="url" value="${escA(provider.apiUrl)}" placeholder="https://my-worker.subdomain.workers.dev/chat"><div class="help">הדבק כתובת Cloudflare Worker (למשל <code>.../chat</code>) או כתובת OpenAI-compatible ישירה (Z.AI / Groq / OpenRouter / Gemini).</div></div>
     <div class="grid two">
       <div class="field"><label>מזהה מודל</label><input data-model-name-id class="ltr" value="${escA(provider.model)}" maxlength="160"></div>
-      <div class="field"><label>מפתח API ${provider.hasApiKey?'(מוגדר; השאר ריק כדי לשמור אותו)':isFree?'(אופציונלי - חינמי)':''}</label><input data-model-key class="ltr" type="password" autocomplete="new-password" spellcheck="false" placeholder="${provider.hasApiKey?'•••••••• (מוגדר)':isFree?'מודל חינמי - לא נדרש מפתח':'הדבק מפתח API'}"></div>
+      <div class="field"><label>מפתח API ${provider.hasApiKey?'(מוגדר ומוצפן; השאר ריק כדי לשמור)':isFree?'(לא נדרש — המפתח ב-Worker או ספק חינמי)':'(חובה לחיבור ישיר)'}</label><input data-model-key class="ltr" type="password" autocomplete="new-password" spellcheck="false" placeholder="${provider.hasApiKey?'•••••••• (מוגדר בשרת)':isFree?'לא נדרש מפתח כאן':'הדבק מפתח API'}"></div>
     </div>
-    <div class="row" style="margin-top:10px">
-      <button class="btn xs ghost" data-act="admin-test-ai-model" data-id="${escA(provider.id)}">בדיקת חיבור</button>
-      <button class="btn xs danger" data-act="admin-remove-ai-model" data-id="${escA(provider.id)}">הסרת מודל</button>
-      ${provider.hasApiKey?'<span class="tiny muted">המפתח מוצפן ונשאר בשרת</span>':isFree?'<span class="tiny muted">ספק חינמי פתוח לשימוש</span>':''}
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+      <button class="btn xs ghost" data-act="admin-test-ai-model" data-id="${escA(provider.id)}">🧪 בדיקת חיבור</button>
+      <button class="btn xs danger" data-act="admin-remove-ai-model" data-id="${escA(provider.id)}">🗑️ הסרה מהבריכה</button>
+      ${provider.hasApiKey?'<span class="tiny muted">🔒 המפתח מוצפן AES-256 ונשאר בשרת</span>':isFree?'<span class="tiny muted">🌐 פועל ללא מפתח בצד האפליקציה</span>':''}
     </div>
   </article>`;
   }).join('');
-  const fallback=ADMIN_AI_MODELS.envFallback?.enabled
-    ? `<p class="tiny muted">אם לא יוגדרו מודלים כאן, האפליקציה תשתמש ברשת בריכת ה-AI החינמית בשרת: ${esc(ADMIN_AI_MODELS.envFallback.label)} · ${esc(ADMIN_AI_MODELS.envFallback.model)}.</p>`
-    : '<p class="tiny muted">מוגדרת בריכת מודלים חינמית עם מנגנון Failover אוטומטי (Cloudflare Worker & Pollinations AI).</p>';
-  return `<div class="card section">
-    <h2 style="font-size:1.05rem">🤖 מודלים למאמנת AI ובריכת שירותים</h2>
-    <p class="small muted">אביב מגדיר את ספקי ה-AI והמודל הפעיל. המערכת כוללת רשת Failover אוטומטית בין שרתי Cloudflare ו-Pollinations המבטיחה זמינות תמידית ללא צורך במפתח בתשלום.</p>
-    ${fallback}
-    <div style="background:var(--bg-card);border:1px dashed var(--border);border-radius:10px;padding:12px;margin:12px 0">
-      <div style="font-weight:600;font-size:0.85rem;margin-bottom:6px">⚡ הוספת מודל חינמי מומלץ בלחיצה אחת:</div>
-      <div class="row" style="gap:8px;flex-wrap:wrap">
-        <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="cloudflare-gefen-ai">🌐 Cloudflare Worker (gefen-ai)</button>
-        <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="pollinations-fast">⚡ Pollinations Fast (חינמי מהיר)</button>
-        <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="pollinations-reasoning">🧠 Pollinations Reasoning (GPT-OSS-20B)</button>
+
+  return `<div class="section">
+    <div class="card section">
+      <h2 style="font-size:1.1rem">🤖 בריכת ה-AI (Failover Pool) — שיחות תלמידים + מיטוב פדגוגי אוטומטי</h2>
+      <p class="small muted" style="line-height:1.6">
+        כל הספקים שמוגדרים כאן פועלים יחד כ<b>בריכת AI חכמה עם Failover אוטומטי</b>: המערכת מנסה קודם את המודל הראשי, ואם הוא עמוס או הגיע למכסה — עוברת מיד לספק הבא בבריכה (ומכניסה ספק שנכשל לקירור של 60 שניות).
+        בנוסף פועלים ברקע <b>${freeBuiltInCount} מקורות חינמיים מובנים ללא מפתח</b> (Cloudflare Workers + Pollinations Fast / OpenAI / Mistral / Reasoning).
+      </p>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0">
+        <span class="tag lime">🔌 ספקים אישיים בבריכה: ${providers.length}</span>
+        <span class="tag">🌐 מקורות חינמיים מובנים ברקע: ${freeBuiltInCount}</span>
+        <span class="tag gold">💬 מזין שיחות AI + 🧠 מיטוב פדגוגי אוטומטי</span>
+      </div>
+
+      <div style="background:var(--bg2);border:1px dashed var(--border);border-radius:12px;padding:12px;margin:12px 0">
+        <div style="font-weight:700;font-size:0.86rem;margin-bottom:8px">✨ הוספת מקורות חינמיים ללא מפתח (פועל מיד):</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">
+          <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="cloudflare-gefen-ai">🌐 CF Worker (gefen-ai)</button>
+          <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="cloudflare-tight-cake">🌐 CF Worker (tight-cake 120B)</button>
+          <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="pollinations-fast">⚡ Pollinations Fast</button>
+          <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="pollinations-openai">🟢 Pollinations OpenAI</button>
+          <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="pollinations-mistral">🌀 Pollinations Mistral</button>
+          <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="pollinations-reasoning">🧠 Pollinations Reasoning</button>
+        </div>
+        <div style="font-weight:700;font-size:0.86rem;margin-bottom:8px">🚀 תבניות חינם / Free-Tier מומלצות (Z.AI, Groq, OpenRouter, Gemini & Cloudflare Worker):</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <button class="btn xs primary" data-act="admin-add-free-model" data-preset="custom-cf-worker">☁️ + Cloudflare Worker מותאם (Z.AI / Groq)</button>
+          <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="zai-glm-4-7-flash">🟣 + Z.AI GLM-4.7-Flash (חינמי 100%)</button>
+          <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="zai-glm-4-5-flash">🟣 + Z.AI GLM-4.5-Flash (גיבוי חינמי)</button>
+          <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="groq-llama-3-3-70b">⚡ + Groq Llama 3.3 70B (חינמי)</button>
+          <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="groq-llama-3-1-8b">⚡ + Groq Llama 3.1 8B (14.4K/יום)</button>
+          <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="openrouter-free">🔀 + OpenRouter Free (20+ מודלים)</button>
+          <button class="btn xs ghost" data-act="admin-add-free-model" data-preset="gemini-2-5-flash">💎 + Gemini 2.5 Flash (חינמי)</button>
+        </div>
+      </div>
+
+      ${providers.length?`<div class="field"><label for="admin-ai-active">מודל ראשי מועדף בבריכה (השאר ישמשו כגיבוי אוטומטי לפי הסדר)</label><select id="admin-ai-active">${activeOptions}</select></div>`:'<p class="tiny muted">עדיין לא הוגדרו מודלים אישיים — 6 המקורות החינמיים המובנים פעילים אוטומטית ברקע.</p>'}
+      ${rows}
+      ${ADMIN_AI_ERROR?`<div class="auth-error" style="margin:10px 0">${esc(ADMIN_AI_ERROR)}</div>`:''}
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn sm ghost" data-act="admin-add-ai-model">+ הוסף מודל ידני</button>
+        <button class="btn sm primary" data-act="admin-save-ai-models" ${ADMIN_AI_BUSY?'disabled':''}>${ADMIN_AI_BUSY?'שומר…':'💾 שמירת בריכת ה-AI'}</button>
       </div>
     </div>
-    ${providers.length?`<div class="field"><label for="admin-ai-active">מודל פעיל מועדף לכל התלמידים</label><select id="admin-ai-active">${activeOptions}</select></div>`:'<p class="tiny muted">עדיין לא הוגדרו מודלים אישיים (בריכת המודלים החינמית פעילה ברקע כברירת מחדל).</p>'}
-    ${rows}
-    ${ADMIN_AI_ERROR?`<div class="help">${esc(ADMIN_AI_ERROR)}</div>`:''}
-    <div class="row">
-      <button class="btn sm ghost" data-act="admin-add-ai-model">הוסף מודל מותאם אישית</button>
-      <button class="btn sm primary" data-act="admin-save-ai-models" ${ADMIN_AI_BUSY?'disabled':''}>${ADMIN_AI_BUSY?'שומר…':'שמירת הגדרות המודלים'}</button>
+
+    <div class="card section" style="border-color:rgba(192,132,252,.4);background:linear-gradient(135deg,rgba(192,132,252,.07),rgba(96,165,250,.05))">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:240px">
+          <h2 style="font-size:1.05rem;margin-bottom:4px">🧠 מיטוב פדגוגי אוטומטי לכל תלמיד (דרך בריכת ה-AI)</h2>
+          <p class="small muted" style="margin:0;line-height:1.6">
+            בריכת ה-AI משמשת אוטומטית הן ל<b>שיחות התרגול</b> והן ל<b>מיטוב פדגוגי חכם</b>: המערכת מנתחת לכל תלמיד את המילים שטעה בהן, הטעויות האחרונות והשליטה ב-5 יסודות האנגלית (פעלים בעבר, <code>'s</code> שיוך, זמנים/ימים/מספרים, תיאור חפצים ואירועים, <code>to/of/are/is/a/an</code> ומילות קישור) ובונה עבורו אימון חיזוק אישי שנשמר ישר בחשבון שלו!
+          </p>
+        </div>
+        <button class="btn sm primary" data-act="admin-optimize-all-students">⚡ הפעל מיטוב פדגוגי לכל התלמידים עכשיו</button>
+      </div>
+      <div class="tiny muted" style="margin-top:8px">💡 בנוסף, המערכת מפעילה מיטוב אוטומטי ברקע אצל כל תלמיד אחרי 4 טעויות או 8 תשובות, ואפשר גם ללחוץ <b>🧠 מיטוב פדגוגי AI</b> בכרטיס של כל תלמיד בלשונית התלמידים.</div>
+    </div>
+
+    <div class="card section">
+      <h2 style="font-size:1.08rem;margin-bottom:6px">📘 מדריך מפורט לאדמין: הגדרת Z.AI, Groq ו-Cloudflare Workers וחיבורם לבריכת ה-AI</h2>
+      <p class="small muted" style="margin-bottom:14px;line-height:1.6">
+        רוצה להוסיף כוח AI חינמי, מהיר ויציב במיוחד בלי לחשוף מפתחות API ובלי לשלם? העיקרון פשוט: פותחים מפתח חינמי ב-<b>Z.AI</b> וב-<b>Groq</b>, עוטפים כל אחד מהם ב-<b>Cloudflare Worker</b> חינמי (100,000 בקשות ביום בחינם!), ומדביקים את כתובת ה-Worker לתוך הבריכה למעלה.
+      </p>
+
+      <div class="ai-guide-steps">
+        <div class="ai-guide-step">
+          <div class="ai-guide-num">1</div>
+          <div>
+            <b>פתיחת מפתח API חינמי ב-Z.AI (מודל GLM-4.7-Flash — חינם לגמרי!)</b>
+            <ol class="ai-guide-list">
+              <li>נכנסים לאתר <a href="https://z.ai" target="_blank" rel="noopener">z.ai</a> (או <a href="https://docs.z.ai" target="_blank" rel="noopener">docs.z.ai</a>) ונרשמים לחשבון מפתח חינמי.</li>
+              <li>נכנסים ל-<b>API Keys</b> ולוחצים <b>Create API Key</b> — מעתיקים את המפתח.</li>
+              <li>פרטי החיבור של Z.AI:
+                <div class="ai-guide-meta" dir="ltr">
+                  <div><b>UPSTREAM_URL:</b> <code>https://api.z.ai/api/paas/v4/chat/completions</code></div>
+                  <div><b>UPSTREAM_MODEL:</b> <code>glm-4.7-flash</code> (חינמי 100%) או <code>glm-4.5-flash</code> (גיבוי חינמי)</div>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="ai-guide-step">
+          <div class="ai-guide-num">2</div>
+          <div>
+            <b>פתיחת מפתח API חינמי ב-Groq (הכי מהיר לשיחות ולמיטוב פדגוגי!)</b>
+            <ol class="ai-guide-list">
+              <li>נכנסים ל-<a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> ונכנסים עם חשבון Google.</li>
+              <li>לוחצים <b>Create API Key</b>, נותנים שם (למשל <code>lamda-app</code>) ומעתיקים את המפתח (מתחיל ב-<code>gsk_...</code>).</li>
+              <li>פרטי החיבור של Groq:
+                <div class="ai-guide-meta" dir="ltr">
+                  <div><b>UPSTREAM_URL:</b> <code>https://api.groq.com/openai/v1/chat/completions</code></div>
+                  <div><b>UPSTREAM_MODEL:</b> <code>llama-3.3-70b-versatile</code> (1,000 בקשות/יום, איכותי מאוד) או <code>llama-3.1-8b-instant</code> (14,400 בקשות/יום!)</div>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="ai-guide-step">
+          <div class="ai-guide-num">3</div>
+          <div>
+            <b>בונוס — מקורות חינמיים נוספים שאפשר להוסיף באותה שיטה:</b>
+            <ul class="ai-guide-list">
+              <li><b>OpenRouter Free Router:</b> מפתח חינמי ב-<a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> · כתובת <code dir="ltr">https://openrouter.ai/api/v1/chat/completions</code> · מודל <code dir="ltr">openrouter/free</code> (בוחר אוטומטית בין 20+ מודלים חינמיים!).</li>
+              <li><b>Google Gemini 2.5 Flash:</b> מפתח חינמי ב-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> · כתובת <code dir="ltr">https://generativelanguage.googleapis.com/v1beta/openai/chat/completions</code> · מודל <code dir="ltr">gemini-2.5-flash</code>.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="ai-guide-step">
+          <div class="ai-guide-num">4</div>
+          <div>
+            <b>הקמת Cloudflare Worker לחיבור Z.AI או Groq לבריכת ה-AI (לוקח 2 דקות!)</b>
+            <ol class="ai-guide-list">
+              <li>נכנסים ל-<a href="https://dash.cloudflare.com" target="_blank" rel="noopener">dash.cloudflare.com</a> → בתפריט הצד בוחרים <b>Workers &amp; Pages</b> → לוחצים <b>Create</b> → <b>Create Worker</b>.</li>
+              <li>נותנים לו שם ברור, למשל <code dir="ltr">lamda-zai-worker</code> (ואחר כך אפשר להקים עוד אחד בשם <code dir="ltr">lamda-groq-worker</code> לגיבוי כפול!), ולוחצים <b>Deploy</b>.</li>
+              <li>לוחצים <b>Edit Code</b>, מוחקים את הקוד הקיים, מדביקים את הקוד המוכן שלמטה, ולוחצים <b>Deploy</b> שוב.</li>
+              <li>חוזרים לדף ה-Worker → לשונית <b>Settings</b> → <b>Variables and Secrets</b> → לוחצים <b>Add</b> ומוסיפים את 3 המשתנים הבאים:
+                <div class="ai-guide-meta" dir="ltr">
+                  <div>1. <b>UPSTREAM_API_KEY</b> (Type: <b>Secret</b>) → המפתח מ-Z.AI או מ-Groq</div>
+                  <div>2. <b>UPSTREAM_URL</b> (Type: <b>Text</b>) → <code>https://api.z.ai/api/paas/v4/chat/completions</code> (או של Groq)</div>
+                  <div>3. <b>UPSTREAM_MODEL</b> (Type: <b>Text</b>) → <code>glm-4.7-flash</code> (או <code>llama-3.3-70b-versatile</code>)</div>
+                  <div>4. (אופציונלי) <b>ALLOWED_ORIGINS</b> (Type: <b>Text</b>) → <code>https://lamdaa.org,https://wonderful-squirrel-816721.netlify.app</code></div>
+                </div>
+              </li>
+              <li>מעתיקים את כתובת ה-Worker שקיבלתם מ-Cloudflare ומוסיפים בסופה <code dir="ltr">/chat</code>, למשל:
+                <div class="ai-guide-meta" dir="ltr"><code>https://lamda-zai-worker.&lt;your-subdomain&gt;.workers.dev/chat</code></div>
+              </li>
+              <li>חוזרים לחלק העליון של הדף הזה → לוחצים <b>☁️ + Cloudflare Worker מותאם</b> → מדביקים את הכתובת → משאירים שדה מפתח ריק (כי המפתח שמור מאובטח בתוך Cloudflare!) → לוחצים <b>💾 שמירת בריכת ה-AI</b> → ואז <b>🧪 בדיקת חיבור</b>!</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="ai-guide-step">
+          <div class="ai-guide-num">5</div>
+          <div>
+            <b>טיפ זהב לבריכה בלתי ניתנת לעצירה 🏆</b>
+            <p class="small muted" style="margin:4px 0 0;line-height:1.6">
+              הקימו <b>2 וורקרים נפרדים</b> — אחד ל-<b>Groq Llama 3.3 70B</b> (מהירות על) ואחד ל-<b>Z.AI GLM-4.7-Flash</b> (חינמי 100%) — והוסיפו את שניהם לבריכת ה-AI למעלה, יחד עם <b>OpenRouter Free</b> או <b>Pollinations</b> כגיבוי שלישי. כך אם תלמידים רבים משוחחים בו-זמנית או שהמערכת מריצה מיטוב פדגוגי אוטומטי לכל הכיתה, הבריכה תחליק אוטומטית בין הספקים בלי שום הפסקת שירות!
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap">
+          <b class="small">💻 קוד מוכן להדבקה ב-Cloudflare Worker (<code>templates/ai-proxy-worker.js</code>):</b>
+          <button type="button" class="btn xs primary" data-act="admin-copy-worker-code">📋 העתק קוד Worker</button>
+        </div>
+        <pre id="admin-cf-worker-code" dir="ltr" style="max-height:310px;overflow:auto;padding:12px;border-radius:10px;background:#0b1220;color:#dbeafe;border:1px solid var(--border);font-size:0.78rem;line-height:1.5;text-align:left;white-space:pre">${esc(CLOUDFLARE_AI_PROXY_WORKER_CODE)}</pre>
+      </div>
     </div>
   </div>`;
 }
@@ -8938,6 +9277,7 @@ function renderAdminWhatsApp(){
               <span class="tiny muted">(${esc(s.displayName)} · רמה ${esc(s.level||'A1')})</span>
             </div>
             <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
+              ${s.welcomeNoticePending?'<span class="tag gold">🌟 הודעה ראשונה כוללת שם משתמש, סיסמה וקישור</span>':''}
               ${statusBadge}
               <span class="tiny muted">${s.lastReportSentAt?`דוח מתוזמן אחרון: ${esc(formatRelativeTimeHe(s.lastReportSentAt))}`:'טרם נשלח דוח מתוזמן'}</span>
             </div>
@@ -9297,10 +9637,16 @@ function sendAdminWhatsAppTestMostActive(){
 }
 function addAdminFreeAiPreset(presetKey){
   if(!ADMIN_AI_MODELS) ADMIN_AI_MODELS={providers:[],activeProviderId:null,envFallback:{enabled:false}};
+  const uid=()=>`worker-${Date.now().toString(36)}`;
   const presets={
     'cloudflare-gefen-ai':{
       id:'cloudflare-gefen-ai',name:'Cloudflare Worker (gefen-ai)',kind:'worker',
       apiUrl:'https://gefen-ai.avivashke95.workers.dev/chat',model:'openai/gpt-oss-20b',
+      hasApiKey:false,isFree:true,
+    },
+    'cloudflare-tight-cake':{
+      id:'cloudflare-tight-cake',name:'Cloudflare Worker (tight-cake 120B)',kind:'worker',
+      apiUrl:'https://tight-cake-d704.avivashke95.workers.dev/chat',model:'openai/gpt-oss-120b',
       hasApiKey:false,isFree:true,
     },
     'pollinations-fast':{
@@ -9308,23 +9654,115 @@ function addAdminFreeAiPreset(presetKey){
       apiUrl:'https://text.pollinations.ai/openai/chat/completions',model:'openai-fast',
       hasApiKey:false,isFree:true,
     },
+    'pollinations-openai':{
+      id:'pollinations-openai',name:'Pollinations OpenAI (חינמי מאוזן)',kind:'openai-compatible',
+      apiUrl:'https://text.pollinations.ai/openai/chat/completions',model:'openai',
+      hasApiKey:false,isFree:true,
+    },
+    'pollinations-mistral':{
+      id:'pollinations-mistral',name:'Pollinations Mistral (חינמי לשיחה)',kind:'openai-compatible',
+      apiUrl:'https://text.pollinations.ai/openai/chat/completions',model:'mistral',
+      hasApiKey:false,isFree:true,
+    },
     'pollinations-reasoning':{
       id:'pollinations-reasoning',name:'Pollinations Reasoning (GPT-OSS-20B)',kind:'openai-compatible',
       apiUrl:'https://text.pollinations.ai/openai/chat/completions',model:'gpt-oss-20b',
       hasApiKey:false,isFree:true,
     },
+    'custom-cf-worker':{
+      id:uid(),name:'Cloudflare Worker (Z.AI / Groq)',kind:'worker',
+      apiUrl:'https://lamda-zai-worker.YOUR-SUBDOMAIN.workers.dev/chat',model:'glm-4.7-flash',
+      hasApiKey:false,isFree:true,allowMultiple:true,
+    },
+    'zai-glm-4-7-flash':{
+      id:'zai-glm-4-7-flash',name:'Z.AI · GLM-4.7-Flash (חינמי 100%)',kind:'zai',
+      apiUrl:'https://api.z.ai/api/paas/v4/chat/completions',model:'glm-4.7-flash',
+      hasApiKey:false,isFree:false,
+    },
+    'zai-glm-4-5-flash':{
+      id:'zai-glm-4-5-flash',name:'Z.AI · GLM-4.5-Flash (גיבוי חינמי)',kind:'zai',
+      apiUrl:'https://api.z.ai/api/paas/v4/chat/completions',model:'glm-4.5-flash',
+      hasApiKey:false,isFree:false,
+    },
+    'groq-llama-3-3-70b':{
+      id:'groq-llama-3-3-70b',name:'Groq · Llama 3.3 70B (חינמי איכותי)',kind:'groq',
+      apiUrl:'https://api.groq.com/openai/v1/chat/completions',model:'llama-3.3-70b-versatile',
+      hasApiKey:false,isFree:false,
+    },
+    'groq-llama-3-1-8b':{
+      id:'groq-llama-3-1-8b',name:'Groq · Llama 3.1 8B Instant (מכסה גבוהה)',kind:'groq',
+      apiUrl:'https://api.groq.com/openai/v1/chat/completions',model:'llama-3.1-8b-instant',
+      hasApiKey:false,isFree:false,
+    },
+    'openrouter-free':{
+      id:'openrouter-free',name:'OpenRouter · Free Models Router',kind:'openrouter',
+      apiUrl:'https://openrouter.ai/api/v1/chat/completions',model:'openrouter/free',
+      hasApiKey:false,isFree:false,
+    },
+    'gemini-2-5-flash':{
+      id:'gemini-2-5-flash',name:'Google Gemini 2.5 Flash (חינמי)',kind:'gemini',
+      apiUrl:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'gemini-2.5-flash',
+      hasApiKey:false,isFree:false,
+    },
   };
   const selected=presets[presetKey];
   if(!selected) return;
-  if(!ADMIN_AI_MODELS.providers.some(p=>p.id===selected.id)){
-    ADMIN_AI_MODELS.providers.push({...selected});
+  const entry={...selected};
+  delete entry.allowMultiple;
+  if(selected.allowMultiple || !ADMIN_AI_MODELS.providers.some(p=>p.id===entry.id)){
+    ADMIN_AI_MODELS.providers.push(entry);
   }
   if(!ADMIN_AI_MODELS.activeProviderId){
-    ADMIN_AI_MODELS.activeProviderId=selected.id;
+    ADMIN_AI_MODELS.activeProviderId=entry.id;
   }
   ADMIN_AI_ERROR='';
   render();
-  toast(`התווסף מודל חינמי: ${selected.name} ✓`);
+  toast(`התווסף לבריכת ה-AI: ${entry.name} ✓ (לחץ שמירה להחלה)`);
+}
+function copyAdminWorkerCode(){
+  navigator.clipboard?.writeText(CLOUDFLARE_AI_PROXY_WORKER_CODE)
+    .then(()=>toast('קוד ה-Cloudflare Worker הועתק ללוח ✓'))
+    .catch(()=>toast('לא הצלחתי להעתיק — אפשר לסמן ולהעתיק מהתיבה'));
+}
+async function optimizeAdminStudent(key, button){
+  if(!key || !window.adminApi?.optimizeStudent) return;
+  if(button){ button.disabled=true; button.textContent='🧠 מנתח ובונה…'; }
+  try{
+    const res=await window.adminApi.optimizeStudent(key);
+    const prov=res?.provider?.name?` (${res.provider.name})`:'';
+    toast(`✨ נבנה אימון מיטוב פדגוגי אישי עבור ${res.username||key}${prov} ✓`);
+    ADMIN_STUDENTS=null;
+    loadAdminStudents();
+  }catch(err){
+    toast(`שגיאה במיטוב הפדגוגי: ${err.message}`);
+  }finally{
+    if(button && button.isConnected){ button.disabled=false; button.textContent='🧠 מיטוב פדגוגי AI'; }
+  }
+}
+async function optimizeAllAdminStudents(button){
+  if(!window.adminApi?.optimizeStudent) return;
+  if(button){ button.disabled=true; button.textContent='⚡ מריץ מיטוב לכל הכיתה…'; }
+  try{
+    if(!ADMIN_STUDENTS?.length){
+      const res=await window.adminApi.students();
+      ADMIN_STUDENTS=res?.students||[];
+    }
+    const list=ADMIN_STUDENTS||[];
+    let ok=0, failCount=0;
+    for(const st of list){
+      try{
+        await window.adminApi.optimizeStudent(st.key);
+        ok++;
+      }catch{
+        failCount++;
+      }
+    }
+    toast(`🧠 מיטוב פדגוגי הסתיים: ${ok} תלמידים עודכנו${failCount?` (${failCount} נכשלו)`:''} ✓`);
+  }catch(err){
+    toast(`שגיאה במיטוב הקבוצתי: ${err.message}`);
+  }finally{
+    if(button && button.isConnected){ button.disabled=false; button.textContent='⚡ הפעל מיטוב פדגוגי לכל התלמידים עכשיו'; }
+  }
 }
 function addAdminAiModel(){
   if(!ADMIN_AI_MODELS) ADMIN_AI_MODELS={providers:[],activeProviderId:null,envFallback:{enabled:false}};
@@ -9349,15 +9787,20 @@ function removeAdminAiModel(id){
 async function saveAdminAiModels(){
   if(ADMIN_AI_BUSY||!ADMIN_AI_MODELS) return;
   const rows=$$('#main [data-admin-model-provider]');
-  const providers=rows.map(row=>({
-    id:row.dataset.adminModelProvider,
-    name:row.querySelector('[data-model-name]').value,
-    kind:row.querySelector('[data-model-kind]').value,
-    apiUrl:row.querySelector('[data-model-url]').value,
-    model:row.querySelector('[data-model-name-id]').value,
-    apiKey:row.querySelector('[data-model-key]').value,
-    isFree:row.dataset.isFree==='true',
-  }));
+  const providers=rows.map(row=>{
+    const kind=row.querySelector('[data-model-kind]').value;
+    const apiUrl=row.querySelector('[data-model-url]').value;
+    const isFree=row.dataset.isFree==='true' || kind==='worker' || apiUrl.includes('workers.dev') || apiUrl.includes('pollinations.ai');
+    return {
+      id:row.dataset.adminModelProvider,
+      name:row.querySelector('[data-model-name]').value,
+      kind,
+      apiUrl,
+      model:row.querySelector('[data-model-name-id]').value,
+      apiKey:row.querySelector('[data-model-key]').value,
+      isFree,
+    };
+  });
   const activeProviderId=$('#admin-ai-active')?.value||null;
   ADMIN_AI_BUSY=true; ADMIN_AI_ERROR=''; render();
   try{
@@ -10473,6 +10916,9 @@ function handleGlobalClick(e){
       break;
     case 'admin-add-ai-model': addAdminAiModel(); break;
     case 'admin-add-free-model': addAdminFreeAiPreset(act.dataset.preset); break;
+    case 'admin-copy-worker-code': copyAdminWorkerCode(); break;
+    case 'admin-optimize-student': optimizeAdminStudent(act.dataset.key, act); break;
+    case 'admin-optimize-all-students': optimizeAllAdminStudents(act); break;
     case 'admin-remove-ai-model': removeAdminAiModel(act.dataset.id); break;
     case 'admin-save-ai-models': saveAdminAiModels(); break;
     case 'admin-test-ai-model': testAdminAiModel(act.dataset.id,act); break;
