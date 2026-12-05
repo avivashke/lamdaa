@@ -5253,6 +5253,105 @@ function setTopbarMore(open){
   bar.classList.toggle('more-open', Boolean(open));
   if(btn) btn.setAttribute('aria-expanded', open?'true':'false');
 }
+/* ================= install app (PWA) ================= */
+const PWA_DISMISS_KEY='lamdaa_install_prompt_dismissed';
+const PWA_INSTALLED_KEY='lamdaa_installed_v1';
+const PWA_BANNER_DELAY=2600;
+let PWA_PROMPT=null;
+let PWA_BANNER_TIMER=null;
+
+function pwaMatch(query){ try{ return window.matchMedia(query).matches; }catch(e){ return false; } }
+function pwaIsStandalone(){
+  return pwaMatch('(display-mode: standalone)') || pwaMatch('(display-mode: fullscreen)') || window.navigator.standalone===true;
+}
+function pwaIsMobile(){ return pwaMatch('(max-width: 899px)'); }
+function pwaIsIOS(){
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+}
+function pwaIsInstalled(){ try{ return localStorage.getItem(PWA_INSTALLED_KEY)==='1'; }catch(e){ return false; } }
+function pwaWasDismissed(){ try{ return localStorage.getItem(PWA_DISMISS_KEY)==='1'; }catch(e){ return false; } }
+function pwaRemember(key, value){ try{ localStorage.setItem(key, value); }catch(e){} }
+function pwaHideBanner(){
+  clearTimeout(PWA_BANNER_TIMER);
+  const banner=$('#install-banner');
+  if(banner) banner.hidden=true;
+}
+function pwaHideTopButton(){ const btn=$('#topbar-install-btn'); if(btn) btn.classList.add('hide'); }
+function pwaShowTopButton(){
+  const btn=$('#topbar-install-btn');
+  if(!btn) return;
+  const show=pwaIsMobile() && !pwaIsStandalone() && !pwaIsInstalled();
+  btn.classList.toggle('hide', !show);
+}
+function pwaShowBanner(){
+  if(!pwaIsMobile() || pwaIsStandalone() || pwaIsInstalled() || pwaWasDismissed()) return;
+  const banner=$('#install-banner');
+  if(banner) banner.hidden=false;
+}
+function pwaLater(){
+  pwaRemember(PWA_DISMISS_KEY,'1');
+  pwaHideBanner();
+  pwaShowTopButton();
+  if($('#topbar')?.classList.contains('more-open')) setTopbarMore(false);
+}
+function pwaMarkInstalled(){
+  pwaRemember(PWA_INSTALLED_KEY,'1');
+  PWA_PROMPT=null;
+  pwaHideBanner();
+  pwaHideTopButton();
+}
+function pwaInstallHelp(){
+  const ios=pwaIsIOS();
+  const steps=ios?[
+    'פתחו את האתר ב‑Safari (לא בתוך אפליקציה אחרת).',
+    'לחצו על כפתור השיתוף <b>⬆️</b> בתחתית המסך.',
+    'בחרו <b>„הוסף למסך הבית”</b> ואשרו ב‑<b>„הוסף”</b>.'
+  ]:[
+    'פתחו את תפריט הדפדפן (⋮ בפינה העליונה).',
+    'בחרו <b>„התקנת אפליקציה”</b> או <b>„הוסף למסך הבית”</b>.',
+    'אשרו — Lamdaa תופיע כאפליקציה על המסך.'
+  ];
+  openModal(`<button class="x" data-close aria-label="סגור">✕</button>
+    <h3>📲 הורדת Lamdaa</h3>
+    <p class="small muted">${ios?'ב‑iPhone וב‑iPad מוסיפים את האפליקציה למסך הבית דרך Safari:':'כך מוסיפים את Lamdaa למסך הבית:'}</p>
+    <ol class="install-steps">${steps.map(step=>`<li>${step}</li>`).join('')}</ol>
+    <button class="btn primary wide" data-close>הבנתי</button>`);
+}
+async function pwaInstall(){
+  pwaHideBanner();
+  pwaShowTopButton();
+  const prompt=PWA_PROMPT;
+  if(!prompt){ pwaInstallHelp(); return; }
+  PWA_PROMPT=null;
+  try{
+    prompt.prompt();
+    const choice=await prompt.userChoice;
+    if(choice && choice.outcome==='accepted'){
+      pwaMarkInstalled();
+      toast('🎉 Lamdaa נוספה למסך הבית');
+    }else{
+      pwaLater();
+    }
+  }catch(e){ pwaLater(); }
+}
+function initPwaInstall(){
+  if(pwaIsStandalone() || pwaIsInstalled()){ pwaHideTopButton(); return; }
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',()=>{ navigator.serviceWorker.register('/sw.js').catch(()=>{}); },{once:true});
+  }
+  window.addEventListener('beforeinstallprompt',event=>{
+    event.preventDefault();
+    PWA_PROMPT=event;
+    if(!pwaWasDismissed()) pwaShowBanner();
+  });
+  window.addEventListener('appinstalled',pwaMarkInstalled);
+  if(pwaWasDismissed()){
+    pwaShowTopButton();
+  }else{
+    PWA_BANNER_TIMER=setTimeout(pwaShowBanner,PWA_BANNER_DELAY);
+  }
+}
+
 function updateHeader(){
   const hs=$('#h-streak'), hx=$('#h-xp');
   if(hs) hs.textContent=S.streak||0;
@@ -10879,6 +10978,8 @@ function handleGlobalClick(e){
     case 'password-setup': submitPasswordSetup(); break;
     case 'student-logout': logoutStudent(); break;
     case 'topbar-more-toggle': setTopbarMore(!$('#topbar')?.classList.contains('more-open')); break;
+    case 'pwa-install': pwaInstall(); break;
+    case 'pwa-later': pwaLater(); break;
     case 'admin-set-password': openAdminSetPassword(act.dataset.key); break;
     case 'admin-set-password-save': saveAdminSetPassword(act.dataset.key); break;
     case 'admin-login': submitAdminLogin(); break;
@@ -11241,6 +11342,7 @@ function boot(){
   render();
   initCloudSync();
   updateSyncBadge(cloudReady()?'saved':'off');
+  initPwaInstall();
   setTimeout(updateHeader,700);
   // On fresh app open, always show the login screen so the user chooses
   // which account to open (instead of auto-signing into a saved account).

@@ -15,6 +15,7 @@
   <title>Lamdaa — Language Learning</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -72,6 +73,7 @@
           <button class="topbar-action danger" data-act="student-logout" aria-label="יציאה מהחשבון">🚪 <span class="hide-mobile">יציאה</span></button>
           <button class="topbar-action ghost" id="topbar-a11y-btn" data-act="a11y-open" aria-label="פתח תפריט נגישות (Alt+A)" aria-haspopup="dialog" aria-expanded="false" title="נגישות (Alt+A)">♿ <span class="hide-mobile">נגישות</span></button>
           <button class="topbar-action ghost sync-indicator" id="topbar-sync-indicator" title="מצב סנכרון בענן" aria-label="מצב סנכרון בענן" data-act="settings">☁️ <span class="hide-mobile">סנכרון</span></button>
+          <button class="topbar-action ghost install-topbar-btn hide" id="topbar-install-btn" data-act="pwa-install" aria-label="הורדת האפליקציה" title="הורדת האפליקציה למסך הבית">📲 <span class="hide-mobile">הורדת האפליקציה</span></button>
         </div>
         <div class="hstats">
           <div class="hpill streak" title="ימים ברצף" aria-label="ימים ברצף">🔥 <b id="h-streak">0</b></div>
@@ -96,6 +98,17 @@
   <main id="main" class="main" tabindex="-1"></main>
 </div>
 
+<div id="install-banner" class="install-banner" hidden role="region" aria-label="הורדת האפליקציה">
+  <img class="install-banner-logo" src="/favicon.svg" alt="" aria-hidden="true">
+  <div class="install-banner-txt">
+    <b>הורדת Lamdaa</b>
+    <span>אפליקציה מהירה על מסך הבית — בלי חנות</span>
+  </div>
+  <div class="install-banner-actions">
+    <button type="button" class="btn primary" data-act="pwa-install">הורדה</button>
+    <button type="button" class="btn ghost" data-act="pwa-later">אחר כך</button>
+  </div>
+</div>
 <div id="overlay" class="overlay" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><div style="padding:30px;text-align:center">האפליקציה צריכה JavaScript. אנא הפעל אותו בדפדפן.</div></noscript>
