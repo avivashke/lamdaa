@@ -236,6 +236,9 @@ function defaultUnitsForProfile(){
   if(lang==='Spanish' && window.LAMDA_LANG_MODULES?.SPANISH_HE_UNITS){
     return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.SPANISH_HE_UNITS));
   }
+  if(lang==='Russian' && window.LAMDA_LANG_MODULES?.RUSSIAN_HE_UNITS){
+    return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.RUSSIAN_HE_UNITS));
+  }
   if(lang==='French'){
     return [
       {
@@ -1291,6 +1294,9 @@ function defaultScenariosForProfile(){
   if(lang==='Spanish' && window.LAMDA_LANG_MODULES?.SPANISH_HE_SCENARIOS){
     return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.SPANISH_HE_SCENARIOS));
   }
+  if(lang==='Russian' && window.LAMDA_LANG_MODULES?.RUSSIAN_HE_SCENARIOS){
+    return JSON.parse(JSON.stringify(window.LAMDA_LANG_MODULES.RUSSIAN_HE_SCENARIOS));
+  }
   if(lang==='French'){
     return [
       {
@@ -2115,7 +2121,7 @@ UI_TRANSLATIONS.push(
   ['מצב בהיר','Light mode','Modo claro'],['מצב כהה','Dark mode','Modo oscuro'],
   ['שרת','Server','Servidor'],
   ['עברית','Hebrew','Hebreo'],['אנגלית','English','Inglés'],['ספרדית','Spanish','Español'],
-  ['צרפתית','French','Francés'],['ערבית','Arabic','Árabe'],['ערבית מדוברת','Spoken Arabic','Árabe hablado'],
+  ['צרפתית','French','Francés'],['רוסית','Russian','Ruso'],['ערבית','Arabic','Árabe'],['ערבית מדוברת','Spoken Arabic','Árabe hablado'],
   ['הסבר מלא','Full explanation','Explicación completa'],
   ['לתרגול','To practice','A practicar'],
   ['סוף המסלול','End of the path','Fin del recorrido'],
@@ -2628,6 +2634,7 @@ function heForLearner(value){
   return needsHebrewTranslit()?heTranslitText(value):value;
 }
 function speechLocaleForText(text){
+  if(/[\u0400-\u04FF]/.test(String(text||''))) return 'ru-RU';
   if((CURRENT_LEARNER_PROFILE?.learningLanguage||'')==='Hebrew' && !/[\u0590-\u05FF]/.test(String(text||''))) return 'es-ES';
   return learningSpeechLocale();
 }
@@ -3249,6 +3256,7 @@ const LEARNING_LANGUAGE_OPTIONS = [
   { id: 'Hebrew', flag: '🇮🇱', label: 'עברית', labelEs: 'Hebreo', sub: 'עברית לדוברי ספרדית · A1', subEs: 'Hebreo moderno · gramática, lectura y conversación' },
   { id: 'Spanish', flag: '🇪🇸', label: 'ספרדית', labelEs: 'Español', sub: 'Español · דקדוק, קריאה ושיחה', subEs: 'Español · gramática, lectura y conversación' },
   { id: 'French', flag: '🇫🇷', label: 'צרפתית', labelEs: 'Francés', sub: 'Français · שגרה, עבר ושיחה', subEs: 'Francés · rutina, pasado y conversación' },
+  { id: 'Russian', flag: '🇷🇺', label: 'רוסית', labelEs: 'Ruso', sub: 'Русский · אלפבית, דקדוק ושיחה', subEs: 'Ruso · alfabeto, gramática y conversación' },
   { id: 'Palestinian Arabic', flag: '🗣️', label: 'ערבית מדוברת', labelEs: 'Árabe palestino', sub: 'פלסטינית עירונית + בוט שיחתי', subEs: 'Árabe hablado urbano + chat conversacional' }
 ];
 function langOptionLabel(item){
@@ -3817,6 +3825,7 @@ function learningSpeechLocale(){
   if(language.includes('arabic')) return 'ar-JO';
   if(language.startsWith('french')) return 'fr-FR';
   if(language.startsWith('spanish')) return 'es-ES';
+  if(language.startsWith('russian')) return 'ru-RU';
   if(language.startsWith('hebrew')) return 'he-IL';
   return 'en-US';
 }
@@ -3844,6 +3853,7 @@ function scoreVoiceNaturalness(v, targetLocale, langPrefix){
   else if(/google/i.test(name)) score += 60;
   if(/\b(denise|henri|vivienne|remy|rémy|eloise|éloïse|thomas|audrey|amélie|celeste)\b/i.test(name)) score += 85;
   if(/\b(elvira|alvaro|álvaro|mónica|jorge|paulina|dalia|paloma)\b/i.test(name)) score += 80;
+  if(/\b(svetlana|dmitry|dariya|milena|yuri|katya|irina|pavel)\b/i.test(name)) score += 85;
 
   // Strongly penalize robotic legacy Windows SAPI5 & compact engines
   if(/\b(david|zira|mark|hazel|george|susan|heera|ravi|hortense|paul|julie)\b/i.test(name) && !name.includes('natural') && !name.includes('online')) score -= 110;
@@ -4080,7 +4090,13 @@ function openVoicePickerModal(){
   const activeVoice = findBestVoice(locale);
   const sampleText = locale.startsWith('fr')
     ? 'Bonjour ! Je suis ravi de pratiquer le français avec toi aujourd\'hui.'
-    : 'Hi there! I am excited to practice speaking with you today.';
+    : locale.startsWith('ru')
+      ? 'Привет! Я рад практиковать русский язык с тобой сегодня.'
+      : locale.startsWith('es')
+        ? '¡Hola! Estoy encantado de practicar español contigo hoy.'
+        : locale.startsWith('he')
+          ? 'שלום! כיף לתרגל איתך עברית היום.'
+          : 'Hi there! I am excited to practice speaking with you today.';
   openModal(`<button class="x" data-close>✕</button>
     <h3>🎙️ בחירת קול ומהירות לשיחה</h3>
     <p class="small muted">בחר/י את הקול שנשמע הכי טבעי ונעים במכשיר שלך (קולות <b>Natural / Online / Google</b> נשמעים הכי אנושיים).</p>
@@ -4580,6 +4596,8 @@ function learningLangInHe(lang){
   if(l==='Palestinian Arabic') return 'בערבית';
   if(l==='Spanish') return 'בספרדית';
   if(l==='French') return 'בצרפתית';
+  if(l==='Russian') return 'ברוסית';
+  if(l==='Hebrew') return 'בעברית';
   return 'באנגלית';
 }
 function stripArabicDiacritics(s){
@@ -4800,8 +4818,9 @@ function clickableQuestionHTML(html,opts={}){
   const audioOnly=opts.audioOnly!==false;
   const isEs=CURRENT_UI_LANGUAGE==='es';
   const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
+  const isRu=CURRENT_LEARNER_PROFILE.learningLanguage==='Russian';
   const forceAllLatin=!!opts.forceAllLatin || (isEs && raw.includes('___') && !/[¿¡áéíóúñÁÉÍÓÚÑ]/.test(raw));
-  const tip=isEs?'Pulsa para escuchar':isFr?'לחץ לשמיעה בצרפתית':'לחץ לשמיעה';
+  const tip=isEs?'Pulsa para escuchar':isFr?'לחץ לשמיעה בצרפתית':isRu?'לחץ לשמיעה ברוסית':'לחץ לשמיעה';
   const tokens=raw.split(/(<[^>]+>)/g);
   let buttonDepth=0;
   let enDepth=0;
@@ -4849,11 +4868,11 @@ function clickableQuestionHTML(html,opts={}){
     return seg.split(/(&[a-zA-Z0-9#]+;)/g).map(part=>{
       if(!part) return '';
       if(/^&[a-zA-Z0-9#]+;$/.test(part)) return part;
-      return part.replace(/[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9'’.,!?;:…\-–—_\/()\s]*/g,run=>{
+      return part.replace(/[A-Za-zÀ-ÖØ-öø-ÿ\u0400-\u04FF0-9][A-Za-zÀ-ÖØ-öø-ÿ\u0400-\u04FF0-9'’.,!?;:…\-–—_\/()\s]*/g,run=>{
         const core=run.replace(/\s+$/,'');
         const tail=run.slice(core.length);
-        if(!/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(core)) return run;
-        const inner=core.replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ]+)*/g,wrapWord);
+        if(!/[A-Za-zÀ-ÖØ-öø-ÿ\u0400-\u04FF]/.test(core)) return run;
+        const inner=core.replace(/[A-Za-zÀ-ÖØ-öø-ÿ\u0400-\u04FF]+(?:['’\-][A-Za-zÀ-ÖØ-öø-ÿ\u0400-\u04FF]+)*/g,wrapWord);
         return `<span class="ltr-flow" dir="ltr">${inner}</span>${tail}`;
       });
     }).join('');
@@ -5142,9 +5161,9 @@ function installCurriculum(result,force=false){
 function buildVocabExercises(u){
   const exs=[];
   const isSpanish=CURRENT_UI_LANGUAGE==='es';
-  const isFrenchLearning=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
+  const curLearnLang=CURRENT_LEARNER_PROFILE.learningLanguage||'English';
   const targetLangHe=learningLangInHe();
-  const targetLangEs=isFrenchLearning?'en francés':'en inglés';
+  const targetLangEs=curLearnLang==='French'?'en francés':curLearnLang==='Russian'?'en ruso':curLearnLang==='Hebrew'?'en hebreo':curLearnLang==='Palestinian Arabic'?'en árabe':'en inglés';
   const hePool = [...new Set(u.words.map(w=>w.he))];
   const allHe = [...new Set(ALL_WORD_LIST.map(w=>w.he))];
   const distractors = (correct, n) => {
@@ -5171,10 +5190,13 @@ function buildVocabExercises(u){
   const gapWords = u.words.map(w=>{
     if(w.skipGap || w.en.includes(' ')) return null;
     const base=w.en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-    let m=null;
-    try{ m=w.ex.match(new RegExp('\\b'+base+'\\w*\\b','i')); }catch(e){}
-    if(!m) return null;
-    return {w, form:m[0], sentence:w.ex.replace(m[0],'___')};
+    let form=null;
+    try{
+      const m=w.ex.match(new RegExp('(?:^|[^\\p{L}])('+base+'[\\p{L}]*)(?=$|[^\\p{L}])','iu'));
+      if(m) form=m[1];
+    }catch(e){}
+    if(!form) return null;
+    return {w, form, sentence:w.ex.replace(form,'___')};
   }).filter(Boolean).slice(0,3);
   const isMale=CURRENT_LEARNER_GENDER==='male';
   gapWords.forEach(g=>{
@@ -5795,11 +5817,11 @@ function landingPage(){
     {ic:'📖',t:'הבנת הנקרא אינטראקטיבית',s:'קטעי קריאה מדורגים עם הקראה בקצב מותאם, תרגום מיידי בלחיצה על כל מילה ושאלות הבנה.'},
     {ic:'🔁',t:'חזרה חכמה במרווחים',s:'המערכת מחשבת מתי כל מילה עומדת להישכח ומחזירה אותה בדיוק בזמן.'},
     {ic:'🃏',t:'כרטיסיות ומשחקי זיכרון',s:'כרטיסיות תלת-ממד ומשחק התאמה שהופכים חזרת אוצר מילים למשהו שמחכים לו.'},
-    {ic:'🌍',t:'אנגלית, ספרדית, צרפתית וערבית',s:'בוחרים שפה כבר בהרשמה ומקבלים מסלול חינוכי, דקדוק ובוט שיחה מותאמים לשפה שנבחרה.'},
+    {ic:'🌍',t:'אנגלית, ספרדית, צרפתית, רוסית וערבית',s:'בוחרים שפה כבר בהרשמה ומקבלים מסלול חינוכי, דקדוק ובוט שיחה מותאמים לשפה שנבחרה.'},
     {ic:'♿',t:'נגישות מלאה לפי ת״י 5568',s:'ניווט מקלדת, מצב בהיר/כהה, ניגודיות גבוהה, הגדלת טקסט, עצירת אנימציות והצהרת נגישות תקנית.'}
   ];
   const steps=[
-    {n:'1',t:'בוחרים שפה ועושים מבדק קצר',s:'אנגלית, ספרדית, צרפתית או ערבית מדוברת פלסטינית עירונית — עם מבדק התאמה קצר ולא מאיים.'},
+    {n:'1',t:'בוחרים שפה ועושים מבדק קצר',s:'אנגלית, ספרדית, צרפתית, רוסית או ערבית מדוברת פלסטינית עירונית — עם מבדק התאמה קצר ולא מאיים.'},
     {n:'2',t:'מקבלים מסלול חינוכי אישי',s:'יחידות, אוצר מילים, הבנת הנקרא ותרגילים שנבנים סביב הרמה ותחומי העניין שלכם.'},
     {n:'3',t:'מתרגלים בשיחה ומתקדמים כל יום',s:'בוט שיחתי ייעודי, יעד יומי קצר, XP ודוח התקדמות — והכול נשמר בענן.'}
   ];
@@ -5820,7 +5842,7 @@ function landingPage(){
     <div class="lp-hero-copy">
       <span class="lp-eyebrow">✨ מאמנת AI אישית ללימוד שפות</span>
       <h1 id="lp-hero-title">לומדים שפות <span class="lp-grad">בקצב שלך</span>,<br>עם מאמנת שמכירה אותך</h1>
-      <p class="lp-lead">אנגלית, ספרדית, צרפתית וערבית מדוברת פלסטינית עירונית — מבדק רמה קצר, מסלול אישי, הבנת הנקרא ושיחה חיה עם בוט AI, מכל מכשיר.</p>
+      <p class="lp-lead">אנגלית, ספרדית, צרפתית, רוסית וערבית מדוברת פלסטינית עירונית — מבדק רמה קצר, מסלול אישי, הבנת הנקרא ושיחה חיה עם בוט AI, מכל מכשיר.</p>
       <div class="lp-cta">
         <button type="button" class="btn primary lp-lg" data-act="student-signup-open">✨ הרשמה ובחירת שפה</button>
         <button type="button" class="btn ghost lp-lg" data-act="student-login-open">יש לי כבר חשבון</button>
@@ -5833,7 +5855,7 @@ function landingPage(){
     </div>
     <div class="lp-visual" aria-hidden="true">
       <div class="lp-mock">
-        <div class="lp-mock-head"><span class="lp-mock-ic">💬</span><b>מאמנת AI</b><span class="tag lime">שיחה חיה · 4 שפות</span></div>
+        <div class="lp-mock-head"><span class="lp-mock-ic">💬</span><b>מאמנת AI</b><span class="tag lime">שיחה חיה · 5 שפות</span></div>
         <div class="lp-bubble bot">أهلاً! شو بدّك تشرب اليوم؟ · Hi! Ready to practice?</div>
         <div class="lp-bubble me">بدّي قهوة وسط لو سمحت ☕</div>
         <div class="lp-bubble bot">على راسي! תעתיק: עַלַא רָאסִי — בשמחה!</div>
@@ -5845,7 +5867,7 @@ function landingPage(){
   </section>
 
   <section class="lp-facts" aria-label="נתונים מרכזיים">
-    <div class="lp-fact"><b>4 שפות</b><span>אנגלית · ספרדית · צרפתית · ערבית מדוברת</span></div>
+    <div class="lp-fact"><b>5 שפות</b><span>אנגלית · ספרדית · צרפתית · רוסית · ערבית</span></div>
     <div class="lp-fact"><b>Pre-A1 – C2</b><span>מסלול חינוכי לכל רמה</span></div>
     <div class="lp-fact"><b>24/7</b><span>בוט שיחתי אישי ותרגול</span></div>
     <div class="lp-fact"><b>ת״י 5568 AA</b><span>נגישות מלאה לפי התקן הישראלי</span></div>
@@ -5881,7 +5903,7 @@ function landingPage(){
   <section class="lp-band" aria-labelledby="lp-cta-title">
     <div>
       <h2 id="lp-cta-title">מוכנים להתחיל?</h2>
-      <p>בחרו שפה בהרשמה — אנגלית, ספרדית, צרפתית או ערבית מדוברת פלסטינית עירונית — וההתקדמות נשמרת מהרגע הראשון.</p>
+      <p>בחרו שפה בהרשמה — אנגלית, ספרדית, צרפתית, רוסית או ערבית מדוברת פלסטינית עירונית — וההתקדמות נשמרת מהרגע הראשון.</p>
     </div>
     <div class="lp-cta">
       <button type="button" class="btn primary lp-lg" data-act="student-signup-open">✨ הרשמה ובחירת שפה</button>
@@ -6652,7 +6674,7 @@ function exerciseCardHTML(){
   const gapPlaceholder=isEs?'Escribe la palabra que falta…':'או הקלד את המילה החסרה…';
   const renderOpt=(o,i)=>{
     const isHeOpt=/[\u0590-\u05FF]/.test(String(o||''));
-    const hasLatin=/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(String(o||''));
+    const hasLatin=/[A-Za-zÀ-ÖØ-öø-ÿ\u0400-\u04FF]{2,}/.test(String(o||''));
     const showSay=ex.t!=='listenmcq'&&!isHeOpt&&hasLatin&&!(isEs&&/[¿¡áéíóúñÁÉÍÓÚÑ]/.test(String(o||'')));
     const translit=isHeOpt&&showHebrewTranslit()?heTranslitLabel(o):'';
     const arTranslit=arTranslitHTML(o);
@@ -10551,9 +10573,9 @@ function personalizedCoursePendingHTML(){
   const isHebrew=CURRENT_UI_LANGUAGE==='he';
   const learningLanguage=CURRENT_LEARNER_PROFILE.learningLanguage||'English';
   const languageLabel=isSpanish
-    ?({English:'inglés',French:'francés',Spanish:'español'}[learningLanguage]||learningLanguage)
+    ?({English:'inglés',French:'francés',Spanish:'español',Russian:'ruso',Hebrew:'hebreo','Palestinian Arabic':'árabe palestino'}[learningLanguage]||learningLanguage)
     :isHebrew
-      ?({English:'אנגלית',French:'צרפתית',Spanish:'ספרדית'}[learningLanguage]||learningLanguage)
+      ?({English:'אנגלית',French:'צרפתית',Spanish:'ספרדית',Russian:'רוסית',Hebrew:'עברית','Palestinian Arabic':'ערבית מדוברת'}[learningLanguage]||learningLanguage)
       :learningLanguage;
   const level=CURRENT_LEARNER_PROFILE.level||'A2';
   const target=CURRENT_LEARNER_PROFILE.targetLevel;
@@ -10930,7 +10952,15 @@ function handleGlobalClick(e){
       e.stopPropagation();
       const locale=learningSpeechLocale();
       const v=(speechSynthesis.getVoices()||[]).find(item=>item.name===act.dataset.voice);
-      const sample=locale.startsWith('fr')?'Bonjour ! Voici ma voix pour notre conversation.':'Hi! This is how I sound during our conversation.';
+      const sample=locale.startsWith('fr')
+        ?'Bonjour ! Voici ma voix pour notre conversation.'
+        :locale.startsWith('ru')
+          ?'Привет! Вот мой голос для нашего урока.'
+          :locale.startsWith('es')
+            ?'¡Hola! Así suena mi voz para nuestra conversación.'
+            :locale.startsWith('he')
+              ?'שלום! כך נשמע הקול שלי בשיחה שלנו.'
+              :'Hi! This is how I sound during our conversation.';
       speak(sample,S.settings.ttsRate,{voice:v||undefined,locale});
       break;
     }
@@ -11491,7 +11521,15 @@ let LAST_FAILED_CHAT_TEXT='';
 function chatScreenHTML(sc){
   const rate=Number(S.settings.ttsRate)||0.95;
   const rateLabel=rate<=0.86?'0.82×':rate>=1.03?'1.08×':'0.95×';
-  const langLabel=CURRENT_LEARNER_PROFILE.learningLanguage==='French'?'צרפתית':'אנגלית';
+  const curLang=CURRENT_LEARNER_PROFILE.learningLanguage||'English';
+  const langLabel=curLang==='French'?'צרפתית':curLang==='Russian'?'רוסית':curLang==='Spanish'?'ספרדית':curLang==='Hebrew'?'עברית':'אנגלית';
+  const chatPlaceholder=isArabicCourse()
+    ?'اكتب بالعربية… (Enter للإرسال)'
+    :curLang==='French'?'Écris en français… (Enter לשליחה)'
+    :curLang==='Russian'?'Пишите по-русски… (Enter לשליחה)'
+    :curLang==='Spanish'?'Escribe en español… (Enter לשליחה)'
+    :curLang==='Hebrew'?'כתבו בעברית… (Enter לשליחה)'
+    :'Write in English… (Enter לשליחה)';
   return `<div class="page">
     <div class="page-head">
       <button class="back" data-go="#/chat" aria-label="כל התרחישים">→</button>
@@ -11525,7 +11563,7 @@ function chatScreenHTML(sc){
         </div>
         <div class="composer-row">
           <button class="mic-btn" id="chat-mic" data-act="chat-mic" title="דברי למיקרופון" aria-label="קלט קולי">🎤</button>
-          <textarea id="chat-input" rows="1" placeholder="${isArabicCourse()?'اكتب بالعربية… (Enter للإرسال)':langLabel==='צרפתית'?'Écris en français… (Enter לשליחה)':'Write in English… (Enter לשליחה)'}" aria-label="הודעה"></textarea>
+          <textarea id="chat-input" rows="1" placeholder="${escA(chatPlaceholder)}" aria-label="הודעה"></textarea>
           <button class="send-btn" id="chat-send" data-act="chat-send" title="שלחי" aria-label="שלחי">➤</button>
         </div>
       </div>
@@ -11535,7 +11573,7 @@ function chatScreenHTML(sc){
 function fmt(t,clickable=false){
   const formatted=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
   if(!clickable) return formatted;
-  const clickableHtml=formatted.split(/(<[^>]+>)/g).map(part=>part.startsWith('<')?part:part.replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ]+)*/g,word=>
+  const clickableHtml=formatted.split(/(<[^>]+>)/g).map(part=>part.startsWith('<')?part:part.replace(/[A-Za-zÀ-ÖØ-öø-ÿ\u0400-\u04FF]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ\u0400-\u04FF]+)*/g,word=>
     `<button class="vocab-word" type="button" data-vocab-word="${escA(word)}" aria-label="תרגום למילה ${escA(word)}">${word}</button>`
   )).join('');
   return `<span class="auto-dir" dir="auto">${clickableHtml}</span>`;

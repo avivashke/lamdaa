@@ -2398,6 +2398,7 @@ export function buildParentProgressReport(student, account, progressRecord) {
     Hebrew: 'עברית',
     Spanish: 'ספרדית',
     French: 'צרפתית',
+    Russian: 'רוסית',
     'Palestinian Arabic': 'ערבית מדוברת (פלסטינית עירונית)',
   };
   const level = account?.level || student.level || snapshot.level || 'A1';
@@ -5553,13 +5554,16 @@ export async function handleTranslateWord(req, res) {
   if (!word || word.length > 100) return fail(res, 400, 'מילה לא תקינה');
 
   const isArabicWord = sourceLang === 'Palestinian Arabic' || /[\u0600-\u06FF]/.test(word);
+  const isRussianWord = sourceLang === 'Russian' || /[\u0400-\u04FF]/.test(word);
   const isHebrewWord = sourceLang === 'Hebrew' || (/[\u0590-\u05FF]/.test(word) && targetLang !== 'he');
   const effectiveSource = isArabicWord
     ? 'Urban Palestinian Spoken Arabic (ערבית מדוברת פלסטינית עירונית)'
-    : isHebrewWord
-      ? 'Modern Hebrew (עברית מודרנית)'
-      : (sourceLang || 'English');
-  const slCode = isArabicWord ? 'ar' : isHebrewWord ? 'he' : sourceLang === 'Spanish' ? 'es' : sourceLang === 'French' ? 'fr' : 'auto';
+    : isRussianWord
+      ? 'Russian (רוסית)'
+      : isHebrewWord
+        ? 'Modern Hebrew (עברית מודרנית)'
+        : (sourceLang || 'English');
+  const slCode = isArabicWord ? 'ar' : isRussianWord ? 'ru' : isHebrewWord ? 'he' : sourceLang === 'Spanish' ? 'es' : sourceLang === 'French' ? 'fr' : 'auto';
   const tlCode = targetLang === 'es' ? 'es' : 'he';
 
   async function googleTranslateFallback() {
@@ -5719,7 +5723,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/ai/adaptive-booster', handleAdaptiveBooster);
   app.post('/api/ai/translate-word', handleTranslateWord);
   app.get('/api/tts', async (req, res) => {
-    const allowed = new Set(['ar', 'en', 'es', 'fr', 'he']);
+    const allowed = new Set(['ar', 'en', 'es', 'fr', 'he', 'ru']);
     const rawLang = String(req.query?.lang || 'ar').toLowerCase().split('-')[0];
     const lang = allowed.has(rawLang) ? rawLang : 'ar';
     const text = String(req.query?.text || '').trim().slice(0, 220);

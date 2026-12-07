@@ -84,6 +84,12 @@
         provider: 'Gemini (מצב מקומי)',
       };
     }
+    if (lang === 'Russian') {
+      return {
+        text: `Отлично! Давай попрактикуем русский язык по теме "${ctx.title || 'этого урока'}". Попробуй написать короткое предложение по-русски!\nעברית: מעולה! בוא נתרגל רוסית יחד. נסה לכתוב משפט קצר ברוסית (להפעלת סטרימינג מלא בענן יש להתחבר לחשבון).`,
+        provider: 'Gemini (מצב מקומי)',
+      };
+    }
     const sampleWord = (ctx.words && ctx.words[0]) ? ` using "${ctx.words[0]}"` : '';
     return {
       text: `Great! Let’s chat freely in English about "${ctx.title || 'this lesson'}". Try writing a sentence${sampleWord} and I’ll help you polish it!\nעברית: מעולה! בוא נשוחח בחופשיות באנגלית על השיעור הזה. נסה לכתוב משפט קצר (להפעלת סטרימינג מלא בענן יש להתחבר לחשבון).`,
@@ -120,6 +126,13 @@
         'Bonjour ! On peut discuter un peu ?',
         'הסבר לי בפשטות את כלל הדקדוק של היחידה',
         'בוא נתרגל שיחה קצרה בצרפתית',
+      ];
+    }
+    if (lang === 'Russian') {
+      return [
+        'Привет! Давай поговорим немного по-русски',
+        'הסבר לי בפשטות את כלל הדקדוק של היחידה',
+        'איך אומרים "אפשר קפה, בבקשה?" ברוסית?',
       ];
     }
     if (isEs) {
@@ -160,6 +173,7 @@
     if (lang === 'Hebrew') return 'he-IL';
     if (lang === 'Spanish') return 'es-ES';
     if (lang === 'French') return 'fr-FR';
+    if (lang === 'Russian') return 'ru-RU';
     return 'en-US';
   }
 

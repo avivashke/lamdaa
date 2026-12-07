@@ -2,7 +2,7 @@
 // Streams crisp audio/mpeg TTS for Arabic (and other languages) so pronunciation works
 // reliably on every browser/device even when no OS Arabic speech voice is installed.
 
-const ALLOWED_LANGS = new Set(['ar', 'en', 'es', 'fr', 'he']);
+const ALLOWED_LANGS = new Set(['ar', 'en', 'es', 'fr', 'he', 'ru']);
 
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
