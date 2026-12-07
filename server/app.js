@@ -2110,6 +2110,19 @@ function normalizeBotBridge(raw) {
         at: bridge.manualSend.at || null,
       }
       : null,
+    // תור הודעות ישירות מצ׳אט הוואטסאפ הפנימי באפליקציה אל הוואטסאפ של אביב.
+    contactQueue: Array.isArray(bridge.contactQueue)
+      ? bridge.contactQueue
+        .filter((item) => item && typeof item === 'object' && item.id && item.text)
+        .slice(-30)
+        .map((item) => ({
+          id: String(item.id).slice(0, 48),
+          to: String(item.to || 'self').slice(0, 32),
+          text: String(item.text || '').slice(0, 2200),
+          senderName: String(item.senderName || '').slice(0, 80),
+          createdAt: item.createdAt || null,
+        }))
+      : [],
   };
 }
 
@@ -2652,6 +2665,7 @@ export async function handleAdminGetWhatsAppReports(req, res) {
         lastAutoSendSummary: cfg.lastAutoSendSummary || null,
         botBridge: publicBotBridge(cfg.botBridge),
       },
+      contactInbox: (await loadTeacherInbox()).messages.slice(0, 20),
       students: items,
     });
   } catch (e) {
@@ -3242,9 +3256,219 @@ export async function handleAutomationBotCommand(req, res) {
       pairRequest: bridge.pairRequest || null,
       pairCancelAt: bridge.pairCancelAt || null,
       manualSend: bridge.manualSend || null,
+      contactQueue: bridge.contactQueue || [],
     });
   } catch (e) {
     fail(res, e.status || 500, `שליפת פקודות הבוט נכשלה: ${e.message}`);
+  }
+}
+
+const WHATSAPP_TEACHER_INBOX_SETTING_KEY = 'whatsapp_teacher_inbox';
+const CONTACT_RATE_WINDOW_MS = 10 * 60_000;
+const CONTACT_RATE_MAX = 12;
+const CONTACT_RATE_BUCKETS = new Map();
+
+function checkContactRateLimit(ip) {
+  const key = String(ip || 'unknown');
+  const now = Date.now();
+  const prev = (CONTACT_RATE_BUCKETS.get(key) || []).filter((ts) => now - ts < CONTACT_RATE_WINDOW_MS);
+  if (prev.length >= CONTACT_RATE_MAX) return false;
+  prev.push(now);
+  CONTACT_RATE_BUCKETS.set(key, prev);
+  return true;
+}
+
+async function loadTeacherInbox() {
+  const saved = await getAppSetting(WHATSAPP_TEACHER_INBOX_SETTING_KEY).catch(() => null);
+  const messages = Array.isArray(saved?.messages) ? saved.messages : [];
+  return { messages };
+}
+
+async function saveTeacherInbox(inbox) {
+  const messages = Array.isArray(inbox?.messages) ? inbox.messages.slice(0, 100) : [];
+  await setAppSetting(WHATSAPP_TEACHER_INBOX_SETTING_KEY, {
+    messages,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+// שליחת הודעה ישירה מצ׳אט הוואטסאפ הפנימי באפליקציה אל הוואטסאפ של אביב (ללא יציאה לוואטסאפ חיצוני).
+export async function handleContactWhatsAppMessage(req, res) {
+  try {
+    const ip = req.headers?.['cf-connecting-ip'] || req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
+    if (!checkContactRateLimit(ip)) {
+      return fail(res, 429, 'נשלחו יותר מדי הודעות בזמן קצר — נסו שוב בעוד כמה דקות');
+    }
+
+    const rawMessage = String(req.body?.message || '').trim();
+    if (!rawMessage) return fail(res, 400, 'יש להקליד הודעה לפני השליחה');
+    if (rawMessage.length > 1500) return fail(res, 400, 'ההודעה ארוכה מדי (עד 1500 תווים)');
+
+    let caller = null;
+    if (req.headers?.authorization) {
+      caller = await resolveCaller(req.headers.authorization).catch(() => null);
+    }
+
+    const rawName = String(req.body?.name || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60);
+    const senderName = rawName || caller?.student?.username || 'אורח/ת מהאפליקציה';
+    const rawPhone = String(req.body?.phone || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 32);
+    const page = String(req.body?.page || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120);
+
+    const [cfg, bridge] = await Promise.all([
+      loadWhatsAppConfig(),
+      loadBotBridge(),
+    ]);
+    const targetPhone = normalizeWhatsAppPhone(
+      cfg.teacherPhone
+      || bridge.phone
+      || process.env.TEACHER_WHATSAPP
+      || process.env.WHATSAPP_RESET_PHONE
+      || '',
+    );
+
+    const id = `msg-${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
+    const nowIso = new Date().toISOString();
+    const roleTag = caller?.student
+      ? `תלמיד/ה · רמה ${caller.student.level || 'A1'}`
+      : 'פנייה מהאתר / הורה';
+
+    const lines = [
+      '💬 *הודעה חדשה מהצ׳אט באפליקציית Lamdaa*',
+      '',
+      `👤 *שולח:* ${senderName} (${roleTag})`,
+      ...(rawPhone ? [`📞 *טלפון לחזרה:* ${rawPhone}`] : []),
+      ...(page ? [`📍 *מסך:* ${page}`] : []),
+      '',
+      '📝 *הודעה:*',
+      rawMessage,
+    ];
+    const formattedText = lines.join('\n');
+
+    let status = 'queued';
+    let via = 'inbox-queued';
+    let deliveredAt = null;
+    let deliveryError = '';
+
+    // 1. שליחה מיידית דרך Green API או Webhook אם מוגדרים
+    if (whatsappSendMode(cfg) !== 'none' && targetPhone) {
+      try {
+        via = await sendWhatsAppText(cfg, targetPhone, formattedText, {
+          key: caller?.id || 'contact',
+          username: senderName,
+        });
+        status = 'delivered';
+        deliveredAt = new Date().toISOString();
+      } catch (err) {
+        deliveryError = String(err?.message || 'שגיאת שליחה').slice(0, 160);
+      }
+    }
+
+    // 2. אם לא נמסר מיידית — מוסיפים לתור הבוט המקומי (sender/bot.mjs שולח ישירות לוואטסאפ של אביב תוך שניות)
+    if (status !== 'delivered') {
+      const nextBridge = {
+        ...bridge,
+        contactQueue: [
+          ...(Array.isArray(bridge.contactQueue) ? bridge.contactQueue : []),
+          {
+            id,
+            to: targetPhone || 'self',
+            text: formattedText,
+            senderName,
+            createdAt: nowIso,
+          },
+        ].slice(-30),
+      };
+      await saveBotBridge(nextBridge);
+      via = bridge.connected ? 'local-bot' : 'inbox-queued';
+    }
+
+    // 3. שמירה גם בתיבת ההודעות של אביב באדמין כדי ששום הודעה לא תאבד לעולם
+    const inbox = await loadTeacherInbox();
+    const record = {
+      id,
+      name: senderName,
+      phone: rawPhone,
+      studentKey: caller?.id || '',
+      studentLevel: caller?.student?.level || '',
+      page,
+      message: rawMessage,
+      targetPhone,
+      status,
+      via,
+      createdAt: nowIso,
+      deliveredAt,
+      ...(deliveryError ? { error: deliveryError } : {}),
+    };
+    inbox.messages.unshift(record);
+    await saveTeacherInbox(inbox);
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      id,
+      status,
+      via,
+      botOnline: Boolean(bridge.connected),
+      createdAt: nowIso,
+      deliveredAt,
+    });
+  } catch (e) {
+    fail(res, e.status || 500, `שליחת ההודעה לאביב נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleContactWhatsAppStatus(req, res) {
+  const id = String(req.params?.id || '').trim();
+  if (!id || id.length > 64) return fail(res, 400, 'מזהה הודעה לא תקין');
+  try {
+    const inbox = await loadTeacherInbox();
+    const item = inbox.messages.find((m) => m && m.id === id);
+    if (!item) return fail(res, 404, 'ההודעה לא נמצאה');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      id: item.id,
+      status: item.status || 'queued',
+      via: item.via || '',
+      deliveredAt: item.deliveredAt || null,
+    });
+  } catch (e) {
+    fail(res, e.status || 500, `בדיקת סטטוס ההודעה נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleAutomationContactSent(req, res) {
+  if (whatsappAutosendSecret().length < 16) {
+    return fail(res, 503, `יש להגדיר ${WHATSAPP_AUTOSEND_SECRET_ENV} בשרת`);
+  }
+  if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
+  const id = String(req.body?.id || '').trim();
+  if (!id) return fail(res, 400, 'חסר מזהה הודעה');
+  const delivered = Boolean(req.body?.delivered);
+  const errorText = String(req.body?.error || '').slice(0, 160);
+  try {
+    const bridge = await loadBotBridge();
+    bridge.contactQueue = (bridge.contactQueue || []).filter((item) => item.id !== id);
+    await saveBotBridge(bridge);
+
+    const inbox = await loadTeacherInbox();
+    const item = inbox.messages.find((m) => m && m.id === id);
+    const nowIso = new Date().toISOString();
+    if (item) {
+      item.status = delivered ? 'delivered' : 'failed';
+      item.via = 'local-bot';
+      if (delivered) {
+        item.deliveredAt = nowIso;
+        delete item.error;
+      } else if (errorText) {
+        item.error = errorText;
+      }
+      await saveTeacherInbox(inbox);
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, id, delivered });
+  } catch (e) {
+    fail(res, e.status || 500, `עדכון שליחת ההודעה נכשל: ${e.message}`);
   }
 }
 
@@ -5469,6 +5693,9 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/admin/whatsapp-reports/:key/send-now', handleAdminSendWhatsAppReportNow);
   app.post('/api/automation/bot-status', handleAutomationBotStatus);
   app.get('/api/automation/bot-command', handleAutomationBotCommand);
+  app.post('/api/automation/contact-sent', handleAutomationContactSent);
+  app.post('/api/contact/whatsapp-message', handleContactWhatsAppMessage);
+  app.get('/api/contact/whatsapp-message/:id', handleContactWhatsAppStatus);
   app.get('/api/admin/whatsapp-bot', handleAdminGetWhatsAppBot);
   app.post('/api/admin/whatsapp-bot/pair', handleAdminPairWhatsAppBot);
   app.get('/api/admin/students', handleAdminStudents);

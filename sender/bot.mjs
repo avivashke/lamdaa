@@ -215,6 +215,10 @@ async function pollPairRequest() {
     }
     const manual = res.json?.manualSend;
     if (manual?.id) await processManualSend(manual);
+    const contactQueue = res.json?.contactQueue;
+    if (Array.isArray(contactQueue) && contactQueue.length) {
+      await processContactQueue(contactQueue);
+    }
   } catch {}
   if (activePairPhone && !isOpen) await requestPairingCode();
 }
@@ -491,4 +495,4 @@ writeStatus({ status: 'starting' });
 await connect();
 setInterval(syncNow, POLL_MINUTES * 60 * 1000);
 setInterval(checkExactDailyTrigger, 30_000);
-setInterval(() => { pollPairRequest().catch(() => {}); }, 10_000);
+setInterval(() => { pollPairRequest().catch(() => {}); }, 5_000);

@@ -3183,3 +3183,329 @@ html[data-color-mode="light"] .ai-guide-meta{background:#f1f5f9;color:#0f172a}
 }
 html[data-color-mode="light"] .install-banner{background:rgba(255,255,255,.96);border-color:#dbe3ee;box-shadow:0 14px 34px -18px rgba(15,23,42,.35)}
 html[data-color-mode="light"] .install-banner-txt span{color:#5b6b82}
+
+/* ============ Floating In-Page WhatsApp Chat to Aviv ============ */
+.aviv-wa-root{
+  position:fixed;
+  bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  left:18px;
+  z-index:85;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:10px;
+  font-family:inherit;
+}
+.aviv-wa-root[hidden]{display:none!important}
+.aviv-wa-root[dir="ltr"]{
+  left:auto;
+  right:18px;
+  align-items:flex-end;
+}
+.aviv-wa-fab{
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  padding:11px 16px;
+  border-radius:999px;
+  border:none;
+  background:linear-gradient(135deg,#25D366 0%,#128C7E 100%);
+  color:#ffffff;
+  font-weight:800;
+  font-size:.92rem;
+  cursor:pointer;
+  box-shadow:0 10px 26px rgba(18,140,126,.42),0 2px 8px rgba(0,0,0,.28);
+  transition:transform .16s ease,box-shadow .16s ease;
+  touch-action:manipulation;
+}
+.aviv-wa-fab:hover{
+  transform:translateY(-2px) scale(1.02);
+  box-shadow:0 14px 30px rgba(18,140,126,.52),0 4px 12px rgba(0,0,0,.32);
+}
+.aviv-wa-fab:active{transform:scale(.97)}
+.aviv-wa-fab-icon{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:24px;
+  height:24px;
+}
+.aviv-wa-panel{
+  width:min(365px,calc(100vw - 24px));
+  max-height:min(530px,calc(100vh - 108px));
+  display:flex;
+  flex-direction:column;
+  border-radius:18px;
+  overflow:hidden;
+  background:#0f172a;
+  border:1px solid rgba(37,211,102,.38);
+  box-shadow:0 22px 54px rgba(0,0,0,.52);
+  animation:avivWaPop .18s ease-out;
+}
+.aviv-wa-panel[hidden]{display:none!important}
+@keyframes avivWaPop{
+  from{opacity:0;transform:translateY(10px) scale(.97)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+.aviv-wa-header{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:12px 14px;
+  background:linear-gradient(135deg,#075E54 0%,#128C7E 100%);
+  color:#ffffff;
+}
+.aviv-wa-avatar{
+  position:relative;
+  width:38px;
+  height:38px;
+  border-radius:50%;
+  background:rgba(255,255,255,.18);
+  border:1.5px solid rgba(255,255,255,.35);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:900;
+  font-size:1.05rem;
+  flex-shrink:0;
+}
+.aviv-wa-online{
+  position:absolute;
+  bottom:0;
+  right:0;
+  width:10px;
+  height:10px;
+  border-radius:50%;
+  background:#25D366;
+  border:2px solid #075E54;
+}
+.aviv-wa-head-info{flex:1;min-width:0}
+.aviv-wa-title{font-weight:800;font-size:.96rem;line-height:1.2}
+.aviv-wa-sub{font-size:.73rem;opacity:.92;margin-top:2px;line-height:1.25}
+.aviv-wa-close{
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  border:none;
+  background:rgba(255,255,255,.16);
+  color:#ffffff;
+  font-size:.95rem;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+}
+.aviv-wa-close:hover{background:rgba(255,255,255,.28)}
+.aviv-wa-messages{
+  flex:1;
+  min-height:160px;
+  max-height:255px;
+  overflow-y:auto;
+  padding:12px;
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  background:
+    radial-gradient(circle at 20% 20%,rgba(37,211,102,.07),transparent 50%),
+    #0b141a;
+}
+.aviv-wa-msg{display:flex;flex-direction:column;max-width:86%}
+.aviv-wa-msg.bot{align-self:flex-start}
+.aviv-wa-msg.me{align-self:flex-end}
+.aviv-wa-bubble{
+  padding:8px 12px;
+  border-radius:13px;
+  font-size:.86rem;
+  line-height:1.5;
+  white-space:pre-wrap;
+  word-break:break-word;
+}
+.aviv-wa-msg.bot .aviv-wa-bubble{
+  background:#1f2c34;
+  color:#e9edef;
+  border-start-start-radius:4px;
+}
+.aviv-wa-msg.me .aviv-wa-bubble{
+  background:#005c4b;
+  color:#e9edef;
+  border-start-end-radius:4px;
+}
+.aviv-wa-meta{
+  font-size:.69rem;
+  color:#8696a0;
+  margin-top:3px;
+  padding:0 4px;
+  display:flex;
+  align-items:center;
+  gap:4px;
+}
+.aviv-wa-msg.me .aviv-wa-meta{justify-content:flex-end}
+.aviv-wa-tick{font-weight:800;color:#94a3b8}
+.aviv-wa-tick.delivered{color:#53bdeb}
+.aviv-wa-tick.failed{color:#f87171}
+.aviv-wa-status-lbl{opacity:.9}
+.aviv-wa-chips{
+  display:flex;
+  gap:6px;
+  overflow-x:auto;
+  padding:8px 10px 4px;
+  background:#111b21;
+  border-top:1px solid rgba(255,255,255,.06);
+  scrollbar-width:none;
+}
+.aviv-wa-chips::-webkit-scrollbar{display:none}
+.aviv-wa-chip{
+  flex-shrink:0;
+  padding:5px 10px;
+  border-radius:999px;
+  border:1px solid rgba(37,211,102,.35);
+  background:rgba(37,211,102,.10);
+  color:#d9fdd3;
+  font-size:.75rem;
+  font-weight:600;
+  cursor:pointer;
+  transition:background .15s ease;
+}
+.aviv-wa-chip:hover{background:rgba(37,211,102,.22)}
+.aviv-wa-sender{
+  display:flex;
+  gap:6px;
+  padding:6px 10px;
+  background:#111b21;
+  align-items:center;
+  flex-wrap:wrap;
+}
+.aviv-wa-user-pill{
+  font-size:.76rem;
+  color:#cbd5e1;
+  white-space:nowrap;
+}
+.aviv-wa-mini-input{
+  flex:1;
+  min-width:110px;
+  padding:6px 9px;
+  border-radius:9px;
+  border:1px solid #2a3942;
+  background:#1f2c34;
+  color:#e9edef;
+  font-size:.8rem;
+  outline:none;
+}
+.aviv-wa-mini-input:focus{border-color:#25D366}
+.aviv-wa-err{
+  padding:6px 12px;
+  background:rgba(248,113,113,.15);
+  color:#fca5a5;
+  font-size:.78rem;
+}
+.aviv-wa-composer{
+  display:flex;
+  align-items:flex-end;
+  gap:8px;
+  padding:8px 10px 10px;
+  background:#111b21;
+  border-top:1px solid rgba(255,255,255,.07);
+}
+.aviv-wa-input{
+  flex:1;
+  min-height:38px;
+  max-height:92px;
+  resize:none;
+  padding:8px 12px;
+  border-radius:18px;
+  border:1px solid #2a3942;
+  background:#2a3942;
+  color:#ffffff;
+  font-family:inherit;
+  font-size:.88rem;
+  line-height:1.4;
+  outline:none;
+}
+.aviv-wa-input:focus{border-color:#25D366}
+.aviv-wa-send{
+  width:40px;
+  height:40px;
+  border-radius:50%;
+  border:none;
+  background:#25D366;
+  color:#082f1b;
+  font-size:1.05rem;
+  font-weight:900;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  transition:transform .14s ease,background .14s ease;
+}
+.aviv-wa-send:hover:not(:disabled){background:#2ee071;transform:scale(1.05)}
+.aviv-wa-send:disabled{opacity:.55;cursor:default}
+
+/* Light mode adjustments */
+html[data-color-mode="light"] .aviv-wa-panel{
+  background:#ffffff;
+  border-color:#bbf7d0;
+  box-shadow:0 20px 50px rgba(15,23,42,.22);
+}
+html[data-color-mode="light"] .aviv-wa-messages{
+  background:
+    radial-gradient(circle at 20% 20%,rgba(37,211,102,.09),transparent 55%),
+    #efeae2;
+}
+html[data-color-mode="light"] .aviv-wa-msg.bot .aviv-wa-bubble{
+  background:#ffffff;
+  color:#111b21;
+  box-shadow:0 1px 2px rgba(0,0,0,.08);
+}
+html[data-color-mode="light"] .aviv-wa-msg.me .aviv-wa-bubble{
+  background:#d9fdd3;
+  color:#111b21;
+  box-shadow:0 1px 2px rgba(0,0,0,.08);
+}
+html[data-color-mode="light"] .aviv-wa-meta{color:#667781}
+html[data-color-mode="light"] .aviv-wa-chips,
+html[data-color-mode="light"] .aviv-wa-sender,
+html[data-color-mode="light"] .aviv-wa-composer{
+  background:#f0f2f5;
+  border-top-color:#e2e8f0;
+}
+html[data-color-mode="light"] .aviv-wa-chip{
+  background:#ffffff;
+  color:#075E54;
+  border-color:#86efac;
+}
+html[data-color-mode="light"] .aviv-wa-user-pill{color:#334155}
+html[data-color-mode="light"] .aviv-wa-mini-input,
+html[data-color-mode="light"] .aviv-wa-input{
+  background:#ffffff;
+  color:#111b21;
+  border-color:#cbd5e1;
+}
+html[data-color-mode="light"] .aviv-wa-err{
+  background:#fee2e2;
+  color:#991b1b;
+}
+
+@media (max-width:600px){
+  .aviv-wa-root{
+    bottom:calc(14px + env(safe-area-inset-bottom,0px));
+    left:12px;
+  }
+  .aviv-wa-root[dir="ltr"]{
+    left:auto;
+    right:12px;
+  }
+  .aviv-wa-fab{
+    padding:12px;
+    border-radius:50%;
+    width:54px;
+    height:54px;
+    justify-content:center;
+  }
+  .aviv-wa-fab-label{display:none}
+  .aviv-wa-panel{
+    width:calc(100vw - 24px);
+    max-height:min(74vh,520px);
+  }
+}

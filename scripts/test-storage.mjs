@@ -40,8 +40,11 @@ const {
   handleAiChat,
   handleAutomationBotCommand,
   handleAutomationBotStatus,
+  handleAutomationContactSent,
   handleAutomationReportSent,
   handleConfig,
+  handleContactWhatsAppMessage,
+  handleContactWhatsAppStatus,
   handleGetCurriculum,
   handleMe,
   handleGetProgress,
@@ -1096,7 +1099,44 @@ try {
   const miaProgressAfterOpt = await getProgressRecord('MIA_SHIRAN');
   assert.equal(miaProgressAfterOpt?.data?.adaptive?.lastBooster?.title, 'חיזוק עבר ו-s שיוך', 'Optimized booster must persist to student progress');
 
-  console.log('Storage/auth, curriculum, continuation modules, admin progress, adaptive AI, MIA_SHIRAN, AI pool failover, and WhatsApp 18:00 daily reports passed.');
+  // --- Floating In-Page WhatsApp Chat to Aviv (direct delivery without external wa.me) ---
+  const contactRes = await call(handleContactWhatsAppMessage, {
+    headers: { ...gefenHeaders },
+    body: {
+      message: 'היי אביב, אפשר עזרה עם תרגיל בעבר?',
+      phone: '050-7654321',
+      page: '#/home',
+    },
+  });
+  assert.equal(contactRes.statusCode, 200, 'In-app WhatsApp message to Aviv must succeed');
+  assert.equal(contactRes.body.ok, true);
+  assert.ok(contactRes.body.id);
+  assert.equal(contactRes.body.status, 'queued');
+
+  const botCmdWithContact = await call(handleAutomationBotCommand, { headers: autoHeaders });
+  assert.equal(botCmdWithContact.statusCode, 200);
+  const queuedMsg = (botCmdWithContact.body.contactQueue || []).find((m) => m.id === contactRes.body.id);
+  assert.ok(queuedMsg, 'Local bot must receive queued in-app WhatsApp message via bot-command');
+  assert.ok(queuedMsg.text.includes('גפן') && queuedMsg.text.includes('היי אביב, אפשר עזרה עם תרגיל בעבר?'));
+
+  const contactSentAck = await call(handleAutomationContactSent, {
+    headers: autoHeaders,
+    body: { id: contactRes.body.id, delivered: true },
+  });
+  assert.equal(contactSentAck.statusCode, 200);
+  assert.equal(contactSentAck.body.delivered, true);
+
+  const statusAfterBot = await call(handleContactWhatsAppStatus, { params: { id: contactRes.body.id } });
+  assert.equal(statusAfterBot.statusCode, 200);
+  assert.equal(statusAfterBot.body.status, 'delivered', 'Message status must upgrade to delivered after bot sends');
+
+  const botCmdAfterAck = await call(handleAutomationBotCommand, { headers: autoHeaders });
+  assert.ok(!(botCmdAfterAck.body.contactQueue || []).some((m) => m.id === contactRes.body.id), 'Delivered message must be removed from contactQueue');
+
+  const adminWaWithInbox = await call(handleAdminGetWhatsAppReports, { headers: adminHeaders });
+  assert.ok((adminWaWithInbox.body.contactInbox || []).some((m) => m.id === contactRes.body.id && m.status === 'delivered'), 'Admin WhatsApp tab must show delivered contactInbox message');
+
+  console.log('Storage/auth, curriculum, continuation modules, admin progress, adaptive AI, MIA_SHIRAN, AI pool failover, in-app WhatsApp chat, and WhatsApp 18:00 daily reports passed.');
 } finally {
   globalThis.fetch = originalFetch;
   fs.rmSync(dataDir, { recursive: true, force: true });

@@ -9313,6 +9313,31 @@ function renderAdminWhatsApp(){
 
     ${renderAdminBotBridge(autosend)}
 
+    ${Array.isArray(ADMIN_WA_DATA.contactInbox) && ADMIN_WA_DATA.contactInbox.length?`
+      <div class="card section" style="border:1.5px solid rgba(37,211,102,.45)">
+        <div class="section-head">
+          <h2>💬 הודעות מהצ׳אט הצף באפליקציה (${ADMIN_WA_DATA.contactInbox.length})</h2>
+        </div>
+        <p class="tiny muted" style="margin-bottom:10px">הודעות שנשלחו אליך מתוך צ׳אט הוואטסאפ הפנימי באפליקציה (נשלחות ישירות לוואטסאפ שלך ונשמרות גם כאן כגיבוי).</p>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto">
+          ${ADMIN_WA_DATA.contactInbox.map(msg=>{
+            const stBadge=msg.status==='delivered'
+              ?'<span class="tag lime">✅ נמסר לוואטסאפ</span>'
+              :msg.status==='failed'
+                ?'<span class="tag" style="background:rgba(248,113,113,.2);color:var(--red)">⚠️ שגיאת שליחה</span>'
+                :'<span class="tag gold">⏳ ממתין לשליחה לבוט</span>';
+            return `<div style="padding:10px 12px;border-radius:10px;background:var(--bg2);border:1px solid var(--line)">
+              <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:4px">
+                <div><b>${esc(msg.name||'אורח/ת')}</b>${msg.phone?` · <span dir="ltr" class="tiny muted">${esc(msg.phone)}</span>`:''}${msg.studentLevel?` <span class="tag">${esc(msg.studentLevel)}</span>`:''}</div>
+                <div class="row" style="gap:6px;align-items:center">${stBadge}<span class="tiny muted">${esc(formatRelativeTimeHe(msg.createdAt))}</span></div>
+              </div>
+              <div class="small" style="white-space:pre-wrap;line-height:1.55">${esc(msg.message||'')}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `:''}
+
     ${pendingResets.length?`
       <div class="card section" style="border:2px solid var(--warn,#f59e0b)">
         <div class="section-head">
