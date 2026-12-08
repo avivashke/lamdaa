@@ -9340,10 +9340,14 @@ function adminBotBridgeBody(bridge){
     </div>`;
   }
   if(qr && !pairCode){
-    body+=`<div style="background:#fff;border-radius:14px;padding:12px;display:inline-block;margin-top:10px"><img id="wa-bot-qr-img" src="${escA(qr)}" alt="ברקוד לחיבור וואטסאפ" width="280" height="280" style="display:block;width:280px;height:280px;image-rendering:pixelated"></div>
-      <p class="small muted" style="margin:10px 0 0">סרוק: <b>וואטסאפ → הגדרות → מכשירים מקושרים → קישור מכשיר</b>.</p>`;
+    const qrAge=b.qrUpdatedAt?`<span class="tiny muted">הברקוד נוצר ${esc(formatRelativeTimeHe(b.qrUpdatedAt))} ומתחלף לבד כל ~20 שניות — אם סריקה לא הצליחה, המתן לברקוד הבא וסרוק שוב.</span>`:'';
+    body+=`<div style="background:#fff;border-radius:14px;padding:12px;display:inline-block;margin-top:6px"><img id="wa-bot-qr-img" src="${escA(qr)}" alt="ברקוד לחיבור וואטסאפ" width="320" height="320" style="display:block;width:320px;height:320px;image-rendering:pixelated"></div>
+      <p class="small muted" style="margin:10px 0 0">סרוק מהטלפון: <b>וואטסאפ → הגדרות → מכשירים מקושרים → קישור מכשיר</b>.</p>
+      ${qrAge}`;
   }else if(!pairCode){
-    body+=`<p class="small muted">⚠️ הבוט עדיין לא דיווח על חיבור. הפעל אותו מהמחשב (<code>cd sender && npm start</code>) והברקוד יופיע כאן לבד אחרי כמה שניות.</p>`;
+    body+=b.botLive
+      ? `<p class="small muted">🚀 הבוט פעיל במחשב ויוצר ברקוד עכשיו — הוא יופיע כאן לבד בתוך כמה שניות.</p>`
+      : `<p class="small muted">⚠️ <b>הבוט לא מחובר כרגע — ההורים לא מקבלים דוחות.</b><br>הפעל אותו מהמחשב: <code>cd sender && npm start</code> — הברקוד יופיע כאן לבד אחרי כמה שניות.</p>`;
   }
   return `${body}<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
       ${reconnectBtn('🔄 אפס חיבור והצג ברקוד חדש')}
@@ -9381,9 +9385,25 @@ function ensureAdminBotPolling(){
       const res=await window.adminApi.getWhatsAppBot();
       const bridge=res?.botBridge||{};
       if(ADMIN_WA_DATA) ADMIN_WA_DATA.autosend={...(ADMIN_WA_DATA.autosend||{}),botBridge:bridge};
+      const pollErr=document.getElementById('wa-bot-poll-error');
+      if(pollErr) pollErr.remove();
+      // לא מחליפים את ה-HTML אם שום דבר לא השתנה — שלא יהבהב הברקוד.
+      const sig=[bridge.connected,bridge.qrUpdatedAt,bridge.pairCode,bridge.phone,bridge.botLive,bridge.lastSeenAt].join('|');
+      if(box.dataset.sig===sig) return;
+      box.dataset.sig=sig;
       box.innerHTML=adminBotBridgeBody(bridge);
-    }catch{}
-  },4000);
+    }catch(e){
+      if(!document.getElementById('wa-bot-poll-error')){
+        const p=document.createElement('p');
+        p.id='wa-bot-poll-error';
+        p.className='tiny muted';
+        p.style.color='#b91c1c';
+        p.style.marginTop='8px';
+        p.textContent=`לא מצליח לקרוא את מצב הבוט מהשרת (${e.message||'שגיאה'}). פג תוקף כניסת אדמין? התחבר מחדש.`;
+        box.appendChild(p);
+      }
+    }
+  },3000);
 }
 async function reconnectAdminWhatsAppBot(){
   if(!confirm('לנתק את החיבור הקיים לוואטסאפ ולייצר ברקוד חדש? תצטרך לסרוק אותו מהטלפון.')) return;
@@ -9456,6 +9476,8 @@ function renderAdminWhatsApp(){
   return `<div class="section">
     ${ADMIN_WA_ERROR?`<div class="auth-error" role="alert" style="margin-bottom:12px">${esc(ADMIN_WA_ERROR)}</div>`:''}
 
+    ${renderAdminBotBridge(autosend)}
+
     <div class="card section">
       <div class="section-head">
         <h2>📱 מספר וואטסאפ של המורה לשליחת דוחות ואיפוס סיסמאות</h2>
@@ -9495,8 +9517,6 @@ function renderAdminWhatsApp(){
           : `⚠️ <b>הבוט המקומי לא מחובר כרגע</b> (וגם לא הוגדר Green API/Webhook) — ודא שהבוט רץ על המחשב (<code>bash sender/install-autostart.sh</code>) ומופיע כ„מחובר” בכרטיס למטה כדי שהדוחות ייצאו ב-18:00.`}
       </div>
     </div>
-
-    ${renderAdminBotBridge(autosend)}
 
     ${Array.isArray(ADMIN_WA_DATA.contactInbox) && ADMIN_WA_DATA.contactInbox.length?`
       <div class="card section" style="border:1.5px solid rgba(37,211,102,.45)">
