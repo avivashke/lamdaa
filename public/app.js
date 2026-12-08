@@ -4799,7 +4799,8 @@ const AR_LETTER_TEST=/[\u0600-\u06FF]/;
    transliteration button gets one. Word-tappable areas are skipped on purpose —
    there every word is already tappable for audio, transliteration and translation. */
 function arEnhanceTranslit(root){
-  if(!isArabicCourse()) return;
+  const arabicCourse=isArabicCourse();
+  if(!arabicCourse&&!isRussianCourse()) return;
   const scope=(root&&root.querySelectorAll)?root:document.getElementById('main');
   if(!scope) return;
   const SKIP='.ar-translit-wrap,.reading-text,.ra-passage,.ex-sentence,.opts,.opt-wrap,.gap-translit,.opt-translit,[data-no-translit],input,textarea,select,script,style';
@@ -4810,18 +4811,19 @@ function arEnhanceTranslit(root){
     let own='';
     for(const node of el.childNodes){ if(node.nodeType===3) own+=' '+node.nodeValue; }
     if(!own.trim()) continue;
-    const arabic=own.split(/\s+/).filter(t=>AR_LETTER_TEST.test(t)).join(' ').trim();
-    if(!arabic) continue;
+    const test=arabicCourse?AR_LETTER_TEST:RU_LETTER_TEST;
+    const target=own.split(/\s+/).filter(t=>test.test(t)).join(' ').trim();
+    if(!target) continue;
     const bank=el.closest('.gap-bank,.scr-bank,.scr-zone,.reading-vocab-strip,.reading-card');
     const anchor=bank || el.closest('.opt-row') || el.closest('button') || el.closest('li,p,div,dd') || el;
     if(anchor.dataset.arTranslitDone==='1') continue;
     const list=groups.get(anchor)||[];
-    list.push(arabic);
+    list.push(target);
     groups.set(anchor,list);
   }
   for(const [anchor,list] of groups){
     if(anchor.dataset.arTranslitDone==='1') continue;
-    const html=arTranslitHTML(list.join(' '));
+    const html=(arabicCourse?arTranslitHTML:ruTranslitHTML)(list.join(' '));
     if(!html) continue;
     anchor.dataset.arTranslitDone='1';
     const holder=document.createElement('div');
@@ -4835,6 +4837,164 @@ function arEnhanceTranslit(root){
     }
   }
 }
+/* ================= Russian -> Hebrew transliteration ================= */
+/* Aviv learns Russian with a Hebrew interface: every Russian text can show a Hebrew
+   transliteration (pronunciation respelling), and the alphabet reference explains each
+   Cyrillic letter next to the Hebrew letter it sounds like. */
+const RU_LETTER_TEST=/[\u0400-\u04FF]/;
+const RU_CONS={'б':'ב','в':'ו','г':'ג','д':'ד','ж':'ז׳','з':'ז','к':'ק','л':'ל','м':'מ','н':'נ','п':'פ','р':'ר','с':'ס','т':'ט','ф':'פ','х':'ח','ц':'צ','ч':'צ׳','ш':'ש','щ':'שצ׳'};
+const RU_VOWEL_AFTER={'а':'ַ','о':'וֹ','у':'וּ','ы':'ִי','и':'ִי','э':'ֶ','е':'ֶ','ё':'ְיוֹ','ю':'ְיוּ','я':'ְיָה'};
+const RU_VOWEL_START={'а':'אַ','о':'אוֹ','у':'אוּ','ы':'אִי','и':'אִי','э':'אֶ','е':'יֶ','ё':'יוֹ','ю':'יוּ','я':'יָה'};
+/* Frequent words whose Hebrew spelling is nicer than the letter-by-letter fallback. */
+const RU_TRANSLIT_WORDS={
+  'привет':'פְּרִיבְיֶט','здравствуйте':'זְדְרָאסְטְבוּיְטֶה','спасибо':'סְפָּסִיבָּה','пожалуйста':'פָּזָ׳אלוּסְטָה',
+  'хорошо':'חָרָשׁוֹ','да':'דָּה','нет':'נְיֶט','есть':'יֶסְט','можно':'מוֹזְ׳נָה','вкусно':'פְקוּסְנָה',
+  'меня':'מִנְיָה','зовут':'זָבוּט','тебя':'טֶבְּיָה','мне':'מְנְיֶה','мы':'מִי','вы':'בִי','ты':'טִי',
+  'он':'אוֹן','она':'אָנָה','они':'אָנִי','это':'אֶטָה','как':'קָאק','что':'שׁטוֹ','где':'גְּדֶה','кто':'קטוֹ',
+  'из':'אִיז','и':'אִי','а':'אָה','но':'נוֹ','или':'אִילִי','не':'נְיֶה','очень':'אוֹצ׳ֶן','всё':'פְסְיוֹ',
+  'ещё':'יֶשְׁצ׳וֹ','хочу':'חָצ׳וּ','дела':'דֶלָה','приятно':'פְּרִיָאטְנָה','познакомиться':'פָּזְנָאקוֹמִיטְסְיָה',
+  'свидания':'סְבִידָאנְיָה','до':'דָה','доброе':'דוֹבְּרַיֶה','утро':'אוּטְרָה','горячий':'גָרְיָאצִ׳י',
+  'свежий':'סְבְיֶז׳ִי','завтрак':'זָאבְטְרָק','красное':'קְרָאסְנָיֶה','одно':'אָדְנוֹ','большое':'בָּלְשׁוֹיֶה',
+  'большой':'בָּלְשׁוֹי','большая':'בָּלְשָׁיָה','извините':'אִיזְבִּינִיטֶה','рядом':'רְיָאדָם','прямо':'פְּרְיָאמָה',
+  'направо':'נָפְּרָאבָה','налево':'נָלְיֶבָה','поверните':'פָּבִירְנִיטֶה','идите':'אִידִיטֶה','потом':'פָּטָם',
+  'находится':'נָאחוֹדִיטְסְיָה','станция':'סְטָאנְצִייָה','кафе':'קָאפֶה','около':'אוֹקָלוֹ','улица':'אוּלִיצָה',
+  'улице':'אוּלִיצֶה','вместе':'בְמְיֶסְטֶה','вечером':'בֶצ׳ֵרָם','слушать':'סְלוּשָׁט','читать':'צ׳יטָאט',
+  'учит':'אוּצִ׳יט','языки':'יָאזִיקִי','будем':'בּוּדֶם','время':'בְרֶמְיָה','интересную':'אִינְטֶרֶסְנוּיוּ',
+  'книгу':'קְנִיגוּ','книги':'קְנִיגִי','музыку':'מוּזִיקוּ','дома':'דוֹמָה','дом':'דוֹם','семья':'סֶמְיָה',
+  'друг':'דְּרוּג','максим':'מָקְסִים','анна':'אָנָּה','тель-авива':'תֵּל־אָבִיבָה','по-русски':'פּוֹ-רוּסְקִי',
+  'русски':'רוּסְקִי','сколько':'סְקוֹלְקָה','стоит':'סְטוֹאִיט','язык':'יָאזִיק','я':'יָה','скажи':'סְקָאז׳ִי','скажите':'סְקָאז׳ִיטֶה','пока':'פָּקָה'
+};
+let RU_TRANSLIT_DICT=null;
+function isRussianCourse(){
+  return (CURRENT_LEARNER_PROFILE&&CURRENT_LEARNER_PROFILE.learningLanguage==='Russian')
+    || (S&&S.activeLanguage==='Russian');
+}
+function ruTranslitDictionary(){
+  if(RU_TRANSLIT_DICT) return RU_TRANSLIT_DICT;
+  const dict=Object.assign({},RU_TRANSLIT_WORDS);
+  const modules=(typeof window!=='undefined'&&window.LAMDA_LANG_MODULES)||{};
+  (modules.RUSSIAN_HE_UNITS||[]).forEach(unit=>{
+    (unit.words||[]).forEach(word=>{
+      const key=String(word.en||'').toLowerCase().trim();
+      if(key&&word.pron&&!dict[key]) dict[key]=String(word.pron).trim();
+    });
+  });
+  RU_TRANSLIT_DICT=dict;
+  return dict;
+}
+function ruLettersToHebrew(word){
+  const chars=[...String(word||'').toLowerCase()];
+  let out='';
+  chars.forEach((ch,i)=>{
+    if(ch==='ъ'||ch==='ь') return;
+    if(ch==='й'){ out+='י'; return; }
+    if(RU_VOWEL_START[ch]!==undefined){
+      const prev=chars[i-1];
+      out+=(prev&&RU_CONS[prev]!==undefined)?RU_VOWEL_AFTER[ch]:RU_VOWEL_START[ch];
+      return;
+    }
+    if(RU_CONS[ch]!==undefined){ out+=RU_CONS[ch]; return; }
+    out+=ch;
+  });
+  return out
+    .replace(/ַ$/,'ָה')
+    .replace(/ֶ$/,'ֶה')
+    .replace(/יִי/g,'ִי')
+    .replace(/יי/g,'י')
+    .replace(/וו/g,'ו');
+}
+function ruWordTranslit(raw){
+  const key=String(raw||'').toLowerCase().replace(/[^а-яё\-]/g,'');
+  if(!key) return '';
+  const dict=ruTranslitDictionary();
+  return dict[key]||ruLettersToHebrew(key);
+}
+/* Hebrew transliteration of a Russian string, word by word (punctuation kept in place). */
+function ruTranslitFor(text){
+  const raw=String(text||'');
+  if(!RU_LETTER_TEST.test(raw)) return '';
+  return raw.split(/(\s+)/).map(part=>{
+    if(!part||/^\s+$/.test(part)) return part;
+    const lead=(part.match(/^[^\u0400-\u04FF]*/)||[''])[0];
+    const trail=(part.match(/[^\u0400-\u04FF]*$/)||[''])[0];
+    const core=part.slice(lead.length,part.length-trail.length);
+    if(!core) return part;
+    return lead+ruWordTranslit(core)+trail;
+  }).join('').trim();
+}
+let RU_TRANSLIT_SEQ=0;
+/* A small button under a Russian text that reveals its Hebrew transliteration. */
+function ruTranslitHTML(text){
+  if(!isRussianCourse()) return '';
+  const raw=String(text||'');
+  if(!RU_LETTER_TEST.test(raw)) return '';
+  const translit=ruTranslitFor(raw);
+  if(!translit) return '';
+  const id=`ru-translit-${++RU_TRANSLIT_SEQ}`;
+  return `<div class="ar-translit-wrap" data-no-i18n><button type="button" class="ar-translit-btn" data-act="ar-translit-toggle" aria-expanded="false" aria-controls="${id}">🔤 תעתיק עברי</button><div class="ar-translit-inline" id="${id}" dir="rtl" hidden>${esc(translit)}</div></div>`;
+}
+/* Arabic course -> Arabic transliteration; Russian course -> Russian transliteration. */
+function targetTranslitHTML(text){
+  return isArabicCourse()?arTranslitHTML(text):ruTranslitHTML(text);
+}
+
+/* ================= Cyrillic alphabet reference (letters + Hebrew equivalents) ================= */
+const RU_ALPHABET=[
+  {up:'А',low:'а',name:'אָה',sound:'a',heb:'א',ex:'мама — אמא (מָאמָה)'},
+  {up:'Б',low:'б',name:'בֵּה',sound:'b',heb:'ב',ex:'банан — בננה (בָּאנָאן)'},
+  {up:'В',low:'в',name:'וֵה',sound:'v',heb:'ו',ex:'вода — מים (וָדָה)'},
+  {up:'Г',low:'г',name:'גֵּה',sound:'g',heb:'ג',ex:'город — עיר (גוֹרָד)'},
+  {up:'Д',low:'д',name:'דֵּה',sound:'d',heb:'ד',ex:'дом — בית (דוֹם)'},
+  {up:'Е',low:'е',name:'יֵה',sound:'ye',heb:'י',ex:'есть — יש (יֶסְט)'},
+  {up:'Ё',low:'ё',name:'יוֹ',sound:'yo',heb:'יו',ex:'ёлка — עץ אשוח (יוֹלְקָה)'},
+  {up:'Ж',low:'ж',name:'זֵ׳ה',sound:'zh',heb:'ז׳',ex:'журнал — מגזין (ז׳וּרְנָאל)'},
+  {up:'З',low:'з',name:'זֵה',sound:'z',heb:'ז',ex:'зуб — שן (זוּב)'},
+  {up:'И',low:'и',name:'אִי',sound:'i',heb:'י',ex:'имя — שם (אִימְיָה)'},
+  {up:'Й',low:'й',name:'אִי קְרָאטְקוֹיֶה',sound:'y (קצר)',heb:'י',ex:'чай — תה (צָ׳אי)'},
+  {up:'К',low:'к',name:'קָה',sound:'k',heb:'ק',ex:'книга — ספר (קְנִיגָה)'},
+  {up:'Л',low:'л',name:'אֶל',sound:'l',heb:'ל',ex:'лампа — מנורה (לָאמְפָּה)'},
+  {up:'М',low:'м',name:'אֶם',sound:'m',heb:'מ',ex:'море — ים (מוֹרְיֶה)'},
+  {up:'Н',low:'н',name:'אֶן',sound:'n',heb:'נ',ex:'нос — אף (נוֹס)'},
+  {up:'О',low:'о',name:'אוֹ',sound:'o',heb:'ו',ex:'окно — חלון (אָקְנוֹ)'},
+  {up:'П',low:'п',name:'פֵּה',sound:'p',heb:'פ',ex:'парк — פארק (פָּארְק)'},
+  {up:'Р',low:'р',name:'אֶר',sound:'r',heb:'ר',ex:'рука — יד (רוּקָה)'},
+  {up:'С',low:'с',name:'אֶס',sound:'s',heb:'ס',ex:'солнце — שמש (סוֹלְנְצֶה)'},
+  {up:'Т',low:'т',name:'טֵה',sound:'t',heb:'ט',ex:'торт — עוגה (טוֹרְט)'},
+  {up:'У',low:'у',name:'אוּ',sound:'u',heb:'ו',ex:'утро — בוקר (אוּטְרָה)'},
+  {up:'Ф',low:'ф',name:'אֶף',sound:'f',heb:'פ',ex:'футбол — כדורגל (פוּטְבּוֹל)'},
+  {up:'Х',low:'х',name:'חָה',sound:'kh',heb:'ח',ex:'хлеб — לחם (חְלֶבּ)'},
+  {up:'Ц',low:'ц',name:'צֵה',sound:'ts',heb:'צ',ex:'цена — מחיר (צֶנָה)'},
+  {up:'Ч',low:'ч',name:'צֵ׳ה',sound:'ch',heb:'צ׳',ex:'чай — תה (צָ׳אי)'},
+  {up:'Ш',low:'ш',name:'שָׁה',sound:'sh',heb:'שׁ',ex:'школа — בית ספר (שְׁקוֹלָה)'},
+  {up:'Щ',low:'щ',name:'שְׁצָ׳ה',sound:'shch',heb:'שׁ׳',ex:'щи — מרק כרוב (שְׁצִ׳י)'},
+  {up:'Ъ',low:'ъ',name:'טְבְיוֹרְדִי זְנָאק',sound:'לא נשמעת (סימן קשיות)',heb:'—',ex:'объект — אובייקט (אָבְּיֶקְט)'},
+  {up:'Ы',low:'ы',name:'אִי',sound:'y',heb:'י',ex:'мы — אנחנו (מִי)'},
+  {up:'Ь',low:'ь',name:'מְיָאחְקִי זְנָאק',sound:'לא נשמעת (סימן רכות)',heb:'—',ex:'соль — מלח (סוֹל)'},
+  {up:'Э',low:'э',name:'אֶה',sound:'e',heb:'א',ex:'этаж — קומה (אֶטָאז׳)'},
+  {up:'Ю',low:'ю',name:'יוּ',sound:'yu',heb:'יו',ex:'юг — דרום (יוּג)'},
+  {up:'Я',low:'я',name:'יָה',sound:'ya',heb:'יָה',ex:'язык — שפה (יָאזִיק)'}
+];
+function ruAlphabetHTML(){
+  return `<button class="x" data-close aria-label="סגור">✕</button>
+    <h3>🔤 האלפבית הרוסי — 33 האותיות והמקבילות בעברית</h3>
+    <p class="small muted" style="margin:6px 0 0">כל אות קירילית, איך היא נקראת ואיך היא נשמעת, האות המקבילה לה בעברית ומילה לדוגמה. כך כל מילה שתראו ברוסית אפשר לקרוא מיד בעברית.</p>
+    <div class="ru-letter-grid" dir="ltr">
+      ${RU_ALPHABET.map(letter=>`<div class="ru-letter">
+        <div class="ru-letter-char">${letter.up}<span>${letter.low}</span></div>
+        <div class="ru-letter-name" dir="rtl">${esc(letter.name)}</div>
+        <div class="ru-letter-sound" dir="rtl">נשמעת: <b dir="ltr">${esc(letter.sound)}</b></div>
+        <div class="ru-letter-heb" dir="rtl">מקבילה בעברית: <b>${esc(letter.heb)}</b></div>
+        <div class="ru-letter-ex">${esc(letter.ex)}</div>
+      </div>`).join('')}
+    </div>
+    <div class="card flat" style="margin-top:14px">
+      <b class="small">⚠️ אותיות שמבלבלות</b>
+      <p class="tiny muted" style="margin:6px 0 0">В = ו׳ (V) ולא ב׳ · Н = נ׳ (N) ולא ה׳ · Р = ר׳ (R) ולא פ׳ · С = ס׳ (S) ולא כ׳ · У = אוּ (U). שתי אותיות לא נשמעות בכלל: ъ (סימן קשיות) ו-ь (סימן רכות) — הן רק משנות את ההגייה של האות שלפניהן.</p>
+    </div>
+    <div class="row" style="margin-top:12px"><button type="button" class="btn primary wide" data-close>הבנתי, חזרה למסלול</button></div>`;
+}
+function openRussianAlphabet(){ openModal(ruAlphabetHTML()); }
+
 const COMMON_ARABIC_TRANSLATIONS={
   'مرحبا':'שלום / הי (מַרְחַבַּא)','انا':'אני (אַנַא)','انت':'אתה (אִנְתֶּ)','انتي':'את (אִנְתִּי)',
   'هو':'הוא (הֻוֶּה)','هي':'היא (הִיֶּה)','احنا':'אנחנו (אִחְנַא)','في':'ב־ / בתוך (פִֿי)',
@@ -6239,6 +6399,14 @@ function pageLearn(){
       <button class="btn primary sm" data-go="#/alefbet">${CURRENT_UI_LANGUAGE==='es'?'Abrir módulo de lectura':'למודול הקריאה'} →</button>
     </div>`:''}
 
+    ${CURRENT_LEARNER_PROFILE.learningLanguage==='Russian'?`<div class="card alefbet-entry" style="margin-bottom:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+      <div style="min-width:200px">
+        <b>🔤 האלפבית הרוסי — האותיות ומקבילותיהן בעברית</b>
+        <p class="tiny muted" style="margin:4px 0 0">כל 33 האותיות הקיריליות: איך הן נשמעות, מהי האות המקבילה בעברית ומילה לדוגמה. וכל טקסט רוסי במסלול מקבל גם תעתיק עברי בלחיצה.</p>
+      </div>
+      <button class="btn primary sm" data-act="ru-alphabet">לפתוח את האותיות →</button>
+    </div>`:''}
+
     <div class="grid two">
       ${UNITS.map(u=>{
         const pct=unitPct(u), done=unitComplete(u);
@@ -6296,12 +6464,13 @@ function pageUnit(unitId, section){
         <ul style="margin:10px 0 0 0;padding-inline-start:18px;font-size:.88rem;line-height:1.9">${u.canDo.map(x=>`<li>${x}</li>`).join('')}</ul>
       </div>
       <div class="section-head" style="margin-top:16px"><h2>📌 הכללים – בקצרה ולעומק</h2><span class="tiny muted">פתוח תמיד בתרגיל</span></div>
+      ${isRussianCourse()?`<div class="row" style="margin-bottom:10px"><button type="button" class="btn xs ghost" data-act="ru-alphabet">🔤 האלפבית הרוסי — האותיות ומקבילותיהן בעברית</button></div>`:''}
       ${u.rules.map((r,i)=>`<details class="rule" ${i===0?'open':''}>
         <summary><span class="n">${i+1}</span>${r.title}<span class="chev">▾</span></summary>
         <div class="rule-body">
           <p>${r.body}</p>
           <div class="formula">${esc(r.formula)}</div>
-          <ul class="ex-list">${r.examples.map(ex=>`<li data-no-translit><span class="en">${ex.en}</span> ${speakBtn(ex.en)}<span class="he">${ex.he}</span>${arTranslitHTML(ex.en)}</li>`).join('')}</ul>
+          <ul class="ex-list">${r.examples.map(ex=>`<li data-no-translit><span class="en">${ex.en}</span> ${speakBtn(ex.en)}<span class="he">${ex.he}</span>${targetTranslitHTML(ex.en)}</li>`).join('')}</ul>
           <div class="mistake"><b>⚠️ הטעות הנפוצה:</b> ${r.mistake}</div>
           <div class="hook"><b>💡 טריק לזכור:</b> ${r.hook}</div>
         </div>
@@ -6329,9 +6498,9 @@ function pageUnit(unitId, section){
         return `<div class="word">
         <div class="word-main" data-no-translit>
           <div data-no-i18n>${head}<span class="word-he">${esc(w.he)}</span></div>
-          ${arTranslitHTML(w.en)}
+          ${targetTranslitHTML(w.en)}
           <div class="word-ex" data-no-i18n>${exBlock}</div>
-          ${arTranslitHTML(w.ex)}
+          ${targetTranslitHTML(w.ex)}
           <div class="row" style="margin-top:5px">${masteryDots(w.en)}<span class="tiny muted">${(S.words[w.en.toLowerCase()]&&S.words[w.en.toLowerCase()].box>=4)?'יציבה בזיכרון':'במעגל החזרה'}</span></div>
         </div>
         ${speakBtn(w.ex,w.en)}
@@ -6493,7 +6662,7 @@ function readAloudWarmupHTML(u){
     ${!isOpen?`<div class="ra-collapsed" dir="ltr">${esc(preview)}${String(text).length>preview.length?'…':''}</div>`:''}
     ${isOpen?`
       <div class="ra-passage ${isRtl?'ra-rtl':''}" data-no-i18n>${passageHtml}</div>
-      ${arTranslitHTML(text)}
+      ${targetTranslitHTML(text)}
       <div class="row" style="gap:8px;flex-wrap:wrap">
         <button type="button" class="btn sm primary ra-mic-btn ${isListening?'recording':''}" data-act="ra-mic" data-unit="${escA(u.id)}">
           ${isListening?'⏹ עצור הקלטה (מאזין…)':'🎤 הקרא למיקרופון'}
@@ -6811,7 +6980,7 @@ function exerciseCardHTML(){
     const hasLatin=/[A-Za-zÀ-ÖØ-öø-ÿ\u0400-\u04FF]{2,}/.test(String(o||''));
     const showSay=ex.t!=='listenmcq'&&!isHeOpt&&hasLatin&&!(isEs&&/[¿¡áéíóúñÁÉÍÓÚÑ]/.test(String(o||'')));
     const translit=isHeOpt&&showHebrewTranslit()?heTranslitLabel(o):'';
-    const arTranslit=arTranslitHTML(o);
+    const arTranslit=targetTranslitHTML(o);
     const btn=`<button class="opt ${QS.choice===o?(QS.choiceCorrect?'correct':'wrong'):''}" data-opt="${escA(o)}" ${disabled} data-no-i18n>
         <span class="k">${'ABCD'[i]||i+1}</span><span class="${isHeOpt?'he-opt':'en'}">${esc(o)}</span>${translit?`<span class="opt-translit" dir="ltr">${esc(translit)}</span>`:''}</button>`;
     if(!arTranslit && !showSay && !isHeOpt) return btn;
@@ -6827,7 +6996,7 @@ function exerciseCardHTML(){
           ${reading.passage?`<button class="btn xs ghost" type="button" data-say="${escA(reading.passage)}">🔊 ${isEs?'Escuchar texto':'האזנה לקטע'}</button>`:''}
         </div>
         <div class="reading-text" data-no-i18n>${clickableEnglish(reading.passage||'',reading.vocabulary)}</div>
-        ${arTranslitHTML(reading.passage||'')}
+        ${targetTranslitHTML(reading.passage||'')}
         <div class="tiny muted" style="margin-top:8px">${isEs?'Toca cualquier palabra para escucharla y ver su traducción.':'לחץ על כל מילה כדי לשמוע אותה ולראות את התרגום.'}</div>
       </section>`;
     body=`${passageBlock}
@@ -6845,7 +7014,7 @@ function exerciseCardHTML(){
       </div>`:'';
     body=`      <div class="ex-sentence" data-no-i18n data-no-translit>${sentence.split(/_{3,}/).map((part,i,arr)=>clickableQuestionHTML(esc(part),{audioOnly:true,forceAllLatin:true})+(i<arr.length-1?'<span class="blank" data-blank-slot role="status" aria-live="polite" aria-label="מילה חסרה">______</span>':'')).join('')}</div>
       ${/[\u0590-\u05FF]/.test(sentence)&&showHebrewTranslit()?`<div class="ex-translit" dir="ltr">${esc(heTranslitLabel(sentence.replace(/_{3,}/g,'___')))}</div>`:''}
-      ${arTranslitHTML(sentence.replace(/_{3,}/g,''))}
+      ${targetTranslitHTML(sentence.replace(/_{3,}/g,''))}
       ${gapChips}
       <input class="txt" id="answer-input" placeholder="${gapPlaceholder}" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="הקלד את המילה החסרה">`;
   }else if(ex.t==='type'||ex.t==='listen'){
@@ -8429,7 +8598,7 @@ function flashcardViewHTML(){
               <span class="flashcard-word">${card.en}</span>
               <button class="btn-voice sm" data-act="card-speak" data-word="${escA(card.en)}" title="השמעה" style="margin-top:4px">🔊</button>
             </div>
-            ${arTranslitHTML([card.en, card.ex].filter(Boolean).join(' '))}
+            ${targetTranslitHTML([card.en, card.ex].filter(Boolean).join(' '))}
             ${card.pron ? `<div class="flashcard-pron">[ ${card.pron} ]</div>` : ''}
             ${highlightedEx ? `<div class="flashcard-ex">${highlightedEx}</div>` : ''}
             <div id="card-hint-box" class="flashcard-hint-text ${CARDS_STATE.hintVisible?'':'hide'}">${hintText}</div>
@@ -11374,6 +11543,7 @@ function handleGlobalClick(e){
       st.querySelectorAll('[data-act="toggle-step-info"]').forEach(btn=>btn.setAttribute('aria-expanded', willOpen?'true':'false'));
       break;
     }
+    case 'ru-alphabet': openRussianAlphabet(); break;
     case 'ar-translit-toggle':{
       const box=document.getElementById(act.getAttribute('aria-controls')||'');
       if(!box) break;
@@ -12245,7 +12415,7 @@ function chatTool(tool){
         <button class="btn xs ghost" data-act="chat-pause-toggle" title="השהיה / המשך של ההשמעה">⏸️ השהיה / המשך</button>
         <span class="tiny muted" style="align-self:center">הפאוז עובד גם כשאין קול ערבי בדפדפן.</span>
       </div>
-      <div class="col" style="margin-top:10px">${phrases.map(q=>`<div class="word" data-no-translit><div class="word-main"><span class="en" style="font-weight:700" dir="auto">${esc(q.en)}</span><span class="word-he">${esc(q.he)}</span></div>${speakBtn(q.en)}${isArabicCourse()?arTranslitHTML(q.en):''}</div>`).join('')}</div>
+      <div class="col" style="margin-top:10px">${phrases.map(q=>`<div class="word" data-no-translit><div class="word-main"><span class="en" style="font-weight:700" dir="auto">${esc(q.en)}</span><span class="word-he">${esc(q.he)}</span></div>${speakBtn(q.en)}${targetTranslitHTML(q.en)}</div>`).join('')}</div>
       <button class="btn primary wide" style="margin-top:10px" data-close>חזרה לשיחה</button>`);
   }
 }

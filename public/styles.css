@@ -3509,3 +3509,14 @@ html[data-color-mode="light"] .aviv-wa-err{
     max-height:min(74vh,520px);
   }
 }
+
+/* ================= Russian alphabet reference ================= */
+.ru-letter-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin-top:14px}
+.ru-letter{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:3px}
+.ru-letter-char{font-size:1.7rem;font-weight:800;line-height:1.05;color:var(--cyan);letter-spacing:.02em}
+.ru-letter-char span{font-size:1.15rem;font-weight:700;opacity:.7;margin-inline-start:5px}
+.ru-letter-name{font-size:.82rem;font-weight:700}
+.ru-letter-sound{font-size:.72rem;color:var(--mu)}
+.ru-letter-heb{font-size:.74rem}
+.ru-letter-heb b{font-size:1.05rem;color:var(--lime)}
+.ru-letter-ex{font-size:.7rem;color:var(--mu);direction:rtl;text-align:right;line-height:1.6}
