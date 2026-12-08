@@ -2110,6 +2110,13 @@ function normalizeBotBridge(raw) {
         at: bridge.manualSend.at || null,
       }
       : null,
+    // בקשת "נתק וחבר מחדש" מהלוח — הבוט מנתק את החיבור הקיים ומייצר ברקוד חדש.
+    reconnectRequest: (bridge.reconnectRequest && typeof bridge.reconnectRequest === 'object' && bridge.reconnectRequest.id)
+      ? {
+        id: String(bridge.reconnectRequest.id).slice(0, 40),
+        at: bridge.reconnectRequest.at || null,
+      }
+      : null,
     // תור הודעות ישירות מצ׳אט הוואטסאפ הפנימי באפליקציה אל הוואטסאפ של אביב.
     contactQueue: Array.isArray(bridge.contactQueue)
       ? bridge.contactQueue
@@ -2140,6 +2147,9 @@ function publicBotBridge(bridge) {
     pairCodeAt: b.pairCodeAt,
     pairCancelAt: b.pairCancelAt,
     pairRequestedAt: b.pairRequest?.at || null,
+    reconnectRequestedAt: b.reconnectRequest?.at || null,
+    // הבוט מדווח כל ≤60 שניות; דיווח ישן = הבוט לא רץ או שהמחשב כבוי.
+    botLive: Boolean(b.lastSeenAt) && (Date.now() - (Date.parse(b.lastSeenAt) || 0) < 180000),
   };
 }
 
@@ -3258,6 +3268,7 @@ export async function handleAutomationBotCommand(req, res) {
       pairCancelAt: bridge.pairCancelAt || null,
       manualSend: bridge.manualSend || null,
       contactQueue: bridge.contactQueue || [],
+      reconnectRequest: bridge.reconnectRequest || null,
     });
   } catch (e) {
     fail(res, e.status || 500, `שליפת פקודות הבוט נכשלה: ${e.message}`);
@@ -3505,6 +3516,28 @@ export async function handleAdminPairWhatsAppBot(req, res) {
     res.json({ ok: true, botBridge: publicBotBridge(bridge) });
   } catch (e) {
     fail(res, e.status || 500, `בקשת חיבור לפי מספר נכשלה: ${e.message}`);
+  }
+}
+
+// הלוח מבקש לנתק את החיבור הקיים ולייצר ברקוד חדש (כשהוואטסאפ התנתק מהמכשיר).
+export async function handleAdminReconnectWhatsAppBot(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
+  try {
+    const bridge = { ...(await loadBotBridge()) };
+    bridge.reconnectRequest = {
+      id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      at: new Date().toISOString(),
+    };
+    // הבקשה מבטלת חיבור-לפי-מספר תלוי ועומד, כדי שלא יתחרו על אותו חיבור.
+    bridge.pairRequest = null;
+    bridge.pairCode = '';
+    bridge.pairCodePhone = '';
+    bridge.pairCodeAt = null;
+    await saveBotBridge(bridge);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, botBridge: publicBotBridge(bridge) });
+  } catch (e) {
+    fail(res, e.status || 500, `בקשת החיבור מחדש נכשלה: ${e.message}`);
   }
 }
 
@@ -5702,6 +5735,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.get('/api/contact/whatsapp-message/:id', handleContactWhatsAppStatus);
   app.get('/api/admin/whatsapp-bot', handleAdminGetWhatsAppBot);
   app.post('/api/admin/whatsapp-bot/pair', handleAdminPairWhatsAppBot);
+  app.post('/api/admin/whatsapp-bot/reconnect', handleAdminReconnectWhatsAppBot);
   app.get('/api/admin/students', handleAdminStudents);
   app.post('/api/admin/students/:key/impersonate', handleAdminImpersonateStudent);
   app.post('/api/admin/students/:key/reset-code', handleAdminResetCode);

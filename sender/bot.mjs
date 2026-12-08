@@ -181,6 +181,28 @@ async function requestPairingCode() {
   }
 }
 
+// הלוח ביקש "נתק וחבר מחדש" — מנתקים את החיבור הקיים ומייצרים ברקוד חדש לסריקה.
+let handledReconnectId = '';
+async function forceReconnect(request) {
+  log('🔄 התקבלה בקשה מהלוח לנתק ולחבר מחדש את הוואטסאפ — מייצר ברקוד חדש…');
+  try { await reportBotStatus({ status: 'loggedout' }); } catch {}
+  try { writeStatus({ status: 'loggedout' }); } catch {}
+  try { if (sock) await sock.logout(); } catch {}
+  try { sock?.ev?.removeAllListeners?.('connection.update'); } catch {}
+  try { if (sock?.ws) sock.ws.close(); } catch {}
+  sock = null;
+  isOpen = false;
+  try { fs.rmSync(AUTH_DIR, { recursive: true, force: true }); } catch {}
+  try { fs.existsSync(QR_PATH) && fs.unlinkSync(QR_PATH); } catch {}
+  activePairPhone = '';
+  pairRequestedFor = '';
+  pairAttempts = 0;
+  handledPairRequestId = '';
+  handledCancelAt = '';
+  log('🧹 החיבור הקודם נמחק — מתחבר מחדש ומעלה ברקוד חדש ללוח האדמין.');
+  setTimeout(() => connect().catch((error) => log('שגיאה בהתחברות מחדש:', error.message)), 1500);
+}
+
 // בודק אם הלוח ביקש חיבור לפי מספר, וגם קובץ מקומי (sender/pair-phone.txt).
 async function pollPairRequest() {
   const fromFile = readPairPhoneFile();
@@ -212,6 +234,11 @@ async function pollPairRequest() {
         pairAttempts = 0;
         log(`📥 הלוח ביקש לחבר את המספר ${phone} בקוד התאמה.`);
       }
+    }
+    const reconnect = res.json?.reconnectRequest;
+    if (reconnect?.id && reconnect.id !== handledReconnectId) {
+      handledReconnectId = reconnect.id;
+      await forceReconnect(reconnect);
     }
     const manual = res.json?.manualSend;
     if (manual?.id) await processManualSend(manual);

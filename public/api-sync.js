@@ -555,6 +555,10 @@
       method: 'POST',
       body: JSON.stringify(cancel ? { cancel: true } : { phone }),
     }),
+    reconnectWhatsAppBot: () => adminRequest('/admin/whatsapp-bot/reconnect', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
     saveWhatsAppReports: (payload) => adminRequest('/admin/whatsapp-reports', {
       method: 'PUT',
       body: JSON.stringify(payload || {}),

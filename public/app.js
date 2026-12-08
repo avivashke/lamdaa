@@ -3923,6 +3923,7 @@ function splitSpeechChunks(text){
   return chunks;
 }
 function initVoice(){
+  loadDialectAudio();
   if(!('speechSynthesis' in window)) return;
   const pick = () => {
     VOICE = findBestVoice(learningSpeechLocale());
@@ -3942,11 +3943,35 @@ function updateChatSpeakButtons(){
     const active=SPEAKING_CHAT_INDEX===idx;
     btn.classList.toggle('hide',!active);
   });
+  $$('[data-chat-pause]').forEach(btn=>{
+    const idx=Number(btn.dataset.chatPause);
+    const active=SPEAKING_CHAT_INDEX===idx;
+    btn.classList.toggle('hide',!active);
+    btn.textContent=SPEAK_PAUSED?'▶️':'⏸️';
+    btn.title=SPEAK_PAUSED?'המשך השמעה':'השהיית השמעה';
+    btn.setAttribute('aria-label',SPEAK_PAUSED?'המשך השמעה':'השהיית השמעה');
+    btn.setAttribute('aria-pressed',SPEAK_PAUSED?'true':'false');
+  });
+}
+function toggleSpeakPause(){
+  if(!SPEAK_CTRL) return;
+  if(SPEAK_PAUSED){
+    SPEAK_PAUSED=false;
+    try{ SPEAK_CTRL.resume(); }catch(e){}
+  }else{
+    SPEAK_PAUSED=true;
+    try{ SPEAK_CTRL.pause(); }catch(e){}
+  }
+  updateChatSpeakButtons();
 }
 let ACTIVE_TTS_AUDIO=null;
+let SPEAK_PAUSED=false;
+let SPEAK_CTRL=null;
 function stopSpeaking(){
   SPEAKING_TOKEN++;
   SPEAKING_CHAT_INDEX=null;
+  SPEAK_PAUSED=false;
+  SPEAK_CTRL=null;
   clearInterval(SPEAK_KEEPALIVE); SPEAK_KEEPALIVE=null;
   clearTimeout(SPEAK_CHUNK_TIMER); SPEAK_CHUNK_TIMER=null;
   if(ACTIVE_TTS_AUDIO){
@@ -3960,17 +3985,21 @@ function stopSpeaking(){
 }
 function playServerTtsChunks(chunks, langPrefix, rate, token, finishAll, startIdx=0){
   let idx=startIdx;
+  let paused=false;
+  let currentAudio=null;
   const playNext=()=>{
-    if(SPEAKING_TOKEN!==token) return;
+    if(SPEAKING_TOKEN!==token || paused) return;
     if(idx>=chunks.length){ finishAll(true); return; }
     const textPart=chunks[idx].slice(0,210);
     const url=`/api/tts?lang=${encodeURIComponent(langPrefix||'ar')}&text=${encodeURIComponent(textPart)}`;
     const audio=new Audio(url);
+    currentAudio=audio;
     ACTIVE_TTS_AUDIO=audio;
     try{ audio.playbackRate=clamp(rate||0.95, 0.7, 1.3); }catch(e){}
     audio.onended=()=>{
       if(SPEAKING_TOKEN!==token) return;
       ACTIVE_TTS_AUDIO=null;
+      currentAudio=null;
       idx++;
       if(idx>=chunks.length) finishAll(true);
       else SPEAK_CHUNK_TIMER=setTimeout(playNext, 110);
@@ -3978,15 +4007,84 @@ function playServerTtsChunks(chunks, langPrefix, rate, token, finishAll, startId
     audio.onerror=()=>{
       if(SPEAKING_TOKEN!==token) return;
       ACTIVE_TTS_AUDIO=null;
+      currentAudio=null;
       finishAll(false);
     };
     audio.play().catch(()=>{
       if(SPEAKING_TOKEN!==token) return;
       ACTIVE_TTS_AUDIO=null;
+      currentAudio=null;
       finishAll(false);
     });
   };
+  // עצירה והמשך אמיתיים: <audio> תומך ב-pause/resume בכל הדפדפנים (בשונה מ-speechSynthesis באנדרואיד).
+  SPEAK_CTRL={
+    pause(){
+      paused=true;
+      clearTimeout(SPEAK_CHUNK_TIMER); SPEAK_CHUNK_TIMER=null;
+      if(currentAudio){ try{ currentAudio.pause(); }catch(e){} }
+    },
+    resume(){
+      if(!paused) return;
+      paused=false;
+      if(currentAudio && currentAudio.paused){ currentAudio.play().catch(()=>{}); }
+      else playNext();
+    },
+  };
   playNext();
+}
+/* סוכן הקלטות בניב פלסטיני מדובר — public/audio/ar-ps/manifest.json ממפה משפט לקובץ אודיו.
+   כשאין קובץ למשפט, ההשמעה נופלת חזרה ל-speechSynthesis/‏TTS בדיוק כמו היום. */
+let DIALECT_AUDIO=null;
+function dialectAudioKey(text){
+  const s=String(text||'');
+  let out='';
+  let depth=0;
+  for(const ch of s){
+    if(ch==='('){ depth++; continue; }
+    if(ch===')'){ if(depth>0) depth--; continue; }
+    if(depth>0) continue;
+    const code=ch.codePointAt(0);
+    if(code>=0x0590 && code<=0x05FF) continue;
+    out+=ch;
+  }
+  return out.split(/[ \t\r\n]+/).filter(Boolean).join(' ').trim();
+}
+async function loadDialectAudio(){
+  if(DIALECT_AUDIO!==null) return DIALECT_AUDIO;
+  try{
+    const res=await fetch('/audio/ar-ps/manifest.json',{cache:'force-cache'});
+    const data=res.ok?await res.json():null;
+    DIALECT_AUDIO=(data && typeof data==='object' && !Array.isArray(data))?data:{};
+  }catch(e){ DIALECT_AUDIO={}; }
+  return DIALECT_AUDIO;
+}
+function playDialectAudio(file, token, finishAll, rate, onFail){
+  const audio=new Audio(file);
+  ACTIVE_TTS_AUDIO=audio;
+  try{ audio.playbackRate=clamp(rate||1, 0.7, 1.3); }catch(e){}
+  SPEAK_CTRL={
+    pause(){ try{ audio.pause(); }catch(e){} },
+    resume(){
+      if(!audio.paused) return;
+      audio.play().catch(()=>{ if(SPEAKING_TOKEN===token) onFail(); });
+    },
+  };
+  audio.onended=()=>{
+    if(SPEAKING_TOKEN!==token) return;
+    ACTIVE_TTS_AUDIO=null;
+    finishAll(true);
+  };
+  audio.onerror=()=>{
+    if(SPEAKING_TOKEN!==token) return;
+    ACTIVE_TTS_AUDIO=null;
+    onFail();
+  };
+  audio.play().catch(()=>{
+    if(SPEAKING_TOKEN!==token) return;
+    ACTIVE_TTS_AUDIO=null;
+    onFail();
+  });
 }
 function speak(text, rate, options={}){
   try{
@@ -3998,6 +4096,8 @@ function speak(text, rate, options={}){
       ACTIVE_TTS_AUDIO=null;
     }
     if('speechSynthesis' in window) speechSynthesis.cancel();
+    SPEAK_PAUSED=false;
+    SPEAK_CTRL=null;
     SPEAKING_CHAT_INDEX=Number.isInteger(options.chatIndex)?options.chatIndex:null;
     updateChatSpeakButtons();
 
@@ -4032,10 +4132,23 @@ function speak(text, rate, options={}){
         try{ ACTIVE_TTS_AUDIO.pause(); }catch(e){}
         ACTIVE_TTS_AUDIO=null;
       }
+      SPEAK_PAUSED = false;
+      SPEAK_CTRL = null;
       SPEAKING_CHAT_INDEX = null;
       updateChatSpeakButtons();
       if(completed && typeof options.onDone === 'function') options.onDone();
     };
+
+    // 1) הקלטה אמיתית בניב (אם קיימת) — pause/resume אמיתי דרך <audio>.
+    const dialectFile = (DIALECT_AUDIO && hasArabic && options.allowDialect !== false)
+      ? DIALECT_AUDIO[dialectAudioKey(preparedText)] || DIALECT_AUDIO[preparedText]
+      : '';
+    if(dialectFile){
+      playDialectAudio(dialectFile, token, finishAll, 1, () => {
+        if(SPEAKING_TOKEN===token) speak(text, rate, {...options, allowDialect:false});
+      });
+      return;
+    }
 
     // If no native voice for this language is installed (very common for Arabic) or speechSynthesis is unavailable,
     // immediately stream crisp MP3 audio via /api/tts!
@@ -4045,19 +4158,23 @@ function speak(text, rate, options={}){
     }
 
     // Prevent Chrome/Windows speechSynthesis 15-second pause bug
-    SPEAK_KEEPALIVE = setInterval(() => {
-      if(SPEAKING_TOKEN !== token){ clearInterval(SPEAK_KEEPALIVE); return; }
-      try{
-        if(speechSynthesis.speaking && !speechSynthesis.paused){
-          speechSynthesis.pause();
-          speechSynthesis.resume();
-        }
-      }catch(e){}
-    }, 10000);
+    const startKeepAlive = () => {
+      clearInterval(SPEAK_KEEPALIVE);
+      SPEAK_KEEPALIVE = setInterval(() => {
+        if(SPEAKING_TOKEN !== token){ clearInterval(SPEAK_KEEPALIVE); return; }
+        try{
+          if(speechSynthesis.speaking && !speechSynthesis.paused){
+            speechSynthesis.pause();
+            speechSynthesis.resume();
+          }
+        }catch(e){}
+      }, 10000);
+    };
 
     let idx = 0;
+    let selfPaused = false;
     const speakNext = () => {
-      if(SPEAKING_TOKEN !== token) return;
+      if(SPEAKING_TOKEN !== token || selfPaused) return;
       if(idx >= chunks.length){ finishAll(true); return; }
       const u = new SpeechSynthesisUtterance(chunks[idx]);
       u.lang = voice?.lang || locale;
@@ -4066,18 +4183,35 @@ function speak(text, rate, options={}){
       u.volume = 1.0;
       if(voice) u.voice = voice;
       u.onend = () => {
-        if(SPEAKING_TOKEN !== token) return;
+        if(SPEAKING_TOKEN !== token || selfPaused) return;
         idx++;
         if(idx >= chunks.length) finishAll(true);
         else SPEAK_CHUNK_TIMER = setTimeout(speakNext, 125);
       };
       u.onerror = () => {
-        if(SPEAKING_TOKEN !== token) return;
+        if(SPEAKING_TOKEN !== token || selfPaused) return;
         clearInterval(SPEAK_KEEPALIVE); SPEAK_KEEPALIVE=null;
         playServerTtsChunks(chunks, langPrefix, finalRate, token, finishAll, idx);
       };
       speechSynthesis.speak(u);
     };
+    // באנדרואיד pause() של speechSynthesis מתנהג כמו cancel(), לכן ההשהיה מבטלת
+    // וההמשך חוזר ומנגן מהמשפט הנוכחי — התנהגות זהה בכל מכשיר.
+    SPEAK_CTRL = {
+      pause(){
+        selfPaused = true;
+        clearTimeout(SPEAK_CHUNK_TIMER); SPEAK_CHUNK_TIMER = null;
+        clearInterval(SPEAK_KEEPALIVE); SPEAK_KEEPALIVE = null;
+        try{ speechSynthesis.cancel(); }catch(e){}
+      },
+      resume(){
+        if(!selfPaused) return;
+        selfPaused = false;
+        startKeepAlive();
+        speakNext();
+      },
+    };
+    startKeepAlive();
     speakNext();
   }catch(e){
     SPEAKING_CHAT_INDEX=null;
@@ -9183,11 +9317,20 @@ function adminBotBridgeBody(bridge){
   const pairPhone=b.pairCodePhone?`<span dir="ltr">${esc(b.pairCodePhone)}</span>`:'';
   const lastSeen=b.lastSeenAt?`<span class="tiny muted">הבוט דיווח לאחרונה: ${esc(formatRelativeTimeHe(b.lastSeenAt))}</span>`:'';
   const phoneLine=b.phone?`<span dir="ltr">${esc(b.phone)}</span>`:'';
+  const liveTag=b.botLive
+    ? '<span class="tag lime" style="align-self:center">🟢 הבוט פעיל</span>'
+    : '<span class="tag" style="align-self:center;background:#fee2e2;color:#991b1b">🔴 הבוט לא פעיל</span>';
+  const reconnectBtn=(label)=>'<button class="btn xs ghost" data-act="admin-wa-reconnect">'+label+'</button>';
   if(connected){
     return `<div>✅ <b>הוואטסאפ מחובר לבוט</b>${phoneLine?` — ${phoneLine}`:''}. הדוחות נשלחים מהמספר שלך כל עוד הבוט רץ במחשב.</div>
-      <div class="row" style="margin-top:8px">${lastSeen}</div>`;
+      <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">${liveTag}${lastSeen}</div>
+      <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+        ${reconnectBtn('🔄 נתק וחבר מחדש (ברקוד חדש)')}
+        <span class="tiny muted" style="align-self:center">אם הוואטסאפ התנתק — לחץ כאן ותופיע כאן ברקוד חדש לסריקה.</span>
+      </div>`;
   }
-  let body=`<p class="small muted" style="margin:0 0 10px">הבוט לא מחובר כרגע. אפשר לסרוק ברקוד (מתחלף כל ~20 שניות — התצוגה כאן מתרעננת לבד) או להתחבר לפי מספר טלפון עם קוד התאמה.</p>`;
+  let body=`<div class="row" style="margin-bottom:8px;gap:8px;flex-wrap:wrap">${liveTag}</div>
+    <p class="small muted" style="margin:0 0 10px">הבוט לא מחובר כרגע. אפשר לסרוק ברקוד (מתחלף כל ~20 שניות — התצוגה כאן מתרעננת לבד) או להתחבר לפי מספר טלפון עם קוד התאמה.</p>`;
   if(pairCode){
     body=`<div style="padding:12px;border-radius:12px;background:var(--bg2);border:1px dashed var(--border)">
       <div style="font-size:.9rem;margin-bottom:4px">🔢 <b>קוד התאמה</b> ${pairPhone?`למספר ${pairPhone}`:''}</div>
@@ -9202,7 +9345,11 @@ function adminBotBridgeBody(bridge){
   }else if(!pairCode){
     body+=`<p class="small muted">⚠️ הבוט עדיין לא דיווח על חיבור. הפעל אותו מהמחשב (<code>cd sender && npm start</code>) והברקוד יופיע כאן לבד אחרי כמה שניות.</p>`;
   }
-  return `${body}<div class="row" style="margin-top:8px">${lastSeen}</div>`;
+  return `${body}<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+      ${reconnectBtn('🔄 אפס חיבור והצג ברקוד חדש')}
+      <span class="tiny muted" style="align-self:center">מוחק את החיבור השמור ומבקש מהבוט ברקוד חדש.</span>
+    </div>
+    <div class="row" style="margin-top:8px">${lastSeen}</div>`;
 }
 function renderAdminBotBridge(autosend){
   const bridge=autosend?.botBridge||{};
@@ -9237,6 +9384,22 @@ function ensureAdminBotPolling(){
       box.innerHTML=adminBotBridgeBody(bridge);
     }catch{}
   },4000);
+}
+async function reconnectAdminWhatsAppBot(){
+  if(!confirm('לנתק את החיבור הקיים לוואטסאפ ולייצר ברקוד חדש? תצטרך לסרוק אותו מהטלפון.')) return;
+  const btn=document.querySelector('[data-act="admin-wa-reconnect"]');
+  if(btn){ btn.disabled=true; }
+  try{
+    const res=await window.adminApi.reconnectWhatsAppBot();
+    if(res?.botBridge){
+      if(ADMIN_WA_DATA) ADMIN_WA_DATA.autosend={...(ADMIN_WA_DATA.autosend||{}),botBridge:res.botBridge};
+      const box=document.getElementById('wa-bot-bridge-body');
+      if(box) box.innerHTML=adminBotBridgeBody(res.botBridge);
+    }
+    toast('הבקשה נשלחה — הבוט יתנתק ויעלה ברקוד חדש כאן תוך כמה שניות');
+  }catch(e){
+    toast(`שגיאה: ${e.message}`);
+  }
 }
 async function cancelAdminWhatsAppPair(){
   try{
@@ -11060,6 +11223,7 @@ function handleGlobalClick(e){
     case 'admin-wa-refresh-qr': refreshAdminWhatsApp(); break;
     case 'admin-wa-pair': pairAdminWhatsAppBot(); break;
     case 'admin-wa-pair-cancel': cancelAdminWhatsAppPair(); break;
+    case 'admin-wa-reconnect': reconnectAdminWhatsAppBot(); break;
     case 'admin-wa-test-self': sendAdminWhatsAppTestMostActive(); break;
     case 'admin-wa-save-student': saveAdminWhatsAppStudent(act.dataset.key); break;
     case 'admin-wa-set-all-daily': setAllAdminWhatsAppDaily(); break;
@@ -11597,6 +11761,7 @@ function chatMessagesHTML(){
       <div class="bubble"><span class="en">${fmt(aiText,true)}</span>${m.he?`<div class="he-tr">${esc(m.he)}</div>`:''}</div>
       <div class="bubble-actions">
         <button class="iconbtn ${SPEAKING_CHAT_INDEX===i?'speaking':''}" data-chat-say="${i}" title="השמעה" aria-label="השמעה" aria-pressed="${SPEAKING_CHAT_INDEX===i?'true':'false'}">🔊</button>
+        <button class="iconbtn stop-btn ${SPEAKING_CHAT_INDEX===i?'':'hide'}" data-chat-pause="${i}" title="השהיית השמעה" aria-label="השהיית השמעה" aria-pressed="false">⏸️</button>
         <button class="iconbtn stop-btn ${SPEAKING_CHAT_INDEX===i?'':'hide'}" data-chat-stop="${i}" title="עצירת השמעה" aria-label="עצירת השמעה">⏹️</button>
         <button class="iconbtn" data-chat-tr="${i}" title="תרגום" aria-label="תרגום">🌐</button>
         <button class="iconbtn" data-chat-copy="${i}" title="העתקת טקסט" aria-label="העתקת טקסט">📋</button>
@@ -11969,6 +12134,8 @@ function addChatWordsToReview(){
 function chatDelegatedClick(e){
   const stop=e.target.closest('[data-chat-stop]');
   if(stop){ stopSpeaking(); e.stopPropagation(); return; }
+  const pause=e.target.closest('[data-chat-pause]');
+  if(pause){ toggleSpeakPause(); e.stopPropagation(); return; }
   const say=e.target.closest('[data-chat-say]');
   if(say){
     const i=+say.dataset.chatSay;
@@ -12054,12 +12221,17 @@ function chatTool(tool){
     const phrases=isArabicCourse()?ARABIC_QUICK_PHRASES:QUICK_PHRASES;
     const title=isArabicCourse()?'📖 ביטויים במדוברת פלסטינית עירונית':'📖 ביטויים שיעזרו לך';
     openModal(`<button class="x" data-close>✕</button><h3>${title}</h3><p class="small muted">קראי או האזיני לביטויים. כדי לתרגל, אמרי אותם בעצמך או הקלידי אותם. underneath each Arabic phrase there is a transliteration button.</p>
+      <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+        <button class="btn xs ghost" data-act="chat-pause-toggle" title="השהיה / המשך של ההשמעה">⏸️ השהיה / המשך</button>
+        <span class="tiny muted" style="align-self:center">הפאוז עובד גם כשאין קול ערבי בדפדפן.</span>
+      </div>
       <div class="col" style="margin-top:10px">${phrases.map(q=>`<div class="word" data-no-translit><div class="word-main"><span class="en" style="font-weight:700" dir="auto">${esc(q.en)}</span><span class="word-he">${esc(q.he)}</span></div>${speakBtn(q.en)}${isArabicCourse()?arTranslitHTML(q.en):''}</div>`).join('')}</div>
       <button class="btn primary wide" style="margin-top:10px" data-close>חזרה לשיחה</button>`);
   }
 }
 function handleChatAction(a,el){
-  if(a==='chat-send') sendChat();
+  if(a==='chat-pause-toggle'){ toggleSpeakPause(); if(el) el.textContent=SPEAK_PAUSED?'▶️ המשך':'⏸️ השהיה'; }
+  else if(a==='chat-send') sendChat();
   else if(a==='chat-mic') chatMic();
   else if(a==='chat-report') showChatReport();
   else if(a==='chat-retry'){
