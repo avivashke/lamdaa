@@ -40,7 +40,7 @@ html[data-theme="barry"] .hero::after{
   content:"⚽";
   position:absolute;left:-14px;bottom:-34px;font-size:9rem;opacity:.06;transform:rotate(-18deg);pointer-events:none;
 }
-/* Maayan Theme: Pokemon & Electric Adventure */
+/* Maayan Theme: Space & Science Adventure */
 html[data-theme="maayan"]{
   --bg:#0f0f18; --bg2:#161626; --card:#1b1b30; --card2:#22223d; --card3:#2b2b4c;
   --line:#313156; --line2:#434375; --tx:#fef9e7; --mu:#b8b4cf; --mu2:#9490b0;
@@ -53,7 +53,7 @@ html[data-theme="maayan"] .brand-mark{background:linear-gradient(140deg,#facc15,
 html[data-theme="maayan"] ::selection{background:rgba(250,204,21,.3)}
 html[data-theme="maayan"] .tag.lime{background:rgba(250,204,21,.15);border-color:rgba(250,204,21,.35);color:#fde047}
 html[data-theme="maayan"] .hero{background:radial-gradient(600px 240px at 90% -30%,rgba(250,204,21,.25),transparent 70%),linear-gradient(135deg,#241f3b,#131122 60%);border-color:var(--line2)}
-html[data-theme="maayan"] .hero::after{content:"⚡";position:absolute;left:-14px;bottom:-34px;font-size:9rem;opacity:.07;transform:rotate(-18deg);pointer-events:none}
+html[data-theme="maayan"] .hero::after{content:"🚀";position:absolute;left:-14px;bottom:-34px;font-size:9rem;opacity:.07;transform:rotate(-18deg);pointer-events:none}
 
 /* Hadar Theme: Sports, Science, Nature & World Discovery */
 html[data-theme="hadar"]{
@@ -3520,3 +3520,41 @@ html[data-color-mode="light"] .aviv-wa-err{
 .ru-letter-heb{font-size:.74rem}
 .ru-letter-heb b{font-size:1.05rem;color:var(--lime)}
 .ru-letter-ex{font-size:.7rem;color:var(--mu);direction:rtl;text-align:right;line-height:1.6}
+/* Teacher lesson plan (admin portal) */
+.lesson-head .lesson-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.lesson-meta div{padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(8,14,24,.35)}
+.lesson-meta b{display:block;font-size:.95rem}
+.lesson-flow{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.lesson-flow span{font-size:.72rem;padding:4px 9px;border-radius:99px;border:1px solid var(--line);color:var(--tw);background:rgba(147,164,187,.1)}
+.lesson-tip{margin:8px 0;padding:9px 11px;border-radius:11px;border:1px dashed rgba(255,201,77,.5);background:rgba(255,201,77,.07);font-size:.82rem;line-height:1.55}
+.lesson-section{margin-bottom:12px}
+.lesson-sec-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.lesson-sec-head h2{font-size:1rem;line-height:1.35}
+.lesson-sec-head h3{font-size:.92rem;line-height:1.35}
+.lesson-table-wrap{overflow-x:auto;margin:8px 0;border:1px solid var(--line);border-radius:12px}
+.lesson-table{width:100%;border-collapse:collapse;font-size:.82rem}
+.lesson-table th,.lesson-table td{padding:6px 9px;text-align:start;border-bottom:1px solid var(--line);vertical-align:top}
+.lesson-table th{font-size:.7rem;color:var(--mu);background:rgba(147,164,187,.09)}
+.lesson-table tr:last-child td{border-bottom:0}
+.lesson-block h3,.lesson-block h4{font-size:.86rem;margin:8px 0 6px}
+.lesson-list{margin:4px 0 0;padding-inline-start:20px;font-size:.88rem;line-height:1.75;display:grid;gap:5px}
+.lesson-list li::marker{color:var(--mu)}
+.lesson-activity{padding:13px;display:flex;flex-direction:column;gap:4px}
+.lesson-activity .lesson-list{font-size:.84rem}
+.lesson-section .grid.two{grid-template-columns:1fr}
+.lesson-table tbody tr:nth-child(even){background:rgba(147,164,187,.06)}
+@media(max-width:640px){.lesson-head .lesson-meta{grid-template-columns:repeat(2,minmax(0,1fr))}.lesson-list{font-size:.9rem}}
+@media print{
+  .no-print,.admin-nav,.side-nav,.sidebar,.sidebar-overlay,.sidebar-nav,.top-nav-bar,.topbar,.install-banner,.toast,.overlay,.skip-link{display:none!important}
+  #app{display:block!important}
+  .main{margin:0!important;padding:0!important;max-width:none!important;width:auto!important}
+  .lesson-plan{max-width:none;padding:0}
+  .lesson-plan .card{break-inside:avoid;box-shadow:none;border:1px solid #ccc}
+  .lesson-plan .grid.two{grid-template-columns:1fr 1fr}
+  body{background:#fff;color:#111}
+  body::before,html::before,body::after{display:none!important;background:#fff!important}
+  .lesson-plan,.lesson-plan *{color:#111!important;background:transparent!important;box-shadow:none!important}
+  .lesson-plan .card,.lesson-plan .lesson-table-wrap{border-color:#bbb!important}
+  .lesson-plan .lesson-table th{background:#f2f2f2!important}
+  .lesson-plan .tag{border:1px solid #bbb!important}
+}

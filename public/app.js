@@ -218,7 +218,1068 @@ const DEFAULT_UNITS = [
     {t:'type',id:'u4.x6',skill:'grammar',rule:'ps-s',q:'תרגמי: "היא רוקדת כל יום"',ans:['She dances every day'],why:'she → dances.',hint:'She dance+s…'},
     {t:'mcq',id:'u4.x7',skill:'grammar',rule:'ps-s',q:'איזה משפט נכון?',opts:['She meets her friends on Friday.','She meet her friends on Friday.','She is meet her friends on Friday.'],ans:'She meets her friends on Friday.',why:'she → meets, ובלי is.',hint:'she מקבלת s, ובלי is.'}
   ]
-}
+},
+
+      {
+        "id": "u5",
+        "n": 5,
+        "icon": "🗓️",
+        "color": "gold",
+        "cefr": "A1",
+        "title": "My Week — Days and Verb Forms",
+        "he": "השבוע שלי: ימי השבוע והטיית פעלים",
+        "lead": "לומדות את ימי השבוע, איך מספרים מה קורה בכל יום, ואיך הפועל משתנה אחרי he / she.",
+        "canDo": [
+          "למנות את ימי השבוע: Sunday, Monday, Tuesday…",
+          "לספר מה קורה בכל יום: On Monday I have dance class",
+          "להטות פועל בגוף שלישי: she goes, he watches"
+        ],
+        "fact": "שמות ימי השבוע באנגלית מגיעים מהשמיים: Sunday = יום השמש, Monday = יום הירח, ו-Saturday = יום שבתאי (Saturn).",
+        "rules": [
+          {
+            "id": "core-days",
+            "title": "ימי השבוע ומילות זמן",
+            "short": "Sunday … Saturday · on + יום · in the morning · at four o'clock",
+            "formula": "Sunday · Monday · Tuesday · Wednesday · Thursday · Friday · Saturday\nOn Monday I have dance class.\nIn the morning I go to school.\nAt four o'clock we practice.",
+            "body": "כל יום בשבוע נכתב ב<b>אות גדולה</b> באנגלית: Sunday, Monday… עם יום בשבוע משתמשים ב-<b>on</b>: on Friday. עם חלק של יום משתמשים ב-<b>in</b>: in the morning. עם שעה מדויקת משתמשים ב-<b>at</b>: at five o'clock.",
+            "examples": [
+              {
+                "en": "On Sunday I write my plan.",
+                "he": "ביום ראשון אני כותבת את התוכנית שלי."
+              },
+              {
+                "en": "We have dance class on Wednesday.",
+                "he": "יש לנו חוג ריקוד ביום רביעי."
+              },
+              {
+                "en": "In the evening I read a book.",
+                "he": "בערב אני קוראת ספר."
+              }
+            ],
+            "mistake": "<b>on</b> the morning → <b>in</b> the morning",
+            "hook": "יום שלם = on, חלק של יום = in, שעה = at."
+          },
+          {
+            "id": "core-verbs",
+            "title": "הטיית פועל: he / she / it מקבל s",
+            "short": "I / you / we / they + verb · he / she / it + verb-s",
+            "formula": "I go · you go · we go · they go\nhe goes · she goes · it goes\nwatch → watches · study → studies",
+            "body": "עם <b>I, you, we, they</b> הפועל נשאר כמו שהוא. עם <b>he, she, it</b> מוסיפים <b>s</b>: dance → dances. פועל שמסתיים ב-<b>o, ch, sh, ss, x</b> מקבל <b>es</b>: go → goes, watch → watches. פועל שמסתיים ב-<b>y</b> אחרי עיצור: study → studies.",
+            "examples": [
+              {
+                "en": "Dana goes to ballet on Tuesday.",
+                "he": "דנה הולכת לבלט ביום שלישי."
+              },
+              {
+                "en": "She watches dance videos every evening.",
+                "he": "היא צופה בסרטוני ריקוד כל ערב."
+              },
+              {
+                "en": "We study English together.",
+                "he": "אנחנו לומדות אנגלית ביחד."
+              }
+            ],
+            "mistake": "She <b>go</b> to ballet. → She <b>goes</b> to ballet.",
+            "hook": "he / she / it = הפועל מקבל s (או es)."
+          }
+        ],
+        "words": [
+          {
+            "en": "Sunday",
+            "he": "יום ראשון",
+            "pron": "SUN-day",
+            "ex": "On Sunday I write my plan.",
+            "exHe": "ביום ראשון אני כותבת את התוכנית שלי."
+          },
+          {
+            "en": "Monday",
+            "he": "יום שני",
+            "pron": "MUN-day",
+            "ex": "We have dance class on Monday.",
+            "exHe": "יש לנו חוג ריקוד ביום שני."
+          },
+          {
+            "en": "Wednesday",
+            "he": "יום רביעי",
+            "pron": "WENZ-day",
+            "ex": "My lesson is on Wednesday.",
+            "exHe": "השיעור שלי ביום רביעי."
+          },
+          {
+            "en": "Friday",
+            "he": "יום שישי",
+            "pron": "FRY-day",
+            "ex": "On Friday we watch a film.",
+            "exHe": "ביום שישי אנחנו צופות בסרט."
+          },
+          {
+            "en": "Saturday",
+            "he": "יום שבת",
+            "pron": "SAT-er-day",
+            "ex": "On Saturday we practice together.",
+            "exHe": "ביום שבת אנחנו מתאמנות ביחד."
+          },
+          {
+            "en": "week",
+            "he": "שבוע",
+            "pron": "WEEK",
+            "ex": "My week is busy.",
+            "exHe": "השבוע שלי עמוס."
+          },
+          {
+            "en": "plan",
+            "he": "תוכנית",
+            "pron": "PLAN",
+            "ex": "I have a plan for every day.",
+            "exHe": "יש לי תוכנית לכל יום."
+          },
+          {
+            "en": "busy",
+            "he": "עמוס",
+            "pron": "BIZ-ee",
+            "ex": "Thursday is a busy day.",
+            "exHe": "יום חמישי הוא יום עמוס."
+          }
+        ],
+        "reading": {
+          "title": "השבוע העמוס של דנה",
+          "passage": "My week is busy, but I love it. On Sunday I write my plan for the week. On Monday and Wednesday I have dance class. On Thursday I meet my friends in the park, and on Friday I watch a film with my family. My sister Dana goes to ballet on Tuesday, and she watches videos every evening. On Saturday we practice together.",
+          "vocabulary": [
+            {
+              "en": "week",
+              "he": "שבוע"
+            },
+            {
+              "en": "plan",
+              "he": "תוכנית"
+            },
+            {
+              "en": "park",
+              "he": "פארק"
+            },
+            {
+              "en": "film",
+              "he": "סרט"
+            },
+            {
+              "en": "family",
+              "he": "משפחה"
+            },
+            {
+              "en": "ballet",
+              "he": "בלט"
+            },
+            {
+              "en": "videos",
+              "he": "סרטונים"
+            },
+            {
+              "en": "practice",
+              "he": "להתאמן"
+            }
+          ],
+          "questions": [
+            {
+              "q": "מתי יש לדנה בלט?",
+              "opts": [
+                "ביום שלישי",
+                "ביום ראשון",
+                "ביום חמישי"
+              ],
+              "ans": "ביום שלישי",
+              "why": "בקטע כתוב: My sister Dana goes to ballet on Tuesday."
+            },
+            {
+              "q": "מה עושות ביום שבת?",
+              "opts": [
+                "מתאמנות ביחד",
+                "הולכות לפארק",
+                "כותבות תוכנית"
+              ],
+              "ans": "מתאמנות ביחד",
+              "why": "בקטע כתוב: On Saturday we practice together."
+            }
+          ]
+        },
+        "grammar": [
+          {
+            "t": "mcq",
+            "id": "u5.x1",
+            "skill": "grammar",
+            "rule": "core-days",
+            "q": "On Monday I ___ dance class.",
+            "opts": [
+              "have",
+              "has",
+              "is"
+            ],
+            "ans": "have",
+            "why": "I → have.",
+            "hint": "I → have."
+          },
+          {
+            "t": "mcq",
+            "id": "u5.x2",
+            "skill": "grammar",
+            "rule": "core-verbs",
+            "q": "Dana ___ to ballet every Tuesday.",
+            "opts": [
+              "goes",
+              "go",
+              "goes to"
+            ],
+            "ans": "goes",
+            "why": "she → go + es = goes.",
+            "hint": "go → goes."
+          },
+          {
+            "t": "type",
+            "id": "u5.x3",
+            "skill": "grammar",
+            "rule": "core-days",
+            "q": "כתבי את היום השלישי בשבוע באנגלית:",
+            "ans": [
+              "Tuesday"
+            ],
+            "why": "היום השלישי הוא Tuesday.",
+            "hint": "מתחיל ב-T."
+          },
+          {
+            "t": "scr",
+            "id": "u5.x4",
+            "skill": "grammar",
+            "rule": "core-days",
+            "q": "סדרי את המשפט: אני הולכת לחוג ריקוד ביום רביעי.",
+            "sentence": "I go to dance class on Wednesday.",
+            "ans": [
+              "I go to dance class on Wednesday."
+            ],
+            "why": "I go + to dance class + on Wednesday.",
+            "hint": "מתחילות ב-I go."
+          },
+          {
+            "t": "gap",
+            "id": "u5.x5",
+            "skill": "grammar",
+            "rule": "core-verbs",
+            "q": "השלימי את הפועל בגוף שלישי:",
+            "sentence": "My sister ___ (watch) videos every evening.",
+            "ans": [
+              "watches"
+            ],
+            "why": "watch + es = watches.",
+            "hint": "watch + es."
+          },
+          {
+            "t": "type",
+            "id": "u5.x6",
+            "skill": "writing",
+            "rule": "core-days",
+            "q": "כתיבה: כתבי באנגלית \"ביום שישי יש לי שיעור.\"",
+            "ans": [
+              "On Friday I have a lesson"
+            ],
+            "why": "On Friday + I have + a lesson.",
+            "hint": "מתחילות ב-On Friday."
+          }
+        ]
+      },
+      {
+        "id": "u6",
+        "n": 6,
+        "icon": "🧭",
+        "color": "cyan",
+        "cefr": "A1",
+        "title": "Where Is It? Places, Positions and Belonging",
+        "he": "איפה זה? מקומות, מילות יחס ושייכות",
+        "lead": "לומדות לתאר איפה חפצים נמצאים, למי הם שייכים, ומתי אומרים this ומתי these.",
+        "canDo": [
+          "לתאר מקום: The bag is under the chair",
+          "לספר למי שייך חפץ: Dana's shoes",
+          "להבדיל בין this shoe ל-these shoes"
+        ],
+        "fact": "רקדניות רבות מסמנות את הנעליים שלהן בשם, כי בחדר ההלבשה כולן נראות אותו דבר!",
+        "rules": [
+          {
+            "id": "core-place",
+            "title": "מילות יחס של מקום",
+            "short": "in · on · under · next to · between · behind · in front of",
+            "formula": "in the bag · on the chair · under the table\nnext to the door · between the bags\nbehind the stage · in front of the mirror",
+            "body": "מילות היחס אומרות איפה משהו נמצא. <b>in</b> = בתוך, <b>on</b> = על, <b>under</b> = מתחת, <b>next to</b> = ליד, <b>between</b> = בין שני דברים, <b>behind</b> = מאחורי, <b>in front of</b> = לפני.",
+            "examples": [
+              {
+                "en": "My bag is under the chair.",
+                "he": "התיק שלי מתחת לכיסא."
+              },
+              {
+                "en": "The mirror is in front of the stage.",
+                "he": "המראה נמצאת לפני הבמה."
+              },
+              {
+                "en": "Her shoes are between the bags.",
+                "he": "הנעליים שלה בין התיקים."
+              }
+            ],
+            "mistake": "The shoes are <b>in</b> the chair. → The shoes are <b>on</b> the chair.",
+            "hook": "in = בפנים, on = על, under = מתחת."
+          },
+          {
+            "id": "core-belonging",
+            "title": "שייכות: 's ו-s' + this / these",
+            "short": "Dana's bag · the girls' room · this shoe · these shoes",
+            "formula": "Dana's bag is on the chair.\nThe girls' room is very tidy.\nThis shoe is new. These shoes are old.",
+            "body": "כדי לומר שדבר שייך למישהו מוסיפים <b>'s</b>: Dana's bag. אם השם ברבים ומסתיים ב-s, מוסיפים רק גרש: the girls' room. לדבר אחד אומרים <b>this</b>, ולהרבה דברים אומרים <b>these</b> + s בסוף המילה.",
+            "examples": [
+              {
+                "en": "Dana's bag is on the chair.",
+                "he": "התיק של דנה על הכיסא."
+              },
+              {
+                "en": "The students' shoes are in the corner.",
+                "he": "הנעליים של התלמידות בפינה."
+              },
+              {
+                "en": "This shoe is new, but these shoes are old.",
+                "he": "הנעל הזה חדש, אבל הנעליים האלה ישנות."
+              }
+            ],
+            "mistake": "the <b>girls</b> room → the <b>girls'</b> room",
+            "hook": "אחד = 's ו-this, הרבה עם s = רק גרש ' ו-these."
+          }
+        ],
+        "words": [
+          {
+            "en": "under",
+            "he": "מתחת",
+            "pron": "UN-der",
+            "ex": "My bag is under the chair.",
+            "exHe": "התיק שלי מתחת לכיסא."
+          },
+          {
+            "en": "behind",
+            "he": "מאחורי",
+            "pron": "bee-HYND",
+            "ex": "The girls are behind the stage.",
+            "exHe": "הבנות מאחורי הבמה."
+          },
+          {
+            "en": "between",
+            "he": "בין",
+            "pron": "bee-TWEEN",
+            "ex": "Her shoes are between the bags.",
+            "exHe": "הנעליים שלה בין התיקים."
+          },
+          {
+            "en": "next to",
+            "he": "ליד",
+            "pron": "NEKST too",
+            "ex": "The mirror is next to the door.",
+            "exHe": "המראה ליד הדלת."
+          },
+          {
+            "en": "chair",
+            "he": "כיסא",
+            "pron": "CHAIR",
+            "ex": "My costume is on the chair.",
+            "exHe": "התלבושת שלי על הכיסא."
+          },
+          {
+            "en": "corner",
+            "he": "פינה",
+            "pron": "KOR-ner",
+            "ex": "The speaker is in the corner.",
+            "exHe": "הרמקול בפינה."
+          },
+          {
+            "en": "mirror",
+            "he": "מראה",
+            "pron": "MEER-er",
+            "ex": "We practice in front of the mirror.",
+            "exHe": "אנחנו מתאמנות מול המראה."
+          }
+        ],
+        "reading": {
+          "title": "הנעל החדש שאבד בסטודיו",
+          "passage": "Dana's bag is under the chair, and her costume is on the chair. Her new shoes are in a pink box next to the mirror. But where is her left shoe? It is behind the door, between two big bags! The girls' room is small, and there are many boxes in the corner. Dana laughs and says: \"These shoes are crazy!\"",
+          "vocabulary": [
+            {
+              "en": "bag",
+              "he": "תיק"
+            },
+            {
+              "en": "chair",
+              "he": "כיסא"
+            },
+            {
+              "en": "costume",
+              "he": "תלבושת"
+            },
+            {
+              "en": "shoes",
+              "he": "נעליים"
+            },
+            {
+              "en": "box",
+              "he": "קופסה"
+            },
+            {
+              "en": "mirror",
+              "he": "מראה"
+            },
+            {
+              "en": "door",
+              "he": "דלת"
+            },
+            {
+              "en": "corner",
+              "he": "פינה"
+            },
+            {
+              "en": "left",
+              "he": "שמאל"
+            },
+            {
+              "en": "crazy",
+              "he": "משוגע"
+            }
+          ],
+          "questions": [
+            {
+              "q": "איפה התיק של דנה?",
+              "opts": [
+                "מתחת לכיסא",
+                "על המדף",
+                "מאחורי הדלת"
+              ],
+              "ans": "מתחת לכיסא",
+              "why": "בקטע כתוב: Dana's bag is under the chair."
+            },
+            {
+              "q": "איפה הנעל השמאלית?",
+              "opts": [
+                "מאחורי הדלת, בין שני תיקים",
+                "בקופסה ורודה",
+                "מול המראה"
+              ],
+              "ans": "מאחורי הדלת, בין שני תיקים",
+              "why": "בקטע כתוב: It is behind the door, between two big bags!"
+            }
+          ]
+        },
+        "grammar": [
+          {
+            "t": "mcq",
+            "id": "u6.x1",
+            "skill": "grammar",
+            "rule": "core-place",
+            "q": "My bag is ___ the chair.",
+            "opts": [
+              "under",
+              "between",
+              "next"
+            ],
+            "ans": "under",
+            "why": "under = מתחת.",
+            "hint": "מתחת → under."
+          },
+          {
+            "t": "mcq",
+            "id": "u6.x2",
+            "skill": "grammar",
+            "rule": "core-belonging",
+            "q": "___ shoes are in the corner.",
+            "opts": [
+              "Dana's",
+              "Dana",
+              "Danas'"
+            ],
+            "ans": "Dana's",
+            "why": "אדם אחד מקבל 's: Dana's shoes.",
+            "hint": "שם + 's."
+          },
+          {
+            "t": "type",
+            "id": "u6.x3",
+            "skill": "grammar",
+            "rule": "core-place",
+            "q": "השלימי: The mirror is ___ the door. (ליד)",
+            "ans": [
+              "next to"
+            ],
+            "why": "ליד = next to.",
+            "hint": "next to."
+          },
+          {
+            "t": "scr",
+            "id": "u6.x4",
+            "skill": "grammar",
+            "rule": "core-place",
+            "q": "סדרי את המשפט: הנעליים בין התיקים.",
+            "sentence": "The shoes are between the bags.",
+            "ans": [
+              "The shoes are between the bags."
+            ],
+            "why": "between … and… / between the bags.",
+            "hint": "מתחילות ב-The shoes."
+          },
+          {
+            "t": "gap",
+            "id": "u6.x5",
+            "skill": "grammar",
+            "rule": "core-belonging",
+            "q": "השלימי: רב או יחיד?",
+            "sentence": "These ___ are new. (הנעליים)",
+            "ans": [
+              "shoes"
+            ],
+            "why": "אחרי these באה מילה ברבים: shoes.",
+            "hint": "shoe + s."
+          },
+          {
+            "t": "type",
+            "id": "u6.x6",
+            "skill": "writing",
+            "rule": "core-belonging",
+            "q": "כתיבה: כתבי באנגלית \"התיק של דנה על הכיסא.\"",
+            "ans": [
+              "Dana's bag is on the chair"
+            ],
+            "why": "Dana's bag + is + on the chair.",
+            "hint": "מתחילות ב-Dana's bag."
+          }
+        ]
+      },
+      {
+        "id": "u7",
+        "n": 7,
+        "icon": "🔬",
+        "color": "purple",
+        "cefr": "A1+",
+        "title": "Science Around Us: Facts and the Past",
+        "he": "מדע סביבנו: עובדות וזמן עבר (was / were)",
+        "lead": "לומדות עובדות מדע קצרות ומספרות מה היה פעם: על ניסויים, צמחים ומה שהיה לפני שנים רבות.",
+        "canDo": [
+          "לתאר עובדה מדעית: Water is liquid",
+          "לספר על העבר: The plant was small",
+          "להבדיל בין was ל-were"
+        ],
+        "fact": "מים רותחים ב-100 מעלות צלזיוס בגובה פני הים. בהר גבוה הם רותחים בטמפרטורה נמוכה יותר!",
+        "rules": [
+          {
+            "id": "core-be-facts",
+            "title": "עובדות מדעיות עם am / is / are",
+            "short": "Water is liquid · Plants are green",
+            "formula": "Water is liquid.\nPlants are green.\nIce is cold and hard.",
+            "body": "כדי לומר עובדה כללית באנגלית משתמשים ב-<b>is</b> לדבר אחד וב-<b>are</b> להרבה דברים. העובדה נשארת נכונה תמיד, ולכן אין בה זמן עבר.",
+            "examples": [
+              {
+                "en": "Water is liquid at room temperature.",
+                "he": "מים הם נוזל בטמפרטורת החדר."
+              },
+              {
+                "en": "Plants are green because of chlorophyll.",
+                "he": "צמחים ירוקים בגלל הכלורופיל."
+              },
+              {
+                "en": "The Sun is a very big star.",
+                "he": "השמש היא כוכב גדול מאוד."
+              }
+            ],
+            "mistake": "Plants <b>is</b> green. → Plants <b>are</b> green.",
+            "hook": "דבר אחד = is, הרבה = are, גם בעובדות מדע."
+          },
+          {
+            "id": "core-be-past",
+            "title": "פועל To Be בעבר: was / were",
+            "short": "I / he / she / it was · you / we / they were",
+            "formula": "The plant was small last year.\nThe experiments were easy.\nWe were at the science museum.",
+            "body": "העבר של am / is הוא <b>was</b>, והעבר של are הוא <b>were</b>. עם I, he, she, it אומרים was. עם you, we, they אומרים were.",
+            "examples": [
+              {
+                "en": "The plant was small last year.",
+                "he": "הצמח היה קטן בשנה שעברה."
+              },
+              {
+                "en": "The experiments were very easy.",
+                "he": "הניסויים היו קלים מאוד."
+              },
+              {
+                "en": "We were at the science museum yesterday.",
+                "he": "היינו במוזיאון המדע אתמול."
+              }
+            ],
+            "mistake": "The experiments <b>was</b> easy. → The experiments <b>were</b> easy.",
+            "hook": "אחד = was, כמה = were."
+          }
+        ],
+        "words": [
+          {
+            "en": "science",
+            "he": "מדע",
+            "pron": "SY-ens",
+            "ex": "Science is my favorite subject.",
+            "exHe": "מדע הוא המקצוע האהוב עליי."
+          },
+          {
+            "en": "plant",
+            "he": "צמח",
+            "pron": "PLANT",
+            "ex": "The plant needs water and light.",
+            "exHe": "הצמח צריך מים ואור."
+          },
+          {
+            "en": "light",
+            "he": "אור",
+            "pron": "LYT",
+            "ex": "Plants need light to grow.",
+            "exHe": "צמחים צריכים אור כדי לגדול."
+          },
+          {
+            "en": "ice",
+            "he": "קרח",
+            "pron": "ICE",
+            "ex": "Ice is cold and hard.",
+            "exHe": "קרח הוא קר וקשה."
+          },
+          {
+            "en": "float",
+            "he": "לצוף",
+            "pron": "FLOHT",
+            "ex": "Some metals float on water.",
+            "exHe": "כמה מתכות צפות על מים."
+          },
+          {
+            "en": "melt",
+            "he": "להמיס / להימס",
+            "pron": "MELT",
+            "ex": "Ice melts in warm water.",
+            "exHe": "קרח נמס במים חמים."
+          },
+          {
+            "en": "grow",
+            "he": "לגדול",
+            "pron": "GROH",
+            "ex": "The plant grows very fast.",
+            "exHe": "הצמח גדל מהר מאוד."
+          }
+        ],
+        "reading": {
+          "title": "ניסוי המים והצבעים",
+          "passage": "Last week we had a science lesson. Our teacher put three glasses on the table. One glass was cold, one was warm, and one was very hot. We put one drop of color in every glass. The color in the warm glass was fast, and the color in the cold glass was slow. Then we put a plant next to the window. Plants need light, so the plant was green and strong after two weeks.",
+          "vocabulary": [
+            {
+              "en": "science",
+              "he": "מדע"
+            },
+            {
+              "en": "lesson",
+              "he": "שיעור"
+            },
+            {
+              "en": "glasses",
+              "he": "כוסות"
+            },
+            {
+              "en": "color",
+              "he": "צבע"
+            },
+            {
+              "en": "slow",
+              "he": "איטי"
+            },
+            {
+              "en": "fast",
+              "he": "מהיר"
+            },
+            {
+              "en": "plant",
+              "he": "צמח"
+            },
+            {
+              "en": "light",
+              "he": "אור"
+            },
+            {
+              "en": "strong",
+              "he": "חזק"
+            },
+            {
+              "en": "week",
+              "he": "שבוע"
+            }
+          ],
+          "questions": [
+            {
+              "q": "באיזו כוס הצבע היה מהיר?",
+              "opts": [
+                "בכוס החמה",
+                "בכוס הקרה",
+                "בכוס הריקה"
+              ],
+              "ans": "בכוס החמה",
+              "why": "בקטע כתוב: The color in the warm glass was fast."
+            },
+            {
+              "q": "מה צמחים צריכים כדי לגדול?",
+              "opts": [
+                "אור ומים",
+                "רק חושך",
+                "רק קרח"
+              ],
+              "ans": "אור ומים",
+              "why": "בקטע כתוב: Plants need light, so the plant was green and strong."
+            }
+          ]
+        },
+        "grammar": [
+          {
+            "t": "mcq",
+            "id": "u7.x1",
+            "skill": "grammar",
+            "rule": "core-be-facts",
+            "q": "Water ___ liquid at room temperature.",
+            "opts": [
+              "is",
+              "are",
+              "was"
+            ],
+            "ans": "is",
+            "why": "Water = it, ולכן is.",
+            "hint": "יחיד → is."
+          },
+          {
+            "t": "mcq",
+            "id": "u7.x2",
+            "skill": "grammar",
+            "rule": "core-be-past",
+            "q": "The experiments ___ very easy.",
+            "opts": [
+              "were",
+              "was",
+              "are"
+            ],
+            "ans": "were",
+            "why": "experiments = they, ולכן were.",
+            "hint": "רבים → were."
+          },
+          {
+            "t": "type",
+            "id": "u7.x3",
+            "skill": "grammar",
+            "rule": "core-be-past",
+            "q": "השלימי: The plant ___ small last year.",
+            "ans": [
+              "was"
+            ],
+            "why": "The plant = it, ולכן was.",
+            "hint": "יחיד → was."
+          },
+          {
+            "t": "scr",
+            "id": "u7.x4",
+            "skill": "grammar",
+            "rule": "core-be-facts",
+            "q": "סדרי את המשפט: הצמחים ירוקים.",
+            "sentence": "The plants are green.",
+            "ans": [
+              "The plants are green."
+            ],
+            "why": "The plants + are + green.",
+            "hint": "מתחילות ב-The plants."
+          },
+          {
+            "t": "gap",
+            "id": "u7.x5",
+            "skill": "grammar",
+            "rule": "core-be-past",
+            "q": "השלימו את הפועל בעבר:",
+            "sentence": "We ___ at the science museum yesterday.",
+            "ans": [
+              "were"
+            ],
+            "why": "We → were.",
+            "hint": "we → were."
+          },
+          {
+            "t": "type",
+            "id": "u7.x6",
+            "skill": "writing",
+            "rule": "core-be-past",
+            "q": "כתיבה: כתבי באנגלית \"הניסוי היה קל.\"",
+            "ans": [
+              "The experiment was easy"
+            ],
+            "why": "The experiment + was + easy.",
+            "hint": "מתחילות ב-The experiment was."
+          }
+        ]
+      },
+      {
+        "id": "u8",
+        "n": 8,
+        "icon": "🌍",
+        "color": "lime",
+        "cefr": "A1+",
+        "title": "Amazing World and Nature Facts",
+        "he": "עובדות מדהימות על העולם והטבע",
+        "lead": "מגלות עובדות מדהימות על היבשה, הים והשמיים, ומשוות בין דברים בעזרת bigger than ו-the biggest.",
+        "canDo": [
+          "לספר עובדה על העולם: The ocean is deep",
+          "להשוות: A whale is bigger than a car",
+          "לכתוב משפט שלם עם אות גדולה ונקודה"
+        ],
+        "fact": "האוקיינוס מכסה יותר משבעים אחוזים מכדור הארץ, ואנחנו יודעים על הים פחות מאשר על הירח!",
+        "rules": [
+          {
+            "id": "core-compare",
+            "title": "השוואה: bigger than / the biggest",
+            "short": "adjective + er + than · the + adjective + est",
+            "formula": "A whale is bigger than a car.\nMount Everest is higher than my city.\nThe blue whale is the biggest animal on Earth.",
+            "body": "כדי להשוות בין שני דברים מוסיפים <b>er</b> לתואר קצר ואת <b>than</b>: big → bigger than. בשביל השיא (\"הכי…\") שמים <b>the</b> ומוסיפים <b>est</b>: the biggest.",
+            "examples": [
+              {
+                "en": "A whale is bigger than a car.",
+                "he": "לווייתן גדול ממכונית."
+              },
+              {
+                "en": "The desert is hotter than the sea.",
+                "he": "המדבר חם יותר מהים."
+              },
+              {
+                "en": "The blue whale is the biggest animal on Earth.",
+                "he": "הלווייתן הכחול הוא החיה הגדולה ביותר בעולם."
+              }
+            ],
+            "mistake": "A whale is <b>more big</b> than a car. → A whale is <b>bigger</b> than a car.",
+            "hook": "שניים משווים = er + than, שיא = the + est."
+          },
+          {
+            "id": "core-writing",
+            "title": "כתיבה: אות גדולה, סדר מילים ונקודה",
+            "short": "Subject + verb + object · Capital letter · Full stop",
+            "formula": "The ocean is deep.\nA whale is bigger than a car.\nMy favorite place is the desert.",
+            "body": "בכל משפט באנגלית יש <b>נושא</b> ואז <b>פועל</b>: The ocean (נושא) is (פועל) deep. המשפט מתחיל ב<b>אות גדולה</b> ומסתיים ב<b>נקודה</b>. שמות של מקומות ומדינות תמיד באות גדולה: Israel, the Pacific Ocean.",
+            "examples": [
+              {
+                "en": "The ocean is deep.",
+                "he": "האוקיינוס עמוק."
+              },
+              {
+                "en": "Mount Everest is very high.",
+                "he": "הר האוורסט גבוה מאוד."
+              },
+              {
+                "en": "I want to visit the desert one day.",
+                "he": "אני רוצה לבקר במדבר יום אחד."
+              }
+            ],
+            "mistake": "ocean is deep → <b>The ocean is deep.</b>",
+            "hook": "אות גדולה בהתחלה, נקודה בסוף, נושא לפני פועל."
+          }
+        ],
+        "words": [
+          {
+            "en": "ocean",
+            "he": "אוקיינוס",
+            "pron": "OH-shen",
+            "ex": "The ocean is deep and blue.",
+            "exHe": "האוקיינוס עמוק וכחול."
+          },
+          {
+            "en": "desert",
+            "he": "מדבר",
+            "pron": "DEZ-ert",
+            "ex": "The desert is hot and dry.",
+            "exHe": "המדבר חם ויבש."
+          },
+          {
+            "en": "mountain",
+            "he": "הר",
+            "pron": "MOWN-tin",
+            "ex": "This mountain is very high.",
+            "exHe": "ההר הזה גבוה מאוד."
+          },
+          {
+            "en": "whale",
+            "he": "לווייתן",
+            "pron": "WAYL",
+            "ex": "A whale is bigger than a car.",
+            "exHe": "לווייתן גדול ממכונית."
+          },
+          {
+            "en": "insect",
+            "he": "חרק",
+            "pron": "IN-sekt",
+            "ex": "An ant is a small insect.",
+            "exHe": "נמלה היא חרק קטן."
+          },
+          {
+            "en": "cloud",
+            "he": "ענן",
+            "pron": "KLOWD",
+            "ex": "A big cloud brings rain.",
+            "exHe": "ענן גדול מביא גשם."
+          },
+          {
+            "en": "record",
+            "he": "שיא",
+            "pron": "REK-ord",
+            "ex": "This is a world record!",
+            "exHe": "זה שיא עולם!"
+          }
+        ],
+        "reading": {
+          "title": "עובדות מדהימות על העולם שלנו",
+          "passage": "Our world is full of surprises. The ocean covers more than seventy percent of Earth, and it is deeper than the highest mountain. The Pacific Ocean is the biggest ocean in the world. Deserts are very hot in the day and cold at night. A blue whale is bigger than a bus, and its heart is the size of a small car. Even a tiny insect is important for nature. The world is amazing!",
+          "vocabulary": [
+            {
+              "en": "world",
+              "he": "עולם"
+            },
+            {
+              "en": "covers",
+              "he": "מכסה"
+            },
+            {
+              "en": "percent",
+              "he": "אחוז"
+            },
+            {
+              "en": "deeper",
+              "he": "עמוק יותר"
+            },
+            {
+              "en": "deserts",
+              "he": "מדבריות"
+            },
+            {
+              "en": "bus",
+              "he": "אוטובוס"
+            },
+            {
+              "en": "heart",
+              "he": "לב"
+            },
+            {
+              "en": "tiny",
+              "he": "זעיר"
+            },
+            {
+              "en": "nature",
+              "he": "טבע"
+            },
+            {
+              "en": "amazing",
+              "he": "מדהים"
+            }
+          ],
+          "questions": [
+            {
+              "q": "איזה אוקיינוס הוא הגדול בעולם?",
+              "opts": [
+                "האוקיינוס השקט",
+                "האוקיינוס האטלנטי",
+                "הים התיכון"
+              ],
+              "ans": "האוקיינוס השקט",
+              "why": "בקטע כתוב: The Pacific Ocean is the biggest ocean in the world."
+            },
+            {
+              "q": "כמה גדול הלב של לווייתן כחול?",
+              "opts": [
+                "בגודל מכונית קטנה",
+                "בגודל אוטובוס",
+                "בגודל ענן"
+              ],
+              "ans": "בגודל מכונית קטנה",
+              "why": "בקטע כתוב: its heart is the size of a small car."
+            }
+          ]
+        },
+        "grammar": [
+          {
+            "t": "mcq",
+            "id": "u8.x1",
+            "skill": "grammar",
+            "rule": "core-compare",
+            "q": "A whale is ___ than a car.",
+            "opts": [
+              "bigger",
+              "big",
+              "more big"
+            ],
+            "ans": "bigger",
+            "why": "לתואר קצר מוסיפים er: bigger than.",
+            "hint": "big + ger."
+          },
+          {
+            "t": "mcq",
+            "id": "u8.x2",
+            "skill": "grammar",
+            "rule": "core-compare",
+            "q": "The blue whale is ___ animal on Earth.",
+            "opts": [
+              "the biggest",
+              "bigger",
+              "the big"
+            ],
+            "ans": "the biggest",
+            "why": "שיא מקבל the + est: the biggest.",
+            "hint": "the + big + gest."
+          },
+          {
+            "t": "type",
+            "id": "u8.x3",
+            "skill": "grammar",
+            "rule": "core-compare",
+            "q": "השלימי: The desert is ___ (חם יותר) than the sea.",
+            "ans": [
+              "hotter"
+            ],
+            "why": "hot → hotter.",
+            "hint": "hot + ter."
+          },
+          {
+            "t": "scr",
+            "id": "u8.x4",
+            "skill": "grammar",
+            "rule": "core-compare",
+            "q": "סדרי את המשפט: האוקיינוס עמוק מאוד.",
+            "sentence": "The ocean is very deep.",
+            "ans": [
+              "The ocean is very deep."
+            ],
+            "why": "The ocean + is + very deep.",
+            "hint": "מתחילות ב-The ocean."
+          },
+          {
+            "t": "gap",
+            "id": "u8.x5",
+            "skill": "grammar",
+            "rule": "core-compare",
+            "q": "השלימו את מילת ההשוואה:",
+            "sentence": "Mount Everest is higher ___ my city.",
+            "ans": [
+              "than"
+            ],
+            "why": "בהשוואה משתמשים ב-than.",
+            "hint": "than."
+          },
+          {
+            "t": "type",
+            "id": "u8.x6",
+            "skill": "writing",
+            "rule": "core-writing",
+            "q": "כתיבה: כתבי משפט שלם באנגלית על האוקיינוס. התחילי באות גדולה וסיימי בנקודה.",
+            "ans": [
+              "The ocean is deep and blue."
+            ],
+            "why": "נושא + פועל + תיאור, עם נקודה בסוף.",
+            "hint": "The ocean is …"
+          }
+        ]
+      }
+    
 ];
 function defaultUnitsForProfile(){
   const lang=CURRENT_LEARNER_PROFILE.learningLanguage||'English';
@@ -822,52 +1883,249 @@ function defaultUnitsForProfile(){
       }
     ];
   }
-  const isMaayan = S.name==='מעיין' || CURRENT_LEARNER_PROFILE.id==='MAAYAN' || CURRENT_LEARNER_PROFILE.interests.includes('פוקימון');
+  const isMaayan = S.name==='מעיין' || CURRENT_LEARNER_PROFILE.id==='MAAYAN' || CURRENT_LEARNER_PROFILE.interests.some(i=>['בעלי חיים','טבע','חלל','מדע','פוקימון'].includes(i));
   if(isMaayan){
     return [
       {
-        id:'u1', n:1, icon:'⚡', color:'gold', cefr:'A1',
-        title:'My First Pokemon & Funny Friends',
-        he:'הפוקימון הראשון שלי וחברים מצחיקים (פוקימון והומור A1)',
-        lead:'ברוך הבא לעולם הפוקימונים והצחוקים! ביחידה זו אתה לומד להציג את עצמך כמאמן, לתאר פוקימונים מצחיקים וצבעים בעזרת הפועל To Be (am / is / are).',
-        canDo:['להציג את עצמי כמאמן: I am a Pokemon trainer','לתאר פוקימון מצחיק וצבעו: Pikachu is yellow and funny','לשאול שאלות: Is Psyduck silly? Yes, it is!'],
-        fact:'סנורלקס (Snorlax) אוכל כמעט 400 קילו אוכל ביום — ואז נרדם באמצע הכביש וחוסם את כל התנועה עד שמישהו מנגן לו בחליל!',
-        rules:[
-          {id:'a1-be-pokemon', title:'הפועל To Be עם פוקימונים מצחיקים: am / is / are', short:'I am · He/She/It is · We/They are',
-           formula:'I am a trainer.\nPikachu is fast and funny.\nPsyduck and Snorlax are silly Pokemon.\nIs it yellow? Yes, it is!',
-           body:'באנגלית משתמשים ב-<b>am</b> עם I, ב-<b>is</b> עם שם של פוקימון יחיד (It / Pikachu / Psyduck), וב-<b>are</b> כשמדובר בכמה פוקימונים (They / We). כדי לשאול שאלה, הופכים את הסדר: Is Snorlax sleepy?',
-           examples:[{en:'I am a Pokemon trainer.',he:'אני מאמן פוקימונים.'},{en:'Psyduck is a very funny yellow duck.',he:'פסיידאק הוא ברווז צהוב ומצחיק מאוד.'},{en:'Snorlax is huge and always sleepy.',he:'סנורלקס ענק ותמיד ישנוני.'}],
-           mistake:'Pikachu <b>are</b> yellow. → Pikachu <b>is</b> yellow.',
-           hook:'פוקימון אחד מקבל is, קבוצה מקבלת are!'}
+        "id": "u1",
+        "n": 1,
+        "icon": "🔬",
+        "color": "gold",
+        "cefr": "A1",
+        "title": "Funny Science Lab & Silly Experiments",
+        "he": "מעבדת מדע מצחיקה וניסויים שטותיים (am / is / are)",
+        "lead": "ברוכה הבאה למעבדה! ביחידה הזו לומדים לתאר חפצים, ניסוי ותוצאות מצחיקות בעזרת הפועל To Be (am / is / are).",
+        "canDo": [
+          "לתאר חפץ במעבדה: The bottle is green",
+          "לתאר את עצמי: I am a young scientist",
+          "לשאול שאלה: Is the water warm? Yes, it is!"
         ],
-        words:[
-          {en:'trainer',he:'מאמן',pron:'TRAY-ner',ex:'Every trainer wants to become the champion.',exHe:'כל מאמן רוצה להפוך לאלוף.'},
-          {en:'funny',he:'מצחיק',pron:'FUN-ee',ex:'Psyduck makes funny faces every time it gets confused.',exHe:'פסיידאק עושה פרצופים מצחיקים בכל פעם שהוא מתבלבל.'},
-          {en:'electric',he:'חשמלי',pron:'ee-LEK-trik',ex:'Pikachu has powerful electric attacks.',exHe:'לפיקאצ\'ו יש מתקפות חשמליות חזקות.'},
-          {en:'silly',he:'שטותי / מצחיקול',pron:'SIL-ee',ex:'That silly Pokemon put a bucket on its head!',exHe:'הפוקימון השטותי הזה שם דלי על הראש שלו!'},
-          {en:'sleepy',he:'ישנוני',pron:'SLEE-pee',ex:'Snorlax is too sleepy to wake up for breakfast.',exHe:'סנורלקס ישנוני מדי מכדי לקום לארוחת בוקר.'},
-          {en:'laugh',he:'לצחוק',pron:'LAF',ex:'Maayan and Pikachu laugh together at every joke.',exHe:'מעיין ופיקאצ\'ו צוחקים ביחד מכל בדיחה.'},
-          {en:'creature',he:'יצור',pron:'KREE-cher',ex:'A Pokemon is a cool creature with wild surprises.',exHe:'פוקימון הוא יצור מגניב עם הפתעות פרועות.'}
+        "fact": "ניסוי מצחיק ופשוט: סודה לשתייה וחומץ יוצרים המון בועות גז. זה בדיוק מה שמרים עוגות בתנור!",
+        "rules": [
+          {
+            "id": "a1-be-pokemon",
+            "title": "הפועל To Be במעבדה: am / is / are",
+            "short": "I am · He/She/It is · We/They are",
+            "formula": "I am a young scientist.\nThe bottle is green and cold.\nThe bubbles are big and round.\nIs the water warm? Yes, it is!",
+            "body": "משתמשים ב-<b>am</b> עם I, ב-<b>is</b> עם חפץ אחד (It / The bottle), וב-<b>are</b> עם כמה חפצים (They / The bubbles). כדי לשאול שאלה הופכים את הסדר: Is the bottle green?",
+            "examples": [
+              {
+                "en": "I am a young scientist.",
+                "he": "אני מדענית צעירה."
+              },
+              {
+                "en": "The bottle is green and cold.",
+                "he": "הבקבוק ירוק וקר."
+              },
+              {
+                "en": "The bubbles are big and round.",
+                "he": "הבועות גדולות ועגולות."
+              }
+            ],
+            "mistake": "The bubbles <b>is</b> big. → The bubbles <b>are</b> big.",
+            "hook": "חפץ אחד מקבל is, כמה חפצים מקבלים are."
+          }
         ],
-        reading:{
-          title:'הפוקימון הראשון והמצחיק של מעיין',
-          passage:'Maayan is a new Pokemon trainer. Today, he visits Professor Oak at the laboratory. On the table, there are three Poke Balls: red, blue, and green. Suddenly, a silly Psyduck sneezes and drops a box of banana snacks on the Professor’s hat! Everyone laughs out loud. Then a small yellow Pikachu jumps out, puts on funny sunglasses, and says "Pika Pika!" Maayan smiles and says: "You are hilarious. We are best friends now!"',
-          vocabulary:[
-            {en:'trainer',he:'מאמן'},{en:'laboratory',he:'מעבדה'},{en:'silly',he:'שטותי / מצחיקול'},{en:'sneezes',he:'מתעטש'},
-            {en:'drops',he:'מפיל'},{en:'snacks',he:'חטיפים'},{en:'laughs',he:'צוחק'},{en:'sunglasses',he:'משקפי שמש'},
-            {en:'smiles',he:'מחייך'},{en:'hilarious',he:'קורע מצחוק'},{en:'friends',he:'חברים'},{en:'suddenly',he:'פתאום'}
+        "words": [
+          {
+            "en": "experiment",
+            "he": "ניסוי",
+            "pron": "ik-SPER-ih-ment",
+            "ex": "This experiment is very funny.",
+            "exHe": "הניסוי הזה מאוד מצחיק."
+          },
+          {
+            "en": "scientist",
+            "he": "מדען / מדענית",
+            "pron": "SY-en-tist",
+            "ex": "I am a young scientist.",
+            "exHe": "אני מדענית צעירה."
+          },
+          {
+            "en": "bubble",
+            "he": "בועה",
+            "pron": "BUB-ul",
+            "ex": "The bubbles are big and round.",
+            "exHe": "הבועות גדולות ועגולות."
+          },
+          {
+            "en": "bottle",
+            "he": "בקבוק",
+            "pron": "BOT-ul",
+            "ex": "The bottle is green and cold.",
+            "exHe": "הבקבוק ירוק וקר."
+          },
+          {
+            "en": "mix",
+            "he": "לערבב",
+            "pron": "MIKS",
+            "ex": "We mix water and soap.",
+            "exHe": "אנחנו מערבבים מים וסבון."
+          },
+          {
+            "en": "drop",
+            "he": "טיפה",
+            "pron": "DROP",
+            "ex": "One drop of color is enough.",
+            "exHe": "טיפה אחת של צבע מספיקה."
+          },
+          {
+            "en": "laugh",
+            "he": "לצחוק",
+            "pron": "LAF",
+            "ex": "The class laughs at the funny result.",
+            "exHe": "הכיתה צוחקת מהתוצאה המצחיקה."
+          }
+        ],
+        "reading": {
+          "title": "ניסוי הר געש קטן וקולני",
+          "passage": "Today is experiment day in the science lab. Maayan is a young scientist. On the table there is a small bottle, a box of baking soda and a cup of vinegar. First, she puts two spoons of soda in the bottle. Then she adds the vinegar. Suddenly the bottle is loud and white foam is on the table! The bubbles are warm and the class laughs. Her teacher says: \"You are a real scientist!\"",
+          "vocabulary": [
+            {
+              "en": "experiment",
+              "he": "ניסוי"
+            },
+            {
+              "en": "table",
+              "he": "שולחן"
+            },
+            {
+              "en": "soda",
+              "he": "סודה"
+            },
+            {
+              "en": "vinegar",
+              "he": "חומץ"
+            },
+            {
+              "en": "spoon",
+              "he": "כף"
+            },
+            {
+              "en": "foam",
+              "he": "קצף"
+            },
+            {
+              "en": "warm",
+              "he": "חמים"
+            },
+            {
+              "en": "laughs",
+              "he": "צוחק"
+            },
+            {
+              "en": "suddenly",
+              "he": "פתאום"
+            },
+            {
+              "en": "teacher",
+              "he": "מורה"
+            }
           ],
-          questions:[
-            {q:'מה קרה כשפסיידאק השטותי התעטש במעבדה?',opts:['הוא הפיל קופסת חטיפי בננה על הכובע של הפרופסור','הוא נרדם על הרצפה','הוא עף דרך החלון'],ans:'הוא הפיל קופסת חטיפי בננה על הכובע של הפרופסור',why:'בקטע כתוב: a silly Psyduck sneezes and drops a box of banana snacks on the Professor’s hat!'},
-            {q:'מה פיקאצ\'ו שם על עצמו כשקפץ החוצה?',opts:['משקפי שמש מצחיקים','כובע של שף','נעלי ספורט ענקיות'],ans:'משקפי שמש מצחיקים',why:'בקטע כתוב: a small yellow Pikachu jumps out, puts on funny sunglasses.'}
+          "questions": [
+            {
+              "q": "מה מעיין שמה בבקבוק קודם?",
+              "opts": [
+                "שתי כפות סודה לשתייה",
+                "כוס חומץ",
+                "מים חמים"
+              ],
+              "ans": "שתי כפות סודה לשתייה",
+              "why": "בקטע כתוב: First, she puts two spoons of soda in the bottle."
+            },
+            {
+              "q": "מה קורה כשמוסיפים חומץ?",
+              "opts": [
+                "הבקבוק רועש וקצף לבן יוצא",
+                "הבקבוק מתקרר ונעלם",
+                "המים הופכים לכחולים"
+              ],
+              "ans": "הבקבוק רועש וקצף לבן יוצא",
+              "why": "בקטע כתוב: Suddenly the bottle is loud and white foam is on the table!"
+            }
           ]
         },
-        grammar:[
-          {t:'mcq',id:'u1.x1',skill:'grammar',rule:'a1-be-pokemon',q:'Pikachu ___ fast and super funny.',opts:['is','are','am'],ans:'is',why:'נושא יחיד מקבל is: Pikachu is.',hint:'יחיד → is.'},
-          {t:'mcq',id:'u1.x2',skill:'grammar',rule:'a1-be-pokemon',q:'I ___ a Pokemon trainer.',opts:['am','is','are'],ans:'am',why:'עם I תמיד בא am: I am a trainer.',hint:'I → am.'},
-          {t:'type',id:'u1.x3',skill:'grammar',rule:'a1-be-pokemon',q:'השלם את המילה באנגלית: Psyduck is very ___ (מצחיק).',ans:['funny'],why:'מצחיק באנגלית = funny.',hint:'מתחיל ב-f (5 אותיות).'},
-          {t:'scr',id:'u1.x4',skill:'grammar',rule:'a1-be-pokemon',q:'סדר את המשפט: סנורלקס ענק ותמיד ישנוני.',sentence:'Snorlax is huge and sleepy.',ans:['Snorlax is huge and sleepy.'],why:'Snorlax + is + huge and sleepy.',hint:'מתחילים ב-Snorlax.'},
-          {t:'gap',id:'u1.x5',skill:'grammar',rule:'a1-be-pokemon',q:'השלם את הפועל החסר (am / is / are):',sentence:'Psyduck and Pikachu ___ funny friends.',ans:['are'],why:'שני פוקימונים זה רבים (They), לכן משתמשים ב-are.',hint:'רבים → are.'}
+        "grammar": [
+          {
+            "t": "mcq",
+            "id": "u1.x1",
+            "skill": "grammar",
+            "rule": "a1-be-pokemon",
+            "q": "The bottle ___ green and cold.",
+            "opts": [
+              "is",
+              "are",
+              "am"
+            ],
+            "ans": "is",
+            "why": "חפץ אחד מקבל is: The bottle is.",
+            "hint": "יחיד → is."
+          },
+          {
+            "t": "mcq",
+            "id": "u1.x2",
+            "skill": "grammar",
+            "rule": "a1-be-pokemon",
+            "q": "I ___ a young scientist.",
+            "opts": [
+              "am",
+              "is",
+              "are"
+            ],
+            "ans": "am",
+            "why": "עם I תמיד בא am.",
+            "hint": "I → am."
+          },
+          {
+            "t": "type",
+            "id": "u1.x3",
+            "skill": "grammar",
+            "rule": "a1-be-pokemon",
+            "q": "השלימי את הפועל: The bubbles ___ big and round.",
+            "ans": [
+              "are"
+            ],
+            "why": "כמה בועות = רבים (They), ולכן are.",
+            "hint": "רבים → are."
+          },
+          {
+            "t": "scr",
+            "id": "u1.x4",
+            "skill": "grammar",
+            "rule": "a1-be-pokemon",
+            "q": "סדרי את המשפט: הבועות גדולות וחגולות.",
+            "sentence": "The bubbles are big and round.",
+            "ans": [
+              "The bubbles are big and round."
+            ],
+            "why": "The bubbles + are + big and round.",
+            "hint": "מתחילים ב-The bubbles."
+          },
+          {
+            "t": "gap",
+            "id": "u1.x5",
+            "skill": "grammar",
+            "rule": "a1-be-pokemon",
+            "q": "השלימי את הפועל בשאלה (am / is / are):",
+            "sentence": "___ the water warm? Yes, it is!",
+            "ans": [
+              "Is"
+            ],
+            "why": "שאלה על חפץ אחד מתחילה ב-Is.",
+            "hint": "יחיד → Is."
+          },
+          {
+            "t": "type",
+            "id": "u1.x6",
+            "skill": "writing",
+            "rule": "a1-be-pokemon",
+            "q": "כתיבה: כתבי באנגלית \"אני מדענית צעירה.\"",
+            "ans": [
+              "I am a young scientist"
+            ],
+            "why": "I am + a young scientist.",
+            "hint": "מתחילים ב-I am."
+          }
         ]
       },
       {
@@ -1006,6 +2264,770 @@ function defaultUnitsForProfile(){
           {t:'type',id:'u4.x3',skill:'grammar',rule:'a1-ps-pokemon',q:'הוסף s לפועל עבור גוף שלישי: A bee ___ (visit) hundreds of flowers.',ans:['visits'],why:'visit מקבל s בסוף: visits.',hint:'visits.'},
           {t:'scr',id:'u4.x4',skill:'grammar',rule:'a1-ps-pokemon',q:'סדר את המשפט: ציפורים שרות ביער בכל בוקר.',sentence:'Birds sing in the forest every morning.',ans:['Birds sing in the forest every morning.'],why:'Birds + sing + in the forest + every morning.',hint:'מתחילים ב-Birds.'},
           {t:'gap',id:'u4.x5',skill:'grammar',rule:'a1-ps-pokemon',q:'השלם את הפועל ב-Present Simple עבור נושא ברבים:',sentence:'Fireflies ___ up the dark forest at night.',ans:['light'],why:'עם They (רבים) הפועל נשאר בצורת המקור light.',hint:'light (5 אותיות).'}
+        ]
+      },
+      {
+        "id": "u5",
+        "n": 5,
+        "icon": "🚀",
+        "color": "purple",
+        "cefr": "A1",
+        "title": "Space Trip: Planets and the Past (was / were)",
+        "he": "מסע בחלל: כוכבי לכת וזמן עבר (was / were)",
+        "lead": "ביחידה הזו טסים לחלל ולומדים לספר על העבר בעזרת was ו-were: איך היה על הירח, ואיך היו החיים לפני הרבה שנים.",
+        "canDo": [
+          "לתאר את העבר עם was / were",
+          "לספר איפה הייתי: I was at the space club",
+          "לשאול שאלות על העבר: Was the Moon quiet? Yes, it was!"
+        ],
+        "fact": "על הירח אין אוויר, ולכן אין שם קול. אסטרונאוטים מדברים דרך רדיו בלבד — העולם שם שקט לגמרי!",
+        "rules": [
+          {
+            "id": "core-be-past",
+            "title": "פועל To Be בעבר: was / were",
+            "short": "I / he / she / it was · you / we / they were",
+            "formula": "I was at home.\nThe Moon was quiet and grey.\nThe astronauts were happy.\nWere you at school? Yes, I was.",
+            "body": "העבר של am / is הוא <b>was</b>. העבר של are הוא <b>were</b>. עם I, he, she, it אומרים was. עם you, we, they אומרים were. שלילה: wasn't / weren't.",
+            "examples": [
+              {
+                "en": "The Moon was quiet and grey.",
+                "he": "הירח היה שקט ואפור."
+              },
+              {
+                "en": "The astronauts were far from home.",
+                "he": "האסטרונאוטים היו רחוקים מהבית."
+              },
+              {
+                "en": "We were at the space club yesterday.",
+                "he": "היינו במועדון החלל אתמול."
+              }
+            ],
+            "mistake": "The astronauts <b>was</b> happy. → The astronauts <b>were</b> happy.",
+            "hook": "אחד = was, כמה = were."
+          }
+        ],
+        "words": [
+          {
+            "en": "planet",
+            "he": "כוכב לכת",
+            "pron": "PLAN-it",
+            "ex": "Mars is the red planet.",
+            "exHe": "מאדים הוא כוכב הלכת האדום."
+          },
+          {
+            "en": "star",
+            "he": "כוכב",
+            "pron": "STAR",
+            "ex": "The Sun is a big star.",
+            "exHe": "השמש היא כוכב גדול."
+          },
+          {
+            "en": "moon",
+            "he": "ירח",
+            "pron": "MOON",
+            "ex": "The Moon was very quiet.",
+            "exHe": "הירח היה שקט מאוד."
+          },
+          {
+            "en": "rocket",
+            "he": "טיל / חללית",
+            "pron": "ROK-it",
+            "ex": "The rocket was fast and loud.",
+            "exHe": "הטיל היה מהיר ורועש."
+          },
+          {
+            "en": "astronaut",
+            "he": "אסטרונאוט",
+            "pron": "AS-tro-not",
+            "ex": "Two astronauts were on the Moon.",
+            "exHe": "שני אסטרונאוטים היו על הירח."
+          },
+          {
+            "en": "space",
+            "he": "חלל",
+            "pron": "SPAYS",
+            "ex": "Space is cold and dark.",
+            "exHe": "החלל קר וחשוך."
+          },
+          {
+            "en": "far",
+            "he": "רחוק",
+            "pron": "FAR",
+            "ex": "The stars were very far.",
+            "exHe": "הכוכבים היו רחוקים מאוד."
+          }
+        ],
+        "reading": {
+          "title": "שני אסטרונאוטים על הירח",
+          "passage": "In 1969, two astronauts were on the Moon. The Moon was quiet and grey. There were no trees and no water. The astronauts were far from home, but they were happy. They had a small flag and a camera. Back on Earth, people were very excited. Today the Moon is still a big mystery for scientists.",
+          "vocabulary": [
+            {
+              "en": "astronauts",
+              "he": "אסטרונאוטים"
+            },
+            {
+              "en": "quiet",
+              "he": "שקט"
+            },
+            {
+              "en": "grey",
+              "he": "אפור"
+            },
+            {
+              "en": "flag",
+              "he": "דגל"
+            },
+            {
+              "en": "camera",
+              "he": "מצלמה"
+            },
+            {
+              "en": "excited",
+              "he": "נרגש"
+            },
+            {
+              "en": "mystery",
+              "he": "תעלומה"
+            },
+            {
+              "en": "scientists",
+              "he": "מדענים"
+            }
+          ],
+          "questions": [
+            {
+              "q": "איך היה הירח לפי הקטע?",
+              "opts": [
+                "שקט ואפור",
+                "רועש וירוק",
+                "חם ומלא עצים"
+              ],
+              "ans": "שקט ואפור",
+              "why": "בקטע כתוב: The Moon was quiet and grey."
+            },
+            {
+              "q": "מה הרגישו האנשים בכדור הארץ?",
+              "opts": [
+                "הם היו מאוד נרגשים",
+                "הם היו עצובים",
+                "הם היו עייפים"
+              ],
+              "ans": "הם היו מאוד נרגשים",
+              "why": "בקטע כתוב: Back on Earth, people were very excited."
+            }
+          ]
+        },
+        "grammar": [
+          {
+            "t": "mcq",
+            "id": "u5.x1",
+            "skill": "grammar",
+            "rule": "core-be-past",
+            "q": "The Moon ___ quiet and grey.",
+            "opts": [
+              "was",
+              "were",
+              "is"
+            ],
+            "ans": "was",
+            "why": "The Moon = it, ולכן was.",
+            "hint": "יחיד → was."
+          },
+          {
+            "t": "mcq",
+            "id": "u5.x2",
+            "skill": "grammar",
+            "rule": "core-be-past",
+            "q": "The astronauts ___ far from home.",
+            "opts": [
+              "were",
+              "was",
+              "are"
+            ],
+            "ans": "were",
+            "why": "astronauts = they, ולכן were.",
+            "hint": "רבים → were."
+          },
+          {
+            "t": "type",
+            "id": "u5.x3",
+            "skill": "grammar",
+            "rule": "core-be-past",
+            "q": "השלימי: I ___ at the space club yesterday.",
+            "ans": [
+              "was"
+            ],
+            "why": "עם I בעבר משתמשים ב-was.",
+            "hint": "I → was."
+          },
+          {
+            "t": "scr",
+            "id": "u5.x4",
+            "skill": "grammar",
+            "rule": "core-be-past",
+            "q": "סדרי את המשפט: הכוכבים היו רחוקים מאוד.",
+            "sentence": "The stars were very far.",
+            "ans": [
+              "The stars were very far."
+            ],
+            "why": "The stars + were + very far.",
+            "hint": "מתחילים ב-The stars."
+          },
+          {
+            "t": "gap",
+            "id": "u5.x5",
+            "skill": "grammar",
+            "rule": "core-be-past",
+            "q": "השלימי את שאלת העבר:",
+            "sentence": "___ you at school yesterday? Yes, I was.",
+            "ans": [
+              "Were"
+            ],
+            "why": "עם you בעבר שואלים Were you…?",
+            "hint": "you → Were."
+          },
+          {
+            "t": "type",
+            "id": "u5.x6",
+            "skill": "writing",
+            "rule": "core-be-past",
+            "q": "כתיבה: כתבי באנגלית \"הטיל היה מהיר.\"",
+            "ans": [
+              "The rocket was fast"
+            ],
+            "why": "The rocket + was + fast.",
+            "hint": "מתחילים ב-The rocket was."
+          }
+        ]
+      },
+      {
+        "id": "u6",
+        "n": 6,
+        "icon": "🗓️",
+        "color": "gold",
+        "cefr": "A1",
+        "title": "Days, Numbers and Plural Words",
+        "he": "ימים בשבוע, מספרים ורבים",
+        "lead": "לומדים את ימי השבוע, מתי מוסיפים s ואיך מבדילים בין דבר אחד להרבה דברים.",
+        "canDo": [
+          "למנות את ימי השבוע",
+          "לספר מה קורה בכל יום: On Monday I read books",
+          "להבדיל בין one planet ל-two planets"
+        ],
+        "fact": "שמות ימי השבוע באנגלית מגיעים מהשמיים: Sunday הוא יום השמש, Monday הוא יום הירח, ו-Saturday הוא יום כוכב הלכת שבתאי.",
+        "rules": [
+          {
+            "id": "core-days",
+            "title": "ימי השבוע ומילות זמן",
+            "short": "Sunday … Saturday · on + יום · at + שעה",
+            "formula": "Sunday · Monday · Tuesday · Wednesday · Thursday · Friday · Saturday\nOn Monday I read about stars.\nAt six o'clock we watch the sky.",
+            "body": "כל יום בשבוע נכתב ב<b>אות גדולה</b>: Sunday, Monday… עם יום בשבוע משתמשים ב-<b>on</b>: on Friday. עם שעה משתמשים ב-<b>at</b>: at six o'clock.",
+            "examples": [
+              {
+                "en": "On Sunday I have space club.",
+                "he": "ביום ראשון יש לי מועדון חלל."
+              },
+              {
+                "en": "We build rockets on Saturday.",
+                "he": "אנחנו בונים טילים ביום שבת."
+              },
+              {
+                "en": "At eight o'clock I look at the stars.",
+                "he": "בשמונה אני מסתכלת על הכוכבים."
+              }
+            ],
+            "mistake": "I have space club <b>in</b> Monday. → I have space club <b>on</b> Monday.",
+            "hook": "יום בשבוע = on, שעה = at."
+          },
+          {
+            "id": "core-plural",
+            "title": "אחד או הרבה? singular / plural",
+            "short": "one planet → two planets · child → children",
+            "formula": "one star  →  two stars\none box  →  two boxes\none child  →  two children\nthis planet  →  these planets",
+            "body": "להוספת רבים מוסיפים <b>s</b>: star → stars. אחרי <b>s, sh, ch, x</b> מוסיפים <b>es</b>: box → boxes. יש גם צורות לא רגילות: child → children, man → men, mouse → mice. לדבר אחד אומרים <b>this</b>, ולהרבה אומרים <b>these</b>.",
+            "examples": [
+              {
+                "en": "This is one planet. These are many planets.",
+                "he": "זה כוכב לכת אחד. אלה כוכבי לכת רבים."
+              },
+              {
+                "en": "There are three big boxes on the shelf.",
+                "he": "יש שלוש קופסאות גדולות על המדף."
+              },
+              {
+                "en": "Two children look at the Moon.",
+                "he": "שני ילדים מסתכלים על הירח."
+              }
+            ],
+            "mistake": "two <b>childs</b> → two <b>children</b>",
+            "hook": "אחד = this, הרבה = these + s בסוף המילה."
+          }
+        ],
+        "words": [
+          {
+            "en": "Sunday",
+            "he": "יום ראשון",
+            "pron": "SUN-day",
+            "ex": "On Sunday I have space club.",
+            "exHe": "ביום ראשון יש לי מועדון חלל."
+          },
+          {
+            "en": "Monday",
+            "he": "יום שני",
+            "pron": "MUN-day",
+            "ex": "On Monday I read about stars.",
+            "exHe": "ביום שני אני קוראת על כוכבים."
+          },
+          {
+            "en": "Wednesday",
+            "he": "יום רביעי",
+            "pron": "WENZ-day",
+            "ex": "On Wednesday we watch a film.",
+            "exHe": "ביום רביעי אנחנו צופות בסרט."
+          },
+          {
+            "en": "Friday",
+            "he": "יום שישי",
+            "pron": "FRY-day",
+            "ex": "On Friday I meet my friends.",
+            "exHe": "ביום שישי אני פוגשת חברים."
+          },
+          {
+            "en": "Saturday",
+            "he": "יום שבת",
+            "pron": "SAT-er-day",
+            "ex": "On Saturday we build rockets.",
+            "exHe": "ביום שבת אנחנו בונים טילים."
+          },
+          {
+            "en": "week",
+            "he": "שבוע",
+            "pron": "WEEK",
+            "ex": "My week is busy and fun.",
+            "exHe": "השבוע שלי עמוס וכיפי."
+          },
+          {
+            "en": "day",
+            "he": "יום",
+            "pron": "DAY",
+            "ex": "Every day I learn one new fact.",
+            "exHe": "כל יום אני לומדת עובדה חדשה אחת."
+          }
+        ],
+        "reading": {
+          "title": "השבוע של מועדון החלל",
+          "passage": "My week is busy. On Sunday I go to space club. On Monday and Wednesday I read books about stars. On Friday I watch a film with my family, and on Saturday I build paper rockets. My friend Noa has two telescopes and three big maps. She loves planets. We are a small team, but we have many ideas.",
+          "vocabulary": [
+            {
+              "en": "busy",
+              "he": "עמוס"
+            },
+            {
+              "en": "club",
+              "he": "מועדון"
+            },
+            {
+              "en": "stars",
+              "he": "כוכבים"
+            },
+            {
+              "en": "film",
+              "he": "סרט"
+            },
+            {
+              "en": "build",
+              "he": "לבנות"
+            },
+            {
+              "en": "paper",
+              "he": "נייר"
+            },
+            {
+              "en": "telescopes",
+              "he": "טלסקופים"
+            },
+            {
+              "en": "maps",
+              "he": "מפות"
+            },
+            {
+              "en": "team",
+              "he": "צוות"
+            },
+            {
+              "en": "ideas",
+              "he": "רעיונות"
+            }
+          ],
+          "questions": [
+            {
+              "q": "מה נועה אוהבת?",
+              "opts": [
+                "כוכבי לכת",
+                "סרטים מצוירים",
+                "כדורגל"
+              ],
+              "ans": "כוכבי לכת",
+              "why": "בקטע כתוב: She loves planets."
+            },
+            {
+              "q": "מה עושים ביום שבת?",
+              "opts": [
+                "בונים טילי נייר",
+                "קוראים ספרים",
+                "הולכים למועדון חלל"
+              ],
+              "ans": "בונים טילי נייר",
+              "why": "בקטע כתוב: on Saturday I build paper rockets."
+            }
+          ]
+        },
+        "grammar": [
+          {
+            "t": "mcq",
+            "id": "u6.x1",
+            "skill": "grammar",
+            "rule": "core-days",
+            "q": "I have space club ___ Sunday.",
+            "opts": [
+              "on",
+              "in",
+              "at"
+            ],
+            "ans": "on",
+            "why": "עם יום בשבוע משתמשים ב-on.",
+            "hint": "יום → on."
+          },
+          {
+            "t": "mcq",
+            "id": "u6.x2",
+            "skill": "grammar",
+            "rule": "core-plural",
+            "q": "There are two big ___ on the table.",
+            "opts": [
+              "boxes",
+              "box",
+              "boxs"
+            ],
+            "ans": "boxes",
+            "why": "אחרי x מוסיפים es: box → boxes.",
+            "hint": "box + es."
+          },
+          {
+            "t": "type",
+            "id": "u6.x3",
+            "skill": "grammar",
+            "rule": "core-days",
+            "q": "כתבי את היום השני בשבוע באנגלית:",
+            "ans": [
+              "Monday"
+            ],
+            "why": "היום השני הוא Monday.",
+            "hint": "מתחיל ב-M."
+          },
+          {
+            "t": "scr",
+            "id": "u6.x4",
+            "skill": "grammar",
+            "rule": "core-days",
+            "q": "סדרי את המשפט: ביום שישי אני פוגשת חברים.",
+            "sentence": "On Friday I meet my friends.",
+            "ans": [
+              "On Friday I meet my friends."
+            ],
+            "why": "On Friday + I meet + my friends.",
+            "hint": "מתחילים ב-On Friday."
+          },
+          {
+            "t": "gap",
+            "id": "u6.x5",
+            "skill": "grammar",
+            "rule": "core-plural",
+            "q": "השלימי את צורת הרבים:",
+            "sentence": "One child, two ___ .",
+            "ans": [
+              "children"
+            ],
+            "why": "הרבים של child הוא children.",
+            "hint": "child → children."
+          },
+          {
+            "t": "type",
+            "id": "u6.x6",
+            "skill": "writing",
+            "rule": "core-days",
+            "q": "כתיבה: כתבי באנגלית \"ביום שבת אנחנו בונים טילים.\"",
+            "ans": [
+              "On Saturday we build rockets"
+            ],
+            "why": "On Saturday + we build rockets.",
+            "hint": "מתחילים ב-On Saturday."
+          }
+        ]
+      },
+      {
+        "id": "u7",
+        "n": 7,
+        "icon": "🧭",
+        "color": "cyan",
+        "cefr": "A1",
+        "title": "Where Is It? Positions and Belonging",
+        "he": "איפה זה? מקומות, שייכות ומילות יחס",
+        "lead": "לומדים לתאר איפה חפצים נמצאים, ולמי הם שייכים: in, on, under, next to, בין היתר — וגם Maayan's ו-s'.",
+        "canDo": [
+          "לתאר מקום: The book is on the shelf",
+          "לספר למי שייך חפץ: Noa's map",
+          "לשאול: Where is my pen? It is under the bed"
+        ],
+        "fact": "אסטרונאוטים בתחנת החלל \"מצמידים\" כל כלי לרצפה או לקיר, אחרת הוא פשוט צף ומתעופף בחדר!",
+        "rules": [
+          {
+            "id": "core-place",
+            "title": "מילות יחס של מקום",
+            "short": "in · on · under · next to · between · behind · in front of",
+            "formula": "in the box · on the shelf · under the bed\nnext to the door · between the desk and the wall\nbehind the door · in front of the window",
+            "body": "מילות היחס אומרות איפה משהו נמצא. <b>in</b> = בתוך, <b>on</b> = על, <b>under</b> = מתחת, <b>next to</b> = ליד, <b>between</b> = בין שני דברים, <b>behind</b> = מאחורי, <b>in front of</b> = לפני.",
+            "examples": [
+              {
+                "en": "The rocket model is on the shelf.",
+                "he": "דגם הטיל נמצא על המדף."
+              },
+              {
+                "en": "My notebooks are under the bed.",
+                "he": "המחברות שלי מתחת למיטה."
+              },
+              {
+                "en": "The cat is behind the door.",
+                "he": "החתול מאחורי הדלת."
+              }
+            ],
+            "mistake": "The pen is <b>in</b> the table. → The pen is <b>on</b> the table.",
+            "hook": "in = בפנים, on = על המשטח, under = מתחת."
+          },
+          {
+            "id": "core-belonging",
+            "title": "שייכות: 's ו-s'",
+            "short": "Maayan's book · my friends' room",
+            "formula": "Maayan's notebook is on the desk.\nMy sister's bag is blue.\nThe girls' room is very tidy.",
+            "body": "כדי לומר שדבר שייך למישהו מוסיפים <b>'s</b> אחרי השם: Noa's map. אם השם ברבים ומסתיים ב-s, מוסיפים רק גרש אחרי ה-s: the girls' room. עם חפצים לא מוסיפים 's: the door of the room.",
+            "examples": [
+              {
+                "en": "Noa's map is on the wall.",
+                "he": "המפה של נועה על הקיר."
+              },
+              {
+                "en": "My friend's pen is in the basket.",
+                "he": "העט של החברה שלי בסל."
+              },
+              {
+                "en": "The students' books are on the shelf.",
+                "he": "הספרים של התלמידים על המדף."
+              }
+            ],
+            "mistake": "the <b>girls</b> room → the <b>girls'</b> room",
+            "hook": "אדם אחד = 's, הרבה עם s = רק גרש '."
+          }
+        ],
+        "words": [
+          {
+            "en": "under",
+            "he": "מתחת",
+            "pron": "UN-der",
+            "ex": "The books are under the bed.",
+            "exHe": "הספרים מתחת למיטה."
+          },
+          {
+            "en": "behind",
+            "he": "מאחורי",
+            "pron": "bee-HYND",
+            "ex": "The cat is behind the door.",
+            "exHe": "החתול מאחורי הדלת."
+          },
+          {
+            "en": "between",
+            "he": "בין",
+            "pron": "bee-TWEEN",
+            "ex": "The basket is between the desk and the wall.",
+            "exHe": "הסל בין השולחן לקיר."
+          },
+          {
+            "en": "next to",
+            "he": "ליד",
+            "pron": "NEKST too",
+            "ex": "My bed is next to the window.",
+            "exHe": "המיטה שלי ליד החלון."
+          },
+          {
+            "en": "shelf",
+            "he": "מדף",
+            "pron": "SHELF",
+            "ex": "The rocket is on the shelf.",
+            "exHe": "הטיל על המדף."
+          },
+          {
+            "en": "basket",
+            "he": "סל",
+            "pron": "BAS-kit",
+            "ex": "My pens are in a blue basket.",
+            "exHe": "העטים שלי בסל כחול."
+          },
+          {
+            "en": "corner",
+            "he": "פינה",
+            "pron": "KOR-ner",
+            "ex": "The telescope is in the corner.",
+            "exHe": "הטלסקופ בפינה."
+          }
+        ],
+        "reading": {
+          "title": "דגם הטיל האבוד",
+          "passage": "Maayan's room is small but full of space things. Her rocket model is on the shelf, next to a big star poster. Her books are under the bed, and her notebooks are in a blue basket between the desk and the wall. The cat likes to sleep behind the door. Where is Maayan's red pen? It is in her sister's bag!",
+          "vocabulary": [
+            {
+              "en": "room",
+              "he": "חדר"
+            },
+            {
+              "en": "full",
+              "he": "מלא"
+            },
+            {
+              "en": "poster",
+              "he": "פוסטר"
+            },
+            {
+              "en": "bed",
+              "he": "מיטה"
+            },
+            {
+              "en": "notebooks",
+              "he": "מחברות"
+            },
+            {
+              "en": "wall",
+              "he": "קיר"
+            },
+            {
+              "en": "sleep",
+              "he": "לישון"
+            },
+            {
+              "en": "pen",
+              "he": "עט"
+            },
+            {
+              "en": "bag",
+              "he": "תיק"
+            },
+            {
+              "en": "sister",
+              "he": "אחות"
+            }
+          ],
+          "questions": [
+            {
+              "q": "איפה נמצא דגם הטיל?",
+              "opts": [
+                "על המדף",
+                "מתחת למיטה",
+                "בתיק של אחותה"
+              ],
+              "ans": "על המדף",
+              "why": "בקטע כתוב: Her rocket model is on the shelf."
+            },
+            {
+              "q": "איפה העט האדום של מעיין?",
+              "opts": [
+                "בתיק של אחותה",
+                "על השולחן",
+                "מאחורי הדלת"
+              ],
+              "ans": "בתיק של אחותה",
+              "why": "בקטע כתוב: It is in her sister's bag!"
+            }
+          ]
+        },
+        "grammar": [
+          {
+            "t": "mcq",
+            "id": "u7.x1",
+            "skill": "grammar",
+            "rule": "core-place",
+            "q": "My books are ___ the bed.",
+            "opts": [
+              "under",
+              "between",
+              "next"
+            ],
+            "ans": "under",
+            "why": "under = מתחת.",
+            "hint": "מתחת → under."
+          },
+          {
+            "t": "mcq",
+            "id": "u7.x2",
+            "skill": "grammar",
+            "rule": "core-belonging",
+            "q": "___ map is on the wall.",
+            "opts": [
+              "Noa's",
+              "Noa",
+              "Noas'"
+            ],
+            "ans": "Noa's",
+            "why": "אדם אחד מקבל 's: Noa's map.",
+            "hint": "שם + 's."
+          },
+          {
+            "t": "type",
+            "id": "u7.x3",
+            "skill": "grammar",
+            "rule": "core-place",
+            "q": "השלימי: The cat is ___ the door. (מאחורי)",
+            "ans": [
+              "behind"
+            ],
+            "why": "מאחורי = behind.",
+            "hint": "behind."
+          },
+          {
+            "t": "scr",
+            "id": "u7.x4",
+            "skill": "grammar",
+            "rule": "core-place",
+            "q": "סדרי את המשפט: הסל בין השולחן לקיר.",
+            "sentence": "The basket is between the desk and the wall.",
+            "ans": [
+              "The basket is between the desk and the wall."
+            ],
+            "why": "between … and …",
+            "hint": "מתחילים ב-The basket."
+          },
+          {
+            "t": "gap",
+            "id": "u7.x5",
+            "skill": "grammar",
+            "rule": "core-belonging",
+            "q": "השלימי את השייכות לרבים:",
+            "sentence": "The ___ books are on the shelf. (של התלמידים)",
+            "ans": [
+              "students'"
+            ],
+            "why": "רבים עם s מקבלים רק גרש: students'.",
+            "hint": "students + '"
+          },
+          {
+            "t": "type",
+            "id": "u7.x6",
+            "skill": "writing",
+            "rule": "core-belonging",
+            "q": "כתיבה: כתבי באנגלית \"הספר של נועה על המדף.\"",
+            "ans": [
+              "Noa's book is on the shelf"
+            ],
+            "why": "Noa's book + is + on the shelf.",
+            "hint": "מתחילים ב-Noa's book."
+          }
         ]
       }
     ];
@@ -1430,53 +3452,224 @@ function defaultScenariosForProfile(){
       }
     ];
   }
-  const isMaayan = S.name==='מעיין' || CURRENT_LEARNER_PROFILE.id==='MAAYAN' || CURRENT_LEARNER_PROFILE.interests.includes('פוקימון');
+  const isMaayan = S.name==='מעיין' || CURRENT_LEARNER_PROFILE.id==='MAAYAN' || CURRENT_LEARNER_PROFILE.interests.some(i=>['בעלי חיים','טבע','חלל','מדע','פוקימון'].includes(i));
   if(isMaayan){
     return [
       {
-        id:'maayan-oak', icon:'⚡', title:'פגישה מצחיקה עם פרופסור אוק', en:'Funny Lab Visit with Prof. Oak',
-        who:'Prof. Oak', role:'חוקר פוקימונים מצחיק ומפוזר', level, focus:'Be & Funny Pokemon', unit:'u1',
-        desc:'פרופסור אוק פוגש אותך במעבדה — ופסיידאק בדיוק עשה בלגן מצחיק! בחר את הפוקימון שלך.',
-        opening:'Welcome to the Pokemon Lab, Maayan! Oops — Psyduck just put my glasses on Snorlax! Are you ready to pick your first funny Pokemon partner?',
-        openingHe:'ברוך הבא למעבדת הפוקימונים, מעיין! אופס — פסיידאק הרגע שם את המשקפיים שלי על סנורלקס! אתה מוכן לבחור את שותף הפוקימון המצחיק הראשון שלך?',
-        startWords:[{en:'trainer',he:'מאמן'},{en:'funny',he:'מצחיק'}],
-        steps:[
-          {bot:'Haha! Look at the starters on the desk! Which funny Pokemon is your favourite?',he:'חחח! הסתכל על הפוקימונים על השולחן! איזה פוקימון מצחיק הכי אהוב עליך?',suggestions:['I like Pikachu because it is fast and super funny!','Snorlax is hilarious because it is huge and always sleepy.','I love Squirtle with its cool sunglasses!']},
-          {bot:'Wait, Pikachu just jumped on my head and stole a banana snack! What do you say to it in English?',he:'רגע, פיקאצ\'ו הרגע קפץ לי על הראש וגנב חטיף בננה! מה אתה אומר לו באנגלית?',suggestions:['Hey Pikachu, you are so silly!','Hahaha, Pikachu is my funniest best friend!','Pikachu, give the banana back and smile!']},
-          {bot:'That made me laugh! What funny items do you have in your trainer backpack today?',he:'זה הצחיק אותי! אילו חפצים מצחיקים יש לך בתרמיל המאמן שלך היום?',suggestions:['I have five Poke Balls and a giant cheese sandwich!','I have a funny hat and snacks for Pikachu.','I have potions and a squeaky rubber duck!']}
+        "id": "maayan-lab",
+        "icon": "🔬",
+        "title": "מעבדת המדע המצחיקה של ד\"ר נועה",
+        "en": "Dr. Noa's Funny Science Lab",
+        "who": "Dr. Noa",
+        "role": "מדענית שאוהבת ניסויים מצחיקים",
+        "level": "A1",
+        "focus": "am / is / are & Science Words",
+        "unit": "u1",
+        "desc": "ד\"ר נועה מזמינה אותך למעבדה: מתארים חפצים, צבעים ותוצאות של ניסוי — בעזרת am / is / are.",
+        "opening": "Welcome to my science lab! Look at this bottle — it is green and the bubbles are huge. Are you ready to make a funny experiment with me?",
+        "openingHe": "ברוכה הבאה למעבדה שלי! הסתכלי על הבקבוק הזה — הוא ירוק והבועות ענקיות. את מוכנה לעשות איתי ניסוי מצחיק?",
+        "startWords": [
+          {
+            "en": "experiment",
+            "he": "ניסוי"
+          },
+          {
+            "en": "bubble",
+            "he": "בועה"
+          }
         ],
-        more:['Is Psyduck silly or smart?','Who is the sleepiest Pokemon in the world?','What snack does your Pokemon love most?'],
-        words:[{en:'silly',he:'שטותי'},{en:'sleepy',he:'ישנוני'},{en:'laugh',he:'לצחוק'}]
+        "steps": [
+          {
+            "bot": "Great! First, tell me about one thing on the table. What color is it, and what is it?",
+            "he": "מעולה! קודם כל, ספרי לי על חפץ אחד על השולחן. איזה צבע הוא ומה הוא?",
+            "suggestions": [
+              "The bottle is green and cold.",
+              "The water is blue and very cold.",
+              "The box is small and yellow."
+            ]
+          },
+          {
+            "bot": "Perfect! Now we mix the soda and the vinegar. What happens? Is the mixture cold or warm?",
+            "he": "מושלם! עכשיו נערבב את הסודה והחומץ. מה קורה? התערובת קרה או חמה?",
+            "suggestions": [
+              "The mixture is warm and very loud!",
+              "The bubbles are big and white.",
+              "It is loud, and the class laughs."
+            ]
+          },
+          {
+            "bot": "That made me laugh! Tell me about you: are you a young scientist?",
+            "he": "זה הצחיק אותי! ספרי לי על עצמך: את מדענית צעירה?",
+            "suggestions": [
+              "Yes, I am a young scientist!",
+              "I am a curious scientist and I love experiments.",
+              "We are a good science team!"
+            ]
+          }
+        ],
+        "more": [
+          "Is the water warm or cold?",
+          "Are the bubbles big or small?",
+          "What color is your favorite experiment?"
+        ],
+        "words": [
+          {
+            "en": "scientist",
+            "he": "מדען / מדענית"
+          },
+          {
+            "en": "laugh",
+            "he": "לצחוק"
+          },
+          {
+            "en": "mix",
+            "he": "לערבב"
+          }
+        ]
       },
       {
-        id:'maayan-wild', icon:'🐘', title:'מועדון עובדות מדהימות על בעלי חיים', en:'Amazing Animal Facts Club',
-        who:'Ranger Noa', role:'שומרת טבע שאוספת עובדות מדהימות', level, focus:'can / can\'t & Animal Facts', unit:'u2',
-        desc:'נועה מזמינה אותך למועדון עובדות הטבע — מגלים מה בעלי חיים יכולים לעשות ומה בכלל לא, באנגלית.',
-        opening:'Welcome to the Animal Facts Club, Maayan! Here is fact number one: a flea can jump one hundred times its own body length! Can you guess which big animal can\'t jump at all?',
-        openingHe:'ברוך הבא למועדון עובדות הטבע, מעיין! הנה עובדה מספר אחת: פרעוש יכול לקפוץ פי מאה מאורך הגוף שלו! אתה יכול לנחש איזה בעל חיים גדול בכלל לא יכול לקפוץ?',
-        startWords:[{en:'cheetah',he:'צ\'יטה'},{en:'penguin',he:'פינגווין'}],
-        steps:[
-          {bot:'Exactly! An elephant is huge, but it can\'t jump even one centimeter. Which animal fact surprises you the most?',he:'בדיוק! פיל הוא ענק, אבל הוא לא יכול לקפוץ אפילו סנטימטר אחד. איזו עובדה על בעלי חיים הכי מפתיעה אותך?',suggestions:['A cheetah can run faster than a car in the city.','A penguin can swim very fast, but it can\'t fly.','A dolphin can sleep with one eye open.']},
-          {bot:'Amazing! Now imagine you meet a penguin at the beach. What can it do, and what can\'t it do?',he:'מדהים! עכשיו תדמיין שאתה פוגש פינגווין על החוף. מה הוא יכול לעשות ומה הוא לא יכול לעשות?',suggestions:['It can swim and dive deep, but it can\'t fly.','A penguin can walk on ice, but it can\'t climb trees.','It can catch fish, but it can\'t run fast.']},
-          {bot:'You are a real animal expert, Maayan! If you could have one animal super power, which one would you choose?',he:'אתה מומחה אמיתי לבעלי חיים, מעיין! אם היית יכול לקבל כוח-על אחד של בעל חיים, איזה היית בוחר?',suggestions:['I want to run like a cheetah and win every race!','I want to hear like an elephant and find lost things.','I want to swim like a dolphin and dive very deep.']}
+        "id": "maayan-space",
+        "icon": "🚀",
+        "title": "משימת חלל עם טייסת הכוכבים",
+        "en": "Space Mission with the Star Crew",
+        "who": "Captain Tamar",
+        "role": "מפקדת משימת חלל",
+        "level": "A1",
+        "focus": "was / were & Space Facts",
+        "unit": "u5",
+        "desc": "קפטן תמר מספרת על טיסה לירח, ומתרגלת איתך את זמן העבר was / were.",
+        "opening": "Welcome aboard, Maayan! Last year we were on the Moon. It was quiet and grey. Were you ever in a rocket?",
+        "openingHe": "ברוכה הבאה על הסיפון, מעיין! בשנה שעברה היינו על הירח. הוא היה שקט ואפור. היית פעם בטיל?",
+        "startWords": [
+          {
+            "en": "rocket",
+            "he": "טיל"
+          },
+          {
+            "en": "planet",
+            "he": "כוכב לכת"
+          }
         ],
-        more:['Can a bat see in the dark?','Which animal sleeps the most hours?','Can a camel live for weeks without water?'],
-        words:[{en:'cheetah',he:'צ\'יטה'},{en:'wing',he:'כנף'},{en:'climb',he:'לטפס'}]
+        "steps": [
+          {
+            "bot": "The Moon was amazing! What was the most surprising thing for you in space?",
+            "he": "הירח היה מדהים! מה היה הדבר הכי מפתיע בשבילך בחלל?",
+            "suggestions": [
+              "It was very quiet and there was no sound.",
+              "The stars were bright and very far.",
+              "It was cold and dark in space."
+            ]
+          },
+          {
+            "bot": "Exactly! Where were you yesterday afternoon?",
+            "he": "בדיוק! איפה היית אתמול אחר הצהריים?",
+            "suggestions": [
+              "I was at the space club yesterday.",
+              "I was at home with my family.",
+              "We were at school until four o'clock."
+            ]
+          },
+          {
+            "bot": "One last question, captain: which planet is your favorite, and why?",
+            "he": "שאלה אחרונה, קפטן: איזה כוכב לכת הכי אהוב עליך, ולמה?",
+            "suggestions": [
+              "I love Mars because it is red and exciting.",
+              "Saturn is my favorite because of its big rings.",
+              "Earth is the best planet because of the oceans."
+            ]
+          }
+        ],
+        "more": [
+          "Was the Moon quiet?",
+          "Were the astronauts happy?",
+          "Is space cold or warm?"
+        ],
+        "words": [
+          {
+            "en": "moon",
+            "he": "ירח"
+          },
+          {
+            "en": "astronaut",
+            "he": "אסטרונאוט"
+          },
+          {
+            "en": "far",
+            "he": "רחוק"
+          }
+        ]
       },
       {
-        id:'maayan-world', icon:'🌍', title:'תחנת הטבע של ריינג\'ר דן', en:'Ranger Dan\'s Wildlife Station',
-        who:'Ranger Dan', role:'חוקר טבע שאוהב עובדות מוזרות', level, focus:'Present Simple & World Animal Facts', unit:'u4',
-        desc:'דן מציג לך יום שלם ביער הגשם ומספר עובדות מדהימות על בעלי חיים ועל העולם.',
-        opening:'Welcome to the wildlife station, Maayan! Every morning the rainforest wakes up: birds sing, monkeys climb, and a sloth goes back to sleep. What do you do every morning?',
-        openingHe:'ברוך הבא לתחנת הטבע, מעיין! בכל בוקר יער הגשם מתעורר: ציפורים שרות, קופים מטפסים, ועצלן חוזר לישון. מה אתה עושה בכל בוקר?',
-        startWords:[{en:'sloth',he:'עצלן'},{en:'rainforest',he:'יער גשם'}],
-        steps:[
-          {bot:'Here is a wild fact: a sloth sleeps about twenty hours a day and comes down from the tree only once a week. What does a busy bee do every day?',he:'הנה עובדה מטורפת: עצלן ישן בערך עשרים שעות ביום ויורד מהעץ רק פעם בשבוע. מה עושה דבורה עסוקה בכל יום?',suggestions:['A bee visits hundreds of flowers and makes honey.','It flies from flower to flower all day.','Bees work together in a big team.']},
-          {bot:'Wonderful! Now tell me about your own day. What do you do every morning before school?',he:'נהדר! עכשיו ספר לי על היום שלך. מה אתה עושה בכל בוקר לפני בית הספר?',suggestions:['I wake up early and eat breakfast with my family.','I brush my teeth and pack my backpack.','I listen to music and walk to school with friends.']},
-          {bot:'You know so much about the world, Maayan! What is the most amazing animal fact you have ever heard?',he:'אתה יודע כל כך הרבה על העולם, מעיין! מהי העובדה המדהימה ביותר על בעלי חיים ששמעת אי פעם?',suggestions:['An octopus has three hearts and blue blood.','A blue whale has a heart the size of a car.','Fireflies light up the forest like tiny lamps.']}
+        "id": "maayan-world",
+        "icon": "🌍",
+        "title": "מועדון עובדות העולם והטבע",
+        "en": "Ranger Dan's World Facts Club",
+        "who": "Ranger Dan",
+        "role": "חוקר טבע שאוסף עובדות מוזרות",
+        "level": "A1",
+        "focus": "Present Simple & Plural Words",
+        "unit": "u6",
+        "desc": "דן מציג עובדות מדהימות על בעלי חיים ועל העולם, ומתרגל איתך ימים בשבוע ורבים.",
+        "opening": "Welcome to the world facts club, Maayan! Here is a fact: a sloth sleeps about twenty hours a day. What does a busy bee do every day?",
+        "openingHe": "ברוכה הבאה למועדון עובדות העולם, מעיין! הנה עובדה: עצלן ישן בערך עשרים שעות ביום. מה עושה דבורה עסוקה בכל יום?",
+        "startWords": [
+          {
+            "en": "sloth",
+            "he": "עצלן"
+          },
+          {
+            "en": "honey",
+            "he": "דבש"
+          }
         ],
-        more:['Why do birds sing in the morning?','What does a camel have in its hump?','How long can a whale hold its breath?'],
-        words:[{en:'sloth',he:'עצלן'},{en:'honey',he:'דבש'},{en:'forest',he:'יער'}]
+        "steps": [
+          {
+            "bot": "Right! A bee visits hundreds of flowers. What do you do every morning before school?",
+            "he": "נכון! דבורה מבקרת מאות פרחים. מה את עושה בכל בוקר לפני בית הספר?",
+            "suggestions": [
+              "I wake up early and eat breakfast.",
+              "I read one page about space.",
+              "I go to school with my friends."
+            ]
+          },
+          {
+            "bot": "Lovely! Which day of the week is your favorite, and what do you do on that day?",
+            "he": "נהדר! איזה יום בשבוע הכי אהוב עליך, ומה את עושה ביום הזה?",
+            "suggestions": [
+              "My favorite day is Saturday, because we build rockets.",
+              "I love Friday, because we watch a film.",
+              "On Sunday I go to space club."
+            ]
+          },
+          {
+            "bot": "You know so much about the world! Tell me one amazing fact about animals.",
+            "he": "את יודעת כל כך הרבה על העולם! ספרי לי עובדה מדהימה אחת על בעלי חיים.",
+            "suggestions": [
+              "An octopus has three hearts and blue blood.",
+              "Two children can see the Moon with one telescope.",
+              "A blue whale has a heart the size of a car."
+            ]
+          }
+        ],
+        "more": [
+          "How many hours does a sloth sleep?",
+          "What do bees make?",
+          "Are there many stars in the sky?"
+        ],
+        "words": [
+          {
+            "en": "sloth",
+            "he": "עצלן"
+          },
+          {
+            "en": "week",
+            "he": "שבוע"
+          },
+          {
+            "en": "fact",
+            "he": "עובדה"
+          }
+        ]
       }
     ];
   }
@@ -1616,8 +3809,12 @@ function compareAnswer(given, accepted){
   }
   const target=stripAccents(normEN(accepted[0]));
   if(target.indexOf(' ')===-1 && target.length>=5 && lev(gPlain,target)<=1) return {ok:true,near:true};
+  // Writing answers: ignore capital letters and all punctuation (a missing full stop is fine).
+  const gLoose=looseAnswer(given);
+  if(gLoose) for(const a of accepted){ if(gLoose===looseAnswer(a)) return {ok:true,near:false}; }
   return {ok:false,near:false};
 }
+function looseAnswer(s){return String(s||'').toLowerCase().replace(/[’‘`´']/g,'').replace(/[^a-z0-9\u0590-\u05FF]+/g,' ').replace(/\s+/g,' ').trim()}
 function thinHint(target,lvl){
   const words=String(target).split(' '), he=/[\u0590-\u05FF]/.test(target);
   if(lvl<=1){
@@ -1639,8 +3836,8 @@ const ACHIEVEMENTS = [
   {id:'words60',icon:'🧠',name:'60 מילים',desc:'60 מילים במעגל החזרה',test:S=>Object.keys(S.words).length>=60},
   {id:'mastered20',icon:'🏆',name:'20 מילים יציבות',desc:'20 מילים ברמה 4+',test:S=>Object.values(S.words).filter(w=>(w.box||0)>=4).length>=20},
   {id:'unit1',icon:'✅',name:'יחידה ראשונה',desc:'סיום יחידה 1',test:S=>{const u=UNITS[0];return u.exercises.every(e=>S.prog[e.id]&&S.prog[e.id].done)}},
-  {id:'unit4',icon:'🚀',name:'חצי מסלול',desc:'סיום 2 יחידות',test:S=>UNITS.slice(0,2).every(u=>u.exercises.every(e=>S.prog[e.id]&&S.prog[e.id].done))},
-  {id:'allunits',icon:'👑',name:'המסלול המלא',desc:'סיום כל 4 היחידות',test:S=>UNITS.every(u=>u.exercises.every(e=>S.prog[e.id]&&S.prog[e.id].done))},
+  {id:'unit4',icon:'🚀',name:'שתי יחידות',desc:'סיום 2 יחידות',test:S=>UNITS.slice(0,2).every(u=>u.exercises.every(e=>S.prog[e.id]&&S.prog[e.id].done))},
+  {id:'allunits',icon:'👑',name:'המסלול המלא',desc:'סיום כל היחידות',test:S=>UNITS.every(u=>u.exercises.every(e=>S.prog[e.id]&&S.prog[e.id].done))},
   {id:'chat1',icon:'💬',name:'שיחה ראשונה',desc:'שיחת AI ראשונה',test:S=>S.stats.chats>=1},
   {id:'chat5',icon:'🗣️',name:'5 שיחות',desc:'5 שיחות עם המאמנת',test:S=>S.stats.chats>=5},
   {id:'exam85',icon:'📝',name:'מבחן מצוין',desc:'85+ במבחן מסכם',test:S=>S.exam.best>=85},
@@ -1654,7 +3851,7 @@ const ACHIEVEMENT_ES={
   streak3:['Racha de 3','3 días seguidos'],streak7:['Semana completa','7 días seguidos'],
   words25:['25 palabras','25 palabras en tu ciclo de repaso'],words60:['60 palabras','60 palabras en tu ciclo de repaso'],
   mastered20:['20 palabras dominadas','20 palabras en nivel 4+'],unit1:['Primera unidad','Terminar la unidad 1'],
-  unit4:['Medio recorrido','Terminar 2 unidades'],allunits:['El recorrido completo','Terminar las 4 unidades'],
+  unit4:['Dos unidades','Terminar 2 unidades'],allunits:['El recorrido completo','Terminar todas las unidades'],
   chat1:['Primera conversación','Primera charla con IA'],chat5:['5 charlas','5 charlas con la entrenadora'],
   exam85:['Examen excelente','85+ en el examen final'],review50:['50 repasos','50 repasos inteligentes'],
   speak:['Voz segura','Primera práctica de habla'],perfect10:['Sin errores','10 respuestas correctas seguidas']
@@ -1695,7 +3892,7 @@ function freshState(){
     daily:{date:todayKey(), xp:0, answers:0, reviews:0, chats:0, minutes:0},
     settings:{sound:true, ttsRate:.9, autoSpeak:false, showTr:true, fontScale:1, colorMode:'dark', highContrast:false, readingSpacing:false, goal:60, correction:'balanced', level:'A1'},
     prog:{}, words:{}, rules:{}, unitPos:{}, seen:{intro:{},units:{}},
-    stats:{answers:0, correct:0, streak:0, bestStreak:0, reviews:0, chats:0, speak:0, speakScore:0, totalMinutes:0, bySkill:{vocab:{a:0,c:0},grammar:{a:0,c:0},reading:{a:0,c:0},listening:{a:0,c:0}}},
+    stats:{answers:0, correct:0, streak:0, bestStreak:0, reviews:0, chats:0, speak:0, speakScore:0, totalMinutes:0, bySkill:{vocab:{a:0,c:0},grammar:{a:0,c:0},reading:{a:0,c:0},listening:{a:0,c:0},writing:{a:0,c:0}}},
     badges:{}, exam:{last:null, best:0, attempts:0, active:null},
     review:{lastDate:'', doneToday:0, queue:[], idx:0, results:[]},
     chat:{scenario:'', messages:[], history:[], localTurn:0, sessionStart:0, learned:{}, sessions:0},
@@ -1990,7 +4187,7 @@ UI_TRANSLATIONS.push(['במעגל החזרה','In review','En repaso'],['יצי�
 /* Spanish interface for the Hebrew-for-Spanish-speakers module (Yuli). */
 UI_TRANSLATIONS.push(
   ['התקדמות במודול הנוכחי:','Progress in this module:','Progreso en el módulo actual:'],
-  ['סיימ/י את 4 היחידות כדי לפתוח את מודול ההמשך.','Complete the 4 units to unlock the next module.','Completa las 4 unidades para abrir el siguiente módulo.'],
+  ['סיימ/י את כל היחידות כדי לפתוח את מודול ההמשך.','Complete all the units to unlock the next module.','Completa todas las unidades para abrir el siguiente módulo.'],
   ['סולם המודולים','Module ladder','Escalera de módulos'],
   ['שיחה חופשית עם ג׳מיני על כל היחידות במודול הנוכחי','Free conversation with Gemini about all the units in this module','Conversación libre con Gemini sobre todas las unidades de este módulo'],
   ['מבחן מסכם למודול','Module final test','Examen final del módulo'],
@@ -2195,8 +4392,8 @@ UI_TRANSLATIONS.push(
   ['20 מילים יציבות','20 mastered words','20 palabras dominadas'],
   ['25 מילים במעגל החזרה','25 words in your review cycle','25 palabras en tu ciclo de repaso'],
   ['60 מילים במעגל החזרה','60 words in your review cycle','60 palabras en tu ciclo de repaso'],
-  ['חצי מסלול','Half the path','Medio recorrido'],['סיום 2 יחידות','Finishing 2 units','Terminar 2 unidades'],
-  ['המסלול המלא','The full path','El recorrido completo'],['סיום כל 4 היחידות','Finishing all 4 units','Terminar las 4 unidades'],
+  ['שתי יחידות','Two units','Dos unidades'],['סיום 2 יחידות','Finishing 2 units','Terminar 2 unidades'],
+  ['המסלול המלא','The full path','El recorrido completo'],['סיום כל היחידות','Finishing all the units','Terminar todas las unidades'],
   ['שיחה ראשונה','First conversation','Primera conversación'],['שיחת AI ראשונה','First AI chat','Primera charla con IA'],
   ['5 שיחות','5 chats','5 charlas'],['5 שיחות עם המאמנת','5 chats with the coach','5 charlas con la entrenadora'],
   ['50 חזרות','50 reviews','50 repasos'],['50 חזרות חכמות','50 smart reviews','50 repasos inteligentes'],
@@ -3508,7 +5705,7 @@ function renderOnboardingModal(){
           <div class="spinner" style="width:48px; height:48px; margin:0 auto 16px auto; border-width:4px;"></div>
           <h3>✨ מייצר לומדה מותאמת אישית (${esc(learningLanguageLabel(st.learningLanguage))})...</h3>
           <p class="small muted" style="max-width:380px; margin:8px auto 0 auto; line-height:1.6;">
-            המערכת מרכיבה עבורך 4 יחידות לימוד מותאמות ברמת <strong>${esc(scores.level)}</strong>, סביב <strong>${esc(st.interests.join(', '))}</strong> עם כללי דקדוק, קטעי קריאה ותרגילים אינטראקטיביים!
+            המערכת מרכיבה עבורך ${UNITS.length} יחידות לימוד מותאמות ברמת <strong>${esc(scores.level)}</strong>, סביב <strong>${esc(st.interests.join(', '))}</strong> עם כללי דקדוק, קטעי קריאה ותרגילים אינטראקטיביים!
           </p>
         </div>
       `;
@@ -5804,7 +8001,7 @@ function recordAdaptiveChatTurn(userText, aiRes){
     ['sports',/football|soccer|sport|run|gym|dance|כדורגל|ספורט|ריקוד/i,'ספורט ותנועה / Sports'],
     ['architecture',/architect|design|building|house|studio|אדריכלות|עיצוב/i,'עיצוב ואדריכלות / Design'],
     ['fashion',/fashion|style|dress|fabric|trend|אופנה|סטייל/i,'אופנה / Fashion'],
-    ['tech',/game|pokemon|tech|app|computer|משחק|טכנולוגיה/i,'טכנולוגיה ומשחקים / Tech']
+    ['science',/space|planet|star|science|nature|experiment|חלל|מדע|טבע/i,'חלל ומדע / Space & Science']
   ];
   interestMatchers.forEach(([,regex,label])=>{
     if(regex.test(userText||'') && !adaptive.discoveredInterests.includes(label)){
@@ -6083,7 +8280,7 @@ function continuationUnlockCardHTML(compact=false){
         <div style="flex:1;min-width:220px">
           <span class="tag lime">🏆 ${isEs?'¡Módulo completado!':'סיימת את כל המשימות!'}</span>
           <h2 style="margin-top:6px;font-size:1.1rem">${isEs?'Tu siguiente módulo ya está listo':'מודול ההמשך מוכן ונפתח עבורך!'}</h2>
-          <p class="small muted" style="margin-top:3px"><b>${esc(nextLabel)}</b> · ${isEs?'4 unidades nuevas, vocabulario y conversaciones.':'4 יחידות חדשות, אוצר מילים, קריאה ושיחות AI ברמה הבאה — תוך שמירה על ה-XP והרצף שלך.'}</p>
+          <p class="small muted" style="margin-top:3px"><b>${esc(nextLabel)}</b> · ${isEs?`${UNITS.length} unidades nuevas, vocabulario y conversaciones.`:`${UNITS.length} יחידות חדשות, אוצר מילים, קריאה ושיחות AI ברמה הבאה — תוך שמירה על ה-XP והרצף שלך.`}</p>
         </div>
         <button class="btn primary" data-act="advance-continuation-module">🚀 ${isEs?'Abrir siguiente módulo':'פתח מודול המשך'}</button>
       </div>
@@ -6096,7 +8293,7 @@ function continuationUnlockCardHTML(compact=false){
       <div style="flex:1;min-width:210px">
         <span class="tag gold">🔒 ${isEs?'Siguiente módulo':'מודול ההמשך מחכה לך'} · ${PENDING_NEXT_CURRICULUM?esc(PENDING_NEXT_CURRICULUM.level||''):`שלב ${nextStage}`}</span>
         <div class="small" style="margin-top:5px"><b>${PENDING_NEXT_CURRICULUM?esc(PENDING_NEXT_CURRICULUM.title||''):(isEs?`Módulo de Continuación ${nextStage-1}`:`מודול המשך ${nextStage-1} — קפיצת מדרגה`)}</b></div>
-        <p class="tiny muted" style="margin-top:2px">${isEs?'Completa las 4 unidades o aprueba el examen final (75+) para desbloquearlo automáticamente.':'השלמת 4 היחידות או ציון 75+ במבחן המסכם תפתח את מודול ההמשך אוטומטית.'}</p>
+        <p class="tiny muted" style="margin-top:2px">${isEs?'Completa las 4 unidades o aprueba el examen final (75+) para desbloquearlo automáticamente.':'השלמת כל היחידות או ציון 75+ במבחן המסכם תפתח את מודול ההמשך אוטומטית.'}</p>
       </div>
       <span class="tag">${courseOverallPercent()}%</span>
     </div>
@@ -6365,7 +8562,7 @@ function pageLearn(){
     <div class="page-head">
       <div>
         <h1 class="page-title">🗺️ ${esc(courseTitle)}</h1>
-        <p class="page-sub">התקדמות במודול הנוכחי: <b>${coursePct}%</b> · סיימ/י את 4 היחידות כדי לפתוח את מודול ההמשך.</p>
+        <p class="page-sub">התקדמות במודול הנוכחי: <b>${coursePct}%</b> · סיימ/י את כל היחידות (${UNITS.length}) כדי לפתוח את מודול ההמשך.</p>
       </div>
       <span class="tag lime" style="margin-inline-start:auto">שלב ${CURRENT_MODULE_STAGE} · ${esc(S.settings.level||CURRENT_LEARNER_PROFILE.level||'A1')}</span>
     </div>
@@ -6991,7 +9188,7 @@ function exerciseCardHTML(){
   const isEs=CURRENT_UI_LANGUAGE==='es';
   const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
   const badge = ctx.scope==='review'?'🔁 חזרה':ctx.scope==='exam'?'📝 מבחן':ctx.scope==='drill'?'🎯 תרגול':ctx.scope==='reading'?'📖 הבנת הנקרא':`${u.icon||'📘'} יחידה ${u.n||''}`;
-  const skillTag = ex.skill==='grammar'?'דקדוק':ex.skill==='listening'?'שמיעה':ex.skill==='reading'?'הבנת הנקרא':'אוצר מילים';
+  const skillTag = ex.skill==='grammar'?'דקדוק':ex.skill==='listening'?'שמיעה':ex.skill==='reading'?'הבנת הנקרא':ex.skill==='writing'?'כתיבה':'אוצר מילים';
   let body='';
   const disabled=QS.answered?'disabled':'';
   const typePlaceholder=isEs?'Escribe aquí…':`הקלד ${learningLangInHe()}…`;
@@ -8834,14 +11031,40 @@ const SPEAK_SENTENCES_BARRY = [
   {en:'Can you pass the ball to your teammate quickly?',he:'אתה יכול למסור את הכדור לחבר שלך לקבוצה במהירות?'}
 ];
 const SPEAK_SENTENCES_MAAYAN = [
-  {en:'I am a Pokemon trainer and Pikachu is my funniest friend.',he:'אני מאמן פוקימונים ופיקאצ\'ו הוא החבר הכי מצחיק שלי.'},
-  {en:'Snorlax is huge, sleepy, and ate my giant cheese sandwich.',he:'סנורלקס ענק, ישנוני, ואכל את כריך הגבינה הענק שלי.'},
-  {en:'Psyduck makes silly faces and makes everyone laugh.',he:'פסיידאק עושה פרצופים שטותיים ומצחיק את כולם.'},
-  {en:'I have five Poke Balls and a funny hat in my backpack.',he:'יש לי חמישה פוקדורים וכובע מצחיק בתרמיל שלי.'},
-  {en:'Can Charizard fly over the mountains?',he:'האם צ\'אריזרד יכול לעוף מעל ההרים?'},
-  {en:'Snorlax can sleep all day, but it cannot run fast!',he:'סנורלקס יכול לישון כל היום, אבל הוא לא יכול לרוץ מהר!'},
-  {en:'Pikachu runs fast and chases giant soap bubbles every morning.',he:'פיקאצ\'ו רץ מהר ורודף אחרי בועות סבון ענקיות בכל בוקר.'},
-  {en:'We celebrate every victory with pizza and funny jokes.',he:'אנחנו חוגגים כל ניצחון עם פיצה ובדיחות מצחיקות.'}
+[
+    {
+      "en": "I am a young scientist and I love funny experiments.",
+      "he": "אני מדענית צעירה ואני אוהבת ניסויים מצחיקים."
+    },
+    {
+      "en": "The bottle is green and the bubbles are big.",
+      "he": "הבקבוק ירוק והבועות גדולות."
+    },
+    {
+      "en": "We mix water, soda and vinegar in the lab.",
+      "he": "אנחנו מערבבים מים, סודה וחומץ במעבדה."
+    },
+    {
+      "en": "The Moon was quiet and grey last night.",
+      "he": "הירח היה שקט ואפור בלילה שעבר."
+    },
+    {
+      "en": "Two astronauts were far from home.",
+      "he": "שני אסטרונאוטים היו רחוקים מהבית."
+    },
+    {
+      "en": "On Monday I read books about the stars.",
+      "he": "ביום שני אני קוראת ספרים על הכוכבים."
+    },
+    {
+      "en": "My rocket model is on the shelf, next to a star poster.",
+      "he": "דגם הטיל שלי על המדף, ליד פוסטר של כוכבים."
+    },
+    {
+      "en": "Plants need light and water to grow strong.",
+      "he": "צמחים צריכים אור ומים כדי לגדול חזק."
+    }
+  ]
 ];
 const SPEAK_SENTENCES_HADAR = [
   {en:'The Olympic sprinter broke the world record yesterday.',he:'האצן האולימפי שבר את שיא העולם אתמול.'},
@@ -8966,6 +11189,7 @@ function pageStats(){
     ['📚 אוצר מילים',ds.total?Math.round(ds.mastered/ds.total*100):0,`${ds.mastered} מילים יציבות`],
     ['📘 דקדוק',ruleStrength(),`${Object.keys(S.rules).length} כללים נפגשו`],
     ['📖 הבנת הנקרא',pct(bySkill.reading),`${bySkill.reading?bySkill.reading.a:0} תרגילי קריאה`],
+    ['✍️ כתיבה',pct(bySkill.writing),`${bySkill.writing?bySkill.writing.a:0} תרגילי כתיבה`],
     ['👂 שמיעה',pct(bySkill.listening),`${bySkill.listening?bySkill.listening.a:0} תרגילי שמיעה`],
     ['🎤 דיבור',speakAvg,`${S.stats.speak||0} אימוני דיבור`],
     ['💬 שיחה',chatScore,`${S.stats.chats||0} שיחות`]
@@ -9035,6 +11259,369 @@ function pageStats(){
   </div>`;
 }
 
+let ADMIN_LESSON_KEY='';
+let ADMIN_LESSON_LEVEL='';
+function lessonRank(level){
+  const l=String(level||'A1').toUpperCase().trim();
+  if(l.indexOf('PRE')===0) return 0;
+  if(l.indexOf('A2')===0) return 2;
+  if(l.indexOf('B')===0||l.indexOf('C')===0) return 3;
+  return 1;
+}
+const LESSON_PLAN_SECTIONS=[
+  {id:'past-regular',icon:'📅',minRank:0,title:'עבר פשוט – פעלים רגילים (+ed)',
+   goal:'התלמיד/ה מספר/ת מה עשה/תה בעבר עם פעלים רגילים.',
+   tip:'כלל מהיר: פועל + ed · like → liked · study → studied · stop → stopped. שואלים: Did you …? מה עונים: Yes, I did / No, I did not.',
+   verbs:[{v:'play',p:'played',ex:'I played football yesterday.',he:'שיחקתי כדורגל אתמול.'},
+     {v:'watch',p:'watched',ex:'She watched a film last night.',he:'היא צפתה בסרט אתמול בלילה.'},
+     {v:'visit',p:'visited',ex:'We visited my aunt on Saturday.',he:'ביקרנו אצל הדודה בשבת.'},
+     {v:'cook',p:'cooked',ex:'He cooked dinner for the family.',he:'הוא בישל ארוחת ערב למשפחה.'},
+     {v:'clean',p:'cleaned',ex:'I cleaned my room in the morning.',he:'ניקיתי את החדר בבוקר.'},
+     {v:'walk',p:'walked',ex:'They walked to the park.',he:'הם הלכו לפארק ברגל.'},
+     {v:'talk',p:'talked',ex:'My teacher talked to my parents.',he:'המורה שלי דיבר עם ההורים שלי.'},
+     {v:'help',p:'helped',ex:'I helped my mother in the kitchen.',he:'עזרתי לאמא שלי במטבח.'},
+     {v:'ask',p:'asked',ex:'She asked a good question in class.',he:'היא שאלה שאלה טובה בשיעור.'},
+     {v:'call',p:'called',ex:'He called me after dinner.',he:'הוא התקשר אלי אחרי ארוחת הערב.'},
+     {v:'open',p:'opened',ex:'We opened all the windows.',he:'פתחנו את כל החלונות.'},
+     {v:'close',p:'closed',ex:'She closed the shop at seven.',he:'היא סגרה את החנות בשבע.'},
+     {v:'finish',p:'finished',ex:'I finished my homework before eight.',he:'סיימתי שיעורי בית לפני שמונה.'},
+     {v:'study',p:'studied',ex:'She studied English for an hour.',he:'היא למדה אנגלית במשך שעה.'},
+     {v:'stop',p:'stopped',ex:'The bus stopped near the school.',he:'האוטובוס עצר ליד בית הספר.'},
+     {v:'carry',p:'carried',ex:'I carried all the bags upstairs.',he:'נשאתי את כל השקיות למעלה.',min:1},
+     {v:'try',p:'tried',ex:'She tried to fix her bike.',he:'היא ניסתה לתקן את האופניים שלה.',min:1},
+     {v:'travel',p:'traveled / travelled',ex:'We traveled to Eilat last summer.',he:'נסענו לאילת בקיץ שעבר.',min:2},
+     {v:'decide',p:'decided',ex:'My mother decided to buy a new car.',he:'אמא שלי החליטה לקנות מכונית חדשה.',min:2},
+     {v:'plan',p:'planned',ex:'They planned a surprise party.',he:'הם תכננו מסיבת הפתעה.',min:2}],
+   drills:[{q:'Yesterday I ___ (watch) a movie.',a:'watched'},{q:'Last week we ___ (visit) my grandmother.',a:'visited'},
+     {q:'She ___ (study) for the test.',a:'studied'},{q:'They ___ (play) football in the park.',a:'played'},
+     {q:'He ___ (stop) the car near the shop.',a:'stopped'},{q:'I ___ (cook) dinner for my family.',a:'cooked'},
+     {q:'We ___ (clean) the kitchen together.',a:'cleaned'},{q:'My sister ___ (walk) to school this morning.',a:'walked'},
+     {q:'My teacher ___ (talk) to my parents yesterday.',a:'talked'},{q:'I ___ (help) my mother in the kitchen.',a:'helped'},
+     {q:'She ___ (ask) a good question in class.',a:'asked'},{q:'He ___ (call) me after dinner.',a:'called'},
+     {q:'We ___ (open) all the windows.',a:'opened'},{q:'I ___ (finish) my homework before eight.',a:'finished'},
+     {q:'The baby ___ (cry) all night.',a:'cried',min:1},{q:'She ___ (try) to fix her bike.',a:'tried',min:1},
+     {q:'We ___ (travel) to Eilat last summer.',a:'traveled',min:2},{q:'They ___ (plan) a surprise party.',a:'planned',min:2}],
+   questions:['What did you do yesterday morning?','Where did you go last weekend?','What did you cook last week?',
+     'Did you watch anything fun yesterday?','What did you clean in your room?','Who visited your home last month?',
+     'What did you study at school this week?','Did you walk to school today? Why?','Who did you talk to after school?',
+     'Who did you help at home this week?','What did you finish today?','Did you open the window this morning?']},
+  {id:'past-irregular',icon:'⚡',minRank:0,title:'עבר פשוט – פעלים לא רגילים',
+   goal:'התלמיד/ה משתמש/ת נכון בפעלים לא רגילים בעבר בלי ed.',
+   tip:'אין ed – לומדים בזוגות ובעל פה. שואלים: Did you go? What did you eat? חוזרים על אותו פועל בשלוש צורות: היום / אתמול / שאלה.',
+   verbs:[{v:'go',p:'went',ex:'I went to the beach.',he:'הלכתי לחוף הים.'},{v:'see',p:'saw',ex:'We saw a big bird.',he:'ראינו ציפור גדולה.'},
+     {v:'eat',p:'ate',ex:'She ate pizza for lunch.',he:'היא אכלה פיצה בצהריים.'},{v:'drink',p:'drank',ex:'He drank a lot of water.',he:'הוא שתה הרבה מים.'},
+     {v:'have',p:'had',ex:'I had a long day.',he:'היה לי יום ארוך.'},{v:'do',p:'did',ex:'What did you do?',he:'מה עשית?'},
+     {v:'make',p:'made',ex:'She made a cake.',he:'היא הכינה עוגה.'},{v:'take',p:'took',ex:'He took the bus.',he:'הוא לקח את האוטובוס.'},
+     {v:'come',p:'came',ex:'They came late.',he:'הם הגיעו מאוחר.'},{v:'buy',p:'bought',ex:'I bought new shoes.',he:'קניתי נעליים חדשות.'},
+     {v:'think',p:'thought',ex:'I thought about it.',he:'חשבתי על זה.'},{v:'say',p:'said',ex:'He said hello.',he:'הוא אמר שלום.'},
+     {v:'get',p:'got',ex:'I got a good grade.',he:'קיבלתי ציון טוב.'},{v:'give',p:'gave',ex:'She gave me a book.',he:'היא נתנה לי ספר.'},
+     {v:'find',p:'found',ex:'We found the keys.',he:'מצאנו את המפתחות.'},{v:'sleep',p:'slept',ex:'I slept eight hours.',he:'ישנתי שמונה שעות.'},
+     {v:'meet',p:'met',ex:'I met my friends at the mall.',he:'פגשתי את החברים בקניון.'},{v:'leave',p:'left',ex:'She left early.',he:'היא עזבה מוקדם.'},
+     {v:'tell',p:'told',ex:'He told me a funny story.',he:'הוא סיפר לי סיפור מצחיק.'},{v:'feel',p:'felt',ex:'I felt tired after the game.',he:'הרגשתי עייף אחרי המשחק.'},
+     {v:'swim',p:'swam',ex:'We swam in the sea.',he:'שחינו בים.',min:1},{v:'write',p:'wrote',ex:'She wrote a letter.',he:'היא כתבה מכתב.',min:1},
+     {v:'run',p:'ran',ex:'He ran very fast.',he:'הוא רץ מהר מאוד.',min:1},{v:'read',p:'read',ex:'I read a great book.',he:'קראתי ספר מעולה.',min:1},
+     {v:'bring',p:'brought',ex:'She brought her laptop.',he:'היא הביאה את המחשב שלה.',min:2},{v:'teach',p:'taught',ex:'My father taught me to swim.',he:'אבא שלי לימד אותי לשחות.',min:2},
+     {v:'catch',p:'caught',ex:'The dog caught the ball.',he:'הכלב תפס את הכדור.',min:2},{v:'lose',p:'lost',ex:'I lost my keys yesterday.',he:'איבדתי את המפתחות אתמול.',min:2},
+     {v:'win',p:'won',ex:'Our team won the game.',he:'הקבוצה שלנו ניצחה במשחק.',min:2}],
+   drills:[{q:'I ___ (go) to the beach last Friday.',a:'went'},{q:'She ___ (eat) pasta for dinner.',a:'ate'},
+     {q:'We ___ (see) a huge whale.',a:'saw'},{q:'He ___ (buy) a new bike.',a:'bought'},
+     {q:'They ___ (come) to the party late.',a:'came'},{q:'I ___ (think) about your question.',a:'thought'},
+     {q:'She ___ (write) a message to her friend.',a:'wrote'},{q:'We ___ (drink) cold water after the game.',a:'drank'},
+     {q:'He ___ (take) the train to work.',a:'took'},{q:'I ___ (sleep) only five hours.',a:'slept'},
+     {q:'I ___ (meet) my friends at the mall.',a:'met'},{q:'She ___ (tell) me the truth.',a:'told'},
+     {q:'We ___ (find) a small cat in the garden.',a:'found'},{q:'He ___ (give) me his old phone.',a:'gave'},
+     {q:'They ___ (leave) the house at seven.',a:'left'},{q:'I ___ (feel) sick in the morning.',a:'felt'},
+     {q:'Our team ___ (win) the final.',a:'won',min:1},{q:'She ___ (bring) a cake to school.',a:'brought',min:2}],
+   questions:['What did you eat for breakfast?','Where did you go on your last trip?','What did you buy this month?',
+     'Who did you see yesterday?','What did you think about the film?','What did you do after school today?',
+     'Did you sleep well last night?','What did you read this week?','Who did you meet last weekend?',
+     'What did someone tell you today?','Did you lose anything this month?','What did you make at home lately?']},
+  {id:'be-have',icon:'🔑',minRank:0,title:'am / is / are / was / were · have / has / had · פעלים מודאליים',
+   goal:'שליטה בצורות am, is, are, was, were, has, have, had, can, can\'t, could, would, should have.',
+   tip:'להווה וליחיד: am / is · לרבים: are · לעבר: was (I, he, she, it) / were (you, we, they). have עם I / you / we / they, has עם he / she / it, had לכולם בעבר. should have = צורת ביקורת או חרטה: I should have studied.',
+   table:true,
+   verbs:[{v:'am',p:'I am ready.',ex:'I am at home now.',he:'אני בבית עכשיו.'},{v:'is',p:'She is a teacher.',ex:'He is my brother.',he:'הוא אחי.'},
+     {v:'are',p:'They are happy.',ex:'We are at school.',he:'אנחנו בבית הספר.'},{v:'was',p:'I was tired yesterday.',ex:'She was at work.',he:'היא היתה בעבודה.'},
+     {v:'were',p:'We were at the park.',ex:'They were late.',he:'הם איחרו.'},{v:'have',p:'I have a dog.',ex:'We have two classes today.',he:'יש לנו שני שיעורים היום.'},
+     {v:'has',p:'He has a new phone.',ex:'She has a big garden.',he:'יש לה גינה גדולה.'},{v:'had',p:'She had a long day.',ex:'I had a lot of homework.',he:'היה לי הרבה שיעורי בית.'},
+     {v:'there is',p:'There is a shop here.',ex:'There is a park near my house.',he:'יש פארק ליד הבית שלי.'},
+     {v:'there are',p:'There are two chairs.',ex:'There are many birds in the tree.',he:'יש הרבה ציפורים על העץ.'},
+     {v:'can',p:'I can swim.',ex:'He can drive a car.',he:'הוא יודע לנהוג.'},{v:"can't",p:"She can't cook.",ex:'They can\'t come today.',he:'הם לא יכולים לבוא היום.'},
+     {v:'could',p:'I could run fast.',ex:'Could you help me?',he:'תוכל/י לעזור לי?',min:1},{v:'would',p:'I would like tea.',ex:'Would you come with me?',he:'תבוא/י איתי?',min:1},
+     {v:'should',p:'You should rest.',ex:'You should drink more water.',he:'אתה צריך לשתות יותר מים.',min:1},
+     {v:'should have',p:'I should have studied.',ex:'You should have called me.',he:'היית צריך להתקשר אלי.',min:2}],
+   drills:[{q:'I ___ tired yesterday.',a:'was'},{q:'They ___ at school right now.',a:'are'},
+     {q:'She ___ a beautiful garden.',a:'has'},{q:'We ___ at the beach last week.',a:'were'},
+     {q:'He ___ swim very fast.',a:'can'},{q:'I ___ like a glass of water, please.',a:'would'},
+     {q:'You ___ told me earlier. (should have)',a:'should have'},{q:'I ___ run fast when I was six.',a:'could'},
+     {q:'My parents ___ a big house.',a:'have'},{q:'She ___ not at home yesterday.',a:'was'},
+     {q:'There ___ a small shop near my house.',a:'is'},{q:'There ___ many students in the class.',a:'are'},
+     {q:'We ___ two dogs and one cat.',a:'have'},{q:'It ___ very cold this morning.',a:'was'},
+     {q:'They ___ not ready for the test.',a:'were'},{q:'You ___ drink more water. (should)',a:'should',min:1}],
+   questions:['Where are you from? Where were you born?','What can you do very well? What can\'t you do?',
+     'What do you have in your bag?','What did you have for breakfast?','What could you do when you were six?',
+     'What would you like to do next weekend?','What should you have done yesterday but did not do?',
+     'Is there something you should not have said? Why?','What is there in your room?','Were you at home last night?',
+     'What should you do before a test?','How many brothers and sisters do you have?']},
+  {id:'present-persons',icon:'🗣️',minRank:0,title:'הווה: גוף ראשון, שני, שלישי ביחיד וברבים · תיאור דברים',
+   goal:'התלמיד/ה מדבר/ת על שגרה ועל רגע עכשיו, ומתאר/ת אנשים וחפצים.',
+   tip:'he / she / it מקבלים s: he goes, she watches, it works. שאלה: Do you …? / Does he …? שלילה: do not / does not. עכשיו קורה: am / is / are + ing. תיאור: The bag is big and black.',
+   table:true,
+   verbs:[{v:'I go',p:'You go',ex:'I go to school by bus.',he:'אני נוסע לבית הספר באוטובוס.'},{v:'He goes',p:'She goes',ex:'She goes to work at eight.',he:'היא הולכת לעבודה בשמונה.'},
+     {v:'I like',p:'He likes',ex:'He likes pizza.',he:'הוא אוהב פיצה.'},{v:'I have',p:'She has',ex:'She has two brothers.',he:'יש לה שני אחים.'},
+     {v:'I watch',p:'He watches',ex:'He watches TV in the evening.',he:'הוא צופה בטלוויזיה בערב.'},{v:'I study',p:'She studies',ex:'She studies English every day.',he:'היא לומדת אנגלית כל יום.'},
+     {v:'We play',p:'They play',ex:'They play tennis on Fridays.',he:'הם משחקים טניס בימי שישי.'},
+     {v:'I finish',p:'He finishes',ex:'He finishes work at five.',he:'הוא מסיים עבודה בחמש.'},
+     {v:'I teach',p:'She teaches',ex:'She teaches science at school.',he:'היא מלמדת מדעים בבית הספר.'},
+     {v:'I wash',p:'He washes',ex:'He washes his hands before dinner.',he:'הוא שוטף ידיים לפני ארוחת הערב.'},
+     {v:'I fly',p:'She flies',ex:'She flies to London every year.',he:'היא טסה ללונדון כל שנה.',min:1},
+     {v:'I am writing',p:'He is running',ex:'Look! He is running fast.',he:'תראה! הוא רץ מהר.',min:1},
+     {v:'We are eating',p:'They are eating',ex:'They are eating lunch now.',he:'הם אוכלים צהריים עכשיו.',min:1},
+     {v:'I am not working',p:'She is not working',ex:'She is not working today.',he:'היא לא עובדת היום.',min:2}],
+   drills:[{q:'She ___ (go) to work by bus.',a:'goes'},{q:'I ___ (like) apples.',a:'like'},
+     {q:'They ___ (play) tennis every Friday.',a:'play'},{q:'He ___ (watch) TV in the evening.',a:'watches'},
+     {q:'My brother ___ (study) English.',a:'studies'},{q:'We ___ (not / have) a car.',a:'do not have'},
+     {q:'She ___ (not / like) coffee.',a:'does not like'},{q:'___ you speak Spanish?',a:'Do'},
+     {q:'He ___ (be) a teacher.',a:'is'},{q:'Right now I ___ (write) a message.',a:'am writing'},
+     {q:'Look! She ___ (run) to the bus.',a:'is running',min:1},{q:'The bag ___ big and black.',a:'is'},
+     {q:'He ___ (finish) work at five.',a:'finishes'},{q:'My mother ___ (teach) math.',a:'teaches'},
+     {q:'The children ___ (play) outside now.',a:'are playing',min:1},{q:'___ she live in Tel Aviv?',a:'Does',min:1}],
+   questions:['Describe your room in three sentences.','Describe your best friend: what does he or she like?',
+     'What do you do every morning? What does your mother do?','What is your favorite food? Describe it.',
+     'What are you doing right now?','Describe the clothes you are wearing.','What does your father do at work?',
+     'Tell me about your family: I have…, he has…, they have…','What does your teacher do in class?',
+     'What are your friends doing at this moment?','Do you like mornings or evenings? Why?','Describe your school bag.']},
+  {id:'future',icon:'🔮',minRank:1,title:'עתיד: will · going to · would like · תוכניות',
+   goal:'התלמיד/ה מדבר/ת על העתיד הקרוב והרחוק, ומביע/ה רצון.',
+   tip:'will + פועל בסיסי (I will go). going to + פועל לתוכנית (I am going to visit). would like + שם עצם או to + פועל (I would like to travel). בלי to אחרי will.',
+   table:true,
+   verbs:[{v:'I will',p:'Tomorrow I will study.',ex:'Tomorrow I will study English.',he:'מחר אני אלמד אנגלית.'},
+     {v:'She will',p:'She will call you.',ex:'She will call you tonight.',he:'היא תתקשר אליך הערב.'},
+     {v:'We will',p:'We will meet at six.',ex:'We will meet at six near the mall.',he:'ניפגש בשש ליד הקניון.'},
+     {v:'I am going to',p:'I am going to travel.',ex:'I am going to travel next month.',he:'אני הולך לטייל בחודש הבא.'},
+     {v:'He is going to',p:'He is going to buy a car.',ex:'He is going to buy a new car.',he:'הוא הולך לקנות מכונית חדשה.'},
+     {v:'They are going to',p:'They are going to move.',ex:'They are going to move to Haifa.',he:'הם עוברים לחיפה.'},
+     {v:'I would like to',p:'I would like to learn.',ex:'I would like to learn to drive.',he:'הייתי רוצה ללמוד לנהוג.'},
+     {v:'I am not going to',p:'I am not going to stay.',ex:'I am not going to stay at home tonight.',he:'אני לא נשאר בבית הערב.'},
+     {v:'Will you',p:'Will you come?',ex:'Will you come to my party?',he:'תבוא למסיבה שלי?'},
+     {v:'I hope',p:'I hope it will be fun.',ex:'I hope it will be a fun trip.',he:'אני מקווה שזה יהיה טיול כיף.',min:2},
+     {v:'I plan to',p:'I plan to start early.',ex:'I plan to start early tomorrow.',he:'אני מתכנן להתחיל מוקדם מחר.',min:2},
+     {v:'I might',p:'I might visit later.',ex:'I might visit my aunt later.',he:'אולי אבקר את הדודה שלי אחר כך.',min:2}],
+   drills:[{q:'Tomorrow I ___ (study) for the test. (will)',a:'will study'},{q:'She ___ (call) you tonight. (will)',a:'will call'},
+     {q:'We ___ (meet) at six. (are going to)',a:'are going to meet'},{q:'He ___ (buy) a new car. (going to)',a:'is going to buy'},
+     {q:'I ___ (travel) next month. (going to)',a:'am going to travel'},{q:'They ___ (move) to Haifa. (are going to)',a:'are going to move'},
+     {q:'I ___ like to learn to drive. (would)',a:'would'},{q:'___ you come to my party?',a:'Will'},
+     {q:'I am ___ going to stay home tonight. (not)',a:'not'},{q:'I think it ___ be fun.',a:'will'},
+     {q:'She is ___ to visit us on Friday. (going)',a:'going',min:1},{q:'We would ___ to see the sea.',a:'like',min:1},
+     {q:'I hope you ___ pass the test. (will)',a:'will',min:2},{q:'I ___ start early tomorrow. (plan to)',a:'plan to',min:2}],
+   questions:['What are you going to do next weekend?','Where will you go in the next holiday?','Who will you go with?',
+     'What would you like to do this year?','Will you study tonight? Why?','What are your plans for tomorrow morning?',
+     'What are you going to eat tonight?','What would you like to change in your school?',
+     'Will you meet friends this week?','What do you hope to learn next year?']},
+  {id:'comparison',icon:'⚖️',minRank:1,title:'השוואה: bigger than · the biggest · more … than',
+   goal:'התלמיד/ה משווה בין אנשים, מקומות ודברים.',
+   tip:'תואר קצר: big → bigger than → the biggest · happy → happier → the happiest. תואר ארוך: more beautiful than → the most beautiful. חריגים: good → better → the best, bad → worse → the worst.',
+   table:true,
+   verbs:[{v:'big → bigger',p:'the biggest',ex:'An elephant is bigger than a dog.',he:'פיל גדול יותר מכלב.'},
+     {v:'small → smaller',p:'the smallest',ex:'My room is smaller than yours.',he:'החדר שלי קטן משלך.'},
+     {v:'fast → faster',p:'the fastest',ex:'A cheetah is faster than a car.',he:'ברדלס מהיר יותר ממכונית.'},
+     {v:'tall → taller',p:'the tallest',ex:'My brother is taller than me.',he:'אחי גבוה ממני.'},
+     {v:'old → older',p:'the oldest',ex:'This building is older than that one.',he:'הבניין הזה ישן מזה.'},
+     {v:'cheap → cheaper',p:'the cheapest',ex:'This bag is cheaper than the red one.',he:'התיק הזה זול מהאדום.'},
+     {v:'easy → easier',p:'the easiest',ex:'English is easier than Japanese.',he:'אנגלית קלה מיפנית.'},
+     {v:'good → better',p:'the best',ex:'This pizza is better than the other one.',he:'הפיצה הזו טובה מהאחרת.'},
+     {v:'bad → worse',p:'the worst',ex:'The weather today is worse than yesterday.',he:'מזג האוויר היום גרוע מאתמול.'},
+     {v:'more interesting',p:'the most interesting',ex:'This book is more interesting than the film.',he:'הספר הזה מעניין יותר מהסרט.',min:2},
+     {v:'more beautiful',p:'the most beautiful',ex:'The sea is more beautiful at sunset.',he:'הים יפה יותר בשקיעה.',min:2},
+     {v:'as … as',p:'not as … as',ex:'My phone is as new as yours.',he:'הטלפון שלי חדש כמו שלך.',min:2}],
+   drills:[{q:'An elephant is ___ (big) than a dog.',a:'bigger'},{q:'This bag is ___ (cheap) than that one.',a:'cheaper'},
+     {q:'My brother is ___ (tall) than me.',a:'taller'},{q:'A cheetah is ___ (fast) than a horse.',a:'faster'},
+     {q:'English is ___ (easy) than Japanese.',a:'easier'},{q:'This pizza is ___ (good) than the other one.',a:'better'},
+     {q:'The weather today is ___ (bad) than yesterday.',a:'worse'},{q:'She is the ___ (tall) girl in the class.',a:'tallest'},
+     {q:'Mount Everest is the ___ (high) mountain.',a:'highest'},{q:'This is the ___ (good) day of my life.',a:'best'},
+     {q:'This book is ___ (interesting) than the film.',a:'more interesting',min:2},{q:'The sea is ___ (beautiful) at sunset.',a:'more beautiful',min:2}],
+   questions:['Which is bigger, your city or Tel Aviv?','What is the best food in the world? Why?',
+     'Who is taller, you or your best friend?','What is the most interesting place you visited?',
+     'Is summer better than winter? Why?','Which subject is easier for you?','What is the fastest animal you know?',
+     'Is a phone more useful than a computer? Why?','What is the best day of the week for you?','Compare two of your friends.']},
+  {id:'questions',icon:'❓',minRank:1,title:'שאלות ותשובות קצרות: Do · Does · Did · Is · Was',
+   goal:'התלמיד/ה שואל/ת שאלות נכונות ועונה בתשובה קצרה ובמשפט שלם.',
+   tip:'Do you …? / Does he …? / Did they …? + פועל בסיסי. Is / Are / Was / Were בלי do. תשובה קצרה: Yes, I do / No, she does not. אחרי Did הפועל חוזר לבסיס: Did you go?',
+   table:true,
+   verbs:[{v:'Do you …?',p:'Yes, I do.',ex:'Do you like coffee? Yes, I do.',he:'אתה אוהב קפה? כן.'},
+     {v:'Does she …?',p:'No, she does not.',ex:'Does she live here? No, she does not.',he:'היא גרה כאן? לא.'},
+     {v:'Did they …?',p:'Yes, they did.',ex:'Did they arrive? Yes, they did.',he:'הם הגיעו? כן.'},
+     {v:'Is he …?',p:'No, he is not.',ex:'Is he your brother? No, he is not.',he:'הוא אחיך? לא.'},
+     {v:'Are you …?',p:'Yes, I am.',ex:'Are you ready? Yes, I am.',he:'אתה מוכן? כן.'},
+     {v:'Was it …?',p:'Yes, it was.',ex:'Was it cold yesterday? Yes, it was.',he:'היה קר אתמול? כן.'},
+     {v:'Where do you …?',p:'I … at home.',ex:'Where do you study? I study at home.',he:'איפה אתה לומד? אני לומד בבית.'},
+     {v:'What did you …?',p:'I … yesterday.',ex:'What did you eat? I ate a sandwich.',he:'מה אכלת? אכלתי כריך.'},
+     {v:'Why does she …?',p:'Because she …',ex:'Why does she run? Because she likes sport.',he:'למה היא רצה? כי היא אוהבת ספורט.'},
+     {v:'How often do you …?',p:'Twice a week.',ex:'How often do you train? Twice a week.',he:'באיזו תדירות אתה מתאמן? פעמיים בשבוע.',min:2},
+     {v:'Have you ever …?',p:'Yes, I have.',ex:'Have you ever been to Eilat? Yes, I have.',he:'היית פעם באילת? כן.',min:2},
+     {v:'What are you going to …?',p:'I am going to …',ex:'What are you going to do tomorrow?',he:'מה אתה הולך לעשות מחר?',min:2}],
+   drills:[{q:'___ you like coffee?',a:'Do'},{q:'___ she live here?',a:'Does'},
+     {q:'___ they arrive on time?',a:'Did'},{q:'___ he your brother?',a:'Is'},
+     {q:'___ you ready for the test?',a:'Are'},{q:'___ it cold yesterday?',a:'Was'},
+     {q:'Where ___ you study?',a:'do'},{q:'What ___ you eat for lunch?',a:'did'},
+     {q:'Why ___ she run every morning?',a:'does'},{q:'Did you go to school? Yes, I ___.',a:'did'},
+     {q:'Does he like tea? No, he ___.',a:'does not'},{q:'Are they at home? No, they ___.',a:'are not'},
+     {q:'How often ___ you train?',a:'do',min:2},{q:'Have you ever ___ to Eilat?',a:'been',min:2}],
+   questions:['Do you like mornings or evenings?','Does your best friend play sport?','Did you study English yesterday?',
+     'What did you eat for dinner?','Where do you usually go on Saturday?','Why do you learn English?',
+     'Are you tired now? Why?','Was your day good? What happened?','Who does the cooking in your home?',
+     'How often do you use your phone?','What are you going to do after this lesson?','Ask me three questions about my day.']},
+  {id:'writing-words',icon:'✍️',minRank:0,title:'כתיבה קצרה בשיעור',
+   goal:'התלמיד/ה כותב/ת 3–6 משפטים נכונים, ואז מקריא/ת אותם בקול.',
+   tip:'נושא + פועל + סיום. אות גדולה בהתחלה, נקודה בסוף. בבדיקה לא מקפידים על נקודה או אות גדולה – בודקים שהמשפט מובן ונכון.',
+   verbs:[],
+   drills:[{q:'Write: מה עשית אתמול (2 משפטים, עבר).',a:'I played… / I went…'},
+     {q:'Write: תאר/י את החדר שלך (2 משפטים, is / are).',a:'My room is… / There are…'},
+     {q:'Write: מה אתה/את אוהב/ת לעשות (2 משפטים, I like / She likes).',a:'I like… / My friend likes…'},
+     {q:'Write: מה התוכניות שלך לשבוע הבא (2 משפטים, going to).',a:'I am going to… / We are going to…',min:1},
+     {q:'Write: השווה בין שני מקומות (1–2 משפטים, bigger than).',a:'My city is bigger than…',min:1},
+     {q:'Write: משהו שהיית צריך/ה לעשות (1 משפט, should have).',a:'I should have…',min:2},
+     {q:'Write: 3 שאלות למורה באנגלית.',a:'Do you…? / Did you…? / What…?',min:1},
+     {q:'Write: סיפור קצר על יום כיף (4 משפטים, עבר).',a:'First… then… after that… finally…',min:1}],
+   questions:['Read your sentences aloud.','Can you say the same sentence in the past?','Can you make it a question?',
+     'Can you add one more detail to each sentence?','Which sentence was the hardest to write? Why?',
+     'Can you join two sentences with and or because?']}
+];
+const LESSON_PLAN_ACTIVITIES=[
+  {icon:'🎤',title:'ראיון אישי (Interview)',minutes:'8 דק׳',minRank:0,
+   goal:'שיחה חופשית קצרה עם שאלות בסיסיות.',
+   steps:['המורה שואל/ת 5 שאלות, התלמיד/ה עונה במשפט שלם.','מחליפים תפקידים: התלמיד/ה שואל/ת את המורה.','חוזרים על 3 שאלות שהתלמיד/ה התקשה בהן.'],
+   questions:['What is your name? How old are you?','Where do you live? Where were you born?','Tell me about your family.','What do you do on a normal day?','What do you like to eat?','What did you do last weekend?','What are your plans for next week?'],
+   fix:'מתקנים רק טעות אחת בכל תור, ואז מבקשים לחזור על המשפט הנכון.'},
+  {icon:'👵',title:'סיפור לסבתא (Story for grandma)',minutes:'8 דק׳',minRank:0,
+   goal:'סיפור ברצף בעבר, 5–7 משפטים.',
+   steps:['נותנים פתיחה: “Last Friday I visited my grandmother…”.','התלמיד/ה ממשיך/ה עם then, after that, finally.','שואלים שתי שאלות הבהרה: Why? What happened next?'],
+   questions:['What did you eat at her home?','What did you talk about?','How did she feel?','What did you do after that?','What did she tell you?','Was it a good day? Why?'],
+   fix:'שמים לב לסדר הזמנים: קודם then, אחר כך after that, בסוף finally.'},
+  {icon:'🕰️',title:'סיפור על משהו שקרה (What happened?)',minutes:'8 דק׳',minRank:0,
+   goal:'עבר פשוט עם פעלים לא רגילים.',
+   steps:['מבקשים סיפור על יום בלתי נשכח.','התלמיד/ה מספר/ת 4–6 משפטים.','המורה חוזר/ת על הסיפור בעבר ומבקש/ת לתקן פועל אחד.'],
+   questions:['Where were you?','Who was with you?','What did you see?','What did you do?','How did it end?','What did you learn from it?'],
+   fix:'כותבים על הלוח 3 פעלים לא רגילים שהתלמיד/ה השתמש/ה בהם לא נכון.'},
+  {icon:'🔮',title:'סיפור על משהו שהולך לקרות (Plans)',minutes:'7 דק׳',minRank:1,
+   goal:'will / going to / would like.',
+   steps:['שואלים: What are you going to do next weekend?','התלמיד/ה בונה תוכנית ב-3 שלבים.','מוסיפים משאלה: I would like to…'],
+   questions:['Where will you go?','Who will you go with?','What will you eat?','What would you like to change?','What will you do if it rains?','How will you get there?'],
+   fix:'will + פועל בסיסי, בלי to: I will go (לא I will to go).'},
+  {icon:'💭',title:'הבעת דעה (Opinion)',minutes:'7 דק׳',minRank:1,
+   goal:'מבנה I think … because … בעד ונגד.',
+   steps:['נותנים נושא אחד.','התלמיד/ה אומר/ת דעה + שתי סיבות.','מבקשים דעה הפוכה ומנסים לענות.'],
+   questions:['Should students use phones in class?','Is homework important?','Is sport at school necessary?','Is fast food a good idea for children?','Is it better to study alone or with friends?','Should children choose their own bedtime?'],
+   fix:'בודקים ש-I think בא עם נושא: I think it is (לא I think is).'},
+  {icon:'🛡️',title:'הגנה על טענות (Defending a claim)',minutes:'8 דק׳',minRank:2,
+   goal:'נימוק, הסכמה חלקית וניסוח מחדש.',
+   steps:['המורה מציג/ה טענה.','התלמיד/ה מגן/ה על עמדה עם 2 נימוקים ודוגמה.','המורה מביא/ה טענה נגדית, והתלמיד/ה עונה: I see your point, but…'],
+   questions:['Social media makes people less social. Do you agree?','Every child should learn to cook. Why?','Tests do not show real knowledge. What do you think?','Money is more important than free time. Do you agree?','Schools should start later in the morning. Why or why not?'],
+   fix:'מחדדים מילות קישור: because, for example, however, that is why.'},
+  {icon:'🍳',title:'תיאור תהליך בישול (Cooking process)',minutes:'8 דק׳',minRank:1,
+   goal:'רצף פעולות עם first, then, next, after that, finally.',
+   steps:['בוחרים מתכון פשוט: סלט, כריך או פנקייק.','התלמיד/ה מסביר/ת שלב-שלב בהווה.','מבקשים לספר את אותו תהליך בעבר: Yesterday I made…'],
+   questions:['What do we need first?','How long do we cook it?','What do we do next?','What can go wrong?','Which ingredient is the most important?','How does it taste at the end?'],
+   fix:'פועלי הוראה: cut, mix, add, put, cook, wait, serve.'},
+  {icon:'🎬',title:'תיאור פעולות (Describing actions)',minutes:'6 דק׳',minRank:0,
+   goal:'הווה ממושך: am / is / are + ing.',
+   steps:['מראים תמונה או מבקשים להסתכל מהחלון.','התלמיד/ה מתאר/ת 5 פעולות שקורות עכשיו.','מוסיפים שאלה: What is he doing? What are they doing?'],
+   questions:['What is the person on the left doing?','Are they working or resting?','What is happening outside?','What are you doing right now?','What is not happening in the picture?'],
+   fix:'is / are לפי גוף, ופועל עם ing: she is opening, they are waiting.'},
+  {icon:'📞',title:'תרחיש שיחה (Role play)',minutes:'8 דק׳',minRank:1,
+   goal:'שיחה מציאותית עם תפקידים.',
+   steps:['בוחרים תרחיש: מסעדה, חנות, טלפון, שדה תעופה.','המורה משחק/ת את הפקיד/ה, התלמיד/ה את הלקוח/ה.','מחליפים תפקידים ומשפרים את הביטוי החלש.'],
+   questions:['Can I have the menu, please?','How much does it cost?','Could you say that again, please?','I would like to change my order.','Can I pay by card?','What time do you close?'],
+   fix:'בודקים נימוס: could / would / please.'},
+  {icon:'🖼️',title:'תיאור תמונה (Picture description)',minutes:'6 דק׳',minRank:0,
+   goal:'תיאור מקום, אנשים וחפצים ב-5 משפטים.',
+   steps:['בוחרים תמונה מהטלפון או מהספר.','התלמיד/ה מתאר/ת מה רואים, איפה, ומה קורה.','מוסיפים השוואה: bigger than / more beautiful than.'],
+   questions:['What can you see in the picture?','Where is it?','Who is in the picture and what are they doing?','What is the weather like?','Which part do you like best? Why?'],
+   fix:'תואר לפני שם עצם: a big blue bag, ולא a blue big bag.'},
+  {icon:'🎲',title:'הסבר משחק (Explaining a game)',minutes:'7 דק׳',minRank:1,
+   goal:'הוראות ברצף, הווה פשוט וציווי.',
+   steps:['התלמיד/ה בוחר/ת משחק שהוא/היא אוהב/ת.','מסביר/ה את החוקים ב-4 שלבים.','המורה מנסה לשחק לפי ההוראות ושואל/ת שאלות.'],
+   questions:['How many players can play?','What do you need to play?','How do you win?','What are the rules?','Why do you like this game?'],
+   fix:'הוראות בהווה: you take, you move, you try – בלי ed.'},
+  {icon:'📅',title:'השבוע שלי (My week timeline)',minutes:'7 דק׳',minRank:1,
+   goal:'עבר, הווה ועתיד ברצף אחד.',
+   steps:['התלמיד/ה מסמן/ת שלושה ימים בשבוע.','על כל יום: מה קרה, מה קורה ומה יקרה.','מחברים לכמה משפטים עם first, then, next.'],
+   questions:['What did you do on Sunday?','What are you doing today?','What will you do on Friday?','Which day was the best? Why?','What would you like to change next week?'],
+   fix:'בודקים את הזמן של הפועל בכל משפט – עבר, הווה או עתיד.'},
+  {icon:'🏆',title:'טיעון בעד ונגד (Mini debate)',minutes:'8 דק׳',minRank:2,
+   goal:'שאלות, השוואה ונימוק.',
+   steps:['מחלקים את הכיתה לשתי קבוצות.','כל קבוצה מביאה שני נימוקים ודוגמה אחת.','מסכמים יחד: what is the best solution?'],
+   questions:['Which is better for children: sport or music?','Should school start early?','Is it better to live in a city or in the country?','Do phones help us learn?'],
+   fix:'מבקשים מכל טענה משפט מלא: I think … because …'}
+];
+function renderAdminLessonPlan(student){
+  const level=ADMIN_LESSON_LEVEL||student.level||'A1';
+  const rank=lessonRank(level);
+  const sections=LESSON_PLAN_SECTIONS.filter(sec=>sec.minRank<=rank);
+  const activities=LESSON_PLAN_ACTIVITIES.filter(a=>a.minRank<=rank);
+  const exampleCount=sections.reduce((sum,sec)=>sum+(sec.verbs||[]).filter(v=>(v.min||0)<=rank).length,0);
+  const drillCount=sections.reduce((sum,sec)=>sum+(sec.drills||[]).filter(d=>(d.min||0)<=rank).length,0);
+  const interests=(student.interests||[]).map(esc).join(' · ');
+  const weakWords=(student.adaptiveProfile?.weakWords||[]).filter(w=>typeof w==='string').slice(0,8).map(esc).join(', ');
+  const levelButtons=['Pre-A1','A1','A2','B1+'].map(l=>`<button class="chip ${level===l?'active':''}" data-act="admin-lesson-level" data-level="${escA(l)}">${esc(l)}</button>`).join('');
+  const rows=sections.map(sec=>{
+    const verbs=(sec.verbs||[]).filter(v=>(v.min||0)<=rank);
+    const drills=(sec.drills||[]).filter(d=>(d.min||0)<=rank);
+    const verbTable=verbs.length?`<div class="lesson-table-wrap"><table class="lesson-table"><thead><tr><th>פועל / צורה</th><th>דוגמה</th><th>עברית</th></tr></thead><tbody>${verbs.map(v=>`<tr><td class="ltr-line"><b>${esc(v.v)}</b>${v.p&&v.p!==v.v?` → ${esc(v.p)}`:''}</td><td class="ltr-line">${esc(v.ex)}</td><td class="tiny muted">${esc(v.he)}</td></tr>`).join('')}</tbody></table></div>`:'';
+    return `<section class="card section lesson-section">
+      <div class="lesson-sec-head"><h2>${sec.icon} ${esc(sec.title)}</h2><span class="tag">${verbs.length?`${verbs.length} דוגמאות`:'כתיבה'}</span></div>
+      <p class="small muted">${esc(sec.goal)}</p>
+      <div class="lesson-tip">💡 ${esc(sec.tip)}</div>
+      ${verbTable}
+      <div class="grid two">
+        <div class="lesson-block"><h3>🔁 שאלות חזרה לכיתה</h3><ol class="lesson-list">${(sec.questions||[]).map(q=>`<li class="ltr-line">${esc(q)}</li>`).join('')}</ol></div>
+        <div class="lesson-block"><h3>✏️ תרגול מהיר (השלמה)</h3><ol class="lesson-list">${drills.map(d=>`<li><span class="ltr-line">${esc(d.q)}</span> <span class="tiny muted">→ ${esc(d.a)}</span></li>`).join('')}</ol></div>
+      </div>
+    </section>`;
+  }).join('');
+  const activityCards=activities.map(a=>`<article class="card flat lesson-activity">
+    <div class="lesson-sec-head"><h3>${a.icon} ${esc(a.title)}</h3><span class="tag gold">${esc(a.minutes)}</span></div>
+    <p class="tiny muted">${esc(a.goal)}</p>
+    <ol class="lesson-list">${a.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+    <div class="lesson-block"><h4>שאלות לשיחה</h4><ul class="lesson-list">${a.questions.map(q=>`<li class="ltr-line">${esc(q)}</li>`).join('')}</ul></div>
+    <div class="tiny">🛠️ ${esc(a.fix)}</div>
+  </article>`).join('');
+  return `<div class="page lesson-plan">
+    <div class="page-head no-print">
+      <button class="back" data-act="admin-lesson-close">→</button>
+      <div>
+        <h1 class="page-title">📚 מערך שיעור · ${esc(student.username)}</h1>
+        <p class="page-sub">מותאם לרמת ${esc(level)} · ${sections.length} נושאים · ${exampleCount} דוגמאות · ${drillCount} תרגילי השלמה · ${activities.length} פעילויות שיחה</p>
+      </div>
+      <div class="row" style="margin-inline-start:auto">
+        <button class="btn sm ghost" data-act="admin-lesson-print">🖨️ הדפסה</button>
+      </div>
+    </div>
+    <div class="card section no-print">
+      <div class="row" style="flex-wrap:wrap;gap:6px;align-items:center">
+        <span class="small"><b>רמת המערך:</b></span>${levelButtons}
+        <span class="tiny muted">ברירת המחדל היא רמת התלמיד/ה (${esc(student.level||'A1')}).</span>
+      </div>
+    </div>
+    <div class="card section lesson-head">
+      <div class="lesson-meta">
+        <div><span class="tiny muted">תלמיד/ה</span><b>${esc(student.username)}</b></div>
+        <div><span class="tiny muted">רמה</span><b>${esc(level)}</b></div>
+        <div><span class="tiny muted">תאריך</span><b>${new Date().toLocaleDateString('he-IL')}</b></div>
+        <div><span class="tiny muted">משך</span><b>45–60 דק׳</b></div>
+      </div>
+      ${interests?`<p class="tiny muted" style="margin-top:8px">תחומי עניין לשיחה: <b>${interests}</b></p>`:''}
+      ${weakWords?`<p class="tiny muted" style="margin-top:4px">מילים לחזור עליהן: <b>${weakWords}</b></p>`:''}
+      <div class="lesson-flow">
+        <span>1️⃣ חימום (5 דק׳)</span><span>2️⃣ דקדוק ממוקד (15 דק׳)</span><span>3️⃣ תרגול חזרתי (15 דק׳)</span><span>4️⃣ שיחה חופשית (20 דק׳)</span><span>5️⃣ סיכום ותיקון (5 דק׳)</span>
+      </div>
+      <div class="lesson-tip">🔄 שיטת החזרה: כל נושא חוזר בשלושה סבבים — תשובה קצרה, משפט שלם, ושאלה חזרה למורה.</div>
+    </div>
+    ${rows}
+    <div class="section-head"><h2>💬 פעילויות שיחה ותרגול דיבור</h2></div>
+    <div class="grid two">${activityCards}</div>
+  </div>`;
+}
 let ADMIN_TAB='progress';
 let ADMIN_FILTER='all';
 let ADMIN_SORT='progress';
@@ -9095,7 +11682,7 @@ function adminStudentCard(student){
   const skillLabels={vocab:'אוצר מילים',grammar:'דקדוק',listening:'שמיעה',reading:'הבנת הנקרא'};
   const units=student.unitProgress||[];
   const completedUnits=Number(student.completedUnits)||0;
-  const totalUnits=Number(student.totalUnits)||units.length||4;
+  const totalUnits=Number(student.totalUnits)||units.length||8;
   const moduleStage=Math.max(1,Number(student.moduleStage)||1);
   const status=adminStudentStatus(student);
   const levelLabel=student.targetLevel&&student.targetLevel!==student.level
@@ -9194,6 +11781,7 @@ function adminStudentCard(student){
       ${moduleStage<3?`<button class="btn xs ghost" data-act="admin-advance-module" data-key="${escA(student.key)}" title="פתח את מודול ההמשך המובנה לשלב ${moduleStage+1}">🚀 פתח שלב ${moduleStage+1}</button>`:''}
       <button class="btn xs ghost" data-act="admin-edit-curriculum" data-key="${escA(student.key)}" data-mode="replace">עריכת מסלול</button>
       <button class="btn xs ghost" data-act="admin-edit-curriculum" data-key="${escA(student.key)}" data-mode="next">✨ הכנת מודול AI הבא</button>
+      <button class="btn xs ghost" data-act="admin-lesson" data-key="${escA(student.key)}">📚 מערך שיעור</button>
       <button class="btn xs ghost" data-act="admin-view-reports" data-key="${escA(student.key)}">📊 דוחות (${student.completedModulesCount||0})</button>
       <button class="btn xs ghost" data-act="admin-reset-code" data-key="${escA(student.key)}">${student.activated?'קוד איפוס':'קוד הפעלה'}</button>
       <button class="btn xs ghost" data-act="admin-set-password" data-key="${escA(student.key)}">🔑 קביעת סיסמה</button>
@@ -9231,7 +11819,7 @@ function renderAdminProgressTable(students){
                 <b>${pct}%</b>
               </div>
             </td>
-            <td><b>${Number(s.completedUnits)||0}</b>/${Number(s.totalUnits)||4}</td>
+            <td><b>${Number(s.completedUnits)||0}</b>/${Number(s.totalUnits)||8}</td>
             <td>${acc}</td>
             <td><b>${Number(s.xp)||0}</b> XP · ${Number(s.streak)||0}🔥</td>
             <td class="tiny muted">${esc(formatRelativeTimeHe(s.lastActive))}</td>
@@ -9881,6 +12469,11 @@ function pageAdmin(){
     </div>`;
   }
 
+  if(ADMIN_LESSON_KEY){
+    const planned=(ADMIN_STUDENTS||[]).find(s=>s.key===ADMIN_LESSON_KEY);
+    if(planned) return renderAdminLessonPlan(planned);
+  }
+
   const allStudents=ADMIN_STUDENTS||[];
   const adminName=window.adminApi.user()?.displayName||'אביב';
   const activeTodayCount=allStudents.filter(s=>s.activeToday).length;
@@ -10500,19 +13093,24 @@ function reportDate(value){
 function renderProgressReport(report){
   const summary=report.summary||{};
   const accuracy=summary.accuracy==null?'—':`${summary.accuracy}%`;
+  const status=(pct)=>pct==null?'<span class="tag">⚪ טרם תורגל</span>'
+    :pct>=80?'<span class="tag lime">🟢 שולט/ת</span>'
+    :pct>=60?'<span class="tag gold">🟡 בדרך</span>'
+    :'<span class="tag">🔴 צריך/ה תרגול</span>';
   const words=(items)=>items?.length
     ? `<div class="chips">${items.map(word=>`<span class="chip"><span class="en">${esc(word.en)}</span> — ${esc(word.he)} <span class="tiny muted">(${word.mastery}/5)</span></span>`).join('')}</div>`
     : '<p class="tiny muted">אין נתונים עדיין.</p>';
+  const coreSkills=Array.isArray(report.coreSkills)?report.coreSkills:[];
   return `<div class="card flat" style="margin-top:12px">
     <div class="row"><b>${esc(report.courseTitle||'מסלול קודם')}</b><span class="tag">${esc(report.level||'')}</span><span class="tiny muted">${esc(reportDate(report.archivedAt))}</span></div>
     <p class="small" style="margin-top:8px">נענו ${Number(summary.answers)||0} תשובות · דיוק ${accuracy} · ${Number(summary.completedExercises)||0} תרגילים הושלמו · ${Number(summary.xp)||0} XP · רצף ${Number(summary.streak)||0} ימים</p>
-    ${report.prompt?`<p class="tiny muted" style="margin-top:6px"><b>הנחיות המסלול:</b> ${esc(report.prompt)}</p>`:''}
+    ${coreSkills.length?`<div class="section-head" style="margin-top:10px"><h2>נושאי הליבה</h2></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><tbody>${coreSkills.map(row=>`<tr><td style="padding:5px;border-bottom:1px solid var(--line)">${esc(row.label)}</td><td class="tiny">${status(row.pct)}</td><td class="tiny">${row.pct==null?'—':`${row.pct}% (${row.ok}/${row.seen})`}</td></tr>`).join('')}</tbody></table></div>`:''}
     ${report.units?.length?`<div class="section-head" style="margin-top:12px"><h2>יחידות</h2></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><tbody>${report.units.map(unit=>`<tr><td style="padding:6px;border-bottom:1px solid var(--line)"><b>${esc(unit.title)}</b><div class="tiny muted">${esc((unit.topics||[]).join(' · '))}</div></td><td class="tiny">${Number(unit.completed)||0}/${Number(unit.attempted)||0} הושלמו</td><td class="tiny">${unit.accuracy==null?'—':`${unit.accuracy}%`}</td></tr>`).join('')}</tbody></table></div>`:''}
     ${report.skills?.length?`<p class="small" style="margin-top:10px"><b>מיומנויות:</b> ${report.skills.map(skill=>`${esc(skill.name)} ${skill.accuracy==null?'—':`${skill.accuracy}%`} (${Number(skill.attempts)||0})`).join(' · ')}</p>`:''}
     ${report.strongTopics?.length?`<p class="small" style="margin-top:8px"><b>נושאים חזקים:</b> ${report.strongTopics.map(topic=>`${esc(topic.topic)} (${topic.accuracy}%)`).join(' · ')}</p>`:''}
     ${report.focusTopics?.length?`<p class="small" style="margin-top:8px"><b>נושאים לחיזוק:</b> ${report.focusTopics.map(topic=>`${esc(topic.topic)} (${topic.accuracy}%)`).join(' · ')}</p>`:''}
-    <div class="section-head" style="margin-top:12px"><h2>מילים לשליפה</h2></div>${words(report.masteredWords)}
-    <div class="section-head" style="margin-top:12px"><h2>מילים שכדאי לתרגל שוב</h2></div>${words(report.wordsToReview)}
+    <div class="section-head" style="margin-top:12px"><h2>מילים יציבות</h2></div>${words(report.masteredWords)}
+    <div class="section-head" style="margin-top:12px"><h2>מילים שכדאי לחזק</h2></div>${words(report.wordsToReview)}
   </div>`;
 }
 async function showCurriculumReports(key){
@@ -10666,7 +13264,7 @@ function pageExam(){
   if(!EXAM){
     return `<div class="page"><div class="page-head"><button class="back" data-go="#/learn">→</button><div><h1 class="page-title">📝 מבחן סוף מסלול</h1></div></div>
       <div class="card center"><div style="font-size:2.6rem">🏁</div><h2 style="margin:6px 0">מוכנה למבחן?</h2>
-      <p class="muted small" style="max-width:46ch;margin:0 auto">20 שאלות מכל 4 היחידות. אין לחץ זמן – ציון 75+ פותח את מודול ההמשך לשלב הבא.</p>
+      <p class="muted small" style="max-width:46ch;margin:0 auto">20 שאלות מכל היחידות. אין לחץ זמן – ציון 75+ פותח את מודול ההמשך לשלב הבא.</p>
       ${S.exam.last?`<div class="fact" style="margin-top:12px">הציון האחרון שלך: <b>${S.exam.last.score}/100</b> · השיא: ${S.exam.best}/100</div>`:''}
       <button class="btn primary" style="margin-top:14px" data-act="start-exam">▶ התחילי מבחן</button></div>
     </div>`;
@@ -11421,7 +14019,11 @@ function handleGlobalClick(e){
     case 'admin-set-password': openAdminSetPassword(act.dataset.key); break;
     case 'admin-set-password-save': saveAdminSetPassword(act.dataset.key); break;
     case 'admin-login': submitAdminLogin(); break;
-    case 'admin-tab': ADMIN_TAB=act.dataset.tab||'progress'; render(); break;
+    case 'admin-lesson': ADMIN_LESSON_KEY=act.dataset.key||''; ADMIN_LESSON_LEVEL=''; render(); window.scrollTo({top:0,behavior:'smooth'}); break;
+    case 'admin-lesson-close': ADMIN_LESSON_KEY=''; ADMIN_LESSON_LEVEL=''; render(); break;
+    case 'admin-lesson-level': ADMIN_LESSON_LEVEL=act.dataset.level||''; render(); break;
+    case 'admin-lesson-print': window.print(); break;
+    case 'admin-tab': ADMIN_LESSON_KEY=''; ADMIN_TAB=act.dataset.tab||'progress'; render(); break;
     case 'admin-filter': ADMIN_FILTER=act.dataset.filter||'all'; render(); break;
     case 'admin-sort': ADMIN_SORT=act.dataset.sort||'progress'; render(); break;
     case 'admin-scroll-student': {

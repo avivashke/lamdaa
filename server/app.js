@@ -1968,6 +1968,8 @@ async function loadWhatsAppConfig({ includeBridge = false } = {}) {
     pendingResets: (base.pendingResets && typeof base.pendingResets === 'object') ? base.pendingResets : {},
     lastAutoSendAt: base.lastAutoSendAt || null,
     lastAutoSendSummary: (base.lastAutoSendSummary && typeof base.lastAutoSendSummary === 'object') ? base.lastAutoSendSummary : null,
+    // השעה ביום שבה יוצאים הדוחות (שעון ישראל) — ברירת מחדל 18:00.
+    dailySendHour: reportSendHour(base),
     // Green API (green-api.com): sends from the teacher's own WhatsApp number
     // after scanning a QR once — no approved templates and no Meta business account.
     greenApiInstanceId: String(base.greenApiInstanceId || process.env.GREEN_API_INSTANCE_ID || '').trim(),
@@ -2167,6 +2169,7 @@ async function saveWhatsAppConfig(cfg) {
     pendingResets: cfg.pendingResets || {},
     lastAutoSendAt: cfg.lastAutoSendAt || null,
     lastAutoSendSummary: cfg.lastAutoSendSummary || null,
+    dailySendHour: reportSendHour(cfg),
     greenApiInstanceId: String(cfg.greenApiInstanceId || '').trim(),
     greenApiToken: String(cfg.greenApiToken || '').trim(),
     migrations: (cfg.migrations && typeof cfg.migrations === 'object') ? cfg.migrations : {},
@@ -2297,7 +2300,7 @@ export function buildParentProgressReport(student, account, progressRecord) {
   const chats = Number(stats.chats) || 0;
   const noActivity = totalAnswers === 0 && completedExercises === 0 && chats === 0;
 
-  const skillLabels = { vocab: 'אוצר מילים', grammar: 'דקדוק', reading: 'הבנת הנקרא', listening: 'שמיעה' };
+  const skillLabels = { vocab: 'אוצר מילים', grammar: 'דקדוק', reading: 'הבנת הנקרא', listening: 'שמיעה', writing: 'כתיבה' };
   const bySkill = (stats.bySkill && typeof stats.bySkill === 'object') ? stats.bySkill : {};
   const skillParts = [];
   for (const [id, skill] of Object.entries(bySkill)) {
@@ -2451,16 +2454,65 @@ export function buildParentProgressReport(student, account, progressRecord) {
     }
   }
 
+  // --- הסבר רמה, סטטוסים ונושאי ליבה ---
+  const LEVEL_GUIDE = {
+    'Pre-A1': 'מילים ראשונות ומשפטים קצרים מאוד.',
+    'A1': 'מכיר/ה מילים בסיסיות, מציג/ה את עצמו/ה, שואל/ת שאלות פשוטות ומבין/ה משפטים קצרים.',
+    'A1+': 'בונה משפטים שלמים, מספר/ת על השגרה ומתחיל/ה זמן עבר.',
+    'A2': 'מדבר/ת על העבר והעתיד, משווה בין דברים ומבין/ה טקסטים קצרים.',
+    'B1': 'מנהל/ת שיחה, מבין/ה טקסטים ארוכים ומסביר/ה דעה.',
+    'B1+': 'מדבר/ת בשוטף יותר, עם מעט טעויות.',
+    'B2': 'מדבר/ת בביטחון על נושאים מגוונים.',
+    'C1': 'שליטה חזקה ומדויקת בשפה.',
+    'C2': 'שליטה כמעט מלאה, כמו דובר/ת שפת אם.'
+  };
+  const CORE_SKILLS = [
+    { label: 'am / is / are — to be (הווה)', ids: ['core-be-present', 'core-be-facts', 'a1-be-pokemon', 'be-q', 'be-wh'], tip: 'לתרגל משפטים כמו I am / She is / They are ושאלות Is…? Are…?' },
+    { label: 'was / were — to be (עבר)', ids: ['core-be-past'], tip: 'לתרגל The Moon was… ו-The astronauts were…' },
+    { label: "שייכות: 's ו-s'", ids: ['core-belonging'], tip: "לתרגל Dana's bag והצורה ברבים the girls' room" },
+    { label: 'יחיד ורבים (singular / plural)', ids: ['core-plural'], tip: 'לתרגל this shoe / these shoes ו-child → children' },
+    { label: 'הטיית פעלים (he / she / it + s)', ids: ['core-verbs', 'ps-s', 'ps-base', 'have-has'], tip: 'לתרגל go → goes, watch → watches, study → studies' },
+    { label: 'ימי השבוע', ids: ['core-days'], tip: 'לתרגל Sunday…Saturday ו-on Monday' },
+    { label: 'מילות יחס של מקום', ids: ['core-place'], tip: 'לתרגל in / on / under / between / next to' },
+    { label: 'כתיבה', ids: ['core-writing'], tip: 'לתרגל משפט שלם: אות גדולה, נושא לפני פועל, נקודה בסוף' }
+  ];
+  const coreSkillRows = CORE_SKILLS.map((skill) => {
+    let seen = 0;
+    let ok = 0;
+    for (const rule of titledRules) {
+      if (skill.ids.includes(rule.id)) { seen += rule.seen; ok += rule.ok; }
+    }
+    const pct = seen ? Math.round((ok / seen) * 100) : null;
+    const icon = pct == null ? '⚪' : pct >= 80 ? '🟢' : pct >= 60 ? '🟡' : '🔴';
+    const word = pct == null ? 'טרם תורגל' : pct >= 80 ? 'שולט/ת' : pct >= 60 ? 'בדרך' : 'צריך/ה תרגול';
+    return { label: skill.label, tip: skill.tip, seen, ok, pct, icon, word };
+  });
+
   const lines = [];
+  const guide = LEVEL_GUIDE[level] || '';
   lines.push(`דוח התקדמות — ${heName}${name !== heName ? ` (${name})` : ''}`);
-  lines.push(`תאריך: ${dateLabel} · רמה: ${level} · שלב: ${stage} · שפה: ${langLabel}`);
+  lines.push(`תאריך: ${dateLabel} · שפה: ${langLabel} · רמה: ${level} · שלב: ${stage}`);
+  if (guide) lines.push(`מה הרמה הזו אומרת: ${guide}`);
+  lines.push('');
+
+  lines.push('*תמונת מצב במשפט אחד*');
+  if (noActivity) {
+    lines.push(`${heName} עדיין לא התחיל/ה לתרגל. סבב קצר של 10 דקות יכול להתחיל את הדרך.`);
+  } else {
+    const ranked = [...titledRules].sort((a, b) => b.pct - a.pct);
+    const strongest = ranked[0];
+    const weakest = ranked[ranked.length - 1];
+    lines.push(`${heName} השיג/ה דיוק של ${accuracyPct}% ב-${totalAnswers} תשובות והשלים/ה ${completedExercises} תרגילים.`
+      + (strongest ? ` הכי חזק/ה ב: ${strongest.title} (${strongest.pct}%).` : '')
+      + (weakest && ranked.length > 1 ? ` הכי כדאי לחזק: ${weakest.title} (${weakest.pct}%).` : ''));
+  }
   lines.push('');
 
   lines.push('*פעילות בתרגול*');
   if (noActivity) {
     lines.push('לא נרשמה פעילות באפליקציה מאז פתיחת החשבון.');
   } else {
-    lines.push(`תרגולים שנענו: ${totalAnswers} · נכונים: ${totalCorrect} · דיוק: ${accuracyPct}%`);
+    lines.push(`תשובות: ${totalAnswers} · נכונות: ${totalCorrect} · דיוק: ${accuracyPct}%`);
     lines.push(totalExercisesInCourse
       ? `תרגילים שהושלמו: ${completedExercises} מתוך ${totalExercisesInCourse}`
       : `תרגילים שהושלמו: ${completedExercises}`);
@@ -2475,33 +2527,49 @@ export function buildParentProgressReport(student, account, progressRecord) {
   }
   lines.push('');
 
-  lines.push('*דקדוק — שליטה בנושאים*');
+  lines.push('*8 נושאי הליבה — תמונת מצב*');
+  for (const row of coreSkillRows) {
+    lines.push(`${row.icon} ${row.label}: ${row.pct == null ? 'טרם תורגל' : `${row.pct}% (${row.ok}/${row.seen})`}`);
+  }
+  const toPractice = coreSkillRows.filter((row) => row.pct != null && row.pct < 80).sort((a, b) => a.pct - b.pct);
+  if (toPractice.length) {
+    lines.push('');
+    lines.push('*מה לתרגל קודם*');
+    toPractice.slice(0, 3).forEach((row, index) => lines.push(`${index + 1}. ${row.label} (${row.pct}%) — ${row.tip}`));
+  } else if (!noActivity) {
+    lines.push('');
+    lines.push('כל נושאי הליבה שתורגלו נמצאים בשליטה טובה.');
+  }
+  lines.push('');
+
+  lines.push('*דקדוק — פירוט לפי נושא*');
   if (!titledRules.length) {
     lines.push('טרם נרשמו תשובות בנושאי דקדוק.');
   } else {
-    const orderedRules = [...titledRules].sort((a, b) => b.pct - a.pct || b.seen - a.seen);
-    for (const rule of orderedRules.slice(0, 8)) {
-      lines.push(`• ${rule.title}: ${rule.pct}% (${rule.ok}/${rule.seen})`);
+    const orderedRules = [...titledRules].sort((a, b) => b.seen - a.seen);
+    for (const rule of orderedRules.slice(0, 10)) {
+      const label = rule.pct >= 80 ? '🟢 שולט/ת' : rule.pct >= 60 ? '🟡 בדרך' : '🔴 צריך/ה תרגול';
+      lines.push(`${label} · ${rule.title}: ${rule.pct}% (${rule.ok}/${rule.seen})`);
     }
-    if (orderedRules.length > 8) lines.push(`• ועוד ${orderedRules.length - 8} נושאים שתורגלו`);
+    if (orderedRules.length > 10) lines.push(`ועוד ${orderedRules.length - 10} נושאים שתורגלו`);
   }
   if (grammarSkill) {
     lines.push(`דיוק כולל בדקדוק: ${Math.round((Number(grammarSkill.c) / Number(grammarSkill.a)) * 100)}% (${Number(grammarSkill.c)}/${Number(grammarSkill.a)})`);
   }
   if (unpracticedRules.length) {
-    lines.push(`${unpracticedRules.length === 1 ? 'נושא שטרם תורגל' : 'נושאים שטרם תורגלו'}: ${unpracticedRules.slice(0, 6).map((rule) => rule.title).join(', ')}`);
+    lines.push(`⚪ טרם תורגלו: ${unpracticedRules.slice(0, 6).map((rule) => rule.title).join(' · ')}`);
   }
   lines.push('');
 
-  lines.push(`*אוצר מילים — ${targetBasis === 'required' ? `מילות היעד של הרמה (${level})` : 'מילים שתורגלו'}*`);
+  lines.push('*מילים — מה יציב ומה ללמוד*');
   if (!targetWords.length) {
     lines.push('טרם נרשמו מילים בתרגול.');
   } else {
-    lines.push(`שליטה יציבה: ${masteredWords.length} מתוך ${targetWords.length} (${vocabMasteryPct}%)`);
-    if (masteredWords.length) lines.push(`מילים יציבות: ${joinWords(masteredWords, 10)}`);
-    if (learningWords.length) lines.push(`בתרגול: ${joinWords(learningWords, 8)}`);
-    if (strugglingWords.length) lines.push(`דורשות חזרה: ${joinWords(strugglingWords, 8)}`);
-    if (notStartedWords.length) lines.push(`טרם נלמדו: ${joinWords(notStartedWords, 8)}`);
+    lines.push(`שליטה יציבה: ${masteredWords.length} מתוך ${targetWords.length} מילים (${vocabMasteryPct}%)`);
+    if (masteredWords.length) lines.push(`🟢 יציבות: ${joinWords(masteredWords, 8)}`);
+    if (learningWords.length) lines.push(`🟡 בתרגול: ${joinWords(learningWords, 8)}`);
+    if (strugglingWords.length) lines.push(`🔴 לחזור עליהן: ${joinWords(strugglingWords, 8)}`);
+    if (notStartedWords.length) lines.push(`⚪ עוד לא נלמדו: ${joinWords(notStartedWords, 8)}`);
   }
   lines.push('');
 
@@ -2541,6 +2609,7 @@ export function buildParentProgressReport(student, account, progressRecord) {
       strongRulesCount: strongRules.length,
       weakRulesCount: weakRules.length,
       unpracticedRulesCount: unpracticedRules.length,
+      coreSkills: coreSkillRows.map((row) => ({ label: row.label, pct: row.pct, ok: row.ok, seen: row.seen, status: row.word })),
     },
   };
 }
@@ -2633,6 +2702,7 @@ export async function handleAdminGetWhatsAppReports(req, res) {
         ? stCfg.reportFrequency
         : DEFAULT_REPORT_FREQUENCY;
       const report = buildParentProgressReport(student, account, progress);
+      // תמיד משתמשים בשמות ההורים שמוגדרים בלוח, גם כשיש שם ריק.
       const pendingReset = cfg.pendingResets[student.key] || null;
       const resetValid = pendingReset && Date.parse(pendingReset.expiresAt || '') > now ? pendingReset : null;
       const scheduleStatus = computeReportScheduleStatus({ ...stCfg, reportFrequency }, progress, now);
@@ -2754,6 +2824,10 @@ export async function handleAdminSaveWhatsAppReports(req, res) {
       cfg.greenApiToken = body.greenApiToken.trim().slice(0, 200);
     }
     if (body.clearGreenApiToken) cfg.greenApiToken = '';
+    if (body.dailySendHour !== undefined) {
+      const hour = Number(body.dailySendHour);
+      if (Number.isFinite(hour)) cfg.dailySendHour = Math.min(23, Math.max(0, Math.round(hour)));
+    }
     if (body.students && typeof body.students === 'object') {
       const today = getIsraelDateTime()?.dateStr || '';
       for (const [key, entry] of Object.entries(body.students)) {
@@ -2992,6 +3066,9 @@ export async function handleAutomationManualReport(req, res) {
     ]);
     const stCfg = cfg.students[student.key] || {};
     const report = buildParentProgressReport(student, account, progress);
+    // סימן שנשלח עם השם שמוגדר להורה — לא «הורה».
+    cfg.botBridge = { ...(bridge.botBridge || bridge), manualSend: { ...manual, sentAt: new Date().toISOString() } };
+    await saveWhatsAppConfig(cfg);
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
@@ -3077,6 +3154,13 @@ export async function handleAutomationDueReports(req, res) {
   try {
     const dryRun = String(req.query?.dryRun || '') === '1';
     const cfg = await loadWhatsAppConfig();
+    // הדוחות יוצאים רק מהשעה שהוגדרה (ברירת מחדל 18:00, שעון ישראל) — לא בשעות אחרות ביום.
+    const sendHour = reportSendHour(cfg);
+    const localHour = israelHourNow();
+    if (localHour < sendHour) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ ok: true, due: 0, reports: [], waitingForHour: sendHour, localHour });
+    }
     const allStudents = await getAllStudents();
     const now = Date.now();
     const { reports, reportDate, ilNow, leasedKeys } = await collectDueParentReports(cfg, allStudents, now, { dryRun });
@@ -3651,6 +3735,11 @@ export async function handleAdminSendWhatsAppReportNow(req, res) {
     const ownPhone = normalizeWhatsAppPhone(cfg.teacherPhone || '');
     if (!parentPhones.includes(requested) && requested !== ownPhone) {
       return fail(res, 400, 'המספר אינו רשום אצל ההורים של התלמיד');
+    }
+    // אחד ליום לכל תלמיד/ה — לא לשלוח שוב היום (לפי היום בשעון ישראל).
+    const lastSentMs = Date.parse(stCfg.lastReportSentAt || '') || 0;
+    if (lastSentMs > 0 && israelDayString(lastSentMs) === israelDayString(Date.now())) {
+      return fail(res, 409, 'נשלח היום כבר לתלמיד/ה הזה — לא יישלח שוב היום');
     }
     const lastSeenMs = Date.parse(bridge.lastSeenAt || '') || 0;
     if (!bridge.connected || Date.now() - lastSeenMs > 3 * 60_000) {
@@ -4835,7 +4924,7 @@ export async function handleAdminStudents(req, res) {
             totalExercises: 0,
             overallPercent: 0,
             completedUnits: 0,
-            totalUnits: 4,
+            totalUnits: 8,
             accuracy: null,
             masteredWords: 0,
             unitProgress: [],
@@ -4903,7 +4992,7 @@ export async function handleAdminStudents(req, res) {
         ? Math.min(100, Math.round((completedExercises / totalExercises) * 100))
         : (attemptedExercises ? Math.min(100, Math.round((completedExercises / attemptedExercises) * 100)) : 0);
       const completedUnits = unitProgress.filter((unit) => unit.total > 0 && unit.completed >= unit.total).length;
-      const totalUnits = unitProgress.length || 4;
+      const totalUnits = unitProgress.length || 8;
 
       const skills = Object.entries(currentData.stats?.bySkill || {}).map(([key, metric]) => ({
         key,
@@ -5005,7 +5094,7 @@ export async function handleAdminStudents(req, res) {
           totalExercises: 0,
           overallPercent: 0,
           completedUnits: 0,
-          totalUnits: 4,
+          totalUnits: 8,
           accuracy: null,
           masteredWords: 0,
           unitProgress: [],
