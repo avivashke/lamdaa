@@ -705,7 +705,7 @@ Return ONLY one valid JSON object (no markdown fences):
       },
       grammar: [
         { t: 'mcq', id: 'u3.x1', skill: 'grammar', rule: 'es-ir-a', q: 'השלם: Mañana yo ___ a visitar a mi familia.', opts: ['voy', 'vas', 'vamos'], ans: 'voy', why: 'Yo → voy a + פועל במקור.', hint: 'גוף ראשון יחיד של ir.' },
-        { t: 'gap', id: 'u3.x2', skill: 'grammar', rule: 'es-ir-a', q: 'השלם את מילת הקישור החסרה:', sentence: 'Este sábado vamos ___ ir a la playa.', ans: ['a'], opts: ['a', 'en', 'de', 'con'], why: 'המבנה לעתיד קרוב הוא תמיד ir + a + infinitivo.', hint: 'אות אחת: a.' }
+        { t: 'gap', id: 'u3.x2', skill: 'grammar', rule: 'es-ir-a', q: 'השלם את מילת הקישור החסרה:', sentence: 'Este sábado vamos ___ visitar el museo.', ans: ['a'], opts: ['a', 'en', 'de', 'con'], why: 'המבנה לעתיד קרוב הוא תמיד ir + a + infinitivo.', hint: 'אות אחת: a.' }
       ]
     },
     {

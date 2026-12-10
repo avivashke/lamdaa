@@ -4065,7 +4065,8 @@ function curriculumExerciseCount(unit) {
   const gapExercises = words.filter((word) => {
     if (word.skipGap || String(word.en || '').includes(' ')) return false;
     const escaped = String(word.en || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`\\b${escaped}\\w*\\b`, 'i').test(String(word.ex || ''));
+    // אותו ביטוי כמו בצד הלקוח (public/app.js) — \b לא מזהה עברית/ערבית/קירילית.
+    return new RegExp(`(?:^|[^\\p{L}])${escaped}[\\p{L}]*`, 'iu').test(String(word.ex || ''));
   }).slice(0, 3).length;
   return (unit.grammar?.length || 0) + words.length + spellingExercises + gapExercises + (words.length ? 2 : 0);
 }

@@ -962,7 +962,7 @@
         words: [
           { en: 'avis', he: 'דעה', pron: 'ah-VEE', ex: 'À mon avis, cette idée est excellente.', exHe: 'לדעתי, הרעיון הזה מצוין.' },
           { en: 'cependant', he: 'עם זאת', pron: 'suh-pahn-DAHN', ex: 'C\'est rapide ; cependant, c\'est moins personnel.', exHe: 'זה מהיר; עם זאת, זה פחות אישי.' },
-          { en: 'essentiel', he: 'חיוני / מהותי', pron: 'eh-sahn-SYEL', ex: 'La pratique régulière est essentielle.', exHe: 'תרגול קבוע הוא חיוני.' },
+          { en: 'essentiel', he: 'חיוני / מהותי', pron: 'eh-sahn-SYEL', ex: "C'est un point essentiel pour progresser.", exHe: 'זו נקודה חיונית כדי להתקדם.' },
           { en: 'avantage', he: 'יתרון', pron: 'ah-vahn-TAHZH', ex: 'Quel est le principal avantage ?', exHe: 'מהו היתרון העיקרי?' },
           { en: 'partager', he: 'לשתף / לחלוק', pron: 'par-tah-ZHAY', ex: 'Je partage ton point de vue.', exHe: 'אני חולק את נקודת המבט שלך.' },
           { en: 'progrès', he: 'התקדמות', pron: 'proh-GREH', ex: 'On voit de vrais progrès chaque semaine.', exHe: 'רואים התקדמות אמיתית בכל שבוע.' },

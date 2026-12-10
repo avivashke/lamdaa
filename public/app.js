@@ -5496,10 +5496,10 @@ function buildVocabExercises(u){
   gapWords.forEach(g=>{
     exs.push({
       t:'gap', id:`${u.id}.g.${g.w.en}`, unit:u.id, skill:'vocab', word:g.w.en, rule:'',
-      q:isSpanish?`Completa con la forma correcta de ${targetWordHTML(g.w.en)} (${g.w.he}):`:`${isMale?'השלם':'השלימי'} עם הצורה הנכונה של ${targetWordHTML(g.w.en)} (${g.w.he}):`,
-      sentence:g.sentence, ans:[g.form],
-      why:isSpanish?`Frase completa: <span class="en">${g.w.ex}</span> — ${g.w.exHe}. En esta frase la forma es <b>${g.form}</b>.`:`המשפט המלא: <span class="en">${g.w.ex}</span> — ${g.w.exHe}. במשפט הזה הצורה היא <b>${g.form}</b>.`,
-      hint:isSpanish?`La palabra empieza por ${g.form[0]}.`:`הצורה במשפט מתחילה ב-${g.form[0]}.`
+      q:isSpanish?`¿Qué palabra falta en la frase? (${g.w.he})`:`איזו מילה חסרה במשפט? (${g.w.he})`,
+      sentence:g.sentence, ans:[g.form], base:g.w.en,
+      why:isSpanish?`Frase completa: <span class="en">${g.w.ex}</span> — ${g.w.exHe}. La palabra que falta es <b>${g.w.en}</b>.`:`המשפט המלא: <span class="en">${g.w.ex}</span> — ${g.w.exHe}. המילה החסרה היא <b>${g.w.en}</b>.`,
+      hint:isSpanish?`La palabra empieza por ${g.w.en[0]}.`:`המילה החסרה מתחילה ב-${g.w.en[0]}.`
     });
   });
   const l1=u.words[0], l2=u.words[Math.min(6,u.words.length-1)];
@@ -6861,7 +6861,8 @@ function updateBlankSlots(text, state){
 function buildGapWordBank(ex){
   if(!ex || ex.t!=='gap') return [];
   const accepted=([].concat(ex.ans||[])).filter(Boolean);
-  const target=String(accepted[0]||'').trim();
+  // הצ'יפ הוא תמיד המילה עצמה (wear), גם כשבמשפט היא מופיעה בצורת נטייה (wears).
+  const target=String(ex.base||accepted[0]||'').trim();
   if(!target) return [];
   if(Array.isArray(ex.opts) && ex.opts.length>=2){
     return shuffle([...new Set(ex.opts.map(x=>String(x).trim()).filter(Boolean))]);
@@ -6885,7 +6886,27 @@ function buildGapWordBank(ex){
     de:['des','du','le'],
     as:['ai','a','est'],
     travailler:['travaille','travaillé','travaillons'],
-    voudrais:['veux','voulais','voudrai']
+    voudrais:['veux','voulais','voudrai'],
+    // פעלים/מילים נוספים בתרגילי ההשלמה: האפשרויות הן תמיד מאותו סוג דקדוקי,
+    // כדי שלא יוצגו מילים אחרות לגמרי במקום הצורה המבוקשת.
+    cooked:['cooks','cooking','cook'],
+    baked:['bake','baking','bakes'],
+    caught:['catch','catched','catching'],
+    competed:['compete','competes','competing'],
+    find:['finds','found','finding'],
+    light:['lights','lit','lighting'],
+    by:['from','with','of'],
+    be:['being','been','is'],
+    can:['do','is','are'],
+    to:['for','of','at'],
+    "shouldn't":['should','must','is'],
+    opinion:['mind','belief','idea'],
+    therefore:['however','because','although'],
+    could:['should','do','are'],
+    ai:['as','a','est'],
+    pourriez:['pouviez','avez','étiez'],
+    avis:['idée','vue','pensée'],
+    vaut:['vaux','valent','valoir']
   };
   const pool=[];
   if(commonDistractors[lower]){
@@ -6895,7 +6916,7 @@ function buildGapWordBank(ex){
   const wordCandidates=[
     ...(sameUnit?.words||[]).map(w=>w.en),
     ...ALL_WORD_LIST.map(w=>w.en)
-  ].filter(w=>w && w.toLowerCase()!==lower && !/\s{2,}/.test(w));
+  ].filter(w=>w && w.toLowerCase()!==lower && !accepted.some(a=>String(a).toLowerCase()===String(w).toLowerCase()) && !/\s{2,}/.test(w));
   const picks=shuffle(wordCandidates);
   for(const w of picks){
     if(pool.length>=3) break;
@@ -7079,7 +7100,11 @@ function currentAccepted(){
   const ex=QS.ex;
   if(ex.ans!=null){
     const arr=[].concat(ex.ans).filter(Boolean);
-    if(arr.length) return arr;
+    if(arr.length){
+      // בצורת נטייה במשפט (wears) גם צורת הבסיס (wear) נחשבת תשובה נכונה.
+      if(ex.base && !arr.some(a=>normEN(a)===normEN(ex.base))) arr.push(ex.base);
+      return arr;
+    }
   }
   if(ex.sentence) return [ex.sentence];
   return [];
