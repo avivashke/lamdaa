@@ -7755,12 +7755,18 @@ function reviewExercise(word){
   }
   if(mode==='gap'){
     const base=word.en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-    let m=null; try{ m=word.ex.match(new RegExp('\\b'+base+'\\w*\\b','i')); }catch(e){}
+    let m=null;
+    // גבולות מילה לפי אותיות מכל אלפבית (\b לא מזהה עברית/ערבית/קירילית).
+    try{ m=word.ex.match(new RegExp('(?:^|[^\\p{L}])('+base+'\\p{L}*)','iu')); }catch(e){}
+    if(!m){ try{ m=word.ex.match(new RegExp('\\b'+base+'\\w*\\b','i')); }catch(e2){} }
     if(m){
-      return {t:'gap', id:'rev.g.'+key, unit:'', skill:'vocab', word:key,
-        q:isEs?`Completa de memoria: ${targetWordHTML(word.en)} (${word.he})`:`${isMale?'השלם':'השלימי'} מהזיכרון: ${targetWordHTML(word.en)} (${word.he})`,
-        sentence:word.ex.replace(m[0],'___'), ans:[m[0]], why:`${word.ex} — ${word.exHe}`,
-        hint:isEs?`Empieza por ${m[0][0]}.`:`מתחילה ב-${m[0][0]}.`};
+      const form=m[1]||m[0];
+      const at=word.ex.indexOf(form);
+      return {t:'gap', id:'rev.g.'+key, unit:'', skill:'vocab', word:key, base:word.en,
+        q:isEs?`¿Qué palabra falta en la frase? (${word.he})`:`איזו מילה חסרה במשפט? (${word.he})`,
+        sentence:at<0?word.ex.replace(form,'___'):word.ex.slice(0,at)+'___'+word.ex.slice(at+form.length),
+        ans:[form], why:`${word.ex} — ${word.exHe}. ${isEs?'La palabra que falta es':'המילה החסרה היא'} <b>${word.en}</b>.`,
+        hint:isEs?`Empieza por ${word.en[0]}.`:`מתחילה ב-${word.en[0]}.`};
     }
   }
   if(mode==='listen'){
