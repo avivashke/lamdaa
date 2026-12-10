@@ -1840,6 +1840,19 @@ export function getIsraelDateTime(dateInput = Date.now()) {
   };
 }
 
+// שעת שליחת הדוחות (שעון ישראל). ברירת מחדל 18:00, וניתן לשמור שעה אחרת בהגדרות.
+export function reportSendHour(cfg) {
+  const raw = Number(cfg?.dailySendHour);
+  if (!Number.isInteger(raw)) return REPORT_SEND_HOUR;
+  return Math.min(23, Math.max(0, raw));
+}
+
+// השעה הנוכחית בישראל (0–23) — לשימוש בבדיקת חלון השליחה.
+export function israelHourNow(now = Date.now()) {
+  const il = getIsraelDateTime(now);
+  return il ? il.hour : new Date(now).getHours();
+}
+
 export function calendarDayDiff(fromDateStr, toDateStr) {
   if (!fromDateStr || !toDateStr) return Infinity;
   const [fy, fm, fd] = String(fromDateStr).split('-').map(Number);
