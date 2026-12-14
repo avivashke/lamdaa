@@ -434,6 +434,35 @@ async function processManualSend(request) {
   }
 }
 
+const handledContactSends = new Set();
+async function processContactQueue(queue) {
+  if (!isOpen || !sock || !Array.isArray(queue) || !queue.length) return;
+  const ownPhone = normalizePhone(String(sock.user?.id || '').split('@')[0].split(':')[0]);
+  for (const item of queue) {
+    const id = String(item?.id || '').trim();
+    const text = String(item?.text || '').trim();
+    if (!id || !text || handledContactSends.has(id)) continue;
+    handledContactSends.add(id);
+    const targetPhone = (item.to && item.to !== 'self') ? normalizePhone(item.to) : ownPhone;
+    if (!targetPhone) {
+      await apiPost('/api/automation/contact-sent', { id, delivered: false, error: 'לא נמצא מספר יעד לשליחה' });
+      continue;
+    }
+    try {
+      const resolved = await resolveWhatsAppJid(targetPhone);
+      if (!resolved.exists) throw new Error('המספר לא רשום בוואטסאפ');
+      await sock.sendMessage(resolved.jid, { text });
+      log(`📩 הודעה ישירה נשלחה (${item.senderName || id}) → ${targetPhone}`);
+      try { fs.appendFileSync(SENT_LOG, `${new Date().toISOString()}\tcontact:${id}\t${targetPhone}\n`); } catch {}
+      await apiPost('/api/automation/contact-sent', { id, delivered: true });
+    } catch (error) {
+      log(`✖ שליחת הודעה ישירה נכשלה (${id} → ${targetPhone}): ${error.message}`);
+      await apiPost('/api/automation/contact-sent', { id, delivered: false, error: error.message || 'שגיאת שליחה' });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+  }
+}
+
 async function connect() {
   fs.mkdirSync(AUTH_DIR, { recursive: true });
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);

@@ -684,8 +684,13 @@ try {
   assert.deepEqual(gefenAdminSummary.adaptiveProfile.discoveredInterests, ['music', 'painting']);
 
   // Test default-course progress telemetry via courseSnapshot in Admin Dashboard (for SHAKED)
-  const shakedLogin = await call(handleLogin, {
+  // SHAKED has a one-time password reset to shaked2026 + WhatsApp delivery to 972559811008
+  const shakedWrongLogin = await call(handleLogin, {
     body: { username: 'שקד', password: 'shaked-first-password' },
+  });
+  assert.equal(shakedWrongLogin.statusCode, 401);
+  const shakedLogin = await call(handleLogin, {
+    body: { username: 'שקד', password: 'shaked2026' },
   });
   assert.equal(shakedLogin.statusCode, 200);
   const shakedHeaders = { authorization: `Bearer ${shakedLogin.body.token}` };

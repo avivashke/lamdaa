@@ -849,6 +849,7 @@
     const totalQuestions = GRAMMAR_MODULES.reduce((sum, m) => sum + m.questions.length, 0);
     const checkedCount = Object.values(saved.checkedQuestions || {}).filter(Boolean).length;
     const interestPack = interestQuestionsFor(student);
+    const readingInfo = resolveDailyReading(student, options.levelOverride || '', true);
     const hasClassic = Boolean(options.classicSectionsHTML);
 
     // Ensure at least the top recommended module is expanded on first open
@@ -963,6 +964,24 @@
         </div>
       </div>
 
+      ${readingInfo?.story ? `<div class="card section lp-reading-spotlight">
+        <div class="lp-reading-spot-row">
+          <div>
+            <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">
+              <span class="tag lime">📖 קטע הקריאה של היום (${readingInfo.index + 1}/8)</span>
+              <span class="tag">${esc(readingInfo.tier)}</span>
+              ${readingInfo.rotatedToday ? '<span class="tag gold">✨ התחלף אוטומטית להיום!</span>' : ''}
+            </div>
+            <h3 style="margin:6px 0 2px">${readingInfo.story.icon} <span dir="ltr">${esc(readingInfo.story.title)}</span> — ${esc(readingInfo.story.heTitle)}</h3>
+            <div class="tiny muted">${esc(readingInfo.reason)} · מתחלף אוטומטית בכל יום חדש שבו נכנסים למערך של ${esc(student.username)}.</div>
+          </div>
+          <div class="row no-print" style="gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn sm primary" data-lp-act="reading-open">📖 פתח קטע קריאה</button>
+            <button type="button" class="btn sm ghost" data-lp-act="reading-next">⏭️ קטע הבא</button>
+          </div>
+        </div>
+      </div>` : ''}
+
       ${interestPack.prompts.length ? `<div class="card section lp-interest-card">
         <h3>✨ שאלות שיחה מותאמות אישית לתחומי העניין של ${esc(student.username)}</h3>
         <div class="lp-interest-list">
@@ -990,15 +1009,16 @@
         <div class="lp-filter-row">
           <div class="seg" style="margin:0;flex-wrap:wrap">
             <button type="button" class="${activeView === 'grammar' ? 'active' : ''}" data-lp-act="set-view" data-view="grammar">📐 לפי נושאים דקדוקיים (${GRAMMAR_MODULES.length})</button>
+            <button type="button" class="${activeView === 'reading' ? 'active' : ''}" data-lp-act="set-view" data-view="reading">📖 קטעי קריאה יומיים (8)</button>
             <button type="button" class="${activeView === 'themes' ? 'active' : ''}" data-lp-act="set-view" data-view="themes">💬 נושאי שיחה ופעילויות (${CONVERSATION_THEMES.length})</button>
-            ${hasClassic ? `<button type="button" class="${activeView === 'classic' ? 'active' : ''}" data-lp-act="set-view" data-view="classic">📖 טבלאות שאלה–תשובה והשלמות</button>` : ''}
+            ${hasClassic ? `<button type="button" class="${activeView === 'classic' ? 'active' : ''}" data-lp-act="set-view" data-view="classic">🗂️ טבלאות שאלה–תשובה והשלמות</button>` : ''}
           </div>
           ${activeView === 'grammar' ? `<div class="row" style="gap:6px;flex-wrap:wrap">
             <span class="tiny muted">רמת שאלות:</span>
             ${[['all', 'הכל'], ['A1', 'A1 בסיסי'], ['A2', 'A2 ביניים'], ['B1+', 'B1+ אתגר']].map(([val, lbl]) => `<button type="button" class="chip ${UI_STATE.levelFilter === val ? 'active' : ''}" data-lp-act="set-level" data-level="${val}">${lbl}</button>`).join('')}
           </div>` : ''}
         </div>
-        ${activeView !== 'classic' ? `<div class="lp-filter-row" style="margin-top:8px">
+        ${(activeView === 'grammar' || activeView === 'themes') ? `<div class="lp-filter-row" style="margin-top:8px">
           <input id="admin-lp-search" type="search" class="lp-search-input" value="${escA(UI_STATE.search)}" placeholder="🔎 חיפוש נושא, מילת שאלה, פועל או תבנית (למשל: was, going to, עבר, שעות, should)…" data-lp-input="search">
           ${activeView === 'grammar' ? `<div class="row" style="gap:6px">
             <button type="button" class="btn xs ghost" data-lp-act="expand-all">פתח הכול</button>
@@ -1007,11 +1027,13 @@
         </div>` : ''}
       </div>
 
-      ${activeView === 'classic' && hasClassic
-        ? `<div class="lp-classic-wrap">${options.classicSectionsHTML}</div>`
-        : activeView === 'themes'
-          ? `${renderThemesView(searchQ)}${options.classicActivitiesHTML ? `<div class="section-head" style="margin-top:16px"><h2>🎭 פעילויות שיחה מודרכות נוספות לכיתה</h2></div><div class="grid two">${options.classicActivitiesHTML}</div>` : ''}`
-          : renderGrammarModulesView(orderedModules, recIds, saved)}
+      ${activeView === 'reading'
+        ? renderReadingTabView(student, readingInfo, saved)
+        : activeView === 'classic' && hasClassic
+          ? `<div class="lp-classic-wrap">${options.classicSectionsHTML}</div>`
+          : activeView === 'themes'
+            ? `${renderThemesView(searchQ)}${options.classicActivitiesHTML ? `<div class="section-head" style="margin-top:16px"><h2>🎭 פעילויות שיחה מודרכות נוספות לכיתה</h2></div><div class="grid two">${options.classicActivitiesHTML}</div>` : ''}`
+            : renderGrammarModulesView(orderedModules, recIds, saved)}
 
       <div class="card section">
         <div class="section-head" style="margin-bottom:6px">
@@ -1019,6 +1041,181 @@
           <span class="tiny muted">נשמר אוטומטית לכל תלמיד/ה בנפרד</span>
         </div>
         <textarea id="admin-lp-notes" rows="3" placeholder="כתוב/י כאן דגשים מהשיעור, מילים חדשות שעלו בשיחה, או מה כדאי להמשיך בשיעור הבא…" data-lp-notes="1">${esc(saved.notes || '')}</textarea>
+      </div>
+    </div>`;
+  }
+
+  function resolveDailyReading(student, manualLevelOverride, allowAutoRotate = true) {
+    const bankApi = global.LAMDA_ADMIN_READING_BANK;
+    if (!bankApi?.READING_BANK || !student?.key) return null;
+    const { data: saved } = studentStore(student.key);
+    const today = bankApi.israelDateKey();
+    const rec = saved.reading || {};
+    const evalRes = bankApi.evaluateStudentReadingLevel(student, rec.manualTier || manualLevelOverride || '');
+    const tier = bankApi.READING_BANK[evalRes.tier] ? evalRes.tier : 'A1';
+    const stories = bankApi.READING_BANK[tier] || [];
+    if (!stories.length) return null;
+
+    let idx = Number.isInteger(rec.index) ? ((rec.index % stories.length) + stories.length) % stories.length : 0;
+    let rotatedToday = false;
+
+    if (allowAutoRotate) {
+      if (!rec.lastVisitDate) {
+        updateStudentStore(student.key, (d) => {
+          d.reading = { ...(d.reading || {}), index: idx, lastVisitDate: today };
+        });
+      } else if (rec.lastVisitDate !== today) {
+        idx = (idx + 1) % stories.length;
+        rotatedToday = true;
+        updateStudentStore(student.key, (d) => {
+          d.reading = { ...(d.reading || {}), index: idx, lastVisitDate: today, rotatedOn: today };
+        });
+      } else if (rec.rotatedOn === today) {
+        rotatedToday = true;
+      }
+    }
+
+    return {
+      tier,
+      manualTier: rec.manualTier || '',
+      reason: evalRes.reason,
+      autoAdjusted: evalRes.autoAdjusted,
+      index: idx,
+      stories,
+      story: stories[idx],
+      today,
+      rotatedToday
+    };
+  }
+
+  function buildReadingPlainText(story) {
+    const lines = [
+      `### ${story.title}`,
+      '',
+      ...story.paragraphs.flatMap((p) => [p, '']),
+      '### מילים חשובות:',
+      ...story.vocab.map((v) => `- ${v.en} = ${v.he}`),
+      '',
+      '### שאלות להבנה:',
+      ...story.questions.map((q, i) => `${i + 1}. ${q.q}`)
+    ];
+    return lines.join('\n');
+  }
+
+  function openReadingPrintView(student, story, info) {
+    const html = `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8"><title>${esc(story.title)} — ${esc(student.username)}</title>
+      <style>
+        body{font-family:Heebo,Arial,sans-serif;max-width:780px;margin:24px auto;padding:0 18px;color:#0f172a;line-height:1.65}
+        h1{margin:0 0 4px;font-size:1.55rem;direction:ltr;text-align:left}
+        .meta{color:#475569;font-size:.88rem;margin-bottom:16px}
+        .story{direction:ltr;text-align:left;font-size:1.08rem;border:1px solid #cbd5e1;border-radius:12px;padding:18px 22px;background:#fff}
+        .story p{margin:0 0 14px;white-space:pre-line}
+        .story p:last-child{margin-bottom:0}
+        h2{margin:20px 0 8px;font-size:1.1rem;border-bottom:2px solid #e2e8f0;padding-bottom:4px}
+        .vocab{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:.95rem}
+        ol{direction:ltr;text-align:left;padding-left:22px;font-size:1rem}
+        ol li{margin-bottom:8px}
+      </style></head><body>
+      <div class="meta">תלמיד/ה: <b>${esc(student.username)}</b> · רמת קריאה: <b>${esc(info.tier)}</b> · קטע ${info.index + 1} מתוך ${info.stories.length} · ${esc(new Date().toLocaleDateString('he-IL'))}</div>
+      <h1>${story.icon} ${esc(story.title)}</h1>
+      <div class="story">${story.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+      <h2>📚 מילים חשובות</h2>
+      <div class="vocab">${story.vocab.map((v) => `<div><b dir="ltr">${esc(v.en)}</b> = ${esc(v.he)}</div>`).join('')}</div>
+      <h2>❓ שאלות להבנה</h2>
+      <ol>${story.questions.map((q) => `<li>${esc(q.q)}</li>`).join('')}</ol>
+      <script>window.print();</script>
+    </body></html>`;
+    const win = global.open('', '_blank', 'width=860,height=760');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    }
+  }
+
+  function renderReadingTabView(student, info, saved) {
+    if (!info?.story) {
+      return '<div class="card section"><p class="small muted">בנק קטעי הקריאה אינו זמין כרגע.</p></div>';
+    }
+    const { story, stories, index, tier, manualTier, reason, rotatedToday } = info;
+    const fullStoryText = story.paragraphs.join('\n\n');
+    const showAnswers = !!UI_STATE.showReadingAnswers;
+
+    return `<div class="lp-reading-wrap" id="lp-reading-card">
+      <div class="card section">
+        <div class="lp-reading-head">
+          <div>
+            <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">
+              <span class="tag lime">קטע ${index + 1} מתוך ${stories.length}</span>
+              <span class="tag purple">רמת קריאה: ${esc(tier)}</span>
+              <span class="tag">${esc(story.focus)}</span>
+              ${rotatedToday ? '<span class="tag gold">✨ קטע חדש להיום</span>' : ''}
+            </div>
+            <h2 class="lp-reading-title" dir="ltr">${story.icon} ${esc(story.title)}</h2>
+            <div class="tiny muted">${esc(story.heTitle)} · ${esc(reason)}</div>
+          </div>
+          <div class="row no-print" style="gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn sm primary" data-say="${escA(fullStoryText)}">🔊 השמע את כל הקטע</button>
+            <button type="button" class="btn sm ghost" data-lp-act="reading-next">⏭️ קטע הבא</button>
+            <button type="button" class="btn sm ghost" data-lp-act="reading-copy">📋 העתק קטע</button>
+            <button type="button" class="btn sm ghost" data-lp-act="reading-print">🖨️ הדפסת דף קריאה</button>
+          </div>
+        </div>
+
+        <div class="lp-reading-controls no-print">
+          <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
+            <span class="tiny muted"><b>8 הקטעים ברמת ${esc(tier)}:</b></span>
+            ${stories.map((st, i) => `<button type="button" class="chip ${i === index ? 'active' : ''}" data-lp-act="reading-select" data-idx="${i}" title="${escA(st.title)}">${i + 1}. ${st.icon} ${esc(st.heTitle)}</button>`).join('')}
+          </div>
+          <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">
+            <span class="tiny muted">התאמת רמת קטעים:</span>
+            <button type="button" class="chip ${!manualTier ? 'active' : ''}" data-lp-act="reading-tier" data-tier="">🤖 אוטומטי לפי תשובות (${esc(tier)})</button>
+            ${['A1', 'A2', 'B1+'].map((t) => `<button type="button" class="chip ${manualTier === t ? 'active' : ''}" data-lp-act="reading-tier" data-tier="${t}">${t}</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="lp-reading-story" dir="ltr">
+          ${story.paragraphs.map((para) => `<div class="lp-reading-para">
+            <p>${esc(para)}</p>
+            <button type="button" class="iconbtn no-print" data-say="${escA(para)}" title="השמעת פסקה">🔊</button>
+          </div>`).join('')}
+        </div>
+
+        <div class="lp-reading-section">
+          <h3>📚 מילים חשובות (${story.vocab.length})</h3>
+          <div class="lp-reading-vocab-grid">
+            ${story.vocab.map((v) => `<div class="lp-reading-vocab-item">
+              <button type="button" class="iconbtn no-print" data-say="${escA(v.en)}" title="השמעת המילה">🔊</button>
+              <b dir="ltr">${esc(v.en)}</b>
+              <span class="muted">=</span>
+              <span>${esc(v.he)}</span>
+            </div>`).join('')}
+          </div>
+        </div>
+
+        <div class="lp-reading-section">
+          <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+            <h3 style="margin:0">❓ שאלות להבנה (${story.questions.length})</h3>
+            <button type="button" class="btn xs ghost no-print" data-lp-act="reading-toggle-answers">${showAnswers ? '🙈 הסתר תשובות למורה' : '👁️ הצג תשובות למורה'}</button>
+          </div>
+          <div class="lp-q-list">
+            ${story.questions.map((q, qi) => {
+              const qid = `rd-${story.id}-${qi}`;
+              const done = !!saved.checkedQuestions?.[qid];
+              return `<div class="lp-q-item ${done ? 'done' : ''}">
+                <label class="lp-q-check no-print"><input type="checkbox" data-lp-check-q="${escA(qid)}" ${done ? 'checked' : ''}></label>
+                <div class="lp-q-body">
+                  <div class="lp-q-en" dir="ltr" style="margin-top:0">${qi + 1}. ${esc(q.q)}</div>
+                  ${showAnswers ? `<div class="lp-q-model"><span class="tiny muted">תשובה מוצעת:</span> <span dir="ltr">${esc(q.a)}</span></div>` : ''}
+                </div>
+                <div class="lp-q-btns no-print">
+                  <button type="button" class="iconbtn" data-say="${escA(q.q)}" title="השמעת השאלה">🔊</button>
+                  <button type="button" class="iconbtn" data-copy="${escA(q.q)}" title="העתקה">📋</button>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
       </div>
     </div>`;
   }
@@ -1223,7 +1420,7 @@
     }
     if (act === 'set-view') {
       const v = el.dataset.view;
-      UI_STATE.viewMode = v === 'themes' ? 'themes' : v === 'classic' ? 'classic' : 'grammar';
+      UI_STATE.viewMode = v === 'themes' ? 'themes' : v === 'classic' ? 'classic' : v === 'reading' ? 'reading' : 'grammar';
       helpers.render();
       return true;
     }
@@ -1262,6 +1459,64 @@
       return true;
     }
     if (!student) return false;
+
+    if (act === 'reading-open') {
+      UI_STATE.viewMode = 'reading';
+      helpers.render();
+      setTimeout(() => {
+        document.getElementById('lp-reading-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 40);
+      return true;
+    }
+    if (act === 'reading-select') {
+      const idx = Math.max(0, Math.min(7, Number(el.dataset.idx) || 0));
+      const today = global.LAMDA_ADMIN_READING_BANK?.israelDateKey?.() || new Date().toISOString().slice(0, 10);
+      updateStudentStore(student.key, (d) => {
+        d.reading = { ...(d.reading || {}), index: idx, lastVisitDate: today };
+      });
+      helpers.render();
+      return true;
+    }
+    if (act === 'reading-next') {
+      const today = global.LAMDA_ADMIN_READING_BANK?.israelDateKey?.() || new Date().toISOString().slice(0, 10);
+      updateStudentStore(student.key, (d) => {
+        const cur = Number(d.reading?.index) || 0;
+        d.reading = { ...(d.reading || {}), index: (cur + 1) % 8, lastVisitDate: today };
+      });
+      helpers.toast?.('עברת לקטע הקריאה הבא ✓');
+      helpers.render();
+      return true;
+    }
+    if (act === 'reading-tier') {
+      const tier = el.dataset.tier || '';
+      const today = global.LAMDA_ADMIN_READING_BANK?.israelDateKey?.() || new Date().toISOString().slice(0, 10);
+      updateStudentStore(student.key, (d) => {
+        d.reading = { ...(d.reading || {}), manualTier: tier, lastVisitDate: today };
+      });
+      helpers.render();
+      return true;
+    }
+    if (act === 'reading-toggle-answers') {
+      UI_STATE.showReadingAnswers = !UI_STATE.showReadingAnswers;
+      helpers.render();
+      return true;
+    }
+    if (act === 'reading-copy') {
+      const info = resolveDailyReading(student, null, false);
+      if (info?.story) {
+        const txt = buildReadingPlainText(info.story);
+        navigator.clipboard?.writeText(txt).then(
+          () => helpers.toast?.(`קטע הקריאה "${info.story.title}" הועתק ללוח ✓`),
+          () => helpers.toast?.('לא ניתן להעתיק אוטומטית בדפדפן זה')
+        );
+      }
+      return true;
+    }
+    if (act === 'reading-print') {
+      const info = resolveDailyReading(student, null, false);
+      if (info?.story) openReadingPrintView(student, info.story, info);
+      return true;
+    }
 
     if (act === 'toggle-select-mod') {
       const id = el.dataset.mod;

@@ -1652,6 +1652,37 @@ const PRESEEDED_STUDENT_PASSWORDS = Object.freeze({
   MIA_SHIRAN: 'maya2026',
 });
 
+const ONE_TIME_PASSWORD_RESETS = Object.freeze({
+  SHAKED: Object.freeze({
+    id: 'resetShakedPassword20261214V1',
+    password: 'shaked2026',
+    phone: '972559811008',
+    username: 'שקד',
+  }),
+});
+
+export async function ensureOneTimePasswordReset(studentKey) {
+  const spec = ONE_TIME_PASSWORD_RESETS[studentKey];
+  if (!spec) return null;
+  const existing = await getStudentRecord(studentKey);
+  if (existing?.appliedPasswordResetId === spec.id && existing?.passwordHash && existing?.activated) {
+    return existing;
+  }
+  const updated = {
+    ...(existing || {}),
+    passwordHash: hashPassword(spec.password),
+    activated: true,
+    authVersion: (Number(existing?.authVersion) || 0) + 1,
+    activationHash: '',
+    resetHash: '',
+    resetExpires: '',
+    appliedPasswordResetId: spec.id,
+    createdAt: existing?.createdAt || new Date().toISOString(),
+  };
+  await setStudentRecord(studentKey, updated);
+  return updated;
+}
+
 export async function ensurePreseededStudentAccount(studentKey) {
   const preseededPassword = PRESEEDED_STUDENT_PASSWORDS[studentKey];
   if (!preseededPassword) return null;
@@ -1675,6 +1706,9 @@ export async function ensureAllPreseededStudentAccounts() {
   for (const key of Object.keys(PRESEEDED_STUDENT_PASSWORDS)) {
     await ensurePreseededStudentAccount(key).catch(() => {});
   }
+  for (const key of Object.keys(ONE_TIME_PASSWORD_RESETS)) {
+    await ensureOneTimePasswordReset(key).catch(() => {});
+  }
 }
 
 export async function handleLogin(req, res) {
@@ -1684,6 +1718,9 @@ export async function handleLogin(req, res) {
 
   try {
     requireAuthSecret();
+    if (ONE_TIME_PASSWORD_RESETS[student.key]) {
+      await ensureOneTimePasswordReset(student.key);
+    }
     if (PRESEEDED_STUDENT_PASSWORDS[student.key]) {
       await ensurePreseededStudentAccount(student.key);
     }
@@ -2059,6 +2096,49 @@ async function loadWhatsAppConfig({ includeBridge = false } = {}) {
     cfg.migrations = { ...cfg.migrations, seedMiaShiranV1: new Date().toISOString() };
     await ensurePreseededStudentAccount('MIA_SHIRAN').catch(() => {});
     await saveWhatsAppConfig(cfg).catch(() => {});
+  }
+
+  // מיגרציה חד-פעמית: איפוס סיסמה לשקד ושליחת הסיסמה החדשה בוואטסאפ ל-+972 55-981-1008.
+  if (!cfg.migrations.resetShakedPassword20261214V1) {
+    const spec = ONE_TIME_PASSWORD_RESETS.SHAKED;
+    cfg.migrations = { ...cfg.migrations, resetShakedPassword20261214V1: new Date().toISOString() };
+    await ensureOneTimePasswordReset('SHAKED').catch(() => {});
+    await saveWhatsAppConfig(cfg).catch(() => {});
+    if (spec) {
+      const resetMsg = [
+        'היי שקד! 👋',
+        'איפסנו לך את הסיסמה לחשבון שלך באפליקציית Lamdaa:',
+        '',
+        '🔗 *קישור לאפליקציה:* https://lamdaa.org',
+        `👤 *שם משתמש:* ${spec.username}`,
+        `🔑 *סיסמה חדשה:* ${spec.password}`,
+        '',
+        'בהצלחה בתרגול! 🌟',
+      ].join('\n');
+      let deliveredDirectly = false;
+      if (whatsappSendMode(cfg) !== 'manual') {
+        try {
+          const directRes = await sendWhatsAppText(cfg, spec.phone, resetMsg, { key: 'SHAKED', username: spec.username });
+          deliveredDirectly = Boolean(directRes?.delivered);
+        } catch {}
+      }
+      if (!deliveredDirectly) {
+        try {
+          const bridge = await loadBotBridge();
+          const already = (bridge.contactQueue || []).some((m) => m.id === spec.id);
+          if (!already) {
+            bridge.contactQueue = [...(bridge.contactQueue || []), {
+              id: spec.id,
+              to: spec.phone,
+              senderName: 'Lamdaa — איפוס סיסמה לשקד',
+              text: resetMsg,
+              createdAt: new Date().toISOString(),
+            }].slice(-30);
+            await saveBotBridge(bridge);
+          }
+        } catch {}
+      }
+    }
   }
 
   return cfg;
@@ -3350,6 +3430,7 @@ export async function handleAutomationBotCommand(req, res) {
   }
   if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
   try {
+    await loadWhatsAppConfig().catch(() => {});
     const bridge = await loadBotBridge();
     // הבוט שואל כל 10 שניות — מסמן שהוא חי במפתח הבוט הייעודי (ללא שום נגיעה בהגדרות ההורים).
     const lastSeenMs = Date.parse(bridge.lastSeenAt || '') || 0;
