@@ -11561,20 +11561,18 @@ function renderAdminLessonPlan(student){
   const activities=LESSON_PLAN_ACTIVITIES.filter(a=>a.minRank<=rank);
   const exampleCount=sections.reduce((sum,sec)=>sum+(sec.pairs||[]).filter(p=>(p.min||0)<=rank).length,0);
   const drillCount=sections.reduce((sum,sec)=>sum+(sec.drills||[]).filter(d=>(d.min||0)<=rank).length,0);
-  const interests=(student.interests||[]).map(esc).join(' · ');
-  const weakWords=(student.adaptiveProfile?.weakWords||[]).filter(w=>typeof w==='string').slice(0,8).map(esc).join(', ');
   const levelButtons=['Pre-A1','A1','A2','B1+'].map(l=>`<button class="chip ${level===l?'active':''}" data-act="admin-lesson-level" data-level="${escA(l)}">${esc(l)}</button>`).join('');
   const rows=sections.map(sec=>{
     const pairs=(sec.pairs||[]).filter(p=>(p.min||0)<=rank);
     const drills=(sec.drills||[]).filter(d=>(d.min||0)<=rank);
-    const pairTable=pairs.length?`<div class="lesson-table-wrap"><table class="lesson-table"><thead><tr><th>המורה שואל/ת</th><th>התלמיד/ה עונה</th><th>עברית</th></tr></thead><tbody>${pairs.map(p=>`<tr><td class="ltr-line"><b>${esc(p.q)}</b></td><td class="ltr-line">${esc(p.a)}</td><td class="tiny muted">${esc(p.he)}</td></tr>`).join('')}</tbody></table></div>`:'';
+    const pairTable=pairs.length?`<div class="lesson-table-wrap"><table class="lesson-table"><thead><tr><th>המורה שואל/ת</th><th>התלמיד/ה עונה</th><th>עברית</th></tr></thead><tbody>${pairs.map(p=>`<tr><td class="ltr-line"><b>${esc(p.q)}</b> <button type="button" class="iconbtn no-print" data-say="${escA(p.q)}" title="השמעת השאלה">🔊</button></td><td class="ltr-line">${esc(p.a)}</td><td class="tiny muted">${esc(p.he)}</td></tr>`).join('')}</tbody></table></div>`:'';
     return `<section class="card section lesson-section">
       <div class="lesson-sec-head"><h2>${sec.icon} ${esc(sec.title)}</h2><span class="tag">${pairs.length?`${pairs.length} שאלות ותשובות`:'כתיבה'}</span></div>
       <p class="small muted">${esc(sec.goal)}</p>
       <div class="lesson-tip">💡 ${esc(sec.tip)}</div>
       ${pairTable}
       <div class="grid two">
-        <div class="lesson-block"><h3>🔁 שאלות חזרה לכיתה</h3><ol class="lesson-list">${(sec.questions||[]).map(q=>`<li class="ltr-line">${esc(q)}</li>`).join('')}</ol></div>
+        <div class="lesson-block"><h3>🔁 שאלות חזרה לכיתה</h3><ol class="lesson-list">${(sec.questions||[]).map(q=>`<li class="ltr-line">${esc(q)} <button type="button" class="iconbtn no-print" data-say="${escA(q)}" title="השמעה">🔊</button></li>`).join('')}</ol></div>
         <div class="lesson-block"><h3>✏️ תרגול מהיר (השלמה)</h3><ol class="lesson-list">${drills.map(d=>`<li><span class="ltr-line">${esc(d.q)}</span> <span class="tiny muted">→ ${esc(d.a)}</span></li>`).join('')}</ol></div>
       </div>
     </section>`;
@@ -11583,15 +11581,23 @@ function renderAdminLessonPlan(student){
     <div class="lesson-sec-head"><h3>${a.icon} ${esc(a.title)}</h3><span class="tag gold">${esc(a.minutes)}</span></div>
     <p class="tiny muted">${esc(a.goal)}</p>
     <ol class="lesson-list">${a.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
-    <div class="lesson-block"><h4>שאלות לשיחה</h4><ul class="lesson-list">${a.questions.map(q=>`<li class="ltr-line">${esc(q)}</li>`).join('')}</ul></div>
+    <div class="lesson-block"><h4>שאלות לשיחה</h4><ul class="lesson-list">${a.questions.map(q=>`<li class="ltr-line">${esc(q)} <button type="button" class="iconbtn no-print" data-say="${escA(q)}" title="השמעה">🔊</button></li>`).join('')}</ul></div>
     <div class="tiny">🛠️ ${esc(a.fix)}</div>
   </article>`).join('');
+
+  const studioHTML=window.LAMDA_ADMIN_LESSON_PLAN?.renderAdminLessonPlan(ADMIN_STUDENTS||[student], {
+    studentKey: student.key,
+    levelOverride: level,
+    classicSectionsHTML: rows,
+    classicActivitiesHTML: activityCards
+  });
+
   return `<div class="page lesson-plan">
     <div class="page-head no-print">
       <button class="back" data-act="admin-lesson-close">→</button>
       <div>
         <h1 class="page-title">📚 מערך שיעור · ${esc(student.username)}</h1>
-        <p class="page-sub">מותאם לרמת ${esc(level)} · ${sections.length} נושאים · ${exampleCount} צמדי שאלה–תשובה · ${drillCount} תרגילי השלמה · ${activities.length} פעילויות שיחה</p>
+        <p class="page-sub">מותאם לרמת ${esc(level)} · 12 מודולי דקדוק שיחתי · 8 ערכות נושאי שיחה · ${exampleCount} צמדי שאלה–תשובה · ${drillCount} תרגילי השלמה · ${activities.length} פעילויות</p>
       </div>
       <div class="row" style="margin-inline-start:auto">
         <button class="btn sm ghost" data-act="admin-lesson-print">🖨️ הדפסה</button>
@@ -11603,24 +11609,7 @@ function renderAdminLessonPlan(student){
         <span class="tiny muted">ברירת המחדל היא רמת התלמיד/ה (${esc(student.level||'A1')}).</span>
       </div>
     </div>
-    <div class="card section lesson-head">
-      <div class="lesson-meta">
-        <div><span class="tiny muted">תלמיד/ה</span><b>${esc(student.username)}</b></div>
-        <div><span class="tiny muted">רמה</span><b>${esc(level)}</b></div>
-        <div><span class="tiny muted">תאריך</span><b>${new Date().toLocaleDateString('he-IL')}</b></div>
-        <div><span class="tiny muted">משך</span><b>45–60 דק׳</b></div>
-      </div>
-      ${interests?`<p class="tiny muted" style="margin-top:8px">תחומי עניין לשיחה: <b>${interests}</b></p>`:''}
-      ${weakWords?`<p class="tiny muted" style="margin-top:4px">מילים לחזור עליהן: <b>${weakWords}</b></p>`:''}
-      <div class="lesson-flow">
-        <span>1️⃣ חימום (5 דק׳)</span><span>2️⃣ דקדוק ממוקד (15 דק׳)</span><span>3️⃣ תרגול חזרתי (15 דק׳)</span><span>4️⃣ שיחה חופשית (20 דק׳)</span><span>5️⃣ סיכום ותיקון (5 דק׳)</span>
-      </div>
-      <div class="lesson-tip">🔄 שיטת החזרה: כל נושא חוזר בשלושה סבבים — תשובה קצרה, משפט שלם, ושאלה חזרה למורה.</div>
-      <div class="lesson-tip">💬 כל דוגמה במערך היא שיחה: המורה שואל/ת, התלמיד/ה עונה במשפט שלם, ואז התלמיד/ה שואל/ת את אותה שאלה חזרה.</div>
-    </div>
-    ${rows}
-    <div class="section-head"><h2>💬 פעילויות שיחה ותרגול דיבור</h2></div>
-    <div class="grid two">${activityCards}</div>
+    ${studioHTML||`${rows}<div class="section-head"><h2>💬 פעילויות שיחה ותרגול דיבור</h2></div><div class="grid two">${activityCards}</div>`}
   </div>`;
 }
 let ADMIN_TAB='progress';
@@ -12517,11 +12506,12 @@ function pageAdmin(){
 
     <div class="seg" style="margin-top:6px">
       <button class="${ADMIN_TAB==='progress'?'active':''}" data-act="admin-tab" data-tab="progress">📊 התקדמות תלמידים (${allStudents.length})</button>
+      <button class="${ADMIN_TAB==='lesson-plan'?'active':''}" data-act="admin-tab" data-tab="lesson-plan">📚 מערכי שיעור</button>
       <button class="${ADMIN_TAB==='whatsapp'?'active':''}" data-act="admin-tab" data-tab="whatsapp">📱 דוחות להורים וואטסאפ${waAlertCount?` (${waAlertCount})`:''}</button>
       <button class="${ADMIN_TAB==='ai'?'active':''}" data-act="admin-tab" data-tab="ai">🤖 הגדרות מודלי AI</button>
     </div>
 
-    ${ADMIN_TAB==='ai'?renderAdminAiModels():ADMIN_TAB==='whatsapp'?renderAdminWhatsApp():`
+    ${ADMIN_TAB==='ai'?renderAdminAiModels():ADMIN_TAB==='whatsapp'?renderAdminWhatsApp():ADMIN_TAB==='lesson-plan'?(window.LAMDA_ADMIN_LESSON_PLAN?.renderAdminLessonPlan(allStudents)||'<div class="card"><p class="small muted">טוען מערך שיעור…</p></div>'):`
       ${ADMIN_LOADING&&!ADMIN_STUDENTS?'<div class="card"><p class="small muted">טוען נתוני התקדמות תלמידים…</p></div>':`
         <div class="admin-summary-grid">
           <div class="admin-summary-item"><b>${avgProgress}%</b><span>התקדמות ממוצעת</span></div>
@@ -13070,6 +13060,7 @@ function openCurriculumEditor(key,message='',promptValue,modeValue,levelValue){
         </select>
       </div>
     </div>
+    ${window.LAMDA_ADMIN_LESSON_PLAN?.renderCurriculumQuickChipsHTML?.()||''}
     <div class="field"><label for="curriculum-prompt">הנחיות למורה / פרומפט</label><textarea id="curriculum-prompt" rows="7" maxlength="5000" placeholder="הוסיפי נושאים, מטרות וסגנון לימוד.">${esc(initialPrompt)}</textarea></div>
     <div class="row">
       <button class="btn primary" data-act="admin-generate-curriculum" data-key="${escA(key)}">${mode==='next'?'יצירה ושמירה כמודול הבא':'יצירה והחלפת המסלול'}</button>
@@ -13886,6 +13877,10 @@ function handleGlobalClick(e){
   if(opt && QS && !QS.answered){ chooseOption(opt.dataset.opt); return; }
   const gapChip=e.target.closest('[data-gap-chip]');
   if(gapChip && QS && !QS.answered){ pickGapChip(gapChip.dataset.gapChip, gapChip); return; }
+  const lpAddPrompt=e.target.closest('[data-lp-add-prompt]');
+  if(lpAddPrompt){ window.LAMDA_ADMIN_LESSON_PLAN?.handleQuickPromptChip(lpAddPrompt.dataset.lpAddPrompt); return; }
+  const lpAct=e.target.closest('[data-lp-act]');
+  if(lpAct && window.LAMDA_ADMIN_LESSON_PLAN?.handleAction(lpAct, ADMIN_STUDENTS||[], adminLessonPlanHelpers())) return;
   const act=e.target.closest('[data-act]');
   if(!act) return;
   const a=act.dataset.act;
@@ -14198,6 +14193,20 @@ function handleGlobalClick(e){
     default: if(typeof handleChatAction==='function') handleChatAction(a,act);
   }
 }
+function adminLessonPlanHelpers(){
+  return {
+    render,
+    toast,
+    openCurriculumEditor,
+    onSelectStudent:(k)=>{ if(ADMIN_LESSON_KEY) ADMIN_LESSON_KEY=k||''; ADMIN_LESSON_LEVEL=''; }
+  };
+}
+document.addEventListener('change', e=>{
+  if(window.LAMDA_ADMIN_LESSON_PLAN?.handleChange(e.target, ADMIN_STUDENTS||[], adminLessonPlanHelpers())) return;
+});
+document.addEventListener('input', e=>{
+  if(window.LAMDA_ADMIN_LESSON_PLAN?.handleInput(e.target, ADMIN_STUDENTS||[], adminLessonPlanHelpers())) return;
+});
 document.addEventListener('keydown', e=>{
   if(e.altKey && (e.key==='a'||e.key==='A'||e.key==='ש')){
     e.preventDefault();
