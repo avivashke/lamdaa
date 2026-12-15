@@ -1,7 +1,8 @@
 /* Lamdaa — Curated Daily-Rotating Reading Bank for Admin Lesson Plans
-   8 rich, engaging, level-calibrated reading passages per CEFR tier (A1, A2, B1+ = 24 passages),
-   each with clean short paragraphs, key vocabulary with Hebrew meanings, and 5 comprehension questions
-   with model answers. Rotates daily per student after visiting their lesson plan and calibrates to
+   8 educational reading passages per CEFR tier (A1, A2, B1+ = 24 passages).
+   Every passage is based on real facts from science, nature, history and psychology,
+   with key vocabulary in Hebrew and comprehension questions in Hebrew.
+   Rotates daily per student after visiting their lesson plan and calibrates to
    the student's actual app performance. */
 (function (global) {
   'use strict';
@@ -10,268 +11,209 @@
     A1: [
       {
         id: 'a1-1',
-        title: 'A Happy Day in the Park',
-        heTitle: 'יום שמח בפארק',
-        icon: '🦋',
-        focus: 'am / is / are · הווה פשוט · צבעים וטבע',
+        title: 'The Sun and the Moon',
+        heTitle: 'השמש והירח',
+        icon: '☀️',
+        focus: 'הווה פשוט · is / has / gives · מדע בסיסי',
         paragraphs: [
-          'I am a little girl.\nToday is a sunny day.\nI go to the park with my family.',
-          'The park is big and green.\nThere are many trees and flowers.\nThe flowers are red, yellow and pink.\nI like the pink flowers the most.',
-          'I see a big blue butterfly.\nThe butterfly flies high in the sky.\nI run after the butterfly.\nIt is very fast!',
-          'Then I see a small brown dog.\nThe dog is happy.\nIt runs and jumps.\nI play with the dog.\nWe run together on the grass.',
-          'Later I sit under a big tree.\nI eat a sweet apple.\nThe apple is red and juicy.\nMy mother gives me water too.',
-          'I hear birds singing in the trees.\nThe birds are small and brown.\nThey fly from tree to tree.',
-          'The sun is warm on my face.\nI feel happy and free.\nI love the park!\nI want to come again tomorrow.'
+          'The Sun is a big star.\nIt is very hot and bright.\nThe Sun gives us light and heat every day.',
+          'The Earth goes around the Sun.\nOne year is 365 days.\nThe Sun is very far from us.\nIts light takes about eight minutes to reach the Earth.',
+          'The Moon is smaller than the Earth.\nThe Moon has no light of its own.\nIt looks bright because it reflects light from the Sun.',
+          'At night we can see the Moon and many stars.\nThe Moon moves around the Earth.\nIt takes about 27 days to go around the Earth once.'
         ],
         vocab: [
-          { en: 'sunny', he: 'שמשי' },
-          { en: 'park', he: 'פארק' },
-          { en: 'flowers', he: 'פרחים' },
-          { en: 'butterfly', he: 'פרפר' },
-          { en: 'dog', he: 'כלב' },
-          { en: 'grass', he: 'דשא' },
-          { en: 'apple', he: 'תפוח' },
-          { en: 'birds', he: 'ציפורים' },
-          { en: 'warm', he: 'חם' },
-          { en: 'free', he: 'חופשי/ה' }
+          { en: 'star', he: 'כוכב' },
+          { en: 'hot', he: 'חם' },
+          { en: 'light', he: 'אור' },
+          { en: 'Earth', he: 'כדור הארץ' },
+          { en: 'reflects', he: 'מחזיר (אור)' },
+          { en: 'far', he: 'רחוק' }
         ],
         questions: [
-          { q: 'Where does the girl go?', a: 'She goes to the park with her family.' },
-          { q: 'What colors are the flowers?', a: 'The flowers are red, yellow, and pink.' },
-          { q: 'What animal does she see first?', a: 'First, she sees a big blue butterfly.' },
-          { q: 'What does she eat?', a: 'She eats a sweet, red, juicy apple.' },
-          { q: 'How does she feel at the end?', a: 'She feels happy and free.' }
+          { q: 'מה השמש נותנת לנו כל יום?', a: 'אור וחום.' },
+          { q: 'למה הירח נראה בוהק?', a: 'כי הוא מחזיר אור מהשמש.' },
+          { q: 'כמה זמן לוקח לירח להקיף את כדור הארץ?', a: 'בערך 27 ימים.' }
         ]
       },
       {
         id: 'a1-2',
-        title: 'A Morning at the Bakery',
-        heTitle: 'בוקר במאפייה',
-        icon: '🥐',
-        focus: 'הווה פשוט · שעות בוקר · אוכל ונימוס',
+        title: 'Bees and Flowers',
+        heTitle: 'דבורים ופרחים',
+        icon: '🐝',
+        focus: 'הווה פשוט · can / help + פועל · טבע',
         paragraphs: [
-          'It is Friday morning at eight o\'clock.\nThe street is quiet and cool.\nI walk to the little bakery with my grandpa.',
-          'When we open the door, the smell is amazing!\nThere is fresh bread on the wooden shelves.\nThere are sweet cakes and warm rolls too.',
-          'The baker wears a white hat and a big smile.\n"Good morning!" he says to us.\n"What would you like today?"',
-          'My grandpa buys a round loaf of bread.\nI choose a chocolate croissant.\nIt is still warm from the oven.',
-          'We say "Thank you very much!" and walk home.\nAt home, my whole family sits around the table.\nWe eat breakfast together and laugh.'
+          'Bees are small insects.\nThey live in a big family called a hive.\nA hive can have many thousands of bees.',
+          'Bees love flowers.\nThey fly from flower to flower.\nThey take sweet juice from the flowers.\nThis juice is called nectar.',
+          'When a bee visits a flower, it moves pollen.\nThis helps the flower make new seeds and fruit.\nThis job is called pollination.',
+          'Bees are very important for people too.\nMany fruits and vegetables need pollination.\nWithout bees, we would have much less food.'
         ],
         vocab: [
-          { en: 'morning', he: 'בוקר' },
-          { en: 'bakery', he: 'מאפייה' },
-          { en: 'quiet', he: 'שקט' },
-          { en: 'smell', he: 'ריח' },
-          { en: 'fresh', he: 'טרי' },
-          { en: 'bread', he: 'לחם' },
-          { en: 'shelves', he: 'מדפים' },
-          { en: 'smile', he: 'חיוך' },
-          { en: 'choose', he: 'לבחור' },
-          { en: 'oven', he: 'תנור' }
+          { en: 'bees', he: 'דבורים' },
+          { en: 'insects', he: 'חרקים' },
+          { en: 'hive', he: 'כוורת' },
+          { en: 'nectar', he: 'צוף' },
+          { en: 'pollen', he: 'אבקה' },
+          { en: 'important', he: 'חשוב' }
         ],
         questions: [
-          { q: 'What day and time is it in the story?', a: 'It is Friday morning at eight o\'clock.' },
-          { q: 'Who walks to the bakery with the narrator?', a: 'Grandpa walks to the bakery with them.' },
-          { q: 'What does the baker wear?', a: 'The baker wears a white hat and a big smile.' },
-          { q: 'What does the narrator choose to eat?', a: 'A warm chocolate croissant.' },
-          { q: 'Where does the family eat breakfast?', a: 'At home around the table.' }
+          { q: 'איפה דבורים חיות?', a: 'בכוורת.' },
+          { q: 'מה זה pollination?', a: 'העברת אבקה מפרח לפרח, שעוזרת לפרח ליצור זרעים ופירות.' },
+          { q: 'למה דבורים חשובות לאנשים?', a: 'כי פירות וירקות רבים צריכים האבקה, ובלעדיהן יהיה לנו הרבה פחות אוכל.' }
         ]
       },
       {
         id: 'a1-3',
-        title: 'The Little Cat on the Roof',
-        heTitle: 'החתול הקטן על הגג',
-        icon: '🐱',
-        focus: 'מילות מיקום (on / under / up) · חיות · עזרה',
+        title: 'The Journey of Water',
+        heTitle: 'המסע של המים',
+        icon: '💧',
+        focus: 'הווה פשוט · תהליך · טבע',
         paragraphs: [
-          'After school, I hear a soft sound outside.\n"Meow! Meow!"\nI look under the bench, but nothing is there.',
-          'Then I look up at the red roof of our shed.\nThere is a tiny orange cat on the roof!\nThe cat has bright green eyes and white paws.',
-          'The little cat is scared.\nIt cannot jump down because the roof is too high.\nI run inside and call my dad.',
-          'My dad brings a tall ladder and a small bowl of milk.\nHe climbs up slowly and speaks in a gentle voice.\nThe cat walks to him and sits in his hands.',
-          'Soon the cat is safe on the grass.\nIt drinks the milk very fast.\nNow the little orange cat visits our garden every afternoon!'
+          'Water is everywhere on Earth.\nIt is in rivers, lakes and oceans.\nMost of the water on Earth is salty ocean water.',
+          'The Sun heats the water.\nSome water goes up into the air as gas.\nThis is called evaporation.',
+          'High in the sky, the gas gets cold.\nIt turns into small drops of water.\nThe drops make clouds.\nThis is called condensation.',
+          'When the drops get heavy, they fall down.\nThey fall as rain or snow.\nThis is called precipitation.\nThen the water goes back to rivers and the sea. The circle starts again.'
         ],
         vocab: [
-          { en: 'soft', he: 'רך / שקט' },
-          { en: 'outside', he: 'בחוץ' },
-          { en: 'roof', he: 'גג' },
-          { en: 'tiny', he: 'קטנטן' },
-          { en: 'paws', he: 'כפות רגליים (של חיה)' },
-          { en: 'scared', he: 'מפוחד' },
-          { en: 'ladder', he: 'סולם' },
-          { en: 'bowl', he: 'קערה' },
-          { en: 'gentle', he: 'עדין' },
-          { en: 'safe', he: 'בטוח' }
+          { en: 'oceans', he: 'אוקיינוסים' },
+          { en: 'heats', he: 'מחמם' },
+          { en: 'gas', he: 'גז' },
+          { en: 'drops', he: 'טיפות' },
+          { en: 'clouds', he: 'עננים' },
+          { en: 'rain', he: 'גשם' }
         ],
         questions: [
-          { q: 'What sound does the child hear after school?', a: 'A soft "Meow! Meow!" outside.' },
-          { q: 'Where is the tiny orange cat?', a: 'It is on the red roof of the shed.' },
-          { q: 'Why can\'t the cat jump down?', a: 'Because the roof is too high and it is scared.' },
-          { q: 'What two things does dad bring?', a: 'A tall ladder and a small bowl of milk.' },
-          { q: 'What does the cat do every afternoon now?', a: 'It visits their garden every afternoon.' }
+          { q: 'רוב המים בכדור הארץ הם מים מתוקים או מלוחים?', a: 'מלוחים — הם באוקיינוסים.' },
+          { q: 'מה קורה למים כשהשמש מחממת אותם?', a: 'הם עולים לאוויר כגז (התאדות).' },
+          { q: 'מה יוצר את העננים?', a: 'טיפות מים קטנות שנוצרות כשהגז מתקרר גבוה בשמיים.' }
         ]
       },
       {
         id: 'a1-4',
-        title: 'A Fun Trip to the Beach',
-        heTitle: 'טיול כיפי לחוף הים',
-        icon: '🏖️',
-        focus: 'There is / There are · תיאור מקום וצבעים · ימי השבוע',
+        title: 'The First Airplane',
+        heTitle: 'המטוס הראשון',
+        icon: '✈️',
+        focus: 'עבר פשוט · היה / היו · היסטוריה',
         paragraphs: [
-          'On Saturday morning, the sky is clear and bright.\nWe pack our blue bags and drive to the beach.\nI wear my yellow hat and sunglasses.',
-          'The sand is soft and warm under our feet.\nThe sea is deep blue with white waves.\nThere are colorful umbrellas all along the shore.',
-          'First, my brother and I build a tall sandcastle.\nWe put four small shells on top like flags.\nA little crab walks next to our castle!',
-          'Then we jump into the cool water.\nWe swim and splash for a long time.\nWhen we come out, we dry off with big towels.',
-          'Mom cuts cold red watermelon for everyone.\nIt tastes so sweet in the sun.\nThe beach is my favorite place in summer!'
+          'Long ago, people only dreamed about flying.\nThey watched birds and wanted to fly too.',
+          'Two brothers from America, Orville and Wilbur Wright, built a flying machine.\nThey tested it again and again.\nThey learned from every mistake.',
+          'On December 17, 1903, their airplane flew in the air.\nThe first flight was very short.\nIt lasted only 12 seconds.',
+          'People watched and were very excited.\nThe Wright brothers showed the world that flying was possible.\nToday, planes carry millions of people every day.'
         ],
         vocab: [
-          { en: 'clear', he: 'בהיר / צלול' },
-          { en: 'sand', he: 'חול' },
-          { en: 'waves', he: 'גלים' },
-          { en: 'shore', he: 'חוף' },
-          { en: 'sandcastle', he: 'ארמון חול' },
-          { en: 'shells', he: 'צדפים' },
-          { en: 'crab', he: 'סרטן' },
-          { en: 'splash', he: 'להשפריץ' },
-          { en: 'towel', he: 'מגבת' },
-          { en: 'watermelon', he: 'אבטיח' }
+          { en: 'dreamed', he: 'חלמו' },
+          { en: 'built', he: 'בנו' },
+          { en: 'tested', he: 'בדקו / ניסו' },
+          { en: 'flight', he: 'טיסה' },
+          { en: 'short', he: 'קצר' },
+          { en: 'possible', he: 'אפשרי' }
         ],
         questions: [
-          { q: 'Which day of the week do they go to the beach?', a: 'They go on Saturday morning.' },
-          { q: 'What does the narrator wear?', a: 'A yellow hat and sunglasses.' },
-          { q: 'What do the children put on top of the sandcastle?', a: 'Four small shells like flags.' },
-          { q: 'What little animal walks next to their castle?', a: 'A little crab.' },
-          { q: 'What fruit does Mom cut for everyone?', a: 'Cold red watermelon.' }
+          { q: 'מי בנה את המטוס הראשון?', a: 'האחים אורוויל ווילבר רייט.' },
+          { q: 'כמה זמן נמשכה הטיסה הראשונה?', a: 'רק 12 שניות.' },
+          { q: 'מה האחים הראו לעולם?', a: 'שטיסה אפשרית.' }
         ]
       },
       {
         id: 'a1-5',
-        title: 'My Best Friend\'s Birthday',
-        heTitle: 'יום ההולדת של החברה הכי טובה שלי',
-        icon: '🎂',
-        focus: 'שייכות \'s · שעות וימים · הווה פשוט',
+        title: 'Why Do We Yawn?',
+        heTitle: 'למה אנחנו מפהקים?',
+        icon: '🥱',
+        focus: 'הווה פשוט · feel / think · מדע ופסיכולוגיה',
         paragraphs: [
-          'Today is my best friend Maya\'s birthday!\nHer party starts at four o\'clock in the afternoon.\nHer living room is full of purple and silver balloons.',
-          'Ten friends arrive with wrapped gifts and cards.\nMy gift is a sketchbook and twelve bright markers.\nMaya loves drawing animals and flowers.',
-          'First, we play music and dance in a big circle.\nEveryone laughs when we play musical chairs.\nMaya\'s little dog barks and dances with us too.',
-          'At five thirty, Maya\'s mom brings out a huge chocolate cake.\nThere are ten glowing candles on the cake.\nWe sing "Happy Birthday" loudly together.',
-          'Maya closes her eyes, makes a secret wish, and blows out every candle.\nShe hugs all of us and says, "This is the best day ever!"'
+          'Everyone yawns sometimes.\nWe yawn when we are tired or bored.\nWe also yawn when we wake up in the morning.',
+          'Yawning is contagious.\nWhen you see a friend yawn, you often yawn too.\nScientists think this happens because our brains copy other people.',
+          'Why do we yawn?\nOne idea is that a yawn helps cool the brain.\nAnother idea is that it helps us stay awake.\nScientists are still studying this question.'
         ],
         vocab: [
-          { en: 'party', he: 'מסיבה' },
-          { en: 'balloons', he: 'בלונים' },
-          { en: 'gift', he: 'מתנה' },
-          { en: 'sketchbook', he: 'מחברת ציור' },
-          { en: 'circle', he: 'מעגל' },
-          { en: 'huge', he: 'ענקי' },
-          { en: 'candles', he: 'נרות' },
-          { en: 'loudly', he: 'בקול רם' },
-          { en: 'wish', he: 'משאלה' },
-          { en: 'hug', he: 'לחבק' }
+          { en: 'yawn', he: 'לפהק' },
+          { en: 'tired', he: 'עייף/ה' },
+          { en: 'bored', he: 'משועמם/ת' },
+          { en: 'contagious', he: 'מידבק / מדבק' },
+          { en: 'scientists', he: 'מדענים' },
+          { en: 'awake', he: 'ער/ה' }
         ],
         questions: [
-          { q: 'Whose birthday is it today?', a: 'It is Maya\'s birthday.' },
-          { q: 'What time does the party start?', a: 'It starts at four o\'clock in the afternoon.' },
-          { q: 'What gift does the narrator bring for Maya?', a: 'A sketchbook and twelve bright markers.' },
-          { q: 'What happens at five thirty?', a: 'Maya\'s mom brings out a huge chocolate cake with ten candles.' },
-          { q: 'What does Maya do before she blows out the candles?', a: 'She closes her eyes and makes a secret wish.' }
+          { q: 'מתי אנחנו בדרך כלל מפהקים?', a: 'כשאנחנו עייפים, משועממים או מתעוררים בבוקר.' },
+          { q: 'מה קורה כשאנחנו רואים חבר מפהק?', a: 'גם אנחנו לפעמים מפהקים, כי פיהוק מידבק.' },
+          { q: 'האם המדענים יודעים בוודאות למה אנחנו מפהקים?', a: 'לא. יש כמה רעיונות, למשל קירור המוח, אבל הם עוד חוקרים.' }
         ]
       },
       {
         id: 'a1-6',
-        title: 'A Cozy Rainy Day',
-        heTitle: 'יום גשום ונעים בבית',
-        icon: '🌧️',
-        focus: 'הווה ממושך (am/is/are + ing) · מזג אוויר · בית',
+        title: 'The Great Wall of China',
+        heTitle: 'החומה הגדולה של סין',
+        icon: '🏯',
+        focus: 'עבר פשוט + הווה · מספרים · היסטוריה',
         paragraphs: [
-          'Outside my window, gray clouds cover the sky.\nHeavy rain is falling on the street.\nDrops of water tap softly on the glass.',
-          'Today we are staying inside where it is warm and cozy.\nI am wearing thick wool socks and my favorite sweater.\nDad is making hot cocoa in the kitchen.',
-          'My brother and I sit on the soft rug.\nWe open a big box with a fun board game.\nI roll the dice and move my green piece three steps.',
-          'Our cat sleeps near the heater.\nSometimes we look out the window and see colorful umbrellas walking by.\nEven the trees look fresh and clean in the rain.',
-          'We drink our sweet hot cocoa with tiny marshmallows.\nRainy days are great for slowing down and being together.'
+          'The Great Wall of China is one of the biggest buildings in the world.\nIt is in the north of China.',
+          'People started to build it more than 2,000 years ago.\nMany workers built it from stone and earth.\nThe most famous parts are from the Ming dynasty, about 500 years ago.',
+          'The wall is very long.\nIt goes up and down over mountains and deserts.\nAll the different parts together are about 21,000 kilometers long.',
+          'Some people say you can see the wall from space.\nBut astronauts say this is not really true.\nThe wall is amazing — but it is not that easy to see from far away!'
         ],
         vocab: [
-          { en: 'clouds', he: 'עננים' },
-          { en: 'rain', he: 'גשם' },
-          { en: 'cozy', he: 'נעים וחמים' },
-          { en: 'sweater', he: 'סוודר' },
-          { en: 'hot cocoa', he: 'שוקו חם' },
-          { en: 'rug', he: 'שטיח' },
-          { en: 'board game', he: 'משחק קופסה' },
-          { en: 'dice', he: 'קוביות משחק' },
-          { en: 'umbrella', he: 'מטרייה' },
-          { en: 'together', he: 'ביחד' }
+          { en: 'wall', he: 'חומה' },
+          { en: 'build', he: 'לבנות' },
+          { en: 'workers', he: 'עובדים' },
+          { en: 'stone', he: 'אבן' },
+          { en: 'long', he: 'ארוך' },
+          { en: 'astronauts', he: 'אסטרונאוטים' }
         ],
         questions: [
-          { q: 'What is the weather like outside?', a: 'Gray clouds cover the sky and heavy rain is falling.' },
-          { q: 'What is the narrator wearing?', a: 'Thick wool socks and a favorite sweater.' },
-          { q: 'What is Dad making in the kitchen?', a: 'He is making hot cocoa.' },
-          { q: 'What game do the brother and narrator play on the rug?', a: 'They play a board game.' },
-          { q: 'Where is the cat sleeping?', a: 'The cat is sleeping near the heater.' }
+          { q: 'מתי אנשים התחילו לבנות את החומה?', a: 'לפני יותר מ-2,000 שנה.' },
+          { q: 'מאיזה חומרים בנו את החומה?', a: 'מאבן ומאדמה.' },
+          { q: 'האם אפשר לראות את החומה מהחלל?', a: 'אסטרונאוטים אומרים שזה לא באמת נכון.' }
         ]
       },
       {
         id: 'a1-7',
-        title: 'A Visit to the Zoo',
-        heTitle: 'ביקור בגן החיות',
-        icon: '🦒',
-        focus: 'חיות · שמות תואר (tall / fast / funny) · גוף שלישי יחיד',
+        title: 'Elephants Never Forget',
+        heTitle: 'פילים זוכרים הכל',
+        icon: '🐘',
+        focus: 'הווה פשוט · can / have · טבע',
         paragraphs: [
-          'Our class goes on a trip to the big zoo on Tuesday.\nWe arrive at nine o\'clock with our backpacks and water bottles.\nEveryone is excited to see the animals.',
-          'First, we visit the giraffes.\nA giraffe has a very long neck and brown spots.\nIt eats green leaves from the top of a tall tree.',
-          'Next, we walk to the monkey island.\nThe monkeys are funny and noisy.\nOne little monkey swings from rope to rope and waves at us.',
-          'Near the pond, there are pink flamingos standing on one leg.\nAcross the path, two big lions sleep in the shade.\nTheir golden fur shines in the sun.',
-          'Before we leave, I buy a small postcard of a baby elephant.\nLearning about animals up close is unforgettable!'
+          'Elephants are the biggest animals on land.\nThey live in Africa and Asia.\nThey can live for 60 or 70 years.',
+          'Elephants have very good memory.\nThey remember the places where they find water.\nThey also remember their family and their friends.',
+          'Elephants live in big family groups.\nThe old females often lead the group.\nThey help the young elephants find food and stay safe.',
+          'Elephants also show feelings.\nThey use their trunks to touch each other.\nWhen a friend dies, elephants sometimes stay near the body for a long time.'
         ],
         vocab: [
-          { en: 'zoo', he: 'גן חיות' },
-          { en: 'excited', he: 'נרגש/ת' },
-          { en: 'neck', he: 'צוואר' },
-          { en: 'leaves', he: 'עלים' },
-          { en: 'island', he: 'אי' },
-          { en: 'noisy', he: 'רועש' },
-          { en: 'swing', he: 'להתנדנד' },
-          { en: 'shade', he: 'צל' },
-          { en: 'fur', he: 'פרווה' },
-          { en: 'postcard', he: 'גלויה' }
+          { en: 'elephants', he: 'פילים' },
+          { en: 'memory', he: 'זיכרון' },
+          { en: 'remember', he: 'לזכור' },
+          { en: 'family', he: 'משפחה' },
+          { en: 'trunks', he: 'חדקים' },
+          { en: 'feelings', he: 'רגשות' }
         ],
         questions: [
-          { q: 'When does the class visit the zoo?', a: 'On Tuesday at nine o\'clock.' },
-          { q: 'What does the giraffe eat?', a: 'It eats green leaves from the top of a tall tree.' },
-          { q: 'How are the monkeys described?', a: 'They are funny and noisy.' },
-          { q: 'What are the two big lions doing?', a: 'They are sleeping in the shade.' },
-          { q: 'What does the narrator buy before leaving?', a: 'A small postcard of a baby elephant.' }
+          { q: 'איפה פילים חיים?', a: 'באפריקה ובאסיה.' },
+          { q: 'מה פילים זוכרים טוב?', a: 'מקומות עם מים, את המשפחה ואת החברים שלהם.' },
+          { q: 'איך פילים נוגעים זה בזה?', a: 'בעזרת החדק.' }
         ]
       },
       {
         id: 'a1-8',
-        title: 'My Shiny Blue Bicycle',
-        heTitle: 'האופניים הכחולים והמבריקים שלי',
-        icon: '🚲',
-        focus: 'can / can\'t · פעלים יומיומיים · רגשות והתמדה',
+        title: 'Why Sleep Is Important',
+        heTitle: 'למה שינה חשובה',
+        icon: '😴',
+        focus: 'הווה פשוט · need / helps · מדע ופסיכולוגיה',
         paragraphs: [
-          'I have a shiny new blue bicycle.\nIt has a silver bell and a small basket in the front.\nToday I want to ride it without training wheels.',
-          'My mom comes with me to the quiet bike path.\nI put on my helmet and hold the handlebars tight.\nAt first, the bike wobbles a little.',
-          'I stop, take a deep breath, and try again.\n"Look ahead, not down!" my mom calls.\nI push the pedals one, two, three times.',
-          'Suddenly, I am riding all by myself!\nThe wind blows gently across my face.\nI ring the silver bell: "Ring! Ring!"',
-          'My mom claps and cheers from the side of the path.\nI feel so proud and brave.\nNow I can ride my bike every evening!'
+          'Sleep is very important for our body and our brain.\nChildren need about 9 to 12 hours of sleep every night.\nAdults need about 7 to 9 hours.',
+          'When we sleep, our body rests.\nOur brain is still busy.\nIt puts new information into our memory.',
+          'Students who sleep well usually remember more in class.\nThey also feel happier and have more energy.',
+          'So before a test, sleep is as important as studying!\nTry to go to bed at the same time every night.\nYour brain will thank you.'
         ],
         vocab: [
-          { en: 'shiny', he: 'מבריק' },
-          { en: 'bell', he: 'פעמון' },
-          { en: 'basket', he: 'סלסילה' },
-          { en: 'helmet', he: 'קסדה' },
-          { en: 'path', he: 'שביל' },
-          { en: 'deep breath', he: 'נשימה עמוקה' },
-          { en: 'pedals', he: 'דוושות' },
-          { en: 'suddenly', he: 'פתאום' },
-          { en: 'proud', he: 'גאה' },
-          { en: 'brave', he: 'אמיץ/ה' }
+          { en: 'sleep', he: 'שינה' },
+          { en: 'body', he: 'גוף' },
+          { en: 'brain', he: 'מוח' },
+          { en: 'memory', he: 'זיכרון' },
+          { en: 'energy', he: 'אנרגיה' },
+          { en: 'test', he: 'מבחן' }
         ],
         questions: [
-          { q: 'What color is the new bicycle, and what is on the front?', a: 'It is shiny blue, with a silver bell and a small basket.' },
-          { q: 'What safety item does the child put on first?', a: 'A helmet.' },
-          { q: 'What advice does Mom give?', a: '"Look ahead, not down!"' },
-          { q: 'What sound does the child make while riding?', a: 'They ring the silver bell ("Ring! Ring!").' },
-          { q: 'How does the child feel at the end?', a: 'Proud and brave.' }
+          { q: 'כמה שעות שינה צריכים ילדים?', a: 'בערך 9 עד 12 שעות.' },
+          { q: 'מה המוח עושה בזמן שאנחנו ישנים?', a: 'הוא שם מידע חדש בזיכרון.' },
+          { q: 'לפי הקטע, מה חשוב לפני מבחן?', a: 'גם שינה וגם לימודים.' }
         ]
       }
     ],
@@ -279,258 +221,226 @@
     A2: [
       {
         id: 'a2-1',
-        title: 'The Mystery of the Missing Keys',
-        heTitle: 'תעלומת המפתחות שנעלמו',
-        icon: '🔑',
-        focus: 'עבר פשוט (Past Simple) · מילות מיקום · שעות',
+        title: 'The Octopus and Its Three Hearts',
+        heTitle: 'התמנון ושלושת הלבבות שלו',
+        icon: '🐙',
+        focus: 'הווה פשוט ·can / has · טבע',
         paragraphs: [
-          'On Tuesday morning at seven forty-five, our whole house was in a hurry.\nMy backpack was ready by the door, and my brother was tying his shoes.\nSuddenly, Dad stopped and looked at his empty hands. "Where are my car keys?" he asked.',
-          'We checked the kitchen counter, the table, and Dad\'s jacket pockets.\nMom looked under the sofa cushions while I searched behind the television.\nIt was already seven fifty-five, and we didn\'t want to be late for school.',
-          'Then I noticed our little dog, Bruno, sitting quietly next to his basket.\nHe wagged his tail and looked very proud of himself.\nWhen I lifted his blue blanket, something shiny caught my eye.',
-          'There were Dad\'s car keys, right next to Bruno\'s favorite rubber bone!\nDad laughed so hard that he almost forgot to grab his coffee.\nWe made it to school at eight sharp — and now Dad always hangs his keys high on the wall!'
+          'The octopus is one of the most surprising animals in the sea.\nIt has eight arms, and each arm has hundreds of suckers that can taste things!',
+          'An octopus has three hearts.\nTwo hearts push blood to its gills, and the third heart sends blood to the rest of its body.\nIts blood is blue, not red.',
+          'Octopuses are very intelligent.\nThey can open jars, solve puzzles and remember what they learned.\nIn experiments, some octopuses even recognised different people.',
+          'An octopus can also change its colour in less than a second.\nSpecial cells in its skin help it hide from enemies and disappear into the rocks.'
         ],
         vocab: [
-          { en: 'in a hurry', he: 'ממהרים' },
-          { en: 'empty', he: 'ריק' },
-          { en: 'counter', he: 'שיש / דלפק' },
-          { en: 'pockets', he: 'כיסים' },
-          { en: 'cushions', he: 'כריות ספה' },
-          { en: 'noticed', he: 'שם לב' },
-          { en: 'wagged', he: 'כשכש (בזנב)' },
-          { en: 'blanket', he: 'שמיכה' },
-          { en: 'grab', he: 'לחטוף / לקחת מהר' },
-          { en: 'sharp (8 sharp)', he: 'בדיוק (בשמונה בדיוק)' }
+          { en: 'surprising', he: 'מפתיע' },
+          { en: 'suckers', he: 'כפות יניקה' },
+          { en: 'hearts', he: 'לבבות' },
+          { en: 'intelligent', he: 'אינטליגנטי / חכם' },
+          { en: 'puzzles', he: 'חידות' },
+          { en: 'recognised', he: 'זיהה' },
+          { en: 'hide', he: 'להסתתר' }
         ],
         questions: [
-          { q: 'What day and time did the problem start?', a: 'On Tuesday morning at seven forty-five.' },
-          { q: 'Name three places where the family looked for the keys.', a: 'The kitchen counter, jacket pockets, under the sofa cushions, or behind the TV.' },
-          { q: 'Who gave the narrator a clue without speaking?', a: 'Bruno, their little dog.' },
-          { q: 'Where were the keys hiding?', a: 'Under Bruno\'s blue blanket, next to his rubber bone.' },
-          { q: 'What did Dad change after that morning?', a: 'He started hanging his keys high on the wall.' }
+          { q: 'כמה לבבות יש לתמנון ולמה צבע הדם שלו?', a: 'שלושה לבבות, והדם שלו כחול.' },
+          { q: 'כיצד התמנון מראה שהוא חכם?', a: 'הוא פותח צנצנות, פותר חידות וזוכר מה למד.' },
+          { q: 'מה עוזר לתמנון להתחבא מאויבים?', a: 'יכולתו לשנות צבע תוך פחות משנייה בעזרת תאים מיוחדים בעורו.' },
+          { q: 'מה מיוחד בזרועות התמנון?', a: 'יש בהן כפות יניקה שיכולות לטעום.' }
         ]
       },
       {
         id: 'a2-2',
-        title: 'Our Night Under the Desert Stars',
-        heTitle: 'לילה מתחת לכוכבי המדבר',
-        icon: '🌌',
-        focus: 'עבר פשוט (רגילים ויוצאי דופן) · before / after · טבע',
+        title: 'The Library of Alexandria',
+        heTitle: 'הספרייה של אלכסנדריה',
+        icon: '📜',
+        focus: 'עבר פשוט · was / were · היסטוריה',
         paragraphs: [
-          'Last Friday afternoon, my family drove south to the desert for a camping trip.\nWe arrived at five o\'clock, just before the sun began to set.\nThe sky turned orange, pink, and deep purple over the quiet hills.',
-          'Before it got dark, we put up two green tents and unrolled our warm sleeping bags.\nDad lit a small campfire while Mom prepared fresh vegetables and pita dough.\nWe cooked the warm pita right over the fire, and it tasted better than any restaurant meal.',
-          'After dinner, we turned off all our flashlights and lay down on a big blanket.\nBecause there were no city lights nearby, the sky was packed with thousands of bright stars.\nMy sister shouted when she saw a shooting star streak across the dark sky!',
-          'It was chilly at night, so we drank sweet herbal tea to stay warm.\nI fell asleep listening to the gentle desert wind.\nIt was the most peaceful night I have ever spent outdoors.'
+          'More than 2,000 years ago, the city of Alexandria in Egypt was a centre of learning.\nIts famous library tried to collect every book in the world.',
+          'The books in that time were papyrus scrolls.\nScholars copied them by hand, and they also translated texts from Greek, Egyptian and other languages.\nThousands of students came to study astronomy, medicine and mathematics.',
+          'The library did not last forever.\nOver the centuries, wars and fires damaged parts of it, and papyrus breaks down over time.\nHistorians believe that it disappeared slowly rather than in one single night.',
+          'Even today, the story of the Library of Alexandria reminds us how important it is to protect knowledge.'
         ],
         vocab: [
-          { en: 'desert', he: 'מדבר' },
-          { en: 'sunset', he: 'שקיעה' },
-          { en: 'put up (a tent)', he: 'להקים (אוהל)' },
-          { en: 'campfire', he: 'מדורה' },
-          { en: 'dough', he: 'בצק' },
-          { en: 'flashlight', he: 'פנס' },
-          { en: 'nearby', he: 'בקרבת מקום' },
-          { en: 'shooting star', he: 'כוכב נופל' },
-          { en: 'chilly', he: 'קריר' },
-          { en: 'peaceful', he: 'שליו / רגוע' }
+          { en: 'centre', he: 'מרכז' },
+          { en: 'collect', he: 'לאסוף' },
+          { en: 'scrolls', he: 'מגילות' },
+          { en: 'scholars', he: 'מלומדים / חוקרים' },
+          { en: 'damaged', he: 'פגעו / הזיקו' },
+          { en: 'disappeared', he: 'נעלמה' },
+          { en: 'knowledge', he: 'ידע' }
         ],
         questions: [
-          { q: 'When did the family arrive in the desert?', a: 'Last Friday afternoon at five o\'clock, just before sunset.' },
-          { q: 'What did they do before it got dark?', a: 'They put up two green tents and unrolled their sleeping bags.' },
-          { q: 'Why could they see so many stars?', a: 'Because there were no city lights nearby.' },
-          { q: 'Why did the narrator\'s sister shout?', a: 'She saw a shooting star streak across the sky.' },
-          { q: 'What did they drink to stay warm?', a: 'Sweet herbal tea.' }
+          { q: 'מה ניסתה הספרייה של אלכסנדריה לעשות?', a: 'לאסוף כל ספר בעולם.' },
+          { q: 'באיזה חומר היו הספרים نوشובים?', a: 'על מגילות פפירוס.' },
+          { q: 'האם הספרייה נשרפה בלילה אחד?', a: 'לא. לפי ההיסטוריונים היא נעלמה לאט במשך מאות שנים בגלל מלחמות, שריפות ושיני הזמן.' },
+          { q: 'אילו נושאים למדו בספרייה?', a: 'אסטרונומיה, רפואה ומתמטיקה.' }
         ]
       },
       {
         id: 'a2-3',
-        title: 'Chef for One Evening',
-        heTitle: 'שף לערב אחד',
-        icon: '🍕',
-        focus: 'עבר פשוט · a/an/of · תיאור תהליך',
+        title: 'How Sleep Builds Memory',
+        heTitle: 'איך שינה בונה זיכרון',
+        icon: '🧠',
+        focus: 'עבר פשוט + עתיד · מדע ופסיכולוגיה',
         paragraphs: [
-          'Last Thursday, my parents worked late, so my older sister and I decided to surprise them with homemade pizza.\nWe tied on big aprons and wrote down a quick shopping list.\nAt four thirty, we walked to the corner store and bought flour, tomatoes, mozzarella cheese, and fresh basil.',
-          'Back in the kitchen, we mixed a bowl of flour with warm water and olive oil.\nWhen I tried to spin the dough in the air like a real Italian chef, it landed right on my head!\nMy sister laughed so loudly that she almost dropped the spoon.',
-          'After we cleaned up, we rolled the dough into a neat circle and spread rich tomato sauce on top.\nWe added slices of yellow pepper, olives, and plenty of cheese.\nThen we baked the pizza in a hot oven for fifteen minutes.',
-          'When our parents opened the front door at seven o\'clock, the whole apartment smelled delicious.\nThey couldn\'t believe we made everything ourselves.\nEvery single slice disappeared in ten minutes!'
+          'Have you ever studied hard for a test and then forgotten everything the next day?\nScientists say that sleep plays a big role in memory.',
+          'During the night, the brain repeats information from the day.\nMemories move from a small area called the hippocampus to other parts of the brain for long-term storage.\nThis process is called memory consolidation.',
+          'In experiments, students who slept after learning new words remembered more of them the next morning than students who stayed awake all night.\nEven a short nap can help.',
+          'The lesson is simple: do not study all night before an exam.\nStudy a little every day, and then get a good night\'s sleep.'
         ],
         vocab: [
-          { en: 'homemade', he: 'תוצרת בית' },
-          { en: 'apron', he: 'סינר' },
-          { en: 'flour', he: 'קמח' },
-          { en: 'olive oil', he: 'שמן זית' },
-          { en: 'spin', he: 'לסובב' },
-          { en: 'spread', he: 'למרוח / לפזר' },
-          { en: 'sauce', he: 'רוטב' },
-          { en: 'plenty of', he: 'הרבה / בשפע' },
-          { en: 'bake', he: 'לאפות' },
-          { en: 'disappeared', he: 'נעלם' }
+          { en: 'forgotten', he: 'שכח' },
+          { en: 'role', he: 'תפקיד' },
+          { en: 'repeats', he: 'חוזר על' },
+          { en: 'storage', he: 'אחסון' },
+          { en: 'experiments', he: 'ניסויים' },
+          { en: 'stayed awake', he: 'נשארו ערים' },
+          { en: 'nap', he: 'תנומה' }
         ],
         questions: [
-          { q: 'Why did the kids decide to cook dinner?', a: 'Because their parents worked late and they wanted to surprise them.' },
-          { q: 'What funny accident happened with the dough?', a: 'The narrator tried to spin it in the air and it landed on their head.' },
-          { q: 'Which toppings did they put on the pizza?', a: 'Tomato sauce, yellow pepper, olives, and plenty of cheese.' },
-          { q: 'How long did the pizza bake in the oven?', a: 'For fifteen minutes.' },
-          { q: 'What time did the parents come home?', a: 'At seven o\'clock.' }
+          { q: 'מה קורה לזיכרונות בזמן השינה?', a: 'המוח חוזר על המידע ומעביר אותו לאחסון לטווח ארוך.' },
+          { q: 'מה הראו הניסויים עם מילים חדשות?', a: 'תלמידים שישנו אחרי הלמידה זכרו יותר מילים למחרת.' },
+          { q: 'למה לא כדאי ללמוד כל הלילה לפני מבחן?', a: 'כי שינה חשובה לזיכרון, ועדיף ללמוד קצת כל יום ולישון טוב.' },
+          { q: 'מהי "התגבשות זיכרון" (memory consolidation)?', a: 'התהליך שבו המוח מחזק זיכרונות ומעביר אותם לאחסון ארוך טווח במהלך השינה.' }
         ]
       },
       {
         id: 'a2-4',
-        title: 'The Violin Player in the Old Market',
-        heTitle: 'נגן הכינור בשוק הישן',
-        icon: '🎻',
-        focus: 'תיאור מקום ואנשים · עבר פשוט · חושים',
+        title: 'Water on Mars',
+        heTitle: 'מים על מאדים',
+        icon: '🔴',
+        focus: 'הווה פשוט + עבר · מדע',
         paragraphs: [
-          'Every Thursday afternoon, the old outdoor market in our city comes alive.\nLast week, I went there with my aunt to buy fruit and spices.\nThe narrow alleys were full of colorful stalls, shouting sellers, and sweet smells.',
-          'Near a stone fountain in the center of the market, we heard beautiful music.\nAn elderly man with silver hair and a dark vest was playing a wooden violin.\nPeople slowed down and formed a quiet circle around him.',
-          'First, he played a slow, gentle melody that made everyone smile.\nThen he switched to a fast, joyful folk tune.\nA little boy near the front started clapping in rhythm, and soon the whole crowd clapped along.',
-          'When the song ended, everyone cheered and dropped coins into his open violin case.\nMy aunt bought two baskets of red strawberries, and we walked home humming his tune.\nSometimes the best concerts happen in the middle of an ordinary street.'
+          'Mars is the fourth planet from the Sun.\nIt is called the "Red Planet" because its soil contains a lot of iron oxide, which is red.',
+          'Today Mars is cold and dry.\nBut scientists have found strong evidence that water once flowed there.\nImages from spaceships show ancient river valleys and lake beds.',
+          'There is also ice at the north and south poles of Mars, and some ice may be frozen under the ground.\nThe atmosphere of Mars is very thin, so liquid water cannot stay on the surface for long today.',
+          'Several robots and rovers are exploring Mars right now.\nThey are looking for signs of ancient life and helping scientists plan future human missions.'
         ],
         vocab: [
-          { en: 'market', he: 'שוק' },
-          { en: 'spices', he: 'תבלינים' },
-          { en: 'alleys', he: 'סמטאות' },
-          { en: 'stalls', he: 'דוכנים' },
-          { en: 'fountain', he: 'מזרקה' },
-          { en: 'elderly', he: 'מבוגר / קשיש' },
-          { en: 'melody', he: 'מנגינה' },
-          { en: 'rhythm', he: 'קצב' },
-          { en: 'crowd', he: 'קהל' },
-          { en: 'ordinary', he: 'רגיל / יומיומי' }
+          { en: 'soil', he: 'אדמה' },
+          { en: 'evidence', he: 'עדויות' },
+          { en: 'flowed', he: 'זרמו' },
+          { en: 'valleys', he: 'עמקים' },
+          { en: 'atmosphere', he: 'אטמוספרה' },
+          { en: 'surface', he: 'פני השטח' },
+          { en: 'missions', he: 'משימות' }
         ],
         questions: [
-          { q: 'Who went to the market with the narrator?', a: 'Their aunt.' },
-          { q: 'Where was the violin player standing?', a: 'Near a stone fountain in the center of the market.' },
-          { q: 'How did the music change from the first song to the second?', a: 'First it was slow and gentle, then fast and joyful.' },
-          { q: 'What did the crowd do during the second tune?', a: 'They clapped along in rhythm.' },
-          { q: 'What did the aunt buy before going home?', a: 'Two baskets of red strawberries.' }
+          { q: 'למה מאדים נקרא "הכוכב האדום"?', a: 'כי באדמה שלו יש הרבה תחמוצת ברזל, שהיא אדומה.' },
+          { q: 'איזו עדות מצביעה על מים זורמים בעבר במאדים?', a: 'עמקי נהרות ואגמים עתיקים בתמונות של חלליות.' },
+          { q: 'למה מים נוזליים לא נשארים היום על פני מאדים?', a: 'כי האטמוספרה דקה מאוד והכוכב קר ויבש.' },
+          { q: 'מה מחפשים הרוברים במאדים?', a: 'סימנים לחיים עתיקים, ומידע לתכנון משימות אנושיות בעתיד.' }
         ]
       },
       {
         id: 'a2-5',
-        title: 'A Rainy Practice We Never Forgot',
-        heTitle: 'האימון הגשום שלא שכחנו',
-        icon: '⚽',
-        focus: 'because / so / although · עבר פשוט · שעות וימים',
+        title: 'Galileo and the Telescope',
+        heTitle: 'גלילאו והטלסקופ',
+        icon: '🔭',
+        focus: 'עבר פשוט · was / could · היסטוריה של המדע',
         paragraphs: [
-          'On Wednesday at five o\'clock, our team met at the outdoor field for practice.\nDark clouds were gathering above us, but our coach decided to start anyway.\nWe warmed up, stretched, and passed the ball across the green grass.',
-          'Ten minutes later, big drops of rain suddenly poured down from the sky.\nAlthough we got completely soaked, nobody wanted to stop playing.\nThe ball slid faster across the wet field, and every kick sent up a huge splash of mud.',
-          'At first, I slipped and fell flat on my back.\nInstead of getting upset, I started laughing, and my teammates helped me up.\nWe played a thrilling twenty-minute match where everyone cheered for every single pass.',
-          'When practice ended at six fifteen, our shoes were covered in brown mud, so we walked home carefully.\nAfter a hot shower and warm soup, I felt tired but proud.\nThat rainy afternoon taught us that great teamwork can brighten even the stormiest day.'
+          'Galileo Galilei was an Italian scientist who lived about 400 years ago.\nIn 1609, he heard about a new invention called the telescope and built a better one himself.',
+          'When Galileo looked at the night sky, he saw things nobody had seen before.\nHe discovered four large moons around Jupiter.\nHe also saw mountains on the Moon and many stars that were invisible to the eye.',
+          'These discoveries supported the idea that the Earth moves around the Sun.\nAt that time, many people believed the opposite.',
+          'Galileo\'s ideas caused a big argument with the Church.\nHe had to defend his work, and in 1633 he was put under house arrest.\nToday, scientists call him one of the fathers of modern science.'
         ],
         vocab: [
-          { en: 'field', he: 'מגרש / שדה' },
-          { en: 'gathering', he: 'מתאספים' },
-          { en: 'stretched', he: 'נמתחו' },
-          { en: 'soaked', he: 'רטוב לגמרי' },
-          { en: 'mud', he: 'בוץ' },
-          { en: 'slipped', he: 'החליק' },
-          { en: 'teammates', he: 'חברים לקבוצה' },
-          { en: 'thrilling', he: 'מרגש ומותח' },
-          { en: 'teamwork', he: 'עבודת צוות' },
-          { en: 'brighten', he: 'להאיר / לשמח' }
+          { en: 'invention', he: 'המצאה' },
+          { en: 'telescope', he: 'טלסקופ' },
+          { en: 'discovered', he: 'גילה' },
+          { en: 'invisible', he: 'בלתי נראה' },
+          { en: 'supported', he: 'תמכו ב־' },
+          { en: 'argument', he: 'ויכוח' },
+          { en: 'house arrest', he: 'מעצר בית' }
         ],
         questions: [
-          { q: 'When did the team\'s practice start and end?', a: 'It started at five o\'clock and ended at six fifteen on Wednesday.' },
-          { q: 'What happened ten minutes after practice began?', a: 'Big drops of rain suddenly poured down.' },
-          { q: 'How did the narrator react after slipping and falling?', a: 'Instead of getting upset, they started laughing.' },
-          { q: 'What did the narrator do after getting home?', a: 'Took a hot shower and ate warm soup.' },
-          { q: 'What lesson did the rainy afternoon teach the team?', a: 'That great teamwork can brighten even the stormiest day.' }
+          { q: 'מה גלילאו בנה בשנת 1609?', a: 'טלסקופ משופר בעצמו.' },
+          { q: 'אילו תגליות עשה גלילאו בשמיים?', a: 'ארבעה ירחים גדולים של צדק, הרים על הירח וכוכבים רבים שלא נראו בעין.' },
+          { q: 'איזה רעיון תמכו בו התגליות שלו?', a: 'שכדור הארץ נע סביב השמש.' },
+          { q: 'מה קרה לגלילאו בגלל הוויכוח עם הכנסייה?', a: 'בשנת 1633 הוא הושם במעצר בית.' }
         ]
       },
       {
         id: 'a2-6',
-        title: 'Grandma\'s Secret Photo Box',
-        heTitle: 'קופסת התמונות הסודית של סבתא',
-        icon: '📷',
-        focus: 'שייכות \'s · Wh-questions · עבר מול הווה',
+        title: 'The Bystander Effect',
+        heTitle: 'אפקט הצופה מהצד',
+        icon: '👀',
+        focus: 'עבר פשוט + הווה · פסיכולוגיה',
         paragraphs: [
-          'Last Sunday, I helped my grandmother clean the top shelf of her bedroom closet.\nBehind some old winter blankets, we found a heavy wooden box with brass corners.\n"Oh! I haven\'t opened that in twenty years," Grandma said with a bright smile.',
-          'We carried the box to the living room table and lifted the lid.\nInside, there were dozens of black-and-white photographs, old postcards, and concert tickets.\nIn one picture, a young girl with long braids stood next to an old blue bicycle.',
-          '"Who is that?" I asked.\n"That\'s me when I was twelve years old!" Grandma laughed.\nShe told me stories about walking to school without smartphones and listening to songs on vinyl records.',
-          'I asked her ten different questions about her childhood friends and favorite games.\nTwo hours flew by like ten minutes.\nBefore I left, Grandma gave me a copy of her bicycle photo for my desk.'
+          'Imagine that a person falls down in a busy street.\nWill someone help quickly if there are many people around?',
+          'In 1968, psychologists John Darley and Bibb Latané did an experiment to answer this question.\nStudents heard a person asking for help over an intercom.\nWhen the students thought they were the only listener, most of them helped fast.\nWhen they believed that many other students were listening, they helped much more slowly — and some did not help at all.',
+          'The researchers called this the bystander effect.\nThey explained it with a concept called "diffusion of responsibility": when many people are present, each person feels less personally responsible.',
+          'The lesson is practical: if you ever need help in a crowd, point at one person and say, "You, please call for help!"\nThis makes it clear who is responsible.'
         ],
         vocab: [
-          { en: 'closet', he: 'ארון בגדים' },
-          { en: 'wooden', he: 'מעץ' },
-          { en: 'lid', he: 'מכסה' },
-          { en: 'dozens of', he: 'עשרות של' },
-          { en: 'braids', he: 'צמות' },
-          { en: 'childhood', he: 'ילדות' },
-          { en: 'records (vinyl)', he: 'תקליטים' },
-          { en: 'flew by', he: 'חלפו במהירות' },
-          { en: 'copy', he: 'עותק' },
-          { en: 'desk', he: 'שולחן כתיבה' }
+          { en: 'crowd', he: 'קהל / המון' },
+          { en: 'experiment', he: 'ניסוי' },
+          { en: 'intercom', he: 'אינטרקום' },
+          { en: 'listener', he: 'מאזין' },
+          { en: 'bystander', he: 'צופה מהצד / עובר אורח' },
+          { en: 'responsibility', he: 'אחריות' },
+          { en: 'practical', he: 'מעשי' }
         ],
         questions: [
-          { q: 'Where did the narrator and Grandma find the wooden box?', a: 'On the top shelf of Grandma\'s bedroom closet, behind old blankets.' },
-          { q: 'What was inside the box?', a: 'Black-and-white photographs, old postcards, and concert tickets.' },
-          { q: 'Who was the girl with long braids in the photograph?', a: 'Grandma when she was twelve years old.' },
-          { q: 'How did Grandma listen to music when she was young?', a: 'On vinyl records.' },
-          { q: 'What did Grandma give the narrator before leaving?', a: 'A copy of her bicycle photo.' }
+          { q: 'מהי שאלת המחקר של דרלי ולטנה?', a: 'האם אנשים עוזרים מהר יותר כשיש הרבה אנשים סביבם.' },
+          { q: 'מה קרה כשתלמידים חשבו שרבים אחרים שומעים?', a: 'הם עזרו לאט יותר, וחלקם לא עזרו בכלל.' },
+          { q: 'מהי "פיזור אחריות"?', a: 'כשהרבה אנשים נוכחים, כל אחד מרגיש פחות אחראי אישית.' },
+          { q: 'מה הטיפ המעשי של החוקרים?', a: 'לפנות לאדם אחד ספציפי ולבקש ממנו לעזור.' }
         ]
       },
       {
         id: 'a2-7',
-        title: 'The Evening the Lights Went Out',
-        heTitle: 'הערב שבו החשמל כבה',
-        icon: '🕯️',
-        focus: 'There was / There were · עבר פשוט · שעות',
+        title: 'The Amazing Axolotl',
+        heTitle: 'האקסולוטל המדהים',
+        icon: '🦎',
+        focus: 'הווה פשוט · can · טבע',
         paragraphs: [
-          'On Monday night at eight fifteen, a strong wind blew outside our building.\nAll of a sudden, the TV turned off, the Wi-Fi stopped, and every lamp went completely dark.\n"Looks like a power cut!" Mom called from the hallway.',
-          'At first, my little brother groaned because he was in the middle of a video game.\nDad found four white candles and placed them safely in glass jars on the dining table.\nThe soft golden light made the living room look like a cozy cabin in the woods.',
-          'Since there were no screens, we invented our own entertainment.\nWe made shadow animals on the wall with our hands — a rabbit, a flying eagle, and a snapping crocodile.\nThen each person told a funny two-minute story while eating bowls of popcorn.',
-          'At ten o\'clock, the lights suddenly blinked back on.\nSurprisingly, nobody rushed back to their phones.\nWe decided to have one "candlelight evening" every month on purpose!'
+          'The axolotl is a small amphibian that lives only in the lakes near Mexico City.\nIt looks like a smiling fish with four legs and six feathery gills on its head.',
+          'The most amazing thing about the axolotl is its ability to regenerate.\nIf it loses a leg or a part of its heart, it can grow a new one — without a scar.',
+          'Scientists study axolotls carefully because this ability could help people in medicine one day.\nHowever, wild axolotls are in danger.\nCity growth and pollution have destroyed much of their natural habitat.',
+          'Today, many axolotls live in laboratories and aquariums, and conservation projects are trying to protect the remaining wild population.'
         ],
         vocab: [
-          { en: 'all of a sudden', he: 'לפתע פתאום' },
-          { en: 'power cut', he: 'הפסקת חשמל' },
-          { en: 'groaned', he: 'נאנח / התלונן' },
-          { en: 'jars', he: 'צנצנות' },
-          { en: 'cabin', he: 'בקתה' },
-          { en: 'entertainment', he: 'בידור' },
-          { en: 'shadow', he: 'צללית / צל' },
-          { en: 'blinked', he: 'הבהב' },
-          { en: 'surprisingly', he: 'באופן מפתיע' },
-          { en: 'on purpose', he: 'בכוונה' }
+          { en: 'amphibian', he: 'דו-חי' },
+          { en: 'gills', he: 'זימים' },
+          { en: 'regenerate', he: 'לחדש / לגדל מחדש' },
+          { en: 'scar', he: 'צלקת' },
+          { en: 'pollution', he: 'זיהום' },
+          { en: 'habitat', he: 'בית גידול' },
+          { en: 'conservation', he: 'שימור' }
         ],
         questions: [
-          { q: 'When did the power cut happen?', a: 'On Monday night at eight fifteen.' },
-          { q: 'Why did the little brother groan at first?', a: 'Because he was in the middle of a video game.' },
-          { q: 'Where did Dad put the candles?', a: 'Safely inside glass jars on the dining table.' },
-          { q: 'What two activities did the family do in the dark?', a: 'They made shadow animals on the wall and told funny two-minute stories.' },
-          { q: 'What new family tradition did they decide to start?', a: 'Having one "candlelight evening" every month on purpose.' }
+          { q: 'איפה האקסולוטל חי בטבע?', a: 'באגמים ליד מקסיקו סיטי.' },
+          { q: 'מה היכולת המיוחדת של האקסולוטל?', a: 'הוא יכול לגדל מחדש איברים שאבד, בלי צלקת.' },
+          { q: 'למה חוקרים מתעניינים בו?', a: 'כי היכולת הזו עשויה לעזור לרפואה בעתיד.' },
+          { q: 'מה מסכן את האקסולוטלים בטבע?', a: 'גדילה של העיר וזיהום שפוגעים בבית הגידול שלהם.' }
         ]
       },
       {
         id: 'a2-8',
-        title: 'Planning the Perfect Summer Trip',
-        heTitle: 'מתכננים את טיול הקיץ המושלם',
-        icon: '🗺️',
-        focus: 'עתיד (going to / will) · השוואות · תכנון',
+        title: 'The Silk Road',
+        heTitle: 'דרך המשי',
+        icon: '🐪',
+        focus: 'עבר פשוט · was / were · היסטוריה',
         paragraphs: [
-          'School finishes in three weeks, so our family sat down on Saturday night to plan our summer vacation.\nWe had two exciting ideas: renting a small cabin in the green northern mountains, or visiting a sunny coastal town by the sea.',
-          'My brother said the beach is warmer and better for swimming.\nI argued that the mountains are cooler, greener, and more peaceful for hiking.\nAfter comparing both places for twenty minutes, Mom came up with a clever compromise.',
-          '"We are going to spend two days near the sea, and then we are going to drive up to the mountains for three days!" she announced.\nEveryone cheered immediately.\nDad promised he will book the rooms tomorrow morning and check the best hiking trails.',
-          'I am already making a packing list: comfortable sneakers, a swimsuit, a light jacket, and my camera.\nI know it will be the best vacation we have ever planned together!'
+          'For more than 1,500 years, a network of trade roads connected China with the Middle East and Europe.\nLater, people called it the Silk Road.',
+          'Merchants travelled by camel across deserts and mountains.\nThey bought silk, spices, paper and glass from faraway places and sold them for high prices.\nThe trip was long and dangerous, so they often travelled in large groups.',
+          'The Silk Road was not only about goods.\nIdeas, religions, technologies and even illnesses travelled along the same roads.\nPapermaking, for example, spread from China to the west.',
+          'The Silk Road became less important when sea travel improved in the 15th century.\nBut it had already changed the world by connecting different cultures.'
         ],
         vocab: [
-          { en: 'vacation', he: 'חופשה' },
-          { en: 'renting', he: 'לשכור' },
-          { en: 'coastal', he: 'חופי / על החוף' },
-          { en: 'argued', he: 'טען' },
-          { en: 'hiking', he: 'טיול רגלי' },
-          { en: 'comparing', he: 'להשוות' },
-          { en: 'compromise', he: 'פשרה' },
-          { en: 'announced', he: 'הכריז/ה' },
-          { en: 'trails', he: 'שבילי טיול' },
-          { en: 'packing list', he: 'רשימת אריזה' }
+          { en: 'trade', he: 'מסחר' },
+          { en: 'merchants', he: 'סוחרים' },
+          { en: 'camel', he: 'גמל' },
+          { en: 'spices', he: 'תבלינים' },
+          { en: 'goods', he: 'סחורות' },
+          { en: 'spread', he: 'התפשט' },
+          { en: 'cultures', he: 'תרבויות' }
         ],
         questions: [
-          { q: 'What were the two vacation options the family compared?', a: 'A cabin in the northern mountains or a sunny town by the sea.' },
-          { q: 'Why did the narrator prefer the mountains?', a: 'Because they are cooler, greener, and more peaceful for hiking.' },
-          { q: 'What clever compromise did Mom suggest?', a: 'Spending two days by the sea and three days in the mountains.' },
-          { q: 'What did Dad promise he will do tomorrow morning?', a: 'Book the rooms and check the best hiking trails.' },
-          { q: 'Name three items on the narrator\'s packing list.', a: 'Comfortable sneakers, a swimsuit, a light jacket, or a camera.' }
+          { q: 'מה חיברה דרך המשי?', a: 'רשת דרכי מסחר שחיברה את סין עם המזרח התיכון ואירופה.' },
+          { q: 'למה סוחרים נסעו בקבוצות גדולות?', a: 'כי המסע היה ארוך ומסוכן.' },
+          { q: 'מה עוד נסע לאורך דרך המשי חוץ מסחורות?', a: 'רעיונות, דתות, טכנולוגיות ומחלות.' },
+          { q: 'למה חשיבותה של דרך המשי ירדה?', a: 'כי הפליגה בים השתפרה במאה ה-15.' }
         ]
       }
     ],
@@ -538,258 +448,242 @@
     'B1+': [
       {
         id: 'b1-1',
-        title: 'The Boy Who Built a Windmill from Scrap',
-        heTitle: 'הנער שבנה טחנת רוח מגרוטאות',
-        icon: '🌬️',
-        focus: 'סיפור השראה · עבר + מילות קישור · תיאור תהליך',
+        title: 'The Dunning–Kruger Effect',
+        heTitle: 'אפקט דאנינג–קרוגר',
+        icon: '🎭',
+        focus: 'פסיכולוגיה · מאמר קצר · הטיית תפיסה',
         paragraphs: [
-          'In a small village where electricity was rare, fourteen-year-old William faced a difficult year.\nA severe drought ruined his family\'s harvest, and he had to leave school because they could no longer afford the fees.\nInstead of giving up on learning, he walked to a tiny community library every afternoon and borrowed science books.',
-          'One day, a book cover caught his attention: it showed tall white windmills generating clean power from the wind.\nAlthough his English was still developing, William carefully studied the diagrams and looked up unfamiliar words one by one.\nHe realized that a homemade windmill could pump water for his village and light up his family\'s house at night.',
-          'For months, neighbors laughed as he searched scrap yards for an old bicycle frame, plastic pipes, and a rusty tractor fan.\nHe melted plastic over a small fire to shape the blades and wired the generator using copper from broken radios.\nWhen he finally raised the wooden tower, a strong afternoon breeze caught the blades — and a single light bulb glowed brightly in his hand.',
-          'The crowd went silent, then burst into applause.\nWilliam\'s determination didn\'t just bring light to his home; it earned him a scholarship and inspired young inventors across the world.'
+          'In 1999, psychologists David Dunning and Justin Kruger published a study about how people judge their own abilities.\nThey found a surprising pattern: people who did poorly on tests of logic and grammar often believed they did much better than they actually did.',
+          'The researchers suggested that the skills needed to perform a task well are similar to the skills needed to recognise good performance.\nIn other words, if you do not know enough about a subject, you may not realise how much you still have to learn.',
+          'Interestingly, highly skilled people sometimes underestimated their own performance, because they assumed that tasks that were easy for them were also easy for everyone else.',
+          'Later researchers have pointed out that the effect is more complex than a simple slogan, and its size varies between studies.\nStill, the main lesson is useful for learners: ask for feedback, compare your work with examples, and stay curious.'
         ],
         vocab: [
-          { en: 'drought', he: 'בצורת' },
-          { en: 'harvest', he: 'יבול' },
-          { en: 'afford', he: 'להרשות לעצמו כלכלית' },
-          { en: 'generating', he: 'מייצר (חשמל/אנרגיה)' },
-          { en: 'diagrams', he: 'תרשימים' },
-          { en: 'scrap yard', he: 'מגרש גרוטאות' },
-          { en: 'blades', he: 'להבים' },
-          { en: 'breeze', he: 'בריזה / רוח קלה' },
-          { en: 'determination', he: 'נחישות' },
-          { en: 'scholarship', he: 'מלגת לימודים' }
+          { en: 'published', he: 'פרסמו' },
+          { en: 'abilities', he: 'יכולות' },
+          { en: 'perform', he: 'לבצע' },
+          { en: 'recognise', he: 'לזהות' },
+          { en: 'underestimated', he: 'העריכו בחסר' },
+          { en: 'assumed', he: 'הניחו' },
+          { en: 'feedback', he: 'משוב' },
+          { en: 'curious', he: 'סקרן/ית' }
         ],
         questions: [
-          { q: 'Why did William have to leave school, and how did he keep learning?', a: 'A drought ruined the harvest so his family couldn\'t pay fees; he kept learning by reading science books at a community library.' },
-          { q: 'How did William understand the science book even though his English was still developing?', a: 'He studied the diagrams carefully and looked up unfamiliar words one by one.' },
-          { q: 'What everyday scrap materials did he use to build the windmill?', a: 'An old bicycle frame, plastic pipes, a rusty tractor fan, and copper wire from broken radios.' },
-          { q: 'How did the neighbors\' reaction change by the end of the story?', a: 'At first they laughed, but when the bulb glowed they fell silent and burst into applause.' },
-          { q: 'What qualities helped William succeed despite the obstacles?', a: 'Curiosity, creativity, persistence, and determination.' }
+          { q: 'מה מצאו דאנינג וקרוגר במחקר משנת 1999?', a: 'אנשים שהתקשו במבחני לוגיקה ודקדוק לעיתים האמינו שהם הצליחו יותר ממה שהצליחו באמת.' },
+          { q: 'למה אנשים פחות מיומנים לא תמיד יודעים שהם טועים?', a: 'כי היכולת להעריך ביצועים דורשת ידע דומה ליכולת לבצע את המשימה עצמה.' },
+          { q: 'מה קרה לאנשים מוכשרים במיוחד במחקרים?', a: 'לפעמים הם העריכו את עצמם בחסר, כי הניחו שמה שקל להם קל לכולם.' },
+          { q: 'מה הסתייגות החוקרים המאוחרים?', a: 'שהאפקט מורכב יותר מסיסמה פשוטה וגודלו משתנה בין מחקרים.' },
+          { q: 'איזה לקח מעשי מציע הקטע ללומדים?', a: 'לבקש משוב, להשוות לעבודות לדוגמה ולהישאר סקרנים.' }
         ]
       },
       {
         id: 'b1-2',
-        title: 'Twenty-Four Hours Without a Smartphone',
-        heTitle: '24 שעות בלי סמארטפון',
-        icon: '📵',
-        focus: 'הבעת דעה · תיאור חוויה · ניגוד (however / although)',
+        title: 'How CRISPR Edits Genes',
+        heTitle: 'איך CRISPR עורך גנים',
+        icon: '🧬',
+        focus: 'מדע · ביולוגיה · הווה פשוט + עתיד',
         paragraphs: [
-          'Last Saturday morning, I decided to try an experiment: I turned off my smartphone, placed it in a drawer, and promised not to touch it for twenty-four hours.\nUsually, I check messages before I even get out of bed, so the first two hours felt strangely uncomfortable.\nEvery few minutes, my hand automatically reached toward my pocket before I remembered there was nothing there.',
-          'However, around noon, something unexpected happened.\nWithout constant notifications pulling my attention away, time suddenly seemed to stretch out.\nI finished reading sixty pages of a mystery novel I had ignored for months, cooked lunch without watching a video at the same time, and walked to the park just to look around.',
-          'During the walk, I noticed small details I normally miss: the pattern of sunlight through oak leaves, two neighbors chatting warmly over a fence, and a dog chasing pigeons.\nIn the evening, my family played cards for two hours without a single interruption.\nNobody glanced down at a glowing screen.',
-          'When I switched my phone back on Sunday morning, the world was still there — and none of the missed messages were truly urgent.\nTechnology is an incredible tool, yet stepping away from it occasionally reminds us how rich real life actually is.'
+          'CRISPR is a tool that allows scientists to change the DNA of living cells with great precision.\nIt is based on a natural system that bacteria use to remember and fight viruses.',
+          'Inside the system, a protein called Cas9 works like a pair of molecular scissors.\nA short piece of RNA guides Cas9 to the exact place in the DNA that needs to be cut.\nAfter the cut, the cell repairs the DNA, and scientists can insert or change genetic information.',
+          'In 2020, Emmanuelle Charpentier and Jennifer Doudna won the Nobel Prize in Chemistry for developing CRISPR as a tool for gene editing.\nDoctors have already used it to treat a few serious blood diseases.',
+          'The technology is powerful, but it also raises serious ethical questions.\nScientists and governments are debating where the limits should be, especially when changes can be passed on to future generations.'
         ],
         vocab: [
-          { en: 'experiment', he: 'ניסוי' },
-          { en: 'drawer', he: 'מגירה' },
-          { en: 'automatically', he: 'באופן אוטומטי' },
-          { en: 'notifications', he: 'התראות' },
-          { en: 'stretch out', he: 'להימתח / להתארך' },
-          { en: 'ignored', he: 'התעלם מ־' },
-          { en: 'details', he: 'פרטים קטנים' },
-          { en: 'interruption', he: 'הפרעה / קטיעה' },
-          { en: 'urgent', he: 'דחוף' },
-          { en: 'occasionally', he: 'מדי פעם' }
+          { en: 'DNA', he: 'DNA (חומר תורשתי)' },
+          { en: 'precisely', he: 'בדיוק' },
+          { en: 'bacteria', he: 'חיידקים' },
+          { en: 'protein', he: 'חלבון' },
+          { en: 'molecular', he: 'מולקולרי' },
+          { en: 'repairs', he: 'מתקן' },
+          { en: 'ethical', he: 'מוסרי / אתי' },
+          { en: 'generations', he: 'דורות' }
         ],
         questions: [
-          { q: 'Why did the first two hours without the phone feel uncomfortable?', a: 'Because checking messages was an automatic habit and their hand kept reaching for their pocket.' },
-          { q: 'What three activities did the narrator enjoy once notifications stopped?', a: 'Reading 60 pages of a novel, cooking lunch without videos, and walking in the park.' },
-          { q: 'What details did the narrator notice during the walk?', a: 'Sunlight through oak leaves, neighbors chatting over a fence, and a dog chasing pigeons.' },
-          { q: 'What did the narrator discover when turning the phone back on Sunday morning?', a: 'None of the missed messages were truly urgent.' },
-          { q: 'Would you try a 24-hour phone-free day? Why or why not?', a: 'Open opinion question — encourage "In my opinion… because…"' }
+          { q: 'מאיזה מערכת טבעית נגזר CRISPR?', a: 'ממערכת של חיידקים שמשמשת לזכור ולהילחם בנגיפים.' },
+          { q: 'מה תפקידו של החלבון Cas9?', a: 'הוא פועל כמו מספריים מולקולריות וחותך את ה-DNA במקום שה-RNA מכוון אליו.' },
+          { q: 'איזה פרס ניתן לחוקרות שפיתחו את CRISPR והשתמשו בו ככלי?', a: 'פרס נובל לכימיה בשנת 2020.' },
+          { q: 'למה השימוש בטכנולוגיה מעורר שאלות אתיות?', a: 'כי היא עוצמתית, ויש מחלוקת על גבולות השימוש, במיוחד בשינויים שעוברים לדורות הבאים.' },
+          { q: 'מה תפקיד ה-RNA במערכת?', a: 'הוא מכוון את Cas9 למקום המדויק ב-DNA.' }
         ]
       },
       {
         id: 'b1-3',
-        title: 'The Corner Café of Many Languages',
-        heTitle: 'בית הקפה של כל השפות',
-        icon: '☕',
-        focus: 'למידת שפות · מודאלים · שיחה וביטחון עצמי',
+        title: 'The Antikythera Mechanism',
+        heTitle: 'מנגנון אנטיקיתרה',
+        icon: '⚙️',
+        focus: 'היסטוריה וארכיאולוגיה · עבר פשוט · תיאור ממצא',
         paragraphs: [
-          'Tucked into a narrow street near the train station is a tiny café called "Babel Cup."\nAt first glance, it looks like any other coffee shop, with warm brick walls and the aroma of freshly ground beans.\nYet on Wednesday evenings, every table hosts a different language: English by the window, Spanish near the bookcase, French in the corner, and Hebrew at the long wooden counter.',
-          'The rules are wonderfully simple.\nAnyone may join a table, regardless of their level, as long as they try to speak the table\'s language.\nNo one is allowed to laugh at a mistake, because mistakes are treated as proof that you are stretching your brain.',
-          'When I visited for the first time, I was nervous about sitting at the English table.\nFor the first five minutes, I worried about choosing the perfect verb tense.\nThen a friendly traveler from Canada laughed and told me how she once accidentally asked for "soap" instead of "soup" in Spain.',
-          'Her story broke the ice immediately.\nBefore I knew it, I was talking freely for an entire hour about travel, music, and favorite foods.\nI realized that confidence doesn\'t come before you speak — it grows while you speak.'
+          'In 1901, divers found an ancient shipwreck near the Greek island of Antikythera.\nAmong the statues and pottery, they noticed a small, corroded lump of bronze.\nAt first, nobody understood what it was.',
+          'Decades of study revealed that the lump was a complex mechanical device with dozens of bronze gears.\nIt was built in the second century BCE and was probably used to calculate the positions of the Sun and the Moon, the phases of the Moon and even eclipses.',
+          'The level of engineering was remarkable for its time.\nNothing equally complex is known from the ancient world for more than a thousand years after it.',
+          'Modern researchers continue to study the fragments using X-ray imaging and computer models.\nThe Antikythera Mechanism shows that ancient scientists were asking detailed questions about the sky and building machines to answer them.'
         ],
         vocab: [
-          { en: 'tucked into', he: 'חבוי בתוך' },
-          { en: 'at first glance', he: 'במבט ראשון' },
-          { en: 'aroma', he: 'ניחוח' },
-          { en: 'regardless of', he: 'ללא קשר ל־' },
-          { en: 'proof', he: 'הוכחה' },
-          { en: 'accidentally', he: 'בטעות / במקרה' },
-          { en: 'broke the ice', he: 'שבר את הקרח' },
-          { en: 'entire', he: 'שלם / מלא' },
-          { en: 'confidence', he: 'ביטחון עצמי' },
-          { en: 'fluency', he: 'שטף דיבור' }
+          { en: 'shipwreck', he: 'ספינה טרופה' },
+          { en: 'corroded', he: 'שחוק משיתוך / קורוזיה' },
+          { en: 'gears', he: 'גלגלי שיניים' },
+          { en: 'calculate', he: 'לחשב' },
+          { en: 'eclipses', he: 'ליקויי חמה/לבנה' },
+          { en: 'remarkable', he: 'מרשים / יוצא דופן' },
+          { en: 'fragments', he: 'שברים' },
+          { en: 'imaging', he: 'הדמיה' }
         ],
         questions: [
-          { q: 'What makes "Babel Cup" different on Wednesday evenings?', a: 'Every table hosts a conversation in a different language.' },
-          { q: 'How are mistakes treated at the café?', a: 'Nobody laughs at them; they are treated as proof that you are stretching your brain.' },
-          { q: 'What funny mistake did the Canadian traveler share?', a: 'She once accidentally asked for "soap" instead of "soup" in Spain.' },
-          { q: 'What happened after her story broke the ice?', a: 'The narrator relaxed and spoke English freely for an entire hour.' },
-          { q: 'What does the final sentence mean to you as a language learner?', a: 'Confidence grows through actually speaking, not by waiting to be perfect first.' }
+          { q: 'איפה ומתי נמצא מנגנון אנטיקיתרה?', a: 'בשנת 1901, בספינה טרופה ליד האי היווני אנטיקיתרה.' },
+          { q: 'מה המנגנון היה בנוי לעשות?', a: 'לחשב את מיקומי השמש והירח, את מופעי הירח ואפילו ליקויים.' },
+          { q: 'מה מיוחד ברמה ההנדסית שלו?', a: 'שלא היה ידוע ממצא מורכב כמוהו בעולם העתיק במשך יותר מאלף שנה.' },
+          { q: 'באילו שיטות חוקרים אותו היום?', a: 'באמצעות הדמיית רנטגן ומודלים ממוחשבים.' },
+          { q: 'מה הממצא מלמד על המדענים בעת העתיקה?', a: 'שהם שאלו שאלות מפורטות על השמיים ובנו מכונות כדי לענות עליהן.' }
         ]
       },
       {
         id: 'b1-4',
-        title: 'How Bees Communicate Through Dance',
-        heTitle: 'איך דבורים מדברות בעזרת ריקוד',
-        icon: '🐝',
-        focus: 'מאמר מדעי קצר · הווה פשוט · סיבה ותוצאה',
+        title: 'The Hidden Network Under the Forest',
+        heTitle: 'הרשת הנסתרת מתחת ליער',
+        icon: '🌲',
+        focus: 'טבע · אקולוגיה · מילות קישור',
         paragraphs: [
-          'If you found a field full of delicious food, how would you give directions to your friends without a map or a phone?\nHoneybees solved this challenge millions of years ago using one of nature\'s most remarkable inventions: the "waggle dance."',
-          'When a scout bee discovers flowers rich in nectar, she flies straight back to the dark hive and performs a figure-eight dance on the honeycomb.\nEvery movement carries exact information.\nThe angle of her dance relative to gravity tells the other bees which direction to fly compared to the sun.',
-          'Even more astonishing is how she measures distance.\nThe longer she waggles her body in the center of the figure-eight, the farther away the flowers are.\nA one-second waggle roughly means the food is about one kilometer from the hive!\nMeanwhile, the other bees touch her with their antennae to smell the exact scent of the flowers.',
-          'Thanks to this tiny dance, a colony of fifty thousand bees works with incredible efficiency.\nBy pollinating fruit trees, vegetables, and wildflowers, these brilliant dancers quietly help feed the entire planet.'
+          'Under the soil of a forest, tree roots are connected to a huge network of fungi called mycorrhizae.\nThese fungi grow around and inside the roots and help the trees take in water and minerals such as phosphorus and nitrogen.',
+          'In return, the trees give the fungi sugars that they produce through photosynthesis.\nThe partnership is very old: scientists believe that plants and mycorrhizal fungi have been working together for hundreds of millions of years.',
+          'Researchers have shown that carbon and nutrients can move between trees through these fungal connections.\nSome popular articles call this the "wood wide web" and suggest that old trees deliberately feed young ones.',
+          'Other scientists warn that this idea is exaggerated.\nThe network is real and important, but we still do not know exactly how much control a tree has over what moves through it.'
         ],
         vocab: [
-          { en: 'remarkable', he: 'יוצא דופן / מרשים' },
-          { en: 'scout', he: 'סיירת / גששת' },
-          { en: 'nectar', he: 'צוף' },
-          { en: 'hive', he: 'כוורת' },
-          { en: 'angle', he: 'זווית' },
-          { en: 'gravity', he: 'כוח הכבידה' },
-          { en: 'astonishing', he: 'מדהים' },
-          { en: 'roughly', he: 'בערך / בקירוב' },
-          { en: 'efficiency', he: 'יעילות' },
-          { en: 'pollinating', he: 'מאביקות' }
+          { en: 'fungi', he: 'פטריות' },
+          { en: 'roots', he: 'שורשים' },
+          { en: 'minerals', he: 'מינרלים' },
+          { en: 'photosynthesis', he: 'פוטוסינתזה' },
+          { en: 'partnership', he: 'שותפות' },
+          { en: 'nutrients', he: 'חומרי תזונה' },
+          { en: 'deliberately', he: 'בכוונה' },
+          { en: 'exaggerated', he: 'מוגזם' }
         ],
         questions: [
-          { q: 'What problem does the honeybee\'s "waggle dance" solve?', a: 'It gives other bees exact directions to flowers rich in nectar without a map.' },
-          { q: 'What does the angle of the dance tell the other bees?', a: 'Which direction to fly compared to the sun.' },
-          { q: 'How does the scout bee show how far away the flowers are?', a: 'By how long she waggles her body (about 1 second per kilometer).' },
-          { q: 'Why do the other bees touch her with their antennae?', a: 'To smell the exact scent of the flowers.' },
-          { q: 'Why are honeybees so important for the whole planet?', a: 'Because by pollinating crops and wildflowers, they help produce much of our food.' }
+          { q: 'מה נותנות הפטריות לעצים ומה הם נותנים להן בתמורה?', a: 'הפטריות עוזרות לעצים לספוג מים ומינרלים; העצים מספקים לפטריות סוכרים.' },
+          { q: 'מה הראו המחקרים על תנועה בין עצים?', a: 'שרכיבי פחמן וחומרי תזונה יכולים לעבור בין עצים דרך החיבורים הפטרייתיים.' },
+          { q: 'מה המחקר עוד לא יודע בוודאות?', a: 'עד כמה עץ שולט בכוונה על מה שעובר דרכו.' },
+          { q: 'כמה זמן קיימת השותפות בין צמחים לפטריות לפי המדענים?', a: 'מאות מיליוני שנים.' },
+          { q: 'למה חוקרים מזהירים מפני הגזמה?', a: 'כי הרשת אמיתית וחשובה, אבל לא ברור עדיין כמה שליטה יש לעץ על מה שעובר בה.' }
         ]
       },
       {
         id: 'b1-5',
-        title: 'A Message in a Bottle Fifty Years Later',
-        heTitle: 'מכתב בבקבוק אחרי חמישים שנה',
-        icon: '🍾',
-        focus: 'נרטיב בעבר · תיאור מפורט · שאלות השערה',
+        title: 'How Vaccines Train the Immune System',
+        heTitle: 'איך חיסונים מאמנים את מערכת החיסון',
+        icon: '💉',
+        focus: 'מדע ורפואה · היסטוריה קצרה · רצף זמן',
         paragraphs: [
-          'Early one winter morning, after a fierce storm had swept across the coast, two cousins walked along a deserted stretch of beach looking for sea glass.\nHalf-buried in wet seaweed lay a thick green glass bottle sealed tightly with darkened wax.\nInside, they could clearly see a rolled-up sheet of yellowed paper.',
-          'Back at home, they carefully opened the bottle and unfolded the fragile letter.\nWritten in neat blue ink, the note was dated November 14, 1976, and signed by a thirteen-year-old boy named Nikos from a Greek island across the Mediterranean.\nHe had written about his love for sailing, described his small harbor, and asked whoever found the bottle to reply with a description of their own town.',
-          'With their parents\' help, the cousins searched online for the village mentioned in the letter and contacted the local town hall.\nTo everyone\'s amazement, Nikos still lived near the same harbor — now a retired boat builder with three grandchildren!\nTwo weeks later, the two families met on a joyful video call.',
-          'Nikos held up a faded map of the sea while the cousins showed him the exact spot where the bottle had washed ashore.\nA single curious note had drifted for half a century to build a brand-new friendship.'
+          'A vaccine teaches the immune system to recognise a dangerous virus or bacterium without making the person sick.\nIt usually contains a weakened or inactivated part of the germ, or instructions that tell cells to produce one harmless piece of it.',
+          'After vaccination, immune cells learn to recognise the foreign piece.\nThey produce antibodies and create memory cells that stay in the body for a long time.\nIf the real germ enters the body later, these memory cells respond quickly.',
+          'The first vaccine was developed by Edward Jenner in 1796 against smallpox.\nNearly two centuries later, in 1980, the World Health Organization declared that smallpox had been completely erased from the world through vaccination.',
+          'Modern vaccines, including some mRNA vaccines, can be designed much faster than in the past.\nHowever, scientists emphasise that no vaccine is completely without risk, and each one is tested carefully before it is approved.'
         ],
         vocab: [
-          { en: 'fierce', he: 'עז / סוער' },
-          { en: 'deserted', he: 'שומם / ריק מאדם' },
-          { en: 'sealed', he: 'אטום / חתום' },
-          { en: 'fragile', he: 'שביר / עדין' },
-          { en: 'ink', he: 'דיו' },
-          { en: 'harbor', he: 'נמל' },
-          { en: 'amazement', he: 'תדהמה' },
-          { en: 'retired', he: 'בגמלאות / פרש מעבודה' },
-          { en: 'washed ashore', he: 'נסחף אל החוף' },
-          { en: 'drifted', he: 'נסחף / שט עם הזרם' }
+          { en: 'immune system', he: 'מערכת החיסון' },
+          { en: 'germ', he: 'חיידק / פתוגן' },
+          { en: 'antibodies', he: 'נוגדנים' },
+          { en: 'memory cells', he: 'תאי זיכרון' },
+          { en: 'smallpox', he: 'אבעבועות שחורות' },
+          { en: 'declared', he: 'הכריז' },
+          { en: 'erased', he: 'נמחק / הושמד' },
+          { en: 'approved', he: 'מאושר' }
         ],
         questions: [
-          { q: 'When and where did the two cousins find the bottle?', a: 'Early on a winter morning after a storm, half-buried in wet seaweed on a deserted beach.' },
-          { q: 'Who wrote the letter inside, and when was it dated?', a: 'A 13-year-old boy named Nikos from a Greek island, dated November 14, 1976.' },
-          { q: 'How did the cousins manage to locate Nikos?', a: 'They searched online for his village and contacted the local town hall.' },
-          { q: 'What was Nikos doing fifty years later?', a: 'He was a retired boat builder living near the same harbor with three grandchildren.' },
-          { q: 'If you sent a message in a bottle today, what would you write inside?', a: 'Open speaking prompt — encourage rich descriptions and future/conditional forms.' }
+          { q: 'מה מלמד החיסון את מערכת החיסון?', a: 'לזהות נגיף או חיידק מסוכן בלי לחלות.' },
+          { q: 'מה תפקידם של תאי הזיכרון?', a: 'הם נשארים בגוף זמן רב ומגיבים במהירות אם החיידק האמיתי חודר בעתיד.' },
+          { q: 'מי פיתח את החיסון הראשון ומתי?', a: 'אדוארד ג\'נר, בשנת 1796, נגד אבעבועות שחורות.' },
+          { q: 'מה הכריז ארגון הבריאות העולמי בשנת 1980?', a: 'שאבעבועות שחורות הושמדו לגמרי בעולם בזכות החיסון.' },
+          { q: 'מה מדגישים המדענים לגבי חיסונים מודרניים?', a: 'שאין חיסון נטול סיכון לחלוטין ושכל חיסון נבדק בקפידה לפני אישור.' }
         ]
       },
       {
         id: 'b1-6',
-        title: 'Vertical Forests in Modern Cities',
-        heTitle: 'יערות אנכיים בערים מודרניות',
-        icon: '🌿',
-        focus: 'אדריכלות וסביבה · השוואות · עתיד',
+        title: 'The Rosetta Stone and the Key to Hieroglyphs',
+        heTitle: 'אבן רוזטה והמפתח לכתב ההירוגליפי',
+        icon: '🗿',
+        focus: 'היסטוריה · עבר פשוט · פענוח ותגליות',
         paragraphs: [
-          'When people picture a large modern city, they usually imagine endless walls of concrete, steel, and glass.\nIn summer, these hard surfaces absorb heat all day, turning city streets into uncomfortable ovens.\nTo change this, innovative architects in cities like Milan and Singapore began designing "vertical forests" — apartment towers covered from top to bottom in living trees and shrubs.',
-          'Building a forest in the sky requires clever engineering.\nBalconies must be reinforced to support heavy soil and mature trees, while special irrigation pipes deliver recycled rainwater directly to every plant.\nGardeners even rappel down the sides of the buildings twice a year, like mountain climbers, to trim the branches safely.',
-          'The results are far more than decorative.\nA single vertical forest tower can hold over eight hundred trees, producing fresh oxygen, filtering dust from the air, and shading apartments naturally so residents use less air conditioning.\nBirds, butterflies, and ladybugs quickly move in, turning concrete neighborhoods into vibrant ecosystems.',
-          'As urban populations continue to grow, blending nature directly into architecture may become one of the smartest ways to make future cities healthier and cooler.'
+          'In 1799, during Napoleon\'s campaign in Egypt, French soldiers found a large dark stone near the town of Rosetta.\nThe stone was part of an official decree written in 196 BCE during the reign of King Ptolemy V.',
+          'What made the stone extraordinary was that the same text appeared in three scripts: Greek, Egyptian hieroglyphs and a simpler Egyptian script called demotic.\nScholars could read Greek, so they could use it as a key to the other two.',
+          'Deciphering hieroglyphs was not easy.\nIt took more than twenty years of work by several scholars.\nThe French linguist Jean-François Champollion finally solved the puzzle in 1822, showing that hieroglyphs were not just pictures but a full writing system with sounds and meanings.',
+          'The Rosetta Stone is now in the British Museum in London.\nEgyptian experts have asked for its return, and the debate about museums and ancient objects continues.'
         ],
         vocab: [
-          { en: 'concrete', he: 'בטון' },
-          { en: 'absorb', he: 'לספוג' },
-          { en: 'innovative', he: 'חדשני' },
-          { en: 'reinforced', he: 'מחוזק' },
-          { en: 'irrigation', he: 'השקיה' },
-          { en: 'recycled', he: 'ממוחזר' },
-          { en: 'trim', he: 'לגזום' },
-          { en: 'oxygen', he: 'חמצן' },
-          { en: 'residents', he: 'דיירים / תושבים' },
-          { en: 'ecosystem', he: 'מערכת אקולוגית' }
+          { en: 'decree', he: 'צו / כתב מלכותי' },
+          { en: 'extraordinary', he: 'יוצא דופן' },
+          { en: 'scripts', he: 'כתבים / שיטות כתיבה' },
+          { en: 'hieroglyphs', he: 'כתב הירוגליפי' },
+          { en: 'deciphering', he: 'פענוח כתב' },
+          { en: 'linguist', he: 'בלשן' },
+          { en: 'puzzle', he: 'חידה' },
+          { en: 'debate', he: 'דיון / מחלוקת' }
         ],
         questions: [
-          { q: 'Why do traditional city streets get so hot in summer?', a: 'Because concrete, steel, and glass absorb heat all day.' },
-          { q: 'What engineering features are needed to grow trees on tall buildings?', a: 'Reinforced balconies for heavy soil and special irrigation pipes using recycled rainwater.' },
-          { q: 'How do gardeners trim the trees on the outside of the towers?', a: 'They rappel down the sides of the buildings like mountain climbers twice a year.' },
-          { q: 'List three environmental benefits of vertical forests.', a: 'They produce oxygen, filter dust, cool/shade apartments, and attract wildlife.' },
-          { q: 'Would you like to live in a vertical forest building? Why?', a: 'Open opinion question — compare pros and cons.' }
+          { q: 'מתי ובאיזו נסיבות נמצאה אבן רוזטה?', a: 'בשנת 1799, על ידי חיילים צרפתיים במהלך מסעו של נפוליאון במצרים.' },
+          { q: 'מה הפך את האבן לכל כך חשובה?', a: 'אותו טקסט הופיע בשלושה כתבים: יוונית, הירוגליפים ודמוטית.' },
+          { q: 'למה היווני היה המפתח לפענוח?', a: 'כי חוקרים ידעו לקרוא יוונית, וכך יכלו לפענח את שני הכתבים האחרים.' },
+          { q: 'מה גילה שמפוליון בשנת 1822?', a: 'שההירוגליפים הם מערכת כתיבה שלמה עם צלילים ומשמעות, לא רק תמונות.' },
+          { q: 'איזו מחלוקת קיימת היום לגבי האבן?', a: 'מצרים מבקשת את החזרתה מהמוזיאון הבריטי.' }
         ]
       },
       {
         id: 'b1-7',
-        title: 'Breaking Through the Week-Three Wall',
-        heTitle: 'לפרוץ את מחסום השבוע השלישי',
-        icon: '🎸',
-        focus: 'התמדה ולמידה · מודאלים ועצות · זמנים מעורבים',
+        title: 'The Spacing Effect: Why Cramming Fails',
+        heTitle: 'אפקט הריווח: למה דחיסת חומר נכשלת',
+        icon: '📚',
+        focus: 'פסיכולוגיה של למידה · הווה + עצות · כיצד ללמוד',
         paragraphs: [
-          'Almost everyone knows the excitement of starting a brand-new skill — whether it is playing guitar, skateboarding, or speaking a new language.\nDuring the first week, every small step feels thrilling.\nBy week three, however, many beginners hit what coaches call "the frustration wall": progress suddenly feels slow, and quitting looks tempting.',
-          'When Maya started learning classical guitar, she hit that exact wall.\nHer fingers hurt from pressing the strings, and changing between chords took twice as long as she hoped.\nOne evening she closed her music book and told her instructor, "Maybe I just don\'t have natural talent for this."',
-          'Her instructor smiled and suggested a tiny change in strategy.\nInstead of practicing the whole song nervously for forty minutes, Maya practiced only the single hardest chord transition slowly for five minutes a day.\nShe recorded herself once a week so she could actually hear her progress over time.',
-          'Three weeks later, Maya played the entire piece smoothly without pausing.\nTalent can give you a nice head start, she realized, but smart, patient practice is what carries you over the wall.'
+          'Many students wait until the night before an exam and study everything at once.\nThis method is called cramming, and it usually creates a false feeling of confidence.',
+          'More than 130 years ago, the German psychologist Hermann Ebbinghaus studied how quickly people forget new information.\nHe drew the famous "forgetting curve", which shows that most details disappear from memory within a few days unless they are reviewed.',
+          'Later experiments showed the spacing effect: information is remembered much better when study sessions are spread out over time instead of packed into one long session.\nFor example, reviewing new words for ten minutes on four different days works better than studying them for forty minutes on one day.',
+          'Another powerful technique is retrieval practice.\nInstead of only reading your notes again, try to recall the answers from memory, for example by testing yourself.\nEach time you actively retrieve something, the memory becomes stronger.'
         ],
         vocab: [
-          { en: 'excitement', he: 'התרגשות' },
-          { en: 'frustration', he: 'תסכול' },
-          { en: 'tempting', he: 'מפתה' },
-          { en: 'chords', he: 'אקורדים' },
-          { en: 'instructor', he: 'מדריך / מורה' },
-          { en: 'strategy', he: 'אסטרטגיה / שיטה' },
-          { en: 'transition', he: 'מעבר' },
-          { en: 'smoothly', he: 'בצורה חלקה' },
-          { en: 'head start', he: 'יתרון התחלתי' },
-          { en: 'patient', he: 'סבלני' }
+          { en: 'cramming', he: 'דחיסת חומר לימוד' },
+          { en: 'confidence', he: 'ביטחון עצמי' },
+          { en: 'forgetting curve', he: 'עקומת השכחה' },
+          { en: 'reviewed', he: 'חזרו על' },
+          { en: 'spread out', he: 'מפוזר / פרוס' },
+          { en: 'recall', he: 'להיזכר' },
+          { en: 'retrieval practice', he: 'תרגול שליפת מידע מהזיכרון' },
+          { en: 'actively', he: 'באופן פעיל' }
         ],
         questions: [
-          { q: 'What is "the frustration wall" that beginners often face in week three?', a: 'The point where progress suddenly feels slow and quitting looks tempting.' },
-          { q: 'Why did Maya think she didn\'t have natural talent?', a: 'Her fingers hurt and switching chords took much longer than she hoped.' },
-          { q: 'What new practice strategy did her instructor suggest?', a: 'Practicing just the hardest chord transition slowly for 5 minutes a day and recording weekly progress.' },
-          { q: 'What was the result three weeks later?', a: 'Maya played the entire piece smoothly without pausing.' },
-          { q: 'Can you share a time when patient practice helped you master something hard?', a: 'Personal storytelling prompt using Past Simple and connectors.' }
+          { q: 'מהי דחיסת חומר (cramming) ולמה היא בעייתית?', a: 'לימוד מרוכז בלילה אחד לפני המבחן; היא יוצרת תחושת ביטחון כוזבת והמידע נשכח מהר.' },
+          { q: 'מה הראה המחקר של אבינגהאוס?', a: 'שרוב הפרטים נשכחים תוך ימים ספורים אלא אם חוזרים עליהם.' },
+          { q: 'מהו אפקט הריווח?', a: 'מידע נזכר טוב יותר כשהלמידה מפוזרת על פני זמן ולא מרוכזת במפגש אחד ארוך.' },
+          { q: 'מהי תרגול שליפת מידע ולמה הוא יעיל?', a: 'מנסים להיזכר בחומר מהזיכרון במקום רק לקרוא אותו שוב; כל שליפה מחזקת את הזיכרון.' },
+          { q: 'לפי הקטע, איך כדאי ללמוד מילים חדשות?', a: 'עשר דקות בארבעה ימים שונים עדיף על ארבעים דקות ביום אחד.' }
         ]
       },
       {
         id: 'b1-8',
-        title: 'The Midnight Train Across the Mountains',
-        heTitle: 'רכבת החצות שחוצה את ההרים',
-        icon: '🚆',
-        focus: 'תיאור חוויית מסע · תארים עשירים · דיאלוג',
+        title: 'Tardigrades: The Toughest Animals on Earth',
+        heTitle: 'טרדיגריידים: בעלי החיים העמידים ביותר על פני כדור הארץ',
+        icon: '🔬',
+        focus: 'טבע ומדע · תיאור יצור · עמידות בתנאים קיצוניים',
         paragraphs: [
-          'Traveling by night train feels like stepping into another era.\nLast April, my family boarded a sleeper train in Zurich at ten thirty PM, heading south toward northern Italy.\nOur compact cabin had fold-down bunk beds, crisp white sheets, and a wide window framing the glowing station lamps.',
-          'As the train glided smoothly out of the city, the gentle rhythmic clatter of the tracks quickly made everyone sleepy.\nYet I stayed awake on the top bunk with the curtain slightly open, watching dark pine forests and silver lakes drift past under a bright moon.\nAround midnight, we entered a long mountain tunnel, and the glass turned into a dark mirror.',
-          'When I woke up at six forty-five the next morning, the scenery had transformed completely.\nInstead of snowy peaks, warm golden sunlight spilled across olive groves, terracotta rooftops, and steep green vineyards.\nOver hot espresso and fresh rolls in the dining car, we chatted with an Italian photographer who recommended a hidden lakeside town.',
-          'Flying would have been faster, of course, but taking the train turned the journey itself into the highlight of our trip.'
+          'Tardigrades, also known as water bears, are tiny animals that are usually about half a millimetre long.\nThey have eight short legs and a mouth that looks like a small tube.\nScientists have found them almost everywhere on Earth, from high mountains to the deep ocean.',
+          'What makes them famous is their extreme survival ability.\nWhen conditions become too dry or too cold, a tardigrade can enter a special state called a "tun".\nIn this state, it loses most of its water and its metabolism almost stops.',
+          'In the tun state, tardigrades have survived temperatures close to absolute zero, pressures several times higher than at the bottom of the deepest ocean trench, and even direct exposure to space during experiments in 2007.',
+          'However, this does not mean they can live anywhere.\nActive tardigrades still need water and suitable conditions to grow and reproduce.\nScientists study their protective proteins in the hope of finding new ways to preserve medicines and food.'
         ],
         vocab: [
-          { en: 'era', he: 'תקופה / עידן' },
-          { en: 'boarded', he: 'עלו (לרכבת/מטוס)' },
-          { en: 'compact', he: 'קומפקטי' },
-          { en: 'bunk beds', he: 'מיטות קומותיים' },
-          { en: 'glided', he: 'גלשה / נעה בחלקות' },
-          { en: 'rhythmic', he: 'קצבי' },
-          { en: 'scenery', he: 'נוף' },
-          { en: 'transformed', he: 'השתנה לגמרי' },
-          { en: 'vineyards', he: 'כרמים' },
-          { en: 'highlight', he: 'גולת הכותרת' }
+          { en: 'millimetre', he: 'מילימטר' },
+          { en: 'extreme', he: 'קיצוני' },
+          { en: 'survival', he: 'הישרדות' },
+          { en: 'metabolism', he: 'חילוף חומרים' },
+          { en: 'absolute zero', he: 'האפס המוחלט' },
+          { en: 'trench', he: 'שקע ימי עמוק' },
+          { en: 'exposure', he: 'חשיפה' },
+          { en: 'preserve', he: 'לשמר' }
         ],
         questions: [
-          { q: 'Where did the family\'s train journey begin and where was it heading?', a: 'It began in Zurich at 10:30 PM and headed south toward northern Italy.' },
-          { q: 'What did the narrator see from the top bunk before midnight?', a: 'Dark pine forests and silver lakes under a bright moon.' },
-          { q: 'How had the scenery changed by six forty-five the next morning?', a: 'From snowy peaks and pine forests to sunny olive groves, terracotta roofs, and green vineyards.' },
-          { q: 'Who did the family meet in the dining car?', a: 'An Italian photographer who recommended a hidden lakeside town.' },
-          { q: 'Why did the narrator prefer the train even though flying is faster?', a: 'Because the train turned the journey itself into the highlight of the trip.' }
+          { q: 'מה גודלם של הטרדיגריידים ואיפה מוצאים אותם?', a: 'כחצי מילימטר, והם נמצאים כמעט בכל מקום על כדור הארץ.' },
+          { q: 'מה קורה לטרדיגרייד כאשר התנאים נעשים יבשים או קרים מדי?', a: 'הוא נכנס למצב מיוחד שנקרא "טון", מאבד רוב המים וחילוף החומרים שלו כמעט נעצר.' },
+          { q: 'לאילו תנאים קיצוניים הם שרדו בניסויים?', a: 'קור קרוב לאפס המוחלט, לחצים גבוהים מאוד וחשיפה ישירה לחלל.' },
+          { q: 'האם הם יכולים לחיות בכל מקום?', a: 'לא. כשהם פעילים הם עדיין צריכים מים ותנאים מתאימים כדי לגדול ולהתרבות.' },
+          { q: 'למה מדענים חוקרים אותם?', a: 'בתקווה לגלות שיטות חדשות לשימור תרופות ומזון.' }
         ]
       }
     ]

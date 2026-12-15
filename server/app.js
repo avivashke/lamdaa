@@ -2212,6 +2212,16 @@ function normalizeBotBridge(raw) {
         at: bridge.reconnectRequest.at || null,
       }
       : null,
+    // תזמון הודעות עידוד אוטומטיות לתלמידים עצמם (3 בשבוע, שעות אקראיות 08:00–20:59 שעון ישראל).
+    learnerNudges: (() => {
+      const n = (bridge.learnerNudges && typeof bridge.learnerNudges === 'object') ? bridge.learnerNudges : {};
+      return {
+        week: String(n.week || ''),
+        lastCheckedAt: n.lastCheckedAt || null,
+        slots: (n.slots && typeof n.slots === 'object') ? n.slots : {},
+        sent: (n.sent && typeof n.sent === 'object') ? n.sent : {},
+      };
+    })(),
     // תור הודעות ישירות מצ׳אט הוואטסאפ הפנימי באפליקציה אל הוואטסאפ של אביב.
     contactQueue: Array.isArray(bridge.contactQueue)
       ? bridge.contactQueue
@@ -3423,6 +3433,156 @@ export async function handleAutomationBotStatus(req, res) {
   }
 }
 
+// ===== הודעות עידוד אוטומטיות לתלמידים (3 בשבוע, שעות אקראיות 08:00–20:59 שעון ישראל) =====
+// נשלחות רק לתלמיד/ה שלא למד/ה יומיים (אין פעילות היום, ואין פעילות ב-48 השעות האחרונות).
+// אם אין נתוני פעילות כלל — לא נשלח כלום. מעיין אינה ברשימה (אין לה מספר).
+export const LEARNER_NUDGE_PHONES = Object.freeze({
+  BARRY: '972508825254',
+  SHAKED: '972559811008',
+  GEFEN: '972503616660',
+  MIA: '972505566565',
+  HADAR: '972506053355',
+});
+
+export const LEARNER_NUDGE_TOPICS = Object.freeze({
+  BARRY: ['עבר פשוט – פעלים לא רגילים', 'השוואות: bigger than / the best', 'עתיד: will / going to', 'אוצר מילים על ספורט וטבע'],
+  SHAKED: ['עבר פשוט – פעלים רגילים (+ed)', 'הווה פשוט – he / she / it', 'שאלות עם Do / Does / Did', 'אוצר מילים על חיות וטבע'],
+  GEFEN: ['הווה פשוט – she goes, he watches', 'שאלות עם Do / Does', 'עבר פשוט – פעלים רגילים', 'מילות שאלה What / Where / Who'],
+  MIA: ['הווה פשוט – I am / she is', 'מספרים, שעות וימים', 'שאלות בסיסיות Do you…?', 'אוצר מילים יומיומי'],
+  HADAR: ['עבר פשוט – פעלים לא רגילים', 'השוואות וסופרלטיבים', 'עתיד: will / going to', 'אוצר מילים על מדע וספורט'],
+});
+
+const LEARNER_NUDGE_START_HOUR = 8;
+const LEARNER_NUDGE_END_HOUR = 20; // עד 20:59 שעון ישראל
+const LEARNER_NUDGE_CHECK_INTERVAL_MS = 3 * 60_000;
+
+function israelWeekKey(dateStr) {
+  const [y, m, d] = String(dateStr || '').split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() - dt.getUTCDay()); // ראשון = תחילת השבוע
+  return dt.toISOString().slice(0, 10);
+}
+
+function buildLearnerNudgeSlots(ilNow) {
+  const [y, m, d] = String(ilNow.dateStr).split('-').map(Number);
+  const todayDow = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0 = ראשון
+  const daysLeft = [];
+  for (let dow = todayDow; dow <= 6; dow += 1) daysLeft.push(dow);
+  // 3 ימים שונים בשבוע, אקראיים, החל מהיום ועד סוף השבוע
+  for (let i = daysLeft.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [daysLeft[i], daysLeft[j]] = [daysLeft[j], daysLeft[i]];
+  }
+  const picked = daysLeft.slice(0, 3).sort((a, b) => a - b);
+  return picked.map((dow) => {
+    const slotDate = new Date(Date.UTC(y, m - 1, d + (dow - todayDow)));
+    const dateStr = slotDate.toISOString().slice(0, 10);
+    const hour = LEARNER_NUDGE_START_HOUR + Math.floor(Math.random() * (LEARNER_NUDGE_END_HOUR - LEARNER_NUDGE_START_HOUR + 1));
+    const minute = Math.floor(Math.random() * 60);
+    return {
+      at: `${dateStr}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+      sentAt: null,
+    };
+  });
+}
+
+function learnerHasRecentActivity(record, ilNow, nowMs) {
+  const data = record ? parseJsonMaybe(record.data) : null;
+  if (!record || !data || typeof data !== 'object') {
+    return { hasData: false, eligible: false };
+  }
+  const stats = data.stats && typeof data.stats === 'object' ? data.stats : {};
+  const daily = data.daily && typeof data.daily === 'object' ? data.daily : {};
+  const prog = data.prog && typeof data.prog === 'object' ? data.prog : {};
+  const hasAnyActivity = Number(stats.answers) > 0
+    || Number(stats.totalMinutes) > 0
+    || Number(data.xp) > 0
+    || Object.keys(prog).length > 0;
+  if (!hasAnyActivity) return { hasData: true, eligible: false };
+  const dailyToday = daily.date === ilNow.dateStr;
+  const todayAnswers = dailyToday ? (Number(daily.answers) || 0) + (Number(daily.reviews) || 0) + (Number(daily.chats) || 0) : 0;
+  const todayMinutes = dailyToday ? (Number(daily.minutes) || 0) : 0;
+  const todayXp = dailyToday ? (Number(daily.xp) || 0) : 0;
+  const lastActiveMs = Date.parse(record.updated || data.updated_at || '') || 0;
+  const hoursSince = lastActiveMs ? ((nowMs - lastActiveMs) / 3_600_000) : Infinity;
+  // פעילות אחת היום, 10 דקות ומעלה, XP היום, או פעילות ב-24 השעות האחרונות = למד/ה היום.
+  const learnedToday = todayAnswers > 0 || todayMinutes >= 10 || todayXp > 0 || hoursSince < 24;
+  // "לא למדו יומיים": צריך מעל 48 שעות בלי פעילות.
+  const learnedWithinTwoDays = hoursSince < 48;
+  return { hasData: true, eligible: !learnedToday && !learnedWithinTwoDays, todayAnswers, todayMinutes, hoursSince };
+}
+
+function buildLearnerNudgeMessage(student, topic) {
+  const male = student?.gender === 'male';
+  const enterVerb = male ? 'כנס' : 'כנסי';
+  const readyWord = male ? 'מוכן' : 'מוכנה';
+  return [
+    `היי ${student.username}! 👋`,
+    '',
+    `בזמן הקרוב כדאי לתרגל: ${topic}.`,
+    `זה יעזור לך להגיע ${readyWord} יותר לשיעור הבא.`,
+    `${enterVerb} לאפליקציה להשלים את התרגול: https://lamdaa.org`,
+  ].join('\n');
+}
+
+// בודק אם יש תלמיד/ה שזכאי/ת להודעת עידוד עכשיו, ומכניס הודעה לתור השליחה של הבוט.
+export async function queueDueLearnerNudges(bridge, now = Date.now()) {
+  const ilNow = getIsraelDateTime(now);
+  const next = normalizeBotBridge(bridge);
+  if (!ilNow) return { bridge: next, changed: false };
+  if (ilNow.hour < LEARNER_NUDGE_START_HOUR || ilNow.hour > LEARNER_NUDGE_END_HOUR) {
+    return { bridge: next, changed: false };
+  }
+  const lastCheckedMs = Date.parse(next.learnerNudges.lastCheckedAt || '') || 0;
+  if (lastCheckedMs && (now - lastCheckedMs) < LEARNER_NUDGE_CHECK_INTERVAL_MS) {
+    return { bridge: next, changed: false };
+  }
+  const weekKey = israelWeekKey(ilNow.dateStr);
+  const state = next.learnerNudges;
+  let changed = false;
+  if (state.week !== weekKey) {
+    state.week = weekKey;
+    state.slots = {};
+    state.sent = {};
+    changed = true;
+  }
+  state.lastCheckedAt = new Date(now).toISOString();
+  changed = true;
+  const nowLocal = `${ilNow.dateStr}T${String(ilNow.hour).padStart(2, '0')}:${String(ilNow.minute).padStart(2, '0')}`;
+  const queue = Array.isArray(next.contactQueue) ? [...next.contactQueue] : [];
+  for (const [key, phone] of Object.entries(LEARNER_NUDGE_PHONES)) {
+    if (!Array.isArray(state.slots[key]) || !state.slots[key].length) {
+      state.slots[key] = buildLearnerNudgeSlots(ilNow);
+      changed = true;
+    }
+    const slots = state.slots[key];
+    const dueIndex = slots.findIndex((slot) => slot && !slot.sentAt && slot.at.slice(0, 10) === ilNow.dateStr && nowLocal >= slot.at);
+    if (dueIndex < 0) continue;
+    let student = null;
+    try { student = await findStudentByKey(key); } catch {}
+    if (!student) continue;
+    let record = null;
+    try { record = await getProgressRecord(key); } catch {}
+    const activity = learnerHasRecentActivity(record, ilNow, now);
+    if (!activity.eligible) continue;
+    const topics = LEARNER_NUDGE_TOPICS[key] || ['דקדוק ואוצר מילים'];
+    const sentCount = Array.isArray(state.sent[key]) ? state.sent[key].length : 0;
+    const topic = topics[sentCount % topics.length];
+    const id = `nudge-${weekKey}-${key}-${dueIndex}`;
+    const text = buildLearnerNudgeMessage(student, topic);
+    if (!queue.some((item) => item.id === id)) {
+      queue.push({ id, to: phone, senderName: `Lamdaa — הודעת עידוד ל${student.username}`, text, createdAt: new Date(now).toISOString() });
+    }
+    slots[dueIndex].sentAt = new Date(now).toISOString();
+    slots[dueIndex].topic = topic;
+    state.sent[key] = [...(Array.isArray(state.sent[key]) ? state.sent[key] : []), { at: new Date(now).toISOString(), topic, slot: slots[dueIndex].at }].slice(-10);
+    changed = true;
+  }
+  next.contactQueue = queue.slice(-30);
+  return { bridge: next, changed };
+}
+
 // הבוט המקומי שואל כאן אם הלוח ביקש לחבר אותו לפי מספר טלפון (קוד התאמה).
 export async function handleAutomationBotCommand(req, res) {
   if (whatsappAutosendSecret().length < 16) {
@@ -3431,12 +3591,22 @@ export async function handleAutomationBotCommand(req, res) {
   if (!automationAuthorized(req)) return fail(res, 401, 'אסימון שגוי');
   try {
     await loadWhatsAppConfig().catch(() => {});
-    const bridge = await loadBotBridge();
+    let bridge = await loadBotBridge();
     // הבוט שואל כל 10 שניות — מסמן שהוא חי במפתח הבוט הייעודי (ללא שום נגיעה בהגדרות ההורים).
     const lastSeenMs = Date.parse(bridge.lastSeenAt || '') || 0;
     if (bridge.connected && Date.now() - lastSeenMs > 60_000) {
       bridge.lastSeenAt = new Date().toISOString();
       await saveBotBridge(bridge);
+    }
+    // הודעות עידוד אוטומטיות לתלמידים (3 בשבוע בשעות אקראיות) נכנסות לתור השליחה של הבוט.
+    try {
+      const nudged = await queueDueLearnerNudges(bridge);
+      if (nudged.changed) {
+        await saveBotBridge(nudged.bridge);
+        bridge = nudged.bridge;
+      }
+    } catch (nudgeErr) {
+      console.warn('[learner-nudges] queue failed:', nudgeErr.message);
     }
     res.setHeader('Cache-Control', 'no-store');
     res.json({

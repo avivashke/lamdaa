@@ -3890,7 +3890,7 @@ function freshState(){
     v:1, name:'תלמיד/ה', courseId:'default', courseSnapshot:null,
     xp:0, streak:0, lastDay:'', activeDays:{},
     daily:{date:todayKey(), xp:0, answers:0, reviews:0, chats:0, minutes:0},
-    settings:{sound:true, ttsRate:.9, autoSpeak:false, showTr:true, fontScale:1, colorMode:'dark', highContrast:false, readingSpacing:false, goal:60, correction:'balanced', level:'A1'},
+    settings:{sound:true, ttsRate:.9, autoSpeak:false, noAudioMode:false, showTr:true, fontScale:1, colorMode:'dark', highContrast:false, readingSpacing:false, goal:60, correction:'balanced', level:'A1'},
     prog:{}, words:{}, rules:{}, unitPos:{}, seen:{intro:{},units:{}},
     stats:{answers:0, correct:0, streak:0, bestStreak:0, reviews:0, chats:0, speak:0, speakScore:0, totalMinutes:0, bySkill:{vocab:{a:0,c:0},grammar:{a:0,c:0},reading:{a:0,c:0},listening:{a:0,c:0},writing:{a:0,c:0}}},
     badges:{}, exam:{last:null, best:0, attempts:0, active:null},
@@ -6283,6 +6283,7 @@ function playDialectAudio(file, token, finishAll, rate, onFail){
     onFail();
   });
 }
+function noAudioModeOn(){ return Boolean(S?.settings?.noAudioMode); }
 function speak(text, rate, options={}){
   try{
     const token=++SPEAKING_TOKEN;
@@ -6349,7 +6350,8 @@ function speak(text, rate, options={}){
 
     // If no native voice for this language is installed (very common for Arabic) or speechSynthesis is unavailable,
     // immediately stream crisp MP3 audio via /api/tts!
-    if(!('speechSynthesis' in window) || !voice){
+    // French: browser voices are often missing or silent, so always stream French audio from /api/tts.
+    if(!('speechSynthesis' in window) || !voice || langPrefix==='fr'){
       playServerTtsChunks(chunks, langPrefix, finalRate, token, finishAll, 0);
       return;
     }
@@ -7708,7 +7710,7 @@ function buildVocabExercises(u){
     hint:isSpanish?`La palabra empieza por ${l1.en[0].toUpperCase()} (${l1.en.length} letras).`:`המילה מתחילה ב-${l1.en[0].toUpperCase()} (${l1.en.length} אותיות).`
   });
   if(l2) exs.push({
-    t:'listen', id:`${u.id}.lw.${l2.en}`, unit:u.id, skill:'listening', word:l2.en, rule:'', audio:l2.en,
+    t:'listen', id:`${u.id}.lw.${l2.en}`, unit:u.id, skill:'listening', word:l2.en, heWord:l2.he, rule:'', audio:l2.en,
     q:isSpanish?'Pulsa el botón y escribe la palabra que escuchaste.':(isMale?'לחץ על הכפתור וכתוב את המילה ששמעת.':'לחצי על הכפתור וכתבי את המילה ששמעת.'),
     ans:[l2.en], why:`<b class="en">${l2.en}</b> = ${l2.he}. <span class="en">${l2.ex}</span>`,
     hint:isSpanish?`${l2.en.length} letras, empieza por ${l2.en[0].toUpperCase()}.`:`${l2.en.length} אותיות, מתחילה ב-${l2.en[0].toUpperCase()}.`
@@ -9191,6 +9193,8 @@ function exerciseCardHTML(){
   const skillTag = ex.skill==='grammar'?'דקדוק':ex.skill==='listening'?'שמיעה':ex.skill==='reading'?'הבנת הנקרא':ex.skill==='writing'?'כתיבה':'אוצר מילים';
   let body='';
   const disabled=QS.answered?'disabled':'';
+  const quietMode=noAudioModeOn();
+  const listenAsText=quietMode&&(ex.t==='listen'||ex.t==='listenmcq');
   const typePlaceholder=isEs?'Escribe aquí…':`הקלד ${learningLangInHe()}…`;
   const gapPlaceholder=isEs?'Escribe la palabra que falta…':'או הקלד את המילה החסרה…';
   const renderOpt=(o,i)=>{
@@ -9219,6 +9223,12 @@ function exerciseCardHTML(){
       </section>`;
     body=`${passageBlock}
       <div class="opts">${ex.opts.map(renderOpt).join('')}</div>`;
+  }else if(listenAsText){
+    const textModePrompt=ex.t==='listen'
+      ? `📝 מצב טקסט — לא צריך לשמוע או להקליט: כתוב/כתבי את המילה ב${learningLangInHe()} שמשמעותה <b>${esc(ex.heWord||'')}</b>.`
+      : `📝 מצב טקסט — לא צריך לשמוע או להקליט: קרא/קראי את המילה <b class="en" dir="ltr" data-no-i18n>${esc(ex.word||ex.audio||'')}</b> והקלד/י את המשמעות בעברית.`;
+    body=`<div class="no-audio-note">${textModePrompt}</div>
+      <input class="txt" id="answer-input" placeholder="${ex.t==='listen'?typePlaceholder:'הקלד משמעות בעברית…'}" value="${escA(QS.typed)}" ${disabled} autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="שדה תשובה">`;
   }else if(ex.t==='mcq'||ex.t==='listenmcq'){
     body = `${ex.t==='listenmcq'?`<button class="listen-big" data-act="listen">🔊 ${isEs?'Escuchar de nuevo':'השמע שוב'}</button>`:''}
       <div class="opts">${ex.opts.map(renderOpt).join('')}</div>`;
@@ -9255,8 +9265,10 @@ function exerciseCardHTML(){
          ${ex.rule?`<button class="btn sm ghost" data-act="rule" data-rule="${ex.rule}">📘 הכלל</button>`:''}`);
   const ruleObj = ex.rule ? RULE_MAP[ex.rule] : null;
   const streakPill = (S.stats?.streak||0)>=2 && !isExam ? `<span class="tag gold">🔥 רצף ${S.stats.streak}</span>` : '';
-  const questionHtml = replaceBlanksWithSlots(clickableQuestionHTML(ex.q,{audioOnly:true}));
-  const hasAudioWords = questionHtml.includes('data-word-audio') || body.includes('data-audio-only');
+  const questionHtml = listenAsText
+    ? (ex.t==='listen' ? '✍️ מצב טקסט: כתוב/כתבי את המילה בשפת הלימוד לפי המשמעות.' : '✍️ מצב טקסט: מה המשמעות של המילה בעברית?')
+    : replaceBlanksWithSlots(clickableQuestionHTML(ex.q,{audioOnly:true}));
+  const hasAudioWords = !listenAsText && (questionHtml.includes('data-word-audio') || body.includes('data-audio-only'));
   const audioHint = hasAudioWords
     ? `<div class="ex-audio-tip">🔊 ${isEs?'Toca cualquier palabra para escucharla.':`לחץ על כל מילה ${learningLangInHe()} בשאלה כדי לשמוע אותה.`}</div>`
     : '';
@@ -9265,9 +9277,10 @@ function exerciseCardHTML(){
     : `<div class="kbd-hint" aria-hidden="true"><span>מקלדת:</span> <kbd>Enter</kbd> לבדיקה / להבא</div>`;
   return `<div class="ex-shell">
     <div class="ex-top">
-      <span class="tag">${badge}</span><span class="tag lime">${skillTag}</span>${streakPill}
+      <span class="tag">${badge}</span><span class="tag lime">${skillTag}</span>${streakPill}${quietMode?'<span class="tag gold">🔇 מצב טקסט</span>':''}
       ${ctx.total?`<span class="tiny muted">${ctx.index+1} מתוך ${ctx.total}</span>`:''}
-      ${ruleObj?`<button class="btn xs ghost" style="margin-inline-start:auto" data-act="rule" data-rule="${ex.rule}">📘 ${esc(ruleObj.short||ruleObj.title)}</button>`:ctx.scope==='unit'?`<button class="btn xs ghost" style="margin-inline-start:auto" data-act="unit-rules">📖 הסבר היחידה</button>`:''}
+      <button type="button" class="btn xs ghost no-audio-toggle" data-act="toggle-no-audio" aria-pressed="${quietMode?'true':'false'}">${quietMode?'🔊 הפעלת שמע והקלטה':'🔇 לא יכול/ה לשמוע או להקליט עכשיו'}</button>
+      ${ruleObj?`<button class="btn xs ghost" data-act="rule" data-rule="${ex.rule}">📘 ${esc(ruleObj.short||ruleObj.title)}</button>`:ctx.scope==='unit'?`<button class="btn xs ghost" data-act="unit-rules">📖 הסבר היחידה</button>`:''}
     </div>
     <div class="ex-progress"><i style="width:${ctx.total?Math.round(((ctx.index+(QS.answered?1:0))/ctx.total)*100):0}%"></i></div>
     <div class="ex-card">
@@ -9967,7 +9980,7 @@ function reviewExercise(word){
     }
   }
   if(mode==='listen'){
-    return {t:'listen', id:'rev.l.'+key, unit:'', skill:'listening', word:key, audio:word.en,
+    return {t:'listen', id:'rev.l.'+key, unit:'', skill:'listening', word:key, heWord:word.he, audio:word.en,
       q:isEs?'Pulsa 🔊 y escribe la palabra que escuchas.':(isMale?'לחץ 🔊, הקשב וכתוב את המילה ששמעת.':'לחצי 🔊, הקשיבי וכתבי את המילה ששמעת.'), ans:[word.en],
       why:`<b class="en">${word.en}</b> = ${word.he}. ${word.ex}`,
       hint:isEs?`${word.en.length} letras, empieza por ${word.en[0].toUpperCase()}.`:`${word.en.length} אותיות, מתחילה ב-${word.en[0].toUpperCase()}.`};
@@ -11105,12 +11118,18 @@ function getProfileSpeakSentences(){
 let SPEAK={idx:0,results:[],started:false,last:null};
 function pageSpeak(){
   const sentences=getProfileSpeakSentences();
+  const quietMode=noAudioModeOn();
   if(!SPEAK.started){
     return `<div class="page"><div class="page-head"><button class="back" data-go="#/review">→</button><div><h1 class="page-title">🎤 תרגול דיבור</h1></div></div>
       <div class="card center"><div style="font-size:2.6rem">🎤</div><h2 style="margin:6px 0">תרגול הגייה שוטפת</h2>
       <p class="muted small">${sentences.length} משפטים מתוך המסלול האישי שלך. הקשיבי, אמרי בקול, וקבלי ציון על מה שנקלט. הדפדפן צריך לאשר גישה למיקרופון.</p>
       <div class="fact" style="text-align:start;margin-top:12px">טיפ: לאט וברור מנצח מהר ומבולגן.</div>
-      <button class="btn primary" style="margin-top:14px" data-act="speak-start">▶ להתחיל</button></div></div>`;
+      <div class="row" style="justify-content:center;margin-top:14px;flex-wrap:wrap">
+        <button class="btn primary" data-act="speak-start">▶ להתחיל</button>
+        <button class="btn ghost" data-act="toggle-no-audio">${quietMode?'🔊 הפעלת שמע והקלטה':'🔇 לא יכול/ה לשמוע או להקליט עכשיו'}</button>
+      </div>
+      ${quietMode?'<div class="no-audio-note" style="margin-top:12px">📝 מצב טקסט פעיל: במקום הקלטה תקבל/י את המשפט כתוב, תרגום, והקלדת התשובה.</div>':''}
+    </div></div>`;
   }
   if(SPEAK.idx>=sentences.length){
     const avg=SPEAK.results.length?Math.round(SPEAK.results.reduce((a,b)=>a+b,0)/SPEAK.results.length):0;
@@ -11127,7 +11146,18 @@ function pageSpeak(){
     <div class="card">
       <div class="ex-sentence" style="font-size:1.1rem">${esc(s.en)}</div>
       <div class="small muted">${s.he}</div>
-      <div class="row" style="margin-top:12px"><button class="btn ghost" data-say="${escA(s.en)}">🔊 שמעי</button><button class="btn primary" data-act="speak-mic">🎤 דברי</button><button class="btn ghost" data-act="speak-next">דלג ←</button></div>
+      <div class="row" style="margin-top:12px">
+        ${quietMode?'':`<button class="btn ghost" data-say="${escA(s.en)}">🔊 שמעי</button><button class="btn primary" data-act="speak-mic">🎤 דברי</button>`}
+        <button class="btn ghost" data-act="speak-next">דלג ←</button>
+        <button class="btn sm ghost no-audio-toggle" data-act="toggle-no-audio">${quietMode?'🔊 הפעלת שמע והקלטה':'🔇 לא יכול/ה לשמוע או להקליט עכשיו'}</button>
+      </div>
+      ${quietMode?`<div class="speak-text-alt">
+        <div class="tiny muted">📝 מצב טקסט — לא צריך לשמוע או להקליט. קרא/י את המשפט והקלד/י אותו בשפת הלימוד:</div>
+        <div class="speak-alt-sentence" dir="ltr">${esc(s.en)}</div>
+        <div class="small muted">${esc(s.he)}</div>
+        <input class="txt" id="speak-type-input" placeholder="הקלד את המשפט כאן…" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="row" style="margin-top:8px"><button class="btn primary" data-act="speak-type-check">✔ בדיקה</button></div>
+      </div>` : ''}
       <div id="speak-result">${SPEAK.last?speakResultHTML(SPEAK.last):''}</div>
     </div>
   </div></div>`;
@@ -11149,6 +11179,20 @@ function speakResultHTML(r){
 }
 function startSpeak(){
   SPEAK={idx:0,results:[],started:true,last:null}; render();
+}
+function speakTypeCheck(){
+  const input=$('#speak-type-input'); if(!input) return;
+  const val=input.value||'';
+  if(!val.trim()){ toast('כתוב/כתבי את המשפט קודם 🙂'); return; }
+  const sentences=getProfileSpeakSentences();
+  const s=sentences[SPEAK.idx]||SPEAK_SENTENCES[0];
+  const score=similarity(val,s.en);
+  SPEAK.last={heard:val,score}; SPEAK.results.push(score);
+  S.stats.speak=(S.stats.speak||0)+1; S.stats.speakScore=(S.stats.speakScore||0)+score;
+  markActive(); addXP(score>=70?6:2); checkBadges(); save();
+  input.disabled=true;
+  const box=$('#speak-result'); if(box) box.innerHTML=speakResultHTML(SPEAK.last);
+  if(score>=70) beep(true);
 }
 function speakMic(){
   const box=$('#speak-result');
@@ -11272,30 +11316,39 @@ const LESSON_PLAN_SECTIONS=[
   {id:'past-regular',icon:'📅',minRank:0,title:'עבר פשוט – פעלים רגילים (+ed)',
    goal:'התלמיד/ה מספר/ת מה עשה/תה בעבר עם פעלים רגילים.',
    tip:'כלל מהיר: פועל + ed · like → liked · study → studied · stop → stopped. שואלים: Did you …? מה עונים: Yes, I did / No, I did not.',
-   pairs:[{q:'What did you do yesterday?',a:'I played football with my friends.',he:'שיחקתי כדורגל עם החברים.'},
+   pairs:[{q:'What did you do yesterday?',a:'I played football with my friends.',he:'שיחקתי כדורגל עם החברים שלי.'},
      {q:'What did she watch last night?',a:'She watched a film at home.',he:'היא צפתה בסרט בבית.'},
      {q:'Who did you visit on Saturday?',a:'We visited my aunt.',he:'ביקרנו אצל הדודה.'},
      {q:'Who cooked dinner yesterday?',a:'My father cooked dinner for the family.',he:'אבא בישל ארוחת ערב למשפחה.'},
      {q:'Did you clean your room?',a:'Yes, I cleaned it in the morning.',he:'כן, ניקיתי אותו בבוקר.'},
      {q:'Where did they walk?',a:'They walked to the park near the school.',he:'הם הלכו לפארק ליד בית הספר.'},
      {q:'Who did the teacher talk to?',a:'She talked to my parents.',he:'היא דיברה עם ההורים שלי.'},
-     {q:'How did you help at home?',a:'I helped my mother in the kitchen.',he:'עזרתי לאמא במטבח.'},
+     {q:'How did you help your friend?',a:'I helped my friend with his homework.',he:'עזרתי לחבר שלי עם שיעורי הבית.'},
      {q:'Did she ask a question?',a:'Yes, she asked a very good question.',he:'כן, היא שאלה שאלה טובה מאוד.'},
      {q:'When did he call you?',a:'He called me after dinner.',he:'הוא התקשר אלי אחרי ארוחת הערב.'},
-     {q:'What did you finish today?',a:'I finished my homework before eight.',he:'סיימתי שיעורי בית לפני שמונה.'},
+     {q:'What did you finish at school today?',a:'I finished my art project.',he:'סיימתי את פרויקט האמנות שלי.'},
      {q:'How long did she study?',a:'She studied English for an hour.',he:'היא למדה אנגלית במשך שעה.'},
      {q:'Why did the bus stop?',a:'It stopped near the school.',he:'הוא עצר ליד בית הספר.'},
      {q:'Did you try to fix your bike?',a:'Yes, I tried, but it was hard.',he:'כן, ניסיתי, אבל זה היה קשה.',min:1},
      {q:'Where did you travel last summer?',a:'We traveled to Eilat.',he:'נסענו לאילת.',min:2}],
-   drills:[{q:'Yesterday I ___ (watch) a movie.',a:'watched'},{q:'Last week we ___ (visit) my grandmother.',a:'visited'},
-     {q:'She ___ (study) for the test.',a:'studied'},{q:'They ___ (play) football in the park.',a:'played'},
-     {q:'He ___ (stop) the car near the shop.',a:'stopped'},{q:'I ___ (cook) dinner for my family.',a:'cooked'},
-     {q:'We ___ (clean) the kitchen together.',a:'cleaned'},{q:'My sister ___ (walk) to school this morning.',a:'walked'},
-     {q:'My teacher ___ (talk) to my parents yesterday.',a:'talked'},{q:'I ___ (help) my mother in the kitchen.',a:'helped'},
-     {q:'She ___ (ask) a good question in class.',a:'asked'},{q:'He ___ (call) me after dinner.',a:'called'},
-     {q:'We ___ (open) all the windows.',a:'opened'},{q:'I ___ (finish) my homework before eight.',a:'finished'},
-     {q:'The baby ___ (cry) all night.',a:'cried',min:1},{q:'She ___ (try) to fix her bike.',a:'tried',min:1},
-     {q:'We ___ (travel) to Eilat last summer.',a:'traveled',min:2},{q:'They ___ (plan) a surprise party.',a:'planned',min:2}],
+   drills:[{q:'Yesterday I ___ (watch) a movie.',a:'Yesterday I watched a movie.',he:'אתמול צפיתי בסרט.'},
+     {q:'Last week we ___ (visit) my grandmother.',a:'Last week we visited my grandmother.',he:'בשבוע שעבר ביקרנו אצל סבתא שלי.'},
+     {q:'She ___ (study) for the test.',a:'She studied for the test.',he:'היא למדה למבחן.'},
+     {q:'They ___ (play) football in the park.',a:'They played football in the park.',he:'הם שיחקו כדורגל בפארק.'},
+     {q:'He ___ (stop) the car near the shop.',a:'He stopped the car near the shop.',he:'הוא עצר את המכונית ליד החנות.'},
+     {q:'I ___ (cook) dinner for my family.',a:'I cooked dinner for my family.',he:'בישלתי ארוחת ערב למשפחה שלי.'},
+     {q:'We ___ (clean) the kitchen together.',a:'We cleaned the kitchen together.',he:'ניקינו את המטבח ביחד.'},
+     {q:'My sister ___ (walk) to school this morning.',a:'My sister walked to school this morning.',he:'אחותי הלכה לבית הספר הבוקר.'},
+     {q:'My teacher ___ (talk) to my parents yesterday.',a:'My teacher talked to my parents yesterday.',he:'המורה שלי דיבר עם ההורים שלי אתמול.'},
+     {q:'I ___ (help) my mother in the kitchen.',a:'I helped my mother in the kitchen.',he:'עזרתי לאמא שלי במטבח.'},
+     {q:'She ___ (ask) a good question in class.',a:'She asked a good question in class.',he:'היא שאלה שאלה טובה בכיתה.'},
+     {q:'He ___ (call) me after dinner.',a:'He called me after dinner.',he:'הוא התקשר אלי אחרי ארוחת הערב.'},
+     {q:'We ___ (open) all the windows.',a:'We opened all the windows.',he:'פתחנו את כל החלונות.'},
+     {q:'I ___ (finish) my homework before eight.',a:'I finished my homework before eight.',he:'סיימתי שיעורי בית לפני שמונה.'},
+     {q:'The baby ___ (cry) all night.',a:'The baby cried all night.',he:'התינוק בכה כל הלילה.',min:1},
+     {q:'She ___ (try) to fix her bike.',a:'She tried to fix her bike.',he:'היא ניסתה לתקן את האופניים שלה.',min:1},
+     {q:'We ___ (travel) to Eilat last summer.',a:'We traveled to Eilat last summer.',he:'נסענו לאילת בקיץ שעבר.',min:2},
+     {q:'They ___ (plan) a surprise party.',a:'They planned a surprise party.',he:'הם תכננו מסיבת הפתעה.',min:2}],
    questions:['What did you do yesterday morning?','Where did you go last weekend?','What did you cook last week?',
      'Did you watch anything fun yesterday?','What did you clean in your room?','Who visited your home last month?',
      'What did you study at school this week?','Did you walk to school today? Why?','Who did you talk to after school?',
@@ -11307,27 +11360,36 @@ const LESSON_PLAN_SECTIONS=[
      {q:'Where did you go on Friday?',a:'I went to the beach.',he:'הלכתי לחוף הים.'},
      {q:'What did you see there?',a:'We saw a big bird in the sky.',he:'ראינו ציפור גדולה בשמיים.'},
      {q:'What did he drink after the game?',a:'He drank a lot of water.',he:'הוא שתה הרבה מים.'},
-     {q:'Did you have a good day?',a:'Yes, I had a long but good day.',he:'כן, היה לי יום ארוך וטוב.'},
+     {q:'Did you have a good day?',a:'Yes, I had a long but good day.',he:'כן, היה לי יום ארוך אבל טוב.'},
      {q:'What did she make for the party?',a:'She made a chocolate cake.',he:'היא הכינה עוגת שוקולד.'},
      {q:'How did he get to work?',a:'He took the bus at seven.',he:'הוא לקח את האוטובוס בשבע.'},
      {q:'Why did they come late?',a:'They came late because of the traffic.',he:'הם הגיעו מאוחר בגלל הפקק.'},
      {q:'What did you buy this week?',a:'I bought new shoes.',he:'קניתי נעליים חדשות.'},
-     {q:'What did you think about the film?',a:'I thought it was very funny.',he:'חשבתי שהוא מצחיק מאוד.'},
+     {q:'What did you think about the film?',a:'I thought it was very funny.',he:'חשבתי שהוא היה מצחיק מאוד.'},
      {q:'Who did you meet at the mall?',a:'I met my old friends.',he:'פגשתי חברים ותיקים.'},
      {q:'Did you sleep well last night?',a:'Yes, I slept eight hours.',he:'כן, ישנתי שמונה שעות.'},
      {q:'What did she tell you?',a:'She told me a funny story.',he:'היא סיפרה לי סיפור מצחיק.'},
-     {q:'Did you find your keys?',a:'Yes, I found them in my bag.',he:'כן, מצאתי אותם בתיק.',min:1},
+     {q:'Did you find your keys?',a:'Yes, I found them in my bag.',he:'כן, מצאתי אותם בתיק שלי.',min:1},
      {q:'Did you bring your laptop?',a:'Yes, I brought it with me.',he:'כן, הבאתי אותו איתי.',min:2},
      {q:'Who won the game?',a:'Our team won the final.',he:'הקבוצה שלנו ניצחה בגמר.',min:2}],
-   drills:[{q:'I ___ (go) to the beach last Friday.',a:'went'},{q:'She ___ (eat) pasta for dinner.',a:'ate'},
-     {q:'We ___ (see) a huge whale.',a:'saw'},{q:'He ___ (buy) a new bike.',a:'bought'},
-     {q:'They ___ (come) to the party late.',a:'came'},{q:'I ___ (think) about your question.',a:'thought'},
-     {q:'She ___ (write) a message to her friend.',a:'wrote'},{q:'We ___ (drink) cold water after the game.',a:'drank'},
-     {q:'He ___ (take) the train to work.',a:'took'},{q:'I ___ (sleep) only five hours.',a:'slept'},
-     {q:'I ___ (meet) my friends at the mall.',a:'met'},{q:'She ___ (tell) me the truth.',a:'told'},
-     {q:'We ___ (find) a small cat in the garden.',a:'found'},{q:'He ___ (give) me his old phone.',a:'gave'},
-     {q:'They ___ (leave) the house at seven.',a:'left'},{q:'I ___ (feel) sick in the morning.',a:'felt'},
-     {q:'Our team ___ (win) the final.',a:'won',min:1},{q:'She ___ (bring) a cake to school.',a:'brought',min:2}],
+   drills:[{q:'I ___ (go) to the beach last Friday.',a:'I went to the beach last Friday.',he:'הלכתי לחוף הים ביום שישי שעבר.'},
+     {q:'She ___ (eat) pasta for dinner.',a:'She ate pasta for dinner.',he:'היא אכלה פסטה לארוחת ערב.'},
+     {q:'We ___ (see) a huge whale.',a:'We saw a huge whale.',he:'ראינו לוויתן ענק.'},
+     {q:'He ___ (buy) a new bike.',a:'He bought a new bike.',he:'הוא קנה אופניים חדשים.'},
+     {q:'They ___ (come) to the party late.',a:'They came to the party late.',he:'הם הגיעו למסיבה מאוחר.'},
+     {q:'I ___ (think) about your question.',a:'I thought about your question.',he:'חשבתי על השאלה שלך.'},
+     {q:'She ___ (write) a message to her friend.',a:'She wrote a message to her friend.',he:'היא כתבה הודעה לחברה שלה.'},
+     {q:'We ___ (drink) cold water after the game.',a:'We drank cold water after the game.',he:'שתינו מים קרים אחרי המשחק.'},
+     {q:'He ___ (take) the train to work.',a:'He took the train to work.',he:'הוא לקח את הרכבת לעבודה.'},
+     {q:'I ___ (sleep) only five hours.',a:'I slept only five hours.',he:'ישנתי רק חמש שעות.'},
+     {q:'I ___ (meet) my friends at the mall.',a:'I met my friends at the mall.',he:'פגשתי את החברים שלי בקניון.'},
+     {q:'She ___ (tell) me the truth.',a:'She told me the truth.',he:'היא סיפרה לי את האמת.'},
+     {q:'We ___ (find) a small cat in the garden.',a:'We found a small cat in the garden.',he:'מצאנו חתול קטן בגינה.'},
+     {q:'He ___ (give) me his old phone.',a:'He gave me his old phone.',he:'הוא נתן לי את הטלפון הישן שלו.'},
+     {q:'They ___ (leave) the house at seven.',a:'They left the house at seven.',he:'הם עזבו את הבית בשבע.'},
+     {q:'I ___ (feel) sick in the morning.',a:'I felt sick in the morning.',he:'הרגשתי חולה בבוקר.'},
+     {q:'Our team ___ (win) the final.',a:'Our team won the final.',he:'הקבוצה שלנו ניצחה בגמר.',min:1},
+     {q:'She ___ (bring) a cake to school.',a:'She brought a cake to school.',he:'היא הביאה עוגה לבית הספר.',min:2}],
    questions:['What did you eat for breakfast?','Where did you go on your last trip?','What did you buy this month?',
      'Who did you see yesterday?','What did you think about the film?','What did you do after school today?',
      'Did you sleep well last night?','What did you read this week?','Who did you meet last weekend?',
@@ -11345,20 +11407,28 @@ const LESSON_PLAN_SECTIONS=[
      {q:'Did you have homework yesterday?',a:'Yes, I had a lot of homework.',he:'כן, היה לי הרבה שיעורי בית.'},
      {q:'Is there a shop near your house?',a:'Yes, there is a small shop here.',he:'כן, יש כאן חנות קטנה.'},
      {q:'Are there birds in the tree?',a:'Yes, there are many birds there.',he:'כן, יש שם הרבה ציפורים.'},
-     {q:'Can you swim?',a:'Yes, I can swim very well.',he:'כן, אני יודע לשחות טוב.'},
+     {q:'Can you swim?',a:'Yes, I can swim very well.',he:'כן, אני יודע/ת לשחות טוב.'},
      {q:'Can she cook?',a:'No, she can\'t cook.',he:'לא, היא לא יודעת לבשל.'},
-     {q:'Could you help me, please?',a:'Yes, of course I could help you.',he:'כן, כמובן שיכולתי לעזור.',min:1},
-     {q:'Would you like some tea?',a:'Yes, I would like tea, please.',he:'כן, הייתי רוצה תה בבקשה.',min:1},
+     {q:'Could you help me, please?',a:'Yes, of course I could help you.',he:'כן, כמובן שיכולתי לעזור לך.',min:1},
+     {q:'Would you like some tea?',a:'Yes, I would like tea, please.',he:'כן, הייתי רוצה תה, בבקשה.',min:1},
      {q:'What should I do?',a:'You should drink more water.',he:'אתה צריך לשתות יותר מים.',min:1},
      {q:'What should you have done?',a:'I should have studied for the test.',he:'הייתי צריך ללמוד למבחן.',min:2}],
-   drills:[{q:'I ___ tired yesterday.',a:'was'},{q:'They ___ at school right now.',a:'are'},
-     {q:'She ___ a beautiful garden.',a:'has'},{q:'We ___ at the beach last week.',a:'were'},
-     {q:'He ___ swim very fast.',a:'can'},{q:'I ___ like a glass of water, please.',a:'would'},
-     {q:'You ___ told me earlier. (should have)',a:'should have'},{q:'I ___ run fast when I was six.',a:'could'},
-     {q:'My parents ___ a big house.',a:'have'},{q:'She ___ not at home yesterday.',a:'was'},
-     {q:'There ___ a small shop near my house.',a:'is'},{q:'There ___ many students in the class.',a:'are'},
-     {q:'We ___ two dogs and one cat.',a:'have'},{q:'It ___ very cold this morning.',a:'was'},
-     {q:'They ___ not ready for the test.',a:'were'},{q:'You ___ drink more water. (should)',a:'should',min:1}],
+   drills:[{q:'I ___ tired yesterday.',a:'I was tired yesterday.',he:'אתמול הייתי עייף/ה.'},
+     {q:'They ___ at school right now.',a:'They are at school right now.',he:'הם בבית הספר עכשיו.'},
+     {q:'She ___ a beautiful garden.',a:'She has a beautiful garden.',he:'יש לה גינה יפה.'},
+     {q:'We ___ at the beach last week.',a:'We were at the beach last week.',he:'היינו בחוף הים בשבוע שעבר.'},
+     {q:'He ___ swim very fast.',a:'He can swim very fast.',he:'הוא יודע לשחות מהר מאוד.'},
+     {q:'I ___ like a glass of water, please.',a:'I would like a glass of water, please.',he:'הייתי רוצה כוס מים, בבקשה.'},
+     {q:'I ___ run fast when I was six. (could)',a:'I could run fast when I was six.',he:'יכלתי לרוץ מהר כשהייתי בן/בת שש.'},
+     {q:'My parents ___ a big house.',a:'My parents have a big house.',he:'להורים שלי יש בית גדול.'},
+     {q:'She ___ not at home yesterday.',a:'She was not at home yesterday.',he:'היא לא הייתה בבית אתמול.'},
+     {q:'There ___ a small shop near my house.',a:'There is a small shop near my house.',he:'יש חנות קטנה ליד הבית שלי.'},
+     {q:'There ___ many students in the class.',a:'There are many students in the class.',he:'יש הרבה תלמידים בכיתה.'},
+     {q:'We ___ two dogs and one cat.',a:'We have two dogs and one cat.',he:'יש לנו שני כלבים וחתול אחד.'},
+     {q:'It ___ very cold this morning.',a:'It was very cold this morning.',he:'היה קר מאוד הבוקר.'},
+     {q:'They ___ not ready for the test.',a:'They were not ready for the test.',he:'הם לא היו מוכנים למבחן.'},
+     {q:'You ___ drink more water. (should)',a:'You should drink more water.',he:'אתה/את צריך/ה לשתות יותר מים.',min:1},
+     {q:'You ___ told me earlier. (should have)',a:'You should have told me earlier.',he:'היית צריך/ה לספר לי מוקדם יותר.',min:2}],
    questions:['Where are you from? Where were you born?','What can you do very well? What can\'t you do?',
      'What do you have in your bag?','What did you have for breakfast?','What could you do when you were six?',
      'What would you like to do next weekend?','What should you have done yesterday but did not do?',
@@ -11367,7 +11437,7 @@ const LESSON_PLAN_SECTIONS=[
   {id:'present-persons',icon:'🗣️',minRank:0,title:'הווה: גוף ראשון, שני, שלישי ביחיד וברבים · תיאור דברים',
    goal:'התלמיד/ה מדבר/ת על שגרה ועל רגע עכשיו, ומתאר/ת אנשים וחפצים.',
    tip:'he / she / it מקבלים s: he goes, she watches, it works. שאלה: Do you …? / Does he …? שלילה: do not / does not. עכשיו קורה: am / is / are + ing. תיאור: The bag is big and black.',
-   pairs:[{q:'How do you go to school?',a:'I go to school by bus.',he:'אני נוסע לבית הספר באוטובוס.'},
+   pairs:[{q:'How do you go to school?',a:'I go to school by bus.',he:'אני נוסע/ת לבית הספר באוטובוס.'},
      {q:'What time does she go to work?',a:'She goes to work at eight.',he:'היא הולכת לעבודה בשמונה.'},
      {q:'What food does he like?',a:'He likes pizza and salad.',he:'הוא אוהב פיצה וסלט.'},
      {q:'How many brothers does she have?',a:'She has two brothers.',he:'יש לה שני אחים.'},
@@ -11380,14 +11450,21 @@ const LESSON_PLAN_SECTIONS=[
      {q:'What is he doing right now?',a:'He is running fast.',he:'הוא רץ מהר עכשיו.',min:1},
      {q:'What are they eating?',a:'They are eating lunch now.',he:'הם אוכלים צהריים עכשיו.',min:1},
      {q:'Is she working today?',a:'No, she is not working today.',he:'לא, היא לא עובדת היום.',min:2}],
-   drills:[{q:'She ___ (go) to work by bus.',a:'goes'},{q:'I ___ (like) apples.',a:'like'},
-     {q:'They ___ (play) tennis every Friday.',a:'play'},{q:'He ___ (watch) TV in the evening.',a:'watches'},
-     {q:'My brother ___ (study) English.',a:'studies'},{q:'We ___ (not / have) a car.',a:'do not have'},
-     {q:'She ___ (not / like) coffee.',a:'does not like'},{q:'___ you speak Spanish?',a:'Do'},
-     {q:'He ___ (be) a teacher.',a:'is'},{q:'Right now I ___ (write) a message.',a:'am writing'},
-     {q:'Look! She ___ (run) to the bus.',a:'is running',min:1},{q:'The bag ___ big and black.',a:'is'},
-     {q:'He ___ (finish) work at five.',a:'finishes'},{q:'My mother ___ (teach) math.',a:'teaches'},
-     {q:'The children ___ (play) outside now.',a:'are playing',min:1},{q:'___ she live in Tel Aviv?',a:'Does',min:1}],
+   drills:[{q:'She ___ (go) to work by bus.',a:'She goes to work by bus.',he:'היא נוסעת לעבודה באוטובוס.'},
+     {q:'I ___ (like) apples.',a:'I like apples.',he:'אני אוהב/ת תפוחים.'},
+     {q:'They ___ (play) tennis every Friday.',a:'They play tennis every Friday.',he:'הם משחקים טניס כל יום שישי.'},
+     {q:'He ___ (watch) TV in the evening.',a:'He watches TV in the evening.',he:'הוא צופה בטלוויזיה בערב.'},
+     {q:'My brother ___ (study) English.',a:'My brother studies English.',he:'אחי לומד אנגלית.'},
+     {q:'We ___ (not / have) a car.',a:'We do not have a car.',he:'אין לנו מכונית.'},
+     {q:'She ___ (not / like) coffee.',a:'She does not like coffee.',he:'היא לא אוהבת קפה.'},
+     {q:'___ you speak Spanish?',a:'Do you speak Spanish?',he:'האם אתה/את מדבר/ת ספרדית?'},
+     {q:'Right now I ___ (write) a message.',a:'Right now I am writing a message.',he:'כרגע אני כותב/ת הודעה.'},
+     {q:'The bag ___ big and black.',a:'The bag is big and black.',he:'התיק גדול ושחור.'},
+     {q:'He ___ (finish) work at five.',a:'He finishes work at five.',he:'הוא מסיים עבודה בחמש.'},
+     {q:'My mother ___ (teach) math.',a:'My mother teaches math.',he:'אמא שלי מלמדת מתמטיקה.'},
+     {q:'Look! She ___ (run) to the bus.',a:'Look! She is running to the bus.',he:'תראו! היא רצה לאוטובוס.',min:1},
+     {q:'The children ___ (play) outside now.',a:'The children are playing outside now.',he:'הילדים משחקים בחוץ עכשיו.',min:1},
+     {q:'___ she live in Tel Aviv?',a:'Does she live in Tel Aviv?',he:'האם היא גרה בתל אביב?',min:1}],
    questions:['Describe your room in three sentences.','Describe your best friend: what does he or she like?',
      'What do you do every morning? What does your mother do?','What is your favorite food? Describe it.',
      'What are you doing right now?','Describe the clothes you are wearing.','What does your father do at work?',
@@ -11399,22 +11476,29 @@ const LESSON_PLAN_SECTIONS=[
    pairs:[{q:'What will you do tomorrow?',a:'Tomorrow I will study English.',he:'מחר אני אלמד אנגלית.'},
      {q:'When will she call you?',a:'She will call me tonight.',he:'היא תתקשר אלי הערב.'},
      {q:'Where will we meet?',a:'We will meet at six near the mall.',he:'ניפגש בשש ליד הקניון.'},
-     {q:'What are you going to do next month?',a:'I am going to travel next month.',he:'אני הולך לטייל בחודש הבא.'},
+     {q:'What are you going to do next month?',a:'I am going to travel next month.',he:'אני הולך/ת לטייל בחודש הבא.'},
      {q:'What is he going to buy?',a:'He is going to buy a new car.',he:'הוא הולך לקנות מכונית חדשה.'},
      {q:'Where are they going to move?',a:'They are going to move to Haifa.',he:'הם עוברים לחיפה.'},
      {q:'What would you like to learn?',a:'I would like to learn to drive.',he:'הייתי רוצה ללמוד לנהוג.'},
-     {q:'Are you going to stay home tonight?',a:'No, I am not going to stay home.',he:'לא, אני לא נשאר בבית.'},
+     {q:'Are you going to stay home tonight?',a:'No, I am not going to stay home.',he:'לא, אני לא נשאר/ת בבית.'},
      {q:'Will you come to my party?',a:'Yes, I will come, thank you.',he:'כן, אני אגיע, תודה.'},
      {q:'Do you think the trip will be fun?',a:'I hope it will be a fun trip.',he:'אני מקווה שזה יהיה טיול כיף.',min:2},
-     {q:'When do you plan to start?',a:'I plan to start early tomorrow.',he:'אני מתכנן להתחיל מוקדם מחר.',min:2},
+     {q:'When do you plan to start?',a:'I plan to start early tomorrow.',he:'אני מתכנן/ת להתחיל מוקדם מחר.',min:2},
      {q:'Will you visit your aunt?',a:'I might visit her later.',he:'אולי אבקר אותה אחר כך.',min:2}],
-   drills:[{q:'Tomorrow I ___ (study) for the test. (will)',a:'will study'},{q:'She ___ (call) you tonight. (will)',a:'will call'},
-     {q:'We ___ (meet) at six. (are going to)',a:'are going to meet'},{q:'He ___ (buy) a new car. (going to)',a:'is going to buy'},
-     {q:'I ___ (travel) next month. (going to)',a:'am going to travel'},{q:'They ___ (move) to Haifa. (are going to)',a:'are going to move'},
-     {q:'I ___ like to learn to drive. (would)',a:'would'},{q:'___ you come to my party?',a:'Will'},
-     {q:'I am ___ going to stay home tonight. (not)',a:'not'},{q:'I think it ___ be fun.',a:'will'},
-     {q:'She is ___ to visit us on Friday. (going)',a:'going',min:1},{q:'We would ___ to see the sea.',a:'like',min:1},
-     {q:'I hope you ___ pass the test. (will)',a:'will',min:2},{q:'I ___ start early tomorrow. (plan to)',a:'plan to',min:2}],
+   drills:[{q:'Tomorrow I ___ (study) for the test. (will)',a:'Tomorrow I will study for the test.',he:'מחר אני אלמד למבחן.'},
+     {q:'She ___ (call) you tonight. (will)',a:'She will call you tonight.',he:'היא תתקשר אליך הערב.'},
+     {q:'We ___ (meet) at six. (are going to)',a:'We are going to meet at six.',he:'אנחנו נפגשים בשש.'},
+     {q:'He ___ (buy) a new car. (going to)',a:'He is going to buy a new car.',he:'הוא הולך לקנות מכונית חדשה.'},
+     {q:'I ___ (travel) next month. (going to)',a:'I am going to travel next month.',he:'אני מתכנן/ת לטייל בחודש הבא.'},
+     {q:'They ___ (move) to Haifa. (are going to)',a:'They are going to move to Haifa.',he:'הם עוברים לחיפה.'},
+     {q:'I ___ like to learn to drive. (would)',a:'I would like to learn to drive.',he:'הייתי רוצה ללמוד לנהוג.'},
+     {q:'___ you come to my party?',a:'Will you come to my party?',he:'האם תגיע/י למסיבה שלי?'},
+     {q:'I am ___ going to stay home tonight. (not)',a:'I am not going to stay home tonight.',he:'אני לא הולך/ת להישאר בבית הלילה.'},
+     {q:'I think it ___ be fun.',a:'I think it will be fun.',he:'אני חושב/ת שזה יהיה כיף.'},
+     {q:'She is ___ to visit us on Friday. (going)',a:'She is going to visit us on Friday.',he:'היא מתכננת לבקר אצלנו ביום שישי.',min:1},
+     {q:'We would ___ to see the sea.',a:'We would like to see the sea.',he:'היינו רוצים לראות את הים.',min:1},
+     {q:'I hope you ___ pass the test. (will)',a:'I hope you will pass the test.',he:'אני מקווה שתעבור/י את המבחן.',min:2},
+     {q:'I ___ start early tomorrow. (plan to)',a:'I plan to start early tomorrow.',he:'אני מתכנן/ת להתחיל מוקדם מחר.',min:2}],
    questions:['What are you going to do next weekend?','Where will you go in the next holiday?','Who will you go with?',
      'What would you like to do this year?','Will you study tonight? Why?','What are your plans for tomorrow morning?',
      'What are you going to eat tonight?','What would you like to change in your school?',
@@ -11434,12 +11518,18 @@ const LESSON_PLAN_SECTIONS=[
      {q:'Which is more interesting, the book or the film?',a:'The book is more interesting than the film.',he:'הספר מעניין יותר מהסרט.',min:2},
      {q:'When is the sea most beautiful?',a:'The sea is more beautiful at sunset.',he:'הים יפה יותר בשקיעה.',min:2},
      {q:'Is your phone new?',a:'My phone is as new as yours.',he:'הטלפון שלי חדש כמו שלך.',min:2}],
-   drills:[{q:'An elephant is ___ (big) than a dog.',a:'bigger'},{q:'This bag is ___ (cheap) than that one.',a:'cheaper'},
-     {q:'My brother is ___ (tall) than me.',a:'taller'},{q:'A cheetah is ___ (fast) than a horse.',a:'faster'},
-     {q:'English is ___ (easy) than Japanese.',a:'easier'},{q:'This pizza is ___ (good) than the other one.',a:'better'},
-     {q:'The weather today is ___ (bad) than yesterday.',a:'worse'},{q:'She is the ___ (tall) girl in the class.',a:'tallest'},
-     {q:'Mount Everest is the ___ (high) mountain.',a:'highest'},{q:'This is the ___ (good) day of my life.',a:'best'},
-     {q:'This book is ___ (interesting) than the film.',a:'more interesting',min:2},{q:'The sea is ___ (beautiful) at sunset.',a:'more beautiful',min:2}],
+   drills:[{q:'An elephant is ___ (big) than a dog.',a:'An elephant is bigger than a dog.',he:'פיל גדול יותר מכלב.'},
+     {q:'This bag is ___ (cheap) than that one.',a:'This bag is cheaper than that one.',he:'התיק הזה זול מזה.'},
+     {q:'My brother is ___ (tall) than me.',a:'My brother is taller than me.',he:'אחי גבוה ממני.'},
+     {q:'A cheetah is ___ (fast) than a horse.',a:'A cheetah is faster than a horse.',he:'ברדלס מהיר יותר מסוס.'},
+     {q:'English is ___ (easy) than Japanese.',a:'English is easier than Japanese.',he:'אנגלית קלה יותר מיפנית.'},
+     {q:'This pizza is ___ (good) than the other one.',a:'This pizza is better than the other one.',he:'הפיצה הזו טובה מהאחרת.'},
+     {q:'The weather today is ___ (bad) than yesterday.',a:'The weather today is worse than yesterday.',he:'מזג האוויר היום גרוע יותר מאתמול.'},
+     {q:'She is the ___ (tall) girl in the class.',a:'She is the tallest girl in the class.',he:'היא הגבוהה ביותר בכיתה.'},
+     {q:'Mount Everest is the ___ (high) mountain.',a:'Mount Everest is the highest mountain.',he:'הר האוורסט הוא ההר הגבוה ביותר.'},
+     {q:'This is the ___ (good) day of my life.',a:'This is the best day of my life.',he:'זה היום הטוב ביותר בחיים שלי.'},
+     {q:'This book is ___ (interesting) than the film.',a:'This book is more interesting than the film.',he:'הספר הזה מעניין יותר מהסרט.',min:2},
+     {q:'The sea is ___ (beautiful) at sunset.',a:'The sea is more beautiful at sunset.',he:'הים יפה יותר בשקיעה.',min:2}],
    questions:['Which is bigger, your city or Tel Aviv?','What is the best food in the world? Why?',
      'Who is taller, you or your best friend?','What is the most interesting place you visited?',
      'Is summer better than winter? Why?','Which subject is easier for you?','What is the fastest animal you know?',
@@ -11450,22 +11540,29 @@ const LESSON_PLAN_SECTIONS=[
    pairs:[{q:'Do you like coffee?',a:'Yes, I do.',he:'אתה אוהב קפה? כן.'},
      {q:'Does she live here?',a:'No, she does not.',he:'היא גרה כאן? לא.'},
      {q:'Did they arrive on time?',a:'Yes, they did.',he:'הם הגיעו בזמן? כן.'},
-     {q:'Is he your brother?',a:'No, he is not.',he:'הוא אחיך? לא.'},
+     {q:'Is she your sister?',a:'No, she is not.',he:'היא אחותך? לא.'},
      {q:'Are you ready?',a:'Yes, I am.',he:'אתה מוכן? כן.'},
      {q:'Was it cold yesterday?',a:'Yes, it was.',he:'היה קר אתמול? כן.'},
      {q:'Where do you study?',a:'I study at home.',he:'איפה אתה לומד? אני לומד בבית.'},
-     {q:'What did you eat for lunch?',a:'I ate a sandwich.',he:'מה אכלת? אכלתי כריך.'},
+     {q:'What did you eat for breakfast?',a:'I ate eggs and bread.',he:'מה אכלת לארוחת בוקר? אכלתי ביצים ולחם.'},
      {q:'Why does she run every morning?',a:'Because she likes sport.',he:'למה היא רצה כל בוקר? כי היא אוהבת ספורט.'},
      {q:'How often do you train?',a:'Twice a week.',he:'באיזו תדירות אתה מתאמן? פעמיים בשבוע.',min:2},
      {q:'Have you ever been to Eilat?',a:'Yes, I have.',he:'היית פעם באילת? כן.',min:2},
      {q:'What are you going to do tomorrow?',a:'I am going to visit my family.',he:'מה אתה הולך לעשות מחר? אני מבקר את המשפחה.',min:2}],
-   drills:[{q:'___ you like coffee?',a:'Do'},{q:'___ she live here?',a:'Does'},
-     {q:'___ they arrive on time?',a:'Did'},{q:'___ he your brother?',a:'Is'},
-     {q:'___ you ready for the test?',a:'Are'},{q:'___ it cold yesterday?',a:'Was'},
-     {q:'Where ___ you study?',a:'do'},{q:'What ___ you eat for lunch?',a:'did'},
-     {q:'Why ___ she run every morning?',a:'does'},{q:'Did you go to school? Yes, I ___.',a:'did'},
-     {q:'Does he like tea? No, he ___.',a:'does not'},{q:'Are they at home? No, they ___.',a:'are not'},
-     {q:'How often ___ you train?',a:'do',min:2},{q:'Have you ever ___ to Eilat?',a:'been',min:2}],
+   drills:[{q:'___ you like coffee?',a:'Do you like coffee?',he:'האם אתה/את אוהב/ת קפה?'},
+     {q:'___ she live here?',a:'Does she live here?',he:'האם היא גרה כאן?'},
+     {q:'___ they arrive on time?',a:'Did they arrive on time?',he:'האם הם הגיעו בזמן?'},
+     {q:'___ he your brother?',a:'Is he your brother?',he:'האם הוא אחיך?'},
+     {q:'___ you ready for the test?',a:'Are you ready for the test?',he:'האם אתה/את מוכן/ה למבחן?'},
+     {q:'___ it cold yesterday?',a:'Was it cold yesterday?',he:'האם היה קר אתמול?'},
+     {q:'Where ___ you study?',a:'Where do you study?',he:'איפה אתה/את לומד/ת?'},
+     {q:'What ___ you eat for lunch?',a:'What did you eat for lunch?',he:'מה אכלת לארוחת צהריים?'},
+     {q:'Why ___ she run every morning?',a:'Why does she run every morning?',he:'למה היא רצה כל בוקר?'},
+     {q:'Did you go to school? Yes, I ___.',a:'Did you go to school? Yes, I did.',he:'הלכת לבית הספר? כן.'},
+     {q:'Does he like tea? No, he ___.',a:'Does he like tea? No, he does not.',he:'הוא אוהב תה? לא.'},
+     {q:'Are they at home? No, they ___.',a:'Are they at home? No, they are not.',he:'הם בבית? לא.'},
+     {q:'How often ___ you train?',a:'How often do you train?',he:'באיזו תדירות אתה/את מתאמן/ת?',min:2},
+     {q:'Have you ever ___ to Eilat?',a:'Have you ever been to Eilat?',he:'היית פעם באילת?',min:2}],
    questions:['Do you like mornings or evenings?','Does your best friend play sport?','Did you study English yesterday?',
      'What did you eat for dinner?','Where do you usually go on Saturday?','Why do you learn English?',
      'Are you tired now? Why?','Was your day good? What happened?','Who does the cooking in your home?',
@@ -11474,14 +11571,14 @@ const LESSON_PLAN_SECTIONS=[
    goal:'התלמיד/ה כותב/ת 3–6 משפטים נכונים, ואז מקריא/ת אותם בקול.',
    tip:'נושא + פועל + סיום. אות גדולה בהתחלה, נקודה בסוף. בבדיקה לא מקפידים על נקודה או אות גדולה – בודקים שהמשפט מובן ונכון.',
    pairs:[],
-   drills:[{q:'Write: מה עשית אתמול (2 משפטים, עבר).',a:'I played… / I went…'},
-     {q:'Write: תאר/י את החדר שלך (2 משפטים, is / are).',a:'My room is… / There are…'},
-     {q:'Write: מה אתה/את אוהב/ת לעשות (2 משפטים, I like / She likes).',a:'I like… / My friend likes…'},
-     {q:'Write: מה התוכניות שלך לשבוע הבא (2 משפטים, going to).',a:'I am going to… / We are going to…',min:1},
-     {q:'Write: השווה בין שני מקומות (1–2 משפטים, bigger than).',a:'My city is bigger than…',min:1},
-     {q:'Write: משהו שהיית צריך/ה לעשות (1 משפט, should have).',a:'I should have…',min:2},
-     {q:'Write: 3 שאלות למורה באנגלית.',a:'Do you…? / Did you…? / What…?',min:1},
-     {q:'Write: סיפור קצר על יום כיף (4 משפטים, עבר).',a:'First… then… after that… finally…',min:1}],
+   drills:[{q:'Write: מה עשית אתמול (2 משפטים, עבר).',a:'I played with my friends. I watched a film.',he:'שיחקתי עם החברים שלי. צפיתי בסרט.'},
+     {q:'Write: תאר/י את החדר שלך (2 משפטים, is / are).',a:'My room is small. There are two windows.',he:'החדר שלי קטן. יש בו שני חלונות.'},
+     {q:'Write: מה אתה/את אוהב/ת לעשות (2 משפטים, I like / She likes).',a:'I like music. My friend likes sport.',he:'אני אוהב/ת מוזיקה. החבר/ה שלי אוהב/ת ספורט.'},
+     {q:'Write: מה התוכניות שלך לשבוע הבא (2 משפטים, going to).',a:'I am going to study English. We are going to visit my aunt.',he:'אני הולך/ת ללמוד אנגלית. אנחנו הולכים לבקר אצל הדודה.',min:1},
+     {q:'Write: השווה בין שני מקומות (1–2 משפטים, bigger than).',a:'My city is bigger than the next town.',he:'העיר שלי גדולה יותר מהעיר השכנה.',min:1},
+     {q:'Write: 3 שאלות למורה באנגלית.',a:'Do you like coffee? Did you sleep well? What is your favorite film?',he:'אתה אוהב קפה? ישנת טוב? מה הסרט האהוב עליך?',min:1},
+     {q:'Write: משהו שהיית צריך/ה לעשות (1 משפט, should have).',a:'I should have studied for the test.',he:'הייתי צריך/ה ללמוד למבחן.',min:2},
+     {q:'Write: סיפור קצר על יום כיף (4 משפטים, עבר).',a:'First I went to the beach. Then I swam in the sea. After that we ate ice cream. Finally we went home.',he:'קודם הלכתי לחוף הים. אחר כך שחיתי בים. לאחר מכן אכלנו גלידה. לבסוף הלכנו הביתה.',min:1}],
    questions:['Read your sentences aloud.','Can you say the same sentence in the past?','Can you make it a question?',
      'Can you add one more detail to each sentence?','Which sentence was the hardest to write? Why?',
      'Can you join two sentences with and or because?']}
@@ -11566,17 +11663,17 @@ function renderAdminLessonPlan(student){
     const pairs=(sec.pairs||[]).filter(p=>(p.min||0)<=rank);
     const drills=(sec.drills||[]).filter(d=>(d.min||0)<=rank);
     const pairTable=pairs.length?`<div class="lesson-table-wrap"><table class="lesson-table"><thead><tr><th>המורה שואל/ת</th><th>התלמיד/ה עונה</th><th>עברית</th></tr></thead><tbody>${pairs.map(p=>`<tr><td class="ltr-line"><b>${esc(p.q)}</b> <button type="button" class="iconbtn no-print" data-say="${escA(p.q)}" title="השמעת השאלה">🔊</button></td><td class="ltr-line">${esc(p.a)}</td><td class="tiny muted">${esc(p.he)}</td></tr>`).join('')}</tbody></table></div>`:'';
+    const drillTable=drills.length?`<div class="lesson-table-wrap"><table class="lesson-table lesson-drill-table"><thead><tr><th>המורה שואל/ת</th><th>התלמיד/ה עונה (משפט מלא)</th><th>עברית</th></tr></thead><tbody>${drills.map(d=>`<tr><td class="ltr-line"><b>${esc(d.q)}</b></td><td class="ltr-line">${esc(d.a)}</td><td class="tiny muted">${esc(d.he||'')}</td></tr>`).join('')}</tbody></table></div>`:'';
     return `<section class="card section lesson-section">
       <div class="lesson-sec-head"><h2>${sec.icon} ${esc(sec.title)}</h2><span class="tag">${pairs.length?`${pairs.length} שאלות ותשובות`:'כתיבה'}</span></div>
       <p class="small muted">${esc(sec.goal)}</p>
       <div class="lesson-tip">💡 ${esc(sec.tip)}</div>
       ${pairTable}
-      <div class="grid two">
-        <div class="lesson-block"><h3>🔁 שאלות חזרה לכיתה</h3><ol class="lesson-list">${(sec.questions||[]).map(q=>`<li class="ltr-line">${esc(q)} <button type="button" class="iconbtn no-print" data-say="${escA(q)}" title="השמעה">🔊</button></li>`).join('')}</ol></div>
-        <div class="lesson-block"><h3>✏️ תרגול מהיר (השלמה)</h3><ol class="lesson-list">${drills.map(d=>`<li><span class="ltr-line">${esc(d.q)}</span> <span class="tiny muted">→ ${esc(d.a)}</span></li>`).join('')}</ol></div>
-      </div>
+      <div class="lesson-block"><h3>🔁 שאלות חזרה לכיתה</h3><ol class="lesson-list">${(sec.questions||[]).map(q=>`<li class="ltr-line">${esc(q)} <button type="button" class="iconbtn no-print" data-say="${escA(q)}" title="השמעה">🔊</button></li>`).join('')}</ol></div>
+      <div class="lesson-block"><h3>✏️ תרגול מהיר (השלמה)</h3>${drillTable}</div>
     </section>`;
   }).join('');
+
   const activityCards=activities.map(a=>`<article class="card flat lesson-activity">
     <div class="lesson-sec-head"><h3>${a.icon} ${esc(a.title)}</h3><span class="tag gold">${esc(a.minutes)}</span></div>
     <p class="tiny muted">${esc(a.goal)}</p>
@@ -13389,6 +13486,7 @@ function openSettings(){
       <div class="field"><label>צלילי משוב</label><label class="radio-opt"><input type="checkbox" id="set-sound" ${S.settings.sound?'checked':''}> <span><b>הפעל צלילים</b><span>צליל קצר לתשובה נכונה/שגויה</span></span></label></div>
       <div class="field"><label>תרגום אוטומטי בשיחה</label><label class="radio-opt"><input type="checkbox" id="set-tr" ${S.settings.showTr?'checked':''}> <span><b>הצג תרגום לעברית</b><span>אפשר להסתיר בכל הודעה בנפרד</span></span></label></div>
       <div class="field"><label class="radio-opt"><input type="checkbox" id="set-autospeak" ${S.settings.autoSpeak?'checked':''}> <span><b>הקראה אוטומטית של תשובות המאמנת</b><span>המאמנת תקריא כל תשובה בקול טבעי</span></span></label></div>
+      <div class="field"><label class="radio-opt"><input type="checkbox" id="set-no-audio" ${S.settings.noAudioMode?'checked':''}> <span><b>🔇 לא יכול/ה לשמוע או להקליט עכשיו</b><span>תרגילי האזנה והקלטה יוצגו כחלופת טקסט: משפט כתוב, הקלדת תשובה ותרגום. אפשר לכבות בכל רגע.</span></span></label></div>
 
       <div class="divider"></div>
       <div class="row"><button type="submit" class="btn primary" style="flex:1">שמור הגדרות</button><button type="button" class="btn ghost" data-close>סגור</button></div>
@@ -13407,6 +13505,7 @@ function readSettings(){
   S.settings.sound=$('#set-sound').checked;
   S.settings.showTr=$('#set-tr').checked;
   S.settings.autoSpeak=$('#set-autospeak').checked;
+  S.settings.noAudioMode=!!$('#set-no-audio')?.checked;
   saveA11yPrefs({fontScale:fs,colorMode:cm,highContrast:hc,readingSpacing:rs});
   saveNow(); closeModal(); toast('ההגדרות נשמרו ✓');
   if(location.hash.includes('/chat')) render();
@@ -14019,6 +14118,15 @@ function handleGlobalClick(e){
     case 'admin-lesson-close': ADMIN_LESSON_KEY=''; ADMIN_LESSON_LEVEL=''; render(); break;
     case 'admin-lesson-level': ADMIN_LESSON_LEVEL=act.dataset.level||''; render(); break;
     case 'admin-lesson-print': window.print(); break;
+    case 'toggle-no-audio': {
+      S.settings.noAudioMode=!S.settings.noAudioMode;
+      saveNow();
+      toast(S.settings.noAudioMode?'🔇 מצב טקסט פעיל — בלי שמע והקלטה':'🔊 שמע והקלטה חזרו לפעול');
+      try{ if($('#overlay')) closeModal(); }catch(err){}
+      render();
+      break;
+    }
+    case 'speak-type-check': speakTypeCheck(); break;
     case 'admin-tab': ADMIN_LESSON_KEY=''; ADMIN_TAB=act.dataset.tab||'progress'; render(); break;
     case 'admin-filter': ADMIN_FILTER=act.dataset.filter||'all'; render(); break;
     case 'admin-sort': ADMIN_SORT=act.dataset.sort||'progress'; render(); break;

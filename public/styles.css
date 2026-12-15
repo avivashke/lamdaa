@@ -3545,19 +3545,44 @@ html[data-color-mode="light"] .aviv-wa-err{
 .lesson-table tbody tr:nth-child(even){background:rgba(147,164,187,.06)}
 @media(max-width:640px){.lesson-head .lesson-meta{grid-template-columns:repeat(2,minmax(0,1fr))}.lesson-list{font-size:.9rem}}
 @media print{
-  .no-print,.admin-nav,.side-nav,.sidebar,.sidebar-overlay,.sidebar-nav,.top-nav-bar,.topbar,.install-banner,.toast,.overlay,.skip-link{display:none!important}
+  @page{margin:14mm}
+  .no-print,button,.iconbtn,.lp-q-btns,.lp-q-check,.admin-nav,.side-nav,.sidebar,.sidebar-overlay,.sidebar-nav,.top-nav-bar,.topbar,.install-banner,.toast,.overlay,.skip-link{display:none!important}
   #app{display:block!important}
   .main{margin:0!important;padding:0!important;max-width:none!important;width:auto!important}
-  .lesson-plan{max-width:none;padding:0}
-  .lesson-plan .card{break-inside:avoid;box-shadow:none;border:1px solid #ccc}
-  .lesson-plan .grid.two{grid-template-columns:1fr 1fr}
+  .lesson-plan{max-width:none;padding:0;font-size:11.5pt;line-height:1.5}
   body{background:#fff;color:#111}
   body::before,html::before,body::after{display:none!important;background:#fff!important}
   .lesson-plan,.lesson-plan *{color:#111!important;background:transparent!important;box-shadow:none!important}
   .lesson-plan .card,.lesson-plan .lesson-table-wrap{border-color:#bbb!important}
+  .lesson-plan .card{break-inside:auto;page-break-inside:auto;border:1px solid #ccc;margin-bottom:10px}
+  .lesson-plan .section{padding:10px 12px}
+  .lesson-plan .grid.two{grid-template-columns:1fr}
+  .lesson-plan .lesson-table-wrap,.lesson-plan .lp-table-wrap{overflow:visible!important;break-inside:auto;page-break-inside:auto}
+  .lesson-plan table,.lesson-plan .lesson-table,.lesson-plan .lp-gram-table{width:100%!important;min-width:0!important;border-collapse:collapse;font-size:10.5pt;break-inside:auto;page-break-inside:auto}
+  .lesson-plan thead{display:table-header-group}
+  .lesson-plan tbody{display:table-row-group}
+  .lesson-plan tr{break-inside:avoid;page-break-inside:avoid}
+  .lesson-plan th,.lesson-plan td{padding:5px 7px!important;border:1px solid #999!important;vertical-align:top;text-align:start}
+  .lesson-plan th{background:#f2f2f2!important;font-weight:800}
   .lesson-plan .lesson-table th{background:#f2f2f2!important}
-  .lesson-plan .tag{border:1px solid #bbb!important}
+  .lesson-plan .tag{border:1px solid #bbb!important;font-size:9pt}
+  .lesson-plan .lesson-tip{break-inside:avoid;page-break-inside:avoid}
+  .lesson-plan .lesson-activity,.lesson-plan .lp-mod-card,.lesson-plan .lp-q-item,.lesson-plan .lp-reading-para,.lesson-plan .lp-reading-vocab-item{break-inside:avoid;page-break-inside:avoid}
+  .lesson-plan input,.lesson-plan select,.lesson-plan textarea{display:none!important}
+  .lesson-plan .lp-stages-grid{grid-template-columns:1fr 1fr}
+  .lesson-plan .lp-reading-story{background:#fff!important}
+  .lesson-plan .lp-q-list,.lesson-plan .lp-modules-stack{display:block}
+  .lesson-plan .lp-q-item{margin-bottom:6px}
+  .lesson-plan .lp-mod-body{border-top:1px solid #bbb}
 }
+/* No-audio mode: text alternative for listening and recording exercises */
+.no-audio-note{margin:8px 0;padding:9px 12px;border-radius:11px;border:1px dashed rgba(61,220,245,.55);background:rgba(61,220,245,.08);font-size:.9rem;line-height:1.5}
+.no-audio-note b{color:var(--cyan)}
+.no-audio-toggle{margin-inline-start:auto}
+.speak-text-alt{margin-top:12px;padding:12px;border-radius:12px;border:1px dashed rgba(61,220,245,.5);background:rgba(61,220,245,.07)}
+.speak-text-alt .speak-alt-sentence{font-size:1.08rem;font-weight:700;direction:ltr;text-align:left;margin-bottom:4px}
+.speak-text-alt .txt{margin-top:8px}
+@media print{.no-audio-note,.speak-text-alt{border-color:#999!important}}
 
 /* ============ Admin Structured Conversational & Grammar Lesson Plan Studio ============ */
 .lp-admin-wrap{display:flex;flex-direction:column;gap:12px}

@@ -1113,16 +1113,17 @@
         .story p:last-child{margin-bottom:0}
         h2{margin:20px 0 8px;font-size:1.1rem;border-bottom:2px solid #e2e8f0;padding-bottom:4px}
         .vocab{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:.95rem}
-        ol{direction:ltr;text-align:left;padding-left:22px;font-size:1rem}
+        ol{direction:rtl;text-align:right;padding-right:22px;font-size:1rem}
         ol li{margin-bottom:8px}
+        .story p{break-inside:avoid}
       </style></head><body>
       <div class="meta">תלמיד/ה: <b>${esc(student.username)}</b> · רמת קריאה: <b>${esc(info.tier)}</b> · קטע ${info.index + 1} מתוך ${info.stories.length} · ${esc(new Date().toLocaleDateString('he-IL'))}</div>
       <h1>${story.icon} ${esc(story.title)}</h1>
       <div class="story">${story.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
       <h2>📚 מילים חשובות</h2>
       <div class="vocab">${story.vocab.map((v) => `<div><b dir="ltr">${esc(v.en)}</b> = ${esc(v.he)}</div>`).join('')}</div>
-      <h2>❓ שאלות להבנה</h2>
-      <ol>${story.questions.map((q) => `<li>${esc(q.q)}</li>`).join('')}</ol>
+      <h2>❓ שאלות להבנה (בעברית)</h2>
+      <ol>${story.questions.map((q, qi) => `<li dir="rtl">${qi + 1}. ${esc(q.q)}</li>`).join('')}</ol>
       <script>window.print();</script>
     </body></html>`;
     const win = global.open('', '_blank', 'width=860,height=760');
@@ -1202,14 +1203,16 @@
             ${story.questions.map((q, qi) => {
               const qid = `rd-${story.id}-${qi}`;
               const done = !!saved.checkedQuestions?.[qid];
+              const qIsHe = /[\u0590-\u05FF]/.test(q.q || '');
+              const aIsHe = /[\u0590-\u05FF]/.test(q.a || '');
               return `<div class="lp-q-item ${done ? 'done' : ''}">
                 <label class="lp-q-check no-print"><input type="checkbox" data-lp-check-q="${escA(qid)}" ${done ? 'checked' : ''}></label>
                 <div class="lp-q-body">
-                  <div class="lp-q-en" dir="ltr" style="margin-top:0">${qi + 1}. ${esc(q.q)}</div>
-                  ${showAnswers ? `<div class="lp-q-model"><span class="tiny muted">תשובה מוצעת:</span> <span dir="ltr">${esc(q.a)}</span></div>` : ''}
+                  <div class="lp-q-en" dir="${qIsHe ? 'rtl' : 'ltr'}" style="margin-top:0;text-align:${qIsHe ? 'right' : 'left'}">${qi + 1}. ${esc(q.q)}</div>
+                  ${showAnswers ? `<div class="lp-q-model"><span class="tiny muted">תשובה מוצעת:</span> <span dir="${aIsHe ? 'rtl' : 'ltr'}">${esc(q.a)}</span></div>` : ''}
                 </div>
                 <div class="lp-q-btns no-print">
-                  <button type="button" class="iconbtn" data-say="${escA(q.q)}" title="השמעת השאלה">🔊</button>
+                  ${qIsHe ? '' : `<button type="button" class="iconbtn" data-say="${escA(q.q)}" title="השמעת השאלה">🔊</button>`}
                   <button type="button" class="iconbtn" data-copy="${escA(q.q)}" title="העתקה">📋</button>
                 </div>
               </div>`;
