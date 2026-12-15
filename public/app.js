@@ -4830,10 +4830,25 @@ function needsHebrewTranslit(){
 function heForLearner(value){
   return needsHebrewTranslit()?heTranslitText(value):value;
 }
+function looksFrenchText(text){
+  const s=String(text||'');
+  if(!/[A-Za-z\u00C0-\u024F]/.test(s)) return false;
+  // Strong French signals only (ç, œ, ë, ï, ù, û, ê, î, ô, â, è, à) so Spanish/Portuguese are not misread.
+  if(/[\u00E7\u00C7\u0153\u0152\u00EB\u00EF\u00F9\u00FB\u00EA\u00EE\u00F4\u00E2\u00E8\u00E0]/i.test(s)) return true;
+  const words=s.toLowerCase().replace(/[^a-z\u00C0-\u024F' ]/g,' ').split(/\s+/).filter(Boolean);
+  if(words.length<2) return false;
+  const fr=['je','tu','il','elle','nous','vous','ils','elles','bonjour','salut','merci','suis','sommes','etes','sont','avec','pour','dans','les','des','une','un','le','la','et','pas','que','qui','quoi','mon','ma','mes','ton','ta','tes','votre','vos','notre','ce','cette','ces','aujourd','hui','demain','hier','tres','bien','oui','non','plait','comment','pourquoi','quand','ou','mais','aussi','beaucoup','toujours','jamais','fais','fait','faire','aller','vais','va','habite','parle','parler','appelle','appeler','mange','manger','aime','aimer','voudrais','peux','peut','pouvez','avez','avons'];
+  const hits=words.filter(w=>fr.includes(w)).length;
+  // Require clear French signal: at least 2 French words (or 1 when the sentence is short)
+  return hits>=2 || (words.length<=3 && hits>=1);
+}
 function speechLocaleForText(text){
   if(/[\u0400-\u04FF]/.test(String(text||''))) return 'ru-RU';
+  if((CURRENT_LEARNER_PROFILE?.learningLanguage||'').toLowerCase().startsWith('french')) return 'fr-FR';
   if((CURRENT_LEARNER_PROFILE?.learningLanguage||'')==='Hebrew' && !/[\u0590-\u05FF]/.test(String(text||''))) return 'es-ES';
-  return learningSpeechLocale();
+  const baseLocale=learningSpeechLocale();
+  if(baseLocale==='en-US' && looksFrenchText(text)) return 'fr-FR';
+  return baseLocale;
 }
 const PERSONALIZED_TEXT_SOURCE=new WeakMap();
 const PERSONALIZED_ATTRIBUTE_SOURCE=new WeakMap();
