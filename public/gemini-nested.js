@@ -177,13 +177,21 @@
     return 'en-US';
   }
 
+  function setNestedAvatarSpeaking(active) {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('.gemini-nested-card .lama-avatar').forEach((el) => {
+      el.classList.toggle('is-speaking', !!active);
+    });
+  }
+
   function speakGeminiText(text, lang) {
     const clean = extractSpeakableLine(text);
     if (!clean) return;
     const locale = speechLocaleFor(lang);
+    setNestedAvatarSpeaking(true);
     try {
       if (typeof global.speak === 'function') {
-        global.speak(clean, undefined, { locale });
+        global.speak(clean, undefined, { locale, onDone: () => setNestedAvatarSpeaking(false) });
         return;
       }
     } catch {}
@@ -192,9 +200,11 @@
         global.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(clean);
         u.lang = locale;
+        u.onend = () => setNestedAvatarSpeaking(false);
+        u.onerror = () => setNestedAvatarSpeaking(false);
         global.speechSynthesis.speak(u);
       }
-    } catch {}
+    } catch { setNestedAvatarSpeaking(false); }
   }
 
   let ACTIVE_REC = null;
@@ -350,7 +360,7 @@
     return `<section class="gemini-nested-card ${session.open ? 'is-open' : ''}" data-gemini-module="${esc(ctx.moduleId)}" aria-label="${isEs ? 'Charla libre con Gemini' : 'שיחה חופשית עם ג׳מיני'}">
       <div class="gemini-nested-head">
         <button type="button" class="gemini-nested-toggle" data-gemini-act="toggle" data-gemini-id="${esc(ctx.moduleId)}" aria-expanded="${session.open}">
-          <span class="gemini-spark" aria-hidden="true">✦</span>
+          <span class="gemini-nested-avatar">${global.LamdaAvatar ? global.LamdaAvatar.teacherHTML(null, { size: 36 }) : '<span class="gemini-spark" aria-hidden="true">✦</span>'}</span>
           <span class="gemini-nested-title">
             <b>${isEs ? 'Charla libre con Gemini (Gemini Live Chat)' : 'שיחה חופשית עם ג׳מיני (Gemini Live Chat)'}</b>
             <small>${esc(ctx.subtitle || (isEs ? `Conversación adaptada a tu nivel y al tema: ${ctx.title || 'el módulo actual'}` : `שיחה מותאמת לרמה ולנושא: ${ctx.title || 'המודול הנוכחי'}`))}</small>

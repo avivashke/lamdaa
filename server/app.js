@@ -4880,11 +4880,220 @@ async function advanceBuiltInModuleStage(studentKey, baseStudent, account, progr
   };
 }
 
+function createInternalResponse() {
+  const res = {
+    statusCode: 200,
+    body: null,
+    headers: {},
+    setHeader(name, value) { res.headers[String(name).toLowerCase()] = value; return res; },
+    status(code) { res.statusCode = code; return res; },
+    json(payload) { res.body = payload; return res; },
+    send(payload) { res.body = payload; return res; },
+  };
+  return res;
+}
+
+function nextStagePrompt(baseStudent, nextLevel) {
+  const interests = (baseStudent.interests || []).join(', ') || 'varied age-appropriate everyday topics';
+  const learningLanguage = baseStudent.learningLanguage || 'English';
+  const nextTarget = nextCefrLevel(nextLevel);
+  return [
+    `Build the learner's NEXT module in ${learningLanguage} at CEFR level ${nextLevel}.`,
+    'The learner completed the previous module and is ready to move forward.',
+    'Create 4 fresh, engaging units with high-quality, accurate, age-appropriate content that feels new and motivating.',
+    `Mix the learner's interests (${interests}) with varied real-world topics, and do not repeat basic topics, drills or reading passages from earlier modules.`,
+    `Push the learner gently toward ${nextTarget}: richer vocabulary, natural grammar in context, interesting reading passages, and lively conversation scenarios.`,
+    'Keep all explanations clear and in the interface language, and make every exercise purposeful and enjoyable.',
+  ].join(' ');
+}
+
+function learnerCourseUnits(account, progressRecord) {
+  if (account?.curriculum?.units?.length) return account.curriculum.units;
+  const snapshotUnits = progressRecord?.data?.courseSnapshot?.units;
+  return Array.isArray(snapshotUnits) ? snapshotUnits : [];
+}
+
+function isLearnerReadyToAdvance(baseStudent, account, progressRecord) {
+  if (!baseStudent || !progressRecord) return false;
+  const currentCourseId = activeCourseId(account);
+  if ((progressRecord.courseId || 'default') !== currentCourseId) return false;
+  const data = parseJsonMaybe(progressRecord.data) || {};
+  const examBest = Math.max(Number(data.exam?.best) || 0, Number(data.exam?.last?.score) || 0);
+  if (examBest >= 75) return true;
+  const units = learnerCourseUnits(account, progressRecord);
+  if (!units.length) return false;
+  const prog = data.prog && typeof data.prog === 'object' ? data.prog : {};
+  let total = 0;
+  let completed = 0;
+  for (const unit of units) {
+    if (!unit?.id) continue;
+    const unitTotal = Array.isArray(unit.grammar)
+      ? curriculumExerciseCount(unit)
+      : (Number(unit.exerciseCount) || (Array.isArray(unit.words) ? curriculumExerciseCount(unit) : 0));
+    if (!unitTotal) continue;
+    total += unitTotal;
+    completed += Object.entries(prog).filter(([id, item]) => id.startsWith(`${unit.id}.`) && item?.done).length;
+  }
+  return total > 0 && completed >= total;
+}
+
+async function advanceProgressedStudent(studentKey, req = null, options = {}) {
+  const baseStudent = await findStudentByKey(studentKey);
+  if (!baseStudent) throw settingError('תלמיד לא נמצא', 404);
+  const preloaded = options.preloaded || {};
+  const account = preloaded.account !== undefined
+    ? preloaded.account
+    : (await getStudentRecord(studentKey) || { activated: false, authVersion: 0 });
+  const reason = options.reason || 'progressed-unlock';
+  const currentStage = Math.max(1, Number(account?.moduleStage) || 1);
+  const preloadedProgress = preloaded.progressRecord !== undefined ? preloaded.progressRecord : await getProgressRecord(studentKey);
+  const courseIdForProgress = activeCourseId(account);
+  const progressForCurrentCourse = preloadedProgress && (preloadedProgress.courseId || 'default') === courseIdForProgress
+    ? preloadedProgress
+    : null;
+
+  if (account?.pendingNextCurriculum) {
+    const promoted = await promotePendingNextCurriculum(studentKey, baseStudent, account, progressForCurrentCourse, reason);
+    if (promoted) {
+      const nextStage = Math.min(3, currentStage + 1);
+      let updatedAccount = promoted.account;
+      if (nextStage > currentStage) {
+        updatedAccount = {
+          ...promoted.account,
+          moduleStage: nextStage,
+          levelStage: promoted.account.level,
+          targetLevel: promoted.account.targetLevel || nextCefrLevel(promoted.account.level),
+        };
+        await setStudentRecord(studentKey, updatedAccount);
+      }
+      return {
+        ok: true,
+        studentKey,
+        username: baseStudent.username,
+        action: 'pending-curriculum',
+        source: 'pending-ai',
+        moduleStage: Math.max(1, Number(updatedAccount.moduleStage) || 1),
+        level: updatedAccount.level,
+        targetLevel: updatedAccount.targetLevel,
+        title: promoted.curriculum?.title || '',
+        curriculum: curriculumMeta(promoted.curriculum),
+        archivedReport: promoted.archivedReport,
+        reportsCount: promoted.reportsCount,
+      };
+    }
+  }
+
+  if (currentStage >= 3) {
+    return {
+      ok: true,
+      studentKey,
+      username: baseStudent.username,
+      action: 'already-max-stage',
+      skipped: true,
+      moduleStage: currentStage,
+      level: effectiveStudent(baseStudent, account).level,
+    };
+  }
+
+  const nextStage = Math.min(3, currentStage + 1);
+  const effective = effectiveStudent(baseStudent, account);
+  const candidateLevel = nextCefrLevel(effective.level, effective.targetLevel);
+  const nextLevel = CURRICULUM_LEVELS.has(candidateLevel) ? candidateLevel : effective.level;
+
+  if (options.ai !== false) {
+    try {
+      const prompt = nextStagePrompt(baseStudent, nextLevel);
+      const fakeRes = createInternalResponse();
+      await handleAdminGenerateCurriculum({
+        headers: { ...(req?.headers || {}), authorization: `Bearer ${signAdminToken()}` },
+        params: { key: baseStudent.key },
+        body: { prompt, mode: 'next', level: nextLevel },
+      }, fakeRes);
+      const latest = await getStudentRecord(baseStudent.key);
+      if (fakeRes.statusCode === 200 && latest?.pendingNextCurriculum) {
+        const latestProgress = await getProgressRecord(baseStudent.key);
+        const currentForLatest = latestProgress && (latestProgress.courseId || 'default') === activeCourseId(latest) ? latestProgress : null;
+        const promoted = await promotePendingNextCurriculum(baseStudent.key, baseStudent, latest, currentForLatest, reason);
+        if (promoted) {
+          const updatedAccount = {
+            ...promoted.account,
+            moduleStage: nextStage,
+            levelStage: promoted.account.level,
+            targetLevel: promoted.account.targetLevel || nextCefrLevel(promoted.account.level),
+          };
+          await setStudentRecord(baseStudent.key, updatedAccount);
+          return {
+            ok: true,
+            studentKey,
+            username: baseStudent.username,
+            action: 'ai-curriculum',
+            source: 'ai',
+            moduleStage: nextStage,
+            level: updatedAccount.level,
+            targetLevel: updatedAccount.targetLevel,
+            title: promoted.curriculum?.title || '',
+            curriculum: curriculumMeta(promoted.curriculum),
+            archivedReport: promoted.archivedReport,
+            reportsCount: promoted.reportsCount,
+          };
+        }
+      }
+      console.warn(`[advance] AI next curriculum failed for ${baseStudent.key}: ${fakeRes.body?.error || 'unknown'}; using built-in continuation`);
+    } catch (aiError) {
+      console.warn(`[advance] AI next curriculum error for ${baseStudent.key}: ${aiError.message}; using built-in continuation`);
+    }
+  }
+
+  const promoted = await advanceBuiltInModuleStage(studentKey, baseStudent, account, progressForCurrentCourse, reason, nextStage);
+  return {
+    ok: true,
+    studentKey,
+    username: baseStudent.username,
+    action: 'built-in-stage',
+    source: 'built-in',
+    moduleStage: promoted.moduleStage,
+    level: promoted.account.level,
+    targetLevel: promoted.account.targetLevel,
+    title: promoted.curriculum?.title || `מודול המשך · שלב ${promoted.moduleStage}`,
+    curriculum: curriculumMeta(promoted.curriculum),
+    archivedReport: promoted.archivedReport,
+    reportsCount: promoted.reportsCount,
+  };
+}
+
 export async function handleGetCurriculum(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller) return fail(res, 401, 'נדרשת התחברות');
   try {
-    const account = await getStudentRecord(caller.id);
+    let account = await getStudentRecord(caller.id);
+    let autoUnlocked = null;
+    const baseStudent = await findStudentByKey(caller.id);
+    if (baseStudent && account?.activated) {
+      const currentProgress = await getProgressRecord(caller.id);
+      const currentCourseId = activeCourseId(account);
+      const progressRecord = currentProgress && (currentProgress.courseId || 'default') === currentCourseId ? currentProgress : null;
+      const stage = Math.max(1, Number(account.moduleStage) || 1);
+      if (progressRecord && (account.pendingNextCurriculum || stage < 3) && isLearnerReadyToAdvance(baseStudent, account, progressRecord)) {
+        try {
+          const promoted = await advanceProgressedStudent(caller.id, req, {
+            ai: false,
+            reason: 'auto-progressed',
+            preloaded: { baseStudent, account, progressRecord },
+          });
+          if (promoted && !promoted.skipped) {
+            account = await getStudentRecord(caller.id) || account;
+            autoUnlocked = {
+              moduleStage: promoted.moduleStage,
+              level: promoted.level,
+              title: promoted.title,
+              source: promoted.source,
+            };
+          }
+        } catch (autoError) {
+          console.warn('[curriculum] auto-advance failed:', autoError.message);
+        }
+      }
+    }
     const moduleStage = Math.max(1, Number(account?.moduleStage) || 1);
     res.setHeader('Cache-Control', 'no-store');
     res.json({
@@ -4893,6 +5102,7 @@ export async function handleGetCurriculum(req, res) {
       moduleStage,
       completedModulesCount: (account?.curriculumReports || []).length,
       pendingNextCurriculum: nextCurriculumMeta(account?.pendingNextCurriculum, account?.pendingNextCurriculumPrompt),
+      autoUnlocked,
     });
   } catch (e) {
     fail(res, e.status || 500, `טעינת הלומדה נכשלה: ${e.message}`);
@@ -4971,6 +5181,33 @@ export async function handleAdminAdvanceModuleStage(req, res) {
     });
   } catch (e) {
     fail(res, e.status || 500, `קידום המודול נכשל: ${e.message}`);
+  }
+}
+
+export async function handleAdminAdvanceProgressedStudent(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
+  const baseStudent = await findStudentByKey(req.params.key);
+  if (!baseStudent) return fail(res, 404, 'תלמיד לא נמצא');
+  try {
+    const account = await getStudentRecord(baseStudent.key) || { activated: false, authVersion: 0 };
+    const currentProgress = await getProgressRecord(baseStudent.key);
+    const currentCourseId = activeCourseId(account);
+    const progressRecord = currentProgress && (currentProgress.courseId || 'default') === currentCourseId ? currentProgress : null;
+    const stage = Math.max(1, Number(account.moduleStage) || 1);
+    const hasPending = Boolean(account.pendingNextCurriculum);
+    if (!hasPending && stage >= 3) return fail(res, 409, 'התלמיד/ה כבר בשלב המתקדם ביותר');
+    if (!hasPending && !isLearnerReadyToAdvance(baseStudent, account, progressRecord)) {
+      return fail(res, 409, 'התלמיד/ה עדיין לא השלימו את השלב הנוכחי');
+    }
+    const promoted = await advanceProgressedStudent(baseStudent.key, req, {
+      ai: req.body?.ai !== false,
+      reason: 'admin-unlocked-progressed',
+      preloaded: { baseStudent, account, progressRecord },
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, studentKey: baseStudent.key, username: baseStudent.username, ...promoted });
+  } catch (e) {
+    fail(res, e.status || 502, `פתיחת השלב הבא נכשלה: ${e.message}`);
   }
 }
 
@@ -5280,7 +5517,7 @@ export async function handleAdminStudents(req, res) {
       const completedModulesCount = Array.isArray(account?.curriculumReports) ? account.curriculumReports.length : 0;
       const readyForContinuation = Boolean(
         (totalUnits > 0 && completedUnits >= totalUnits && totalExercises > 0)
-        || examBest >= 80,
+        || examBest >= 75,
       );
 
       students.push({
@@ -6098,6 +6335,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/admin/students/:key/optimize', handleAdminOptimizeStudent);
   app.post('/api/admin/students/:key/approve-next-curriculum', handleAdminApproveNextCurriculum);
   app.post('/api/admin/students/:key/advance-module', handleAdminAdvanceModuleStage);
+  app.post('/api/admin/students/:key/advance-progressed', handleAdminAdvanceProgressedStudent);
   app.get('/api/admin/students/:key/curriculum-reports', handleAdminCurriculumReports);
   app.get('/api/auth/me', handleMe);
   app.post('/api/auth/logout', (req, res) => res.json({ ok: true }));

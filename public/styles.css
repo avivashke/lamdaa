@@ -776,6 +776,64 @@ html[dir="ltr"] .word-translation-bubble{direction:ltr}
 .chat-note{font-size:.75rem;color:var(--mu2);padding:7px 11px;background:rgba(255,201,77,.05);border-bottom:1px solid rgba(255,201,77,.14)}
 .chat-note b{color:var(--gold)}
 .chat-summary{max-width:760px;margin:0 auto}
+/* ============ Cute chat avatars ============ */
+.chat-teacher-avatar{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.av-edit-inline{display:inline-flex;align-items:center;gap:6px}
+.av-edit-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;padding:2px;border-radius:12px;background:rgba(var(--primary-rgb),.08);border:1px solid var(--line2);flex:none;transition:transform .15s ease,border-color .15s ease}
+.av-edit-btn:hover{transform:scale(1.06);border-color:var(--cyan)}
+.av-edit-badge{position:absolute;bottom:-5px;inset-inline-end:-5px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font-size:.6rem;background:var(--card);border:1px solid var(--line2);line-height:1}
+.msg.has-avatar{position:relative}
+.msg.has-avatar.ai{padding-inline-start:38px}
+.msg.has-avatar.me{padding-inline-end:38px}
+.msg-avatar{position:absolute;top:0;inset-inline-start:0;width:30px;height:30px;display:block}
+.msg.has-avatar.me .msg-avatar{inset-inline-start:auto;inset-inline-end:0}
+.gemini-nested-avatar{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.lama-avatar{display:inline-flex;width:var(--av-size,44px);height:var(--av-size,44px);flex:none;position:relative;border-radius:30%;filter:drop-shadow(0 4px 10px rgba(0,0,0,.22));transition:transform .2s ease}
+.lama-avatar svg{width:100%;height:100%;display:block;overflow:visible}
+.lama-avatar .mouth-open,.lama-avatar .mouth-tongue{opacity:0}
+.lama-avatar .mouth-open,.lama-avatar .mouth-tongue,.lama-avatar .av-eyes,.lama-avatar .av-ring{transform-box:fill-box;transform-origin:center}
+.lama-avatar .av-eyes{animation:avBlink 4.6s infinite}
+.lama-avatar .av-waves{opacity:0;transition:opacity .2s ease}
+.lama-avatar .av-ring{opacity:0}
+.lama-avatar.is-speaking{transform:scale(1.04)}
+.lama-avatar.is-speaking svg{animation:avBob .5s infinite alternate ease-in-out}
+.lama-avatar.is-speaking .mouth-idle{opacity:0}
+.lama-avatar.is-speaking .mouth-open{opacity:1;animation:avTalk .34s infinite alternate ease-in-out}
+.lama-avatar.is-speaking .mouth-tongue{opacity:1}
+.lama-avatar.is-speaking .av-waves{opacity:1}
+.lama-avatar.is-speaking .av-wave{animation:avWave .9s infinite ease-in-out}
+.lama-avatar.is-speaking .av-wave.w2{animation-delay:.15s}
+.lama-avatar.is-speaking .av-wave.w3{animation-delay:.3s}
+.lama-avatar.is-speaking .av-ring{animation:avRing 1.1s infinite ease-out}
+@keyframes avTalk{0%{transform:scaleY(.3)}100%{transform:scaleY(1.15)}}
+@keyframes avBlink{0%,43%,49%,100%{transform:scaleY(1)}46%{transform:scaleY(.1)}}
+@keyframes avBob{0%{transform:translateY(0) rotate(-1deg)}100%{transform:translateY(-2.5px) rotate(1deg)}}
+@keyframes avWave{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes avRing{0%{opacity:.75;transform:scale(.96)}100%{opacity:0;transform:scale(1.05)}}
+.av-designer{display:flex;gap:16px;margin-top:12px;align-items:flex-start;flex-wrap:wrap}
+.av-preview{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 14px 12px;border-radius:18px;background:rgba(var(--primary-rgb),.06);border:1px solid var(--line);min-width:158px;flex:none}
+.av-preview .lama-avatar{animation:avFloat 3.2s ease-in-out infinite}
+@keyframes avFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.av-controls{flex:1;min-width:220px;display:flex;flex-direction:column;gap:10px}
+.av-group-label{display:block;font-size:.74rem;font-weight:800;color:var(--mu);margin-bottom:5px}
+.av-opts{display:flex;flex-wrap:wrap;gap:6px}
+.av-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(22,36,58,.7);font-size:.74rem;font-weight:700;color:var(--tx);cursor:pointer;transition:all .12s ease}
+.av-chip:hover{border-color:rgba(var(--primary-rgb),.5)}
+.av-chip.active{border-color:var(--green);background:rgba(74,222,128,.16);color:var(--lime)}
+.av-swatch{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid rgba(255,255,255,.4);flex:none}
+html[data-color-mode="light"] .av-chip{background:rgba(255,255,255,.72)}
+@media(max-width:560px){
+  .av-designer{flex-direction:column;align-items:stretch}
+  .av-preview{width:100%}
+  .msg.has-avatar.ai{padding-inline-start:34px}
+  .msg.has-avatar.me{padding-inline-end:34px}
+  .msg-avatar{width:26px;height:26px}
+  .msg-avatar .lama-avatar{--av-size:26px!important}
+}
+@media (prefers-reduced-motion: reduce){
+  .lama-avatar,.lama-avatar svg,.lama-avatar .av-eyes,.lama-avatar .av-wave,.lama-avatar .av-ring,.av-preview .lama-avatar{animation:none!important}
+  .lama-avatar .av-eyes{transform:none!important}
+}
 
 /* ============ stats ============ */
 .stat-big{font-size:1.6rem;font-weight:900;line-height:1.1}

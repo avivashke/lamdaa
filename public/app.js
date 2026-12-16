@@ -3896,6 +3896,7 @@ function freshState(){
     badges:{}, exam:{last:null, best:0, attempts:0, active:null},
     review:{lastDate:'', doneToday:0, queue:[], idx:0, results:[]},
     chat:{scenario:'', messages:[], history:[], localTurn:0, sessionStart:0, learned:{}, sessions:0},
+    avatar:{skin:'light', hair:'long', hairColor:'brown', eyes:'brown', shirt:'teal', accessory:'none', bg:'mint'},
     adaptive:{mistakes:[], discoveredInterests:[], customExercises:[], boosters:[], lastBooster:null, lastAdaptedAt:null, answersSinceAdapt:0},
     alefbet:{lessons:{}},
     activeLanguage:'',
@@ -3921,6 +3922,7 @@ function mergeState(base, incoming){
   out.stats.bySkill = {...base.stats.bySkill, ...((incoming.stats&&incoming.stats.bySkill)||{})};
   out.review = {...base.review, ...(incoming.review||{})};
   out.chat = {...base.chat, ...(incoming.chat||{})};
+  out.avatar = {...base.avatar, ...(incoming.avatar||{})};
   out.exam = {...base.exam, ...(incoming.exam||{})};
   out.daily = {...base.daily, ...(incoming.daily||{})};
   out.adaptive = {...base.adaptive, ...(incoming.adaptive||{})};
@@ -5944,6 +5946,11 @@ function initCloudSync(){
       }
     }else if(event === 'curriculum'){
       installCurriculum(payload);
+      if(payload?.autoUnlocked?.moduleStage){
+        const st=payload.autoUnlocked.moduleStage;
+        const lvl=payload.autoUnlocked.level?` · ${payload.autoUnlocked.level}`:'';
+        toast(CURRENT_UI_LANGUAGE==='es'?`🎉 ¡Tu siguiente etapa ya está abierta! Etapa ${st}${lvl}`:`🎉 השלב הבא נפתח אוטומטית! ברוכים הבאים לשלב ${st}${lvl}`);
+      }
     }else if(event === 'saved'){
       if(typeof updateSyncBadge === 'function') updateSyncBadge(window.apiSync.storage()==='netlify-blobs'?'saved':'server');
       if(payload?.nextModuleUnlocked){
@@ -6143,6 +6150,13 @@ function initVoice(){
   pick();
   speechSynthesis.onvoiceschanged = pick;
 }
+function updateAvatarSpeaking(){
+  const active=SPEAKING_CHAT_INDEX!==null && !SPEAK_PAUSED;
+  $$('[data-chat-head-avatar] .lama-avatar').forEach(el=>el.classList.toggle('is-speaking',active));
+  $$('.lama-avatar[data-speak-index]').forEach(el=>{
+    el.classList.toggle('is-speaking', active && Number(el.dataset.speakIndex)===SPEAKING_CHAT_INDEX);
+  });
+}
 function updateChatSpeakButtons(){
   $$('[data-chat-say]').forEach(btn=>{
     const idx=Number(btn.dataset.chatSay);
@@ -6164,6 +6178,7 @@ function updateChatSpeakButtons(){
     btn.setAttribute('aria-label',SPEAK_PAUSED?'המשך השמעה':'השהיית השמעה');
     btn.setAttribute('aria-pressed',SPEAK_PAUSED?'true':'false');
   });
+  updateAvatarSpeaking();
 }
 function toggleSpeakPause(){
   if(!SPEAK_CTRL) return;
@@ -11881,6 +11896,7 @@ function adminStudentCard(student){
       <button class="btn xs primary" data-act="admin-impersonate" data-key="${escA(student.key)}">${student.activated?'כניסה לחשבון':'בדיקת החשבון'}</button>
       <button class="btn xs ghost" data-act="admin-optimize-student" data-key="${escA(student.key)}" title="ניתוח מילים וכללים חלשים ויצירת אימון חיזוק אישי דרך בריכת ה-AI">🧠 מיטוב פדגוגי AI</button>
       ${moduleStage<3?`<button class="btn xs ghost" data-act="admin-advance-module" data-key="${escA(student.key)}" title="פתח את מודול ההמשך המובנה לשלב ${moduleStage+1}">🚀 פתח שלב ${moduleStage+1}</button>`:''}
+      ${(student.pendingNextCurriculum||student.readyForContinuation)&&(moduleStage<3||student.pendingNextCurriculum)?`<button class="btn xs primary" data-act="admin-advance-adapted" data-key="${escA(student.key)}" title="פתח את השלב הבא עם תוכן חדש ומותאם לרמה, לתחומי העניין ולנקודות החלשות">✨ פתח שלב מותאם ${Math.min(3,moduleStage+1)}</button>`:''}
       <button class="btn xs ghost" data-act="admin-edit-curriculum" data-key="${escA(student.key)}" data-mode="replace">עריכת מסלול</button>
       <button class="btn xs ghost" data-act="admin-edit-curriculum" data-key="${escA(student.key)}" data-mode="next">✨ הכנת מודול AI הבא</button>
       <button class="btn xs ghost" data-act="admin-lesson" data-key="${escA(student.key)}">📚 מערך שיעור</button>
@@ -12586,6 +12602,7 @@ function pageAdmin(){
   const accuracyValues=allStudents.map(s=>s.accuracy).filter(v=>v!=null&&Number.isFinite(Number(v)));
   const averageAccuracy=accuracyValues.length?`${Math.round(accuracyValues.reduce((sum,v)=>sum+Number(v),0)/accuracyValues.length)}%`:'—';
   const completedModulesTotal=allStudents.reduce((sum,s)=>sum+(Number(s.completedModulesCount)||0),0);
+  const progressedToUnlock=allStudents.filter(s=>(s.pendingNextCurriculum||s.readyForContinuation)&&((Number(s.moduleStage)||1)<3||s.pendingNextCurriculum));
 
   let filtered=allStudents.slice();
   if(ADMIN_FILTER==='today') filtered=filtered.filter(s=>s.activeToday);
@@ -12632,6 +12649,19 @@ function pageAdmin(){
           <div class="admin-summary-item"><b>${completedModulesTotal}</b><span>מודולים שהושלמו</span></div>
         </div>
 
+        ${progressedToUnlock.length?`<div class="card section" style="border-color:rgba(74,222,128,.45);background:linear-gradient(135deg,rgba(74,222,128,.08),rgba(59,130,246,.05))">
+          <div class="row" style="justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div style="flex:1;min-width:240px">
+              <h2 style="font-size:1.05rem;margin-bottom:4px">🚀 פתיחת השלב הבא למי שהתקדם</h2>
+              <p class="small muted" style="margin:0;line-height:1.6">
+                <b>${progressedToUnlock.length}</b> תלמיד/ה סיימו את השלב הנוכחי או מוכנים למעבר. הפעולה פותחת להם את השלב הבא ובונה עבורם <b>תוכן חדש, מעניין ומותאם אישית</b> לרמה, לתחומי העניין ולנקודות החלשות שלהם (ואם ה-AI לא זמין — נפתח מיד מודול ההמשך המובנה המותאם לרמה).
+              </p>
+            </div>
+            <button class="btn sm primary" data-act="admin-advance-progressed-all">🚀 פתח שלב הבא + תוכן מותאם (${progressedToUnlock.length})</button>
+          </div>
+          <div class="tiny muted" style="margin-top:8px">💡 אפשר גם לפתוח שלב בודד בכרטיס של כל תלמיד/ה עם <b>✨ פתח שלב מותאם</b>. תלמידים שכבר מתחילים את השלב הבא ימשיכו בו אוטומטית.</div>
+        </div>`:''}
+
         <div class="card section">
           <div class="section-head" style="flex-wrap:wrap;gap:8px">
             <h2>📋 מבט-על על התקדמות הכיתה</h2>
@@ -12672,6 +12702,77 @@ async function adminAdvanceStudentModule(key){
     render();
   }finally{
     ADMIN_CURRICULUM_BUSY[key]=false;
+  }
+}
+async function adminUnlockNextAdapted(key, ai=true){
+  const token=localStorage.getItem('admin_token')||'';
+  const res=await fetch(`/api/admin/students/${encodeURIComponent(key)}/advance-progressed`,{
+    method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
+    body:JSON.stringify({ai}),
+  });
+  const text=await res.text();
+  let body=null;
+  try{ body=text?JSON.parse(text):null; }catch{}
+  if(!res.ok) throw new Error(body?.error||`HTTP ${res.status}`);
+  return body;
+}
+async function adminAdvanceStudentAdapted(key, button){
+  if(ADMIN_CURRICULUM_BUSY[key]) return;
+  ADMIN_CURRICULUM_BUSY[key]=true;
+  const originalText=button?.textContent||'';
+  if(button){ button.disabled=true; button.textContent='✨ בונה שלב מותאם…'; }
+  try{
+    toast('✨ בונה שלב חדש ומותאם אישית לתלמיד/ה…');
+    const result=await adminUnlockNextAdapted(key,true);
+    toast(`✨ שלב ${result.moduleStage||''} נפתח עם תוכן מותאם (${result.level||''}${result.source==='built-in'?' · תוכן מובנה':''}) ✓`);
+    ADMIN_STUDENTS=null;
+    await loadAdminDashboard();
+  }catch(error){
+    toast(`שגיאה בפתיחת השלב: ${error.message}`);
+    if(button&&button.isConnected){ button.disabled=false; button.textContent=originalText; }
+  }finally{
+    ADMIN_CURRICULUM_BUSY[key]=false;
+  }
+}
+async function advanceAllProgressedStudents(button){
+  if(!window.adminApi?.isEnabled()) return;
+  if(button) button.disabled=true;
+  try{
+    if(!ADMIN_STUDENTS?.length){
+      const res=await window.adminApi.students();
+      ADMIN_STUDENTS=res?.students||[];
+    }
+    const eligible=(ADMIN_STUDENTS||[]).filter(s=>(s.pendingNextCurriculum||s.readyForContinuation)&&((Number(s.moduleStage)||1)<3||s.pendingNextCurriculum));
+    if(!eligible.length){
+      toast('אין תלמידים שמוכנים למעבר שלב כרגע');
+      return;
+    }
+    if(!confirm(`לפתוח את השלב הבא ל-${eligible.length} תלמידים שהתקדמו?\nלכל תלמיד/ה ייפתח שלב חדש עם תוכן מותאם לרמה, לתחומי העניין ולנקודות החלשות (או מודול ממתין שכבר הוכן).`)) return;
+    let ok=0, failCount=0;
+    const failures=[];
+    for(let i=0;i<eligible.length;i++){
+      const st=eligible[i];
+      if(button) button.textContent=`🚀 פותח שלב מותאם… (${i+1}/${eligible.length})`;
+      try{
+        await adminUnlockNextAdapted(st.key,true);
+        ok++;
+      }catch(error){
+        failCount++;
+        failures.push(`${st.username}: ${error.message}`);
+      }
+    }
+    ADMIN_STUDENTS=null;
+    await loadAdminDashboard();
+    toast(`🚀 ${ok} תלמידים קודמו לשלב הבא עם תוכן מותאם${failCount?` · ${failCount} נכשלו`:''} ✓`);
+    if(failCount){
+      ADMIN_ERROR=`חלק מהתלמידים לא קודמו: ${failures.slice(0,4).join(' · ')}`;
+      render();
+    }
+  }catch(error){
+    toast(`שגיאה בפתיחת השלבים: ${error.message}`);
+  }finally{
+    if(button&&button.isConnected){ button.disabled=false; }
   }
 }
 async function loadAdminDashboard(){
@@ -13568,6 +13669,7 @@ function applyImport(obj){
   S.settings={...freshState().settings,...(obj.settings||{})};
   S.review={...freshState().review,...(obj.review||{}),queue:[],idx:0,finished:false};
   S.chat={...freshState().chat,...(obj.chat||{})};
+  S.avatar={...freshState().avatar,...(obj.avatar||{})};
   S.exam.active=null;
   S.updated_at=new Date().toISOString();
   hydrateExtraWords();
@@ -13899,6 +14001,12 @@ async function showWordTranslation(anchor,word){
 }
 
 /* ================= global events ================= */
+let AVATAR_MODAL_OPEN=false;
+function openAvatarDesigner(){
+  AVATAR_MODAL_OPEN=true;
+  const name=(S.name && S.name!=='תלמיד/ה')?S.name:'';
+  openModal(LamdaAvatar.designerHTML(S.avatar,name));
+}
 function handleGlobalClick(e){
   const topbarBar=$('#topbar');
   if(topbarBar?.classList.contains('more-open') && !e.target.closest('#topbar-account-btn')){
@@ -13965,7 +14073,27 @@ function handleGlobalClick(e){
   }
   const cp=e.target.closest('[data-copy]');
   if(cp){ try{ navigator.clipboard.writeText(cp.dataset.copy); toast('📋 הועתק'); }catch(err){} return; }
-  if(e.target.closest('[data-close]')){ closeModal(); return; }
+  const avPick=e.target.closest('[data-av-pick]');
+  if(avPick){
+    const key=avPick.dataset.avPick, val=avPick.dataset.avVal;
+    S.avatar={...(S.avatar||{}),[key]:val};
+    saveNow();
+    openAvatarDesigner();
+    return;
+  }
+  if(e.target.closest('[data-av-done]')){
+    saveNow(); AVATAR_MODAL_OPEN=false; closeModal();
+    toast('🎨 האווטאר נשמר');
+    if(location.hash.startsWith('#/chat')) render();
+    return;
+  }
+  if(e.target.closest('[data-close]')){
+    const wasAvatarModal=AVATAR_MODAL_OPEN;
+    AVATAR_MODAL_OPEN=false;
+    closeModal();
+    if(wasAvatarModal && location.hash.startsWith('#/chat')) render();
+    return;
+  }
   if(e.target.id==='overlay'){ closeModal(); return; }
 
   // Sidebar toggle
@@ -14024,6 +14152,12 @@ function handleGlobalClick(e){
       break;
     }
     case 'advance-continuation-module': advanceToContinuationModule(act.dataset.stage?Number(act.dataset.stage):undefined); break;
+    case 'avatar-edit': openAvatarDesigner(); break;
+    case 'avatar-random':
+      S.avatar=LamdaAvatar.randomConfig();
+      saveNow();
+      openAvatarDesigner();
+      break;
     case 'voice-picker': openVoicePickerModal(); break;
     case 'voice-set-rate': {
       S.settings.ttsRate=Number(act.dataset.rate)||0.95;
@@ -14151,6 +14285,8 @@ function handleGlobalClick(e){
       break;
     }
     case 'admin-advance-module': adminAdvanceStudentModule(act.dataset.key); break;
+    case 'admin-advance-adapted': adminAdvanceStudentAdapted(act.dataset.key, act); break;
+    case 'admin-advance-progressed-all': advanceAllProgressedStudents(act); break;
     case 'admin-refresh': ADMIN_STUDENTS=null; ADMIN_AI_MODELS=null; ADMIN_AI_ERROR=''; ADMIN_WA_DATA=null; ADMIN_WA_ERROR=''; render(); loadAdminDashboard(); break;
     case 'open-parent-phones-modal': openParentPhonesModal(); break;
     case 'save-parent-phones-modal': saveStudentParentPhonesFrom('modal-parent', true); break;
@@ -14590,8 +14726,9 @@ function chatGalleryHTML(){
     <div class="page-head"><h1 class="page-title">💬 המאמנת שלך</h1><p class="page-sub">שיחה אמיתית ${learningLangInHe()} – עם תיקון עדין, הצעות תשובה, תרגום והקראה. בחר/י תרחיש, או דבר/י בחופשיות.</p></div>
     <div class="card" style="background:linear-gradient(135deg,rgba(var(--primary-rgb),.09),rgba(61,220,245,.05));border-color:rgba(var(--primary-rgb),.25)">
       <div class="row">
-        <div class="avatar">🤖</div>
+        <span class="chat-teacher-avatar">${LamdaAvatar.teacherHTML(null,{size:48})}</span>
         <div style="flex:1"><b style="font-size:.95rem">${aiModeLabel()}</b><div class="tiny muted">${canUseAI()?`מודל: ${esc(PUBLIC_AI_STATUS.model||PUBLIC_AI_STATUS.label)} · רמה ${S.settings.level}`:PUBLIC_AI_STATUS.enabled?'להתחברות למאמנת המקוונת יש להיכנס לחשבון תלמיד.':'עובד גם בלי אינטרנט – מאמנת מקומית.'}</div></div>
+        <button class="btn xs ghost av-edit-inline" data-act="avatar-edit" title="עצב/י את האווטאר שלך">${LamdaAvatar.studentHTML(S.avatar,{size:24})}<span>🎨 האווטאר שלי</span></button>
         <button class="btn xs ghost" data-act="settings">הגדרות</button>
       </div>
       ${canUseAI()?'':`<div class="row" style="margin-top:10px"><span class="tiny muted">${PUBLIC_AI_STATUS.enabled?'אחרי הכניסה, השיחה תשתמש במודל שקבע אביב.':'המאמנת המקומית מלמדת, אבל לא מבינה כל משפט.'}</span></div>`}
@@ -14659,9 +14796,10 @@ function chatScreenHTML(sc){
     ${canUseAI()?'':`<div class="chat-note">💡 <b>${PUBLIC_AI_STATUS.enabled?'נדרשת כניסה לחשבון':'מצב מקומי'}:</b> ${PUBLIC_AI_STATUS.enabled?'לאחר הכניסה השיחה תשתמש במודל החכם שקבע אביב.':'המאמנת המקומית עוקבת אחרי התרחיש ומתקנת טעויות נפוצות.'}</div>`}
     <div class="chat-shell" id="chat-shell">
       <div class="chat-head">
-        <div class="avatar">${sc.icon}</div>
+        <span class="chat-teacher-avatar" data-chat-head-avatar>${LamdaAvatar.teacherHTML(sc,{size:52})}</span>
         <div class="who"><b>${sc.who}</b><span>${sc.role} · ${aiModeLabel()}</span></div>
         <div class="tools">
+          <button class="av-edit-btn" data-act="avatar-edit" title="עצב/י את האווטאר שלך" aria-label="עצב את האווטאר שלי">${LamdaAvatar.studentHTML(S.avatar,{size:30})}<span class="av-edit-badge" aria-hidden="true">🎨</span></button>
           <button class="iconbtn ${VOICE_HANDS_FREE?'speaking':''}" data-tool="handsfree" title="שיחה קולית רציפה (מקריא ואז מקשיב)" aria-pressed="${VOICE_HANDS_FREE?'true':'false'}">🎧</button>
           <button class="iconbtn" data-act="voice-picker" title="בחירת קול טבעי">🎙️</button>
           <button class="iconbtn tiny-speed" data-tool="speed" title="מהירות דיבור">${rateLabel}</button>
@@ -14703,7 +14841,7 @@ function chatMessagesHTML(){
   const msgs=S.chat.messages||[];
   let out=msgs.map((m,i)=>{
     if(m.role==='me'){
-      return `<div class="msg me" data-mi="${i}"><div class="bubble">${fmt(m.text,true)}</div></div>`;
+      return `<div class="msg me has-avatar" data-mi="${i}"><span class="msg-avatar">${LamdaAvatar.studentHTML(S.avatar,{size:30})}</span><div class="bubble">${fmt(m.text,true)}</div></div>`;
     }
     const retryBtn=m.canRetry&&LAST_FAILED_CHAT_TEXT?` <button class="mini-chip" data-act="chat-retry">🔄 נסה שוב עם AI</button>`:'';
     const aiText=heForLearner(m.text);
@@ -14712,7 +14850,8 @@ function chatMessagesHTML(){
     const praise=m.praise?`<div class="chat-praise">✨ ${esc(m.praise)}</div>`:'';
     const words=(m.words&&m.words.length)?`<div class="suggest" style="margin-top:5px">${m.words.slice(0,2).map(w=>`<span class="tag lime">${esc(w.en)} = ${esc(w.he)}</span>`).join('')}</div>`:'';
     const sugg=(aiSuggestions.length && i===msgs.length-1 && !CHAT_BUSY)?`<div class="suggest" aria-label="הצעות לתשובה"><span class="suggest-label">💡 אפשר לענות למשל:</span>${aiSuggestions.slice(0,3).map(s=>`<span class="suggestion-text"><button class="sugg-say" type="button" data-say="${escA(s)}" title="שמע/י הגייה" aria-label="השמעת הצעה">🔊</button>${fmt(s,true)}</span>`).join('')}</div>`:'';
-    return `<div class="msg ai ${S.settings.showTr?'show-tr':''}" data-mi="${i}">
+    return `<div class="msg ai has-avatar ${S.settings.showTr?'show-tr':''}" data-mi="${i}">
+      <span class="msg-avatar">${LamdaAvatar.teacherHTML(sc,{size:30,speakIndex:i})}</span>
       ${corr}${praise}
       <div class="bubble"><span class="en">${fmt(aiText,true)}</span>${m.he?`<div class="he-tr">${esc(m.he)}</div>`:''}</div>
       <div class="bubble-actions">
@@ -14726,7 +14865,7 @@ function chatMessagesHTML(){
       ${words}${sugg}
     </div>`;
   }).join('');
-  if(CHAT_BUSY) out+=`<div class="msg ai"><div class="bubble typing-bubble"><span class="typing"><i></i><i></i><i></i></span><span class="tiny muted" style="margin-inline-start:8px">${esc(sc?.who||'המאמנת')} חושב/ת…</span></div></div>`;
+  if(CHAT_BUSY) out+=`<div class="msg ai has-avatar"><span class="msg-avatar">${LamdaAvatar.teacherHTML(sc,{size:30})}</span><div class="bubble typing-bubble"><span class="typing"><i></i><i></i><i></i></span><span class="tiny muted" style="margin-inline-start:8px">${esc(sc?.who||'המאמנת')} חושב/ת…</span></div></div>`;
   return out;
 }
 function mountChat(){
@@ -14739,6 +14878,7 @@ function mountChat(){
     CHAT_INIT=true;
     document.addEventListener('click',chatDelegatedClick);
   }
+  updateAvatarSpeaking();
   scrollChat();
 }
 function scrollChat(){
@@ -14749,6 +14889,7 @@ function renderChatMessages(){
   box.innerHTML=chatMessagesHTML();
   personalizeVisibleText(box);
   arEnhanceTranslit(box);
+  updateAvatarSpeaking();
   scrollChat();
 }
 
