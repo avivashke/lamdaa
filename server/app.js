@@ -890,11 +890,24 @@ export async function handleHealth(req, res) {
 
   try {
     const ai = await getPublicAiStatus();
+    let progressSweep = null;
+    try {
+      const sweepState = await getAppSetting(AUTO_PROGRESS_SWEEP_SETTING);
+      if (sweepState) {
+        progressSweep = {
+          lastRunAt: sweepState.lastRunAt || null,
+          processed: Number(sweepState.processed) || 0,
+          remaining: Number(sweepState.remaining) || 0,
+          skipped: sweepState.skipped || null,
+        };
+      }
+    } catch {}
     res.json({
       status: 'ok',
       storage: activeStorage(),
       ai: { configured: ai.enabled, kind: ai.kind },
       auth: caller ? 'authenticated' : 'anonymous',
+      ...(progressSweep ? { progressSweep } : {}),
     });
   } catch (error) {
     fail(res, error.status || 500, error.message);
@@ -5059,6 +5072,124 @@ async function advanceProgressedStudent(studentKey, req = null, options = {}) {
     archivedReport: promoted.archivedReport,
     reportsCount: promoted.reportsCount,
   };
+}
+
+const AUTO_PROGRESS_SWEEP_SETTING = 'autoProgressSweep';
+const AUTO_SWEEP_COOLDOWN_MS = 6000;
+const AUTO_SWEEP_LOCK_MS = 45000;
+let autoProgressSweepPromise = null;
+
+export async function runAutoProgressSweep(options = {}) {
+  const force = Boolean(options.force);
+  if (autoProgressSweepPromise && !force) return autoProgressSweepPromise;
+  const run = (async () => {
+    const now = Date.now();
+    let state = {};
+    try {
+      state = (await getAppSetting(AUTO_PROGRESS_SWEEP_SETTING)) || {};
+    } catch {}
+    if (!force) {
+      const startedAt = Date.parse(state.startedAt || 0) || 0;
+      const lastRunAt = Date.parse(state.lastRunAt || 0) || 0;
+      if (startedAt && !state.finishedAt && now - startedAt < AUTO_SWEEP_LOCK_MS) {
+        return { skipped: 'running', lastRunAt: state.lastRunAt || null, processed: Number(state.processed) || 0, remaining: Number(state.remaining) || 0 };
+      }
+      if (lastRunAt && now - lastRunAt < AUTO_SWEEP_COOLDOWN_MS) {
+        return { skipped: 'cooldown', lastRunAt: state.lastRunAt || null, processed: Number(state.processed) || 0, remaining: Number(state.remaining) || 0 };
+      }
+    }
+    const startedIso = new Date(now).toISOString();
+    try {
+      await setAppSetting(AUTO_PROGRESS_SWEEP_SETTING, { ...state, startedAt: startedIso, finishedAt: null });
+    } catch {}
+
+    try {
+      let adminHeaders;
+      try {
+        adminHeaders = { authorization: `Bearer ${signAdminToken()}` };
+      } catch (secretError) {
+        const summary = {
+          lastRunAt: startedIso, finishedAt: new Date().toISOString(), startedAt: null,
+          processed: 0, remaining: Number(state.remaining) || 0, eligible: 0,
+          results: [], skipped: 'no-admin-secret',
+        };
+        await setAppSetting(AUTO_PROGRESS_SWEEP_SETTING, summary).catch(() => {});
+        return summary;
+      }
+
+      const maxStudents = Math.max(1, Number(options.maxStudents) || 1);
+      const students = await getAllStudents();
+      const candidates = [];
+      for (const student of students) {
+        try {
+          const account = await getStudentRecord(student.key);
+          if (!account?.activated) continue;
+          const stage = Math.max(1, Number(account.moduleStage) || 1);
+          const hasPending = Boolean(account.pendingNextCurriculum);
+          if (!hasPending && stage >= 3) continue;
+          const currentProgress = await getProgressRecord(student.key);
+          const currentCourseId = activeCourseId(account);
+          const progressRecord = currentProgress && (currentProgress.courseId || 'default') === currentCourseId ? currentProgress : null;
+          if (!hasPending && !isLearnerReadyToAdvance(student, account, progressRecord)) continue;
+          candidates.push({ student, account, progressRecord });
+        } catch (studentError) {
+          console.warn(`[auto-progress] skip ${student?.key}:`, studentError.message);
+        }
+      }
+
+      let processed = 0;
+      const results = [];
+      for (const candidate of candidates.slice(0, maxStudents)) {
+        try {
+          const promoted = await advanceProgressedStudent(candidate.student.key, { headers: adminHeaders }, {
+            ai: options.ai !== false,
+            reason: 'auto-progressed-sweep',
+            preloaded: {
+              baseStudent: candidate.student,
+              account: candidate.account,
+              progressRecord: candidate.progressRecord,
+            },
+          });
+          if (promoted && !promoted.skipped) {
+            processed++;
+            results.push({ key: candidate.student.key, action: promoted.action, source: promoted.source, moduleStage: promoted.moduleStage, level: promoted.level });
+            console.log(`[auto-progress] ${candidate.student.key}: ${promoted.action} -> stage ${promoted.moduleStage} (${promoted.level})`);
+          }
+        } catch (advanceError) {
+          console.warn(`[auto-progress] ${candidate.student.key} failed:`, advanceError.message);
+          results.push({ key: candidate.student.key, error: advanceError.message });
+        }
+      }
+
+      const summary = {
+        startedAt: null,
+        finishedAt: new Date().toISOString(),
+        lastRunAt: startedIso,
+        eligible: candidates.length,
+        processed,
+        remaining: Math.max(0, candidates.length - processed),
+        results,
+      };
+      await setAppSetting(AUTO_PROGRESS_SWEEP_SETTING, summary).catch(() => {});
+      return summary;
+    } catch (error) {
+      console.warn('[auto-progress] sweep error:', error.message);
+      const summary = {
+        lastRunAt: startedIso,
+        finishedAt: new Date().toISOString(),
+        startedAt: null,
+        processed: 0,
+        remaining: Number(state.remaining) || 0,
+        error: error.message,
+      };
+      await setAppSetting(AUTO_PROGRESS_SWEEP_SETTING, summary).catch(() => {});
+      return summary;
+    }
+  })();
+  if (!force) {
+    autoProgressSweepPromise = run.finally(() => { autoProgressSweepPromise = null; });
+  }
+  return run;
 }
 
 export async function handleGetCurriculum(req, res) {

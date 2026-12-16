@@ -1,7 +1,7 @@
 import serverless from 'serverless-http';
 import express from 'express';
 import cors from 'cors';
-import { createApp } from './app.js';
+import { createApp, runAutoProgressSweep } from './app.js';
 import { setCloudflareKvStore, setCloudflareD1 } from './storage.js';
 
 let app = null;
@@ -87,6 +87,10 @@ export default {
         }
       }
 
+      try {
+        const sweep = runAutoProgressSweep().catch((error) => console.warn('[auto-progress] sweep failed:', error.message));
+        if (ctx?.waitUntil) ctx.waitUntil(sweep);
+      } catch {}
       return new Response(lambdaResult.body, {
         status: lambdaResult.statusCode,
         headers: responseHeaders,

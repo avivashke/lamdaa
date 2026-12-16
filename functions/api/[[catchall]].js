@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import { createApp } from '../../server/app.js';
+import { createApp, runAutoProgressSweep } from '../../server/app.js';
 import { setCloudflareKvStore, setCloudflareD1 } from '../../server/storage.js';
 import { callApp } from './_express-adapter.js';
 
@@ -41,5 +41,15 @@ export async function onRequest(context) {
     }
   }
 
-  return callApp(getApp(), request, env, { waitUntil });
+  const response = await callApp(getApp(), request, env, { waitUntil });
+
+  // Automatically open the next stage with level-adapted AI content for every
+  // learner who is ready. Runs after the response is sent, with a short
+  // cooldown lock in storage, so no teacher click or student action is needed.
+  try {
+    const sweep = runAutoProgressSweep().catch((error) => console.warn('[auto-progress] sweep failed:', error.message));
+    if (typeof waitUntil === 'function') waitUntil(sweep);
+  } catch {}
+
+  return response;
 }
