@@ -898,6 +898,7 @@ export async function handleHealth(req, res) {
           lastRunAt: sweepState.lastRunAt || null,
           processed: Number(sweepState.processed) || 0,
           remaining: Number(sweepState.remaining) || 0,
+          eligible: Number(sweepState.eligible) || 0,
           skipped: sweepState.skipped || null,
         };
       }
@@ -4926,6 +4927,15 @@ function learnerCourseUnits(account, progressRecord) {
   return Array.isArray(snapshotUnits) ? snapshotUnits : [];
 }
 
+function hasLearnerProgress(account, progressRecord) {
+  if (!progressRecord) return false;
+  const data = parseJsonMaybe(progressRecord.data) || {};
+  const examBest = Math.max(Number(data.exam?.best) || 0, Number(data.exam?.last?.score) || 0);
+  if (examBest > 0 || (Number(data.xp) || 0) > 0 || (Number(data.stats?.answers) || 0) > 0) return true;
+  const prog = data.prog && typeof data.prog === 'object' ? data.prog : {};
+  return Object.values(prog).some((item) => Boolean(item?.done));
+}
+
 function isLearnerReadyToAdvance(baseStudent, account, progressRecord) {
   if (!baseStudent || !progressRecord) return false;
   const currentCourseId = activeCourseId(account);
@@ -5130,7 +5140,9 @@ export async function runAutoProgressSweep(options = {}) {
           const currentProgress = await getProgressRecord(student.key);
           const currentCourseId = activeCourseId(account);
           const progressRecord = currentProgress && (currentProgress.courseId || 'default') === currentCourseId ? currentProgress : null;
-          if (!hasPending && !isLearnerReadyToAdvance(student, account, progressRecord)) continue;
+          const ready = isLearnerReadyToAdvance(student, account, progressRecord);
+          const includeProgressed = options.includeProgressed !== false;
+          if (!hasPending && !ready && !(includeProgressed && hasLearnerProgress(account, progressRecord))) continue;
           candidates.push({ student, account, progressRecord });
         } catch (studentError) {
           console.warn(`[auto-progress] skip ${student?.key}:`, studentError.message);
