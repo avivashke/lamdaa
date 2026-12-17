@@ -792,6 +792,89 @@ function activeCourseId(account) {
   return stage > 1 ? `stage-${stage}` : 'default';
 }
 
+function isBuiltInStageCourseId(courseId) {
+  const id = String(courseId || 'default');
+  return id === 'default' || /^stage-\d+$/.test(id);
+}
+
+function mergeProgressDataForStageChange(previousData, incomingData, nextCourseId, previousCourseId) {
+  const oldData = previousData && typeof previousData === 'object' ? previousData : {};
+  const curData = incomingData && typeof incomingData === 'object' ? incomingData : {};
+  const oldStats = oldData.stats && typeof oldData.stats === 'object' ? oldData.stats : {};
+  const curStats = curData.stats && typeof curData.stats === 'object' ? curData.stats : {};
+  const out = { ...oldData, ...curData };
+  out.settings = { ...(oldData.settings || {}), ...(curData.settings || {}) };
+  out.avatar = { ...(oldData.avatar || {}), ...(curData.avatar || {}) };
+  out.daily = { ...(oldData.daily || {}), ...(curData.daily || {}) };
+  out.stats = { ...oldStats, ...curStats };
+  for (const key of ['answers', 'correct', 'reviews', 'chats', 'speak', 'speakScore', 'totalMinutes']) {
+    out.stats[key] = Math.max(Number(oldStats[key]) || 0, Number(curStats[key]) || 0);
+  }
+  out.stats.streak = Math.max(Number(oldStats.streak) || 0, Number(curStats.streak) || 0);
+  out.stats.bestStreak = Math.max(Number(oldStats.bestStreak) || 0, Number(curStats.bestStreak) || 0);
+  out.stats.bySkill = { ...(oldStats.bySkill || {}) };
+  for (const [skill, metric] of Object.entries(curStats.bySkill || {})) {
+    const prev = out.stats.bySkill[skill] || { a: 0, c: 0 };
+    out.stats.bySkill[skill] = {
+      a: Math.max(Number(prev.a) || 0, Number(metric?.a) || 0),
+      c: Math.max(Number(prev.c) || 0, Number(metric?.c) || 0),
+    };
+  }
+  out.xp = Math.max(Number(oldData.xp) || 0, Number(curData.xp) || 0);
+  out.streak = Math.max(Number(oldData.streak) || 0, Number(curData.streak) || 0);
+  out.lastDay = String(curData.lastDay || '') > String(oldData.lastDay || '') ? curData.lastDay : oldData.lastDay;
+  out.badges = { ...(oldData.badges || {}), ...(curData.badges || {}) };
+  out.activeDays = { ...(oldData.activeDays || {}) };
+  for (const [day, value] of Object.entries(curData.activeDays || {})) {
+    out.activeDays[day] = Math.max(Number(out.activeDays[day]) || 0, Number(value) || 0);
+  }
+  out.words = { ...(oldData.words || {}), ...(curData.words || {}) };
+  out.prog = { ...(oldData.prog || {}), ...(curData.prog || {}) };
+  out.rules = { ...(oldData.rules || {}), ...(curData.rules || {}) };
+  out.unitPos = { ...(oldData.unitPos || {}), ...(curData.unitPos || {}) };
+  const oldSeen = oldData.seen && typeof oldData.seen === 'object' ? oldData.seen : {};
+  const curSeen = curData.seen && typeof curData.seen === 'object' ? curData.seen : {};
+  out.seen = {
+    ...oldSeen,
+    ...curSeen,
+    intro: { ...(oldSeen.intro || {}), ...(curSeen.intro || {}) },
+    units: { ...(oldSeen.units || {}), ...(curSeen.units || {}) },
+  };
+  out.exam = { ...(oldData.exam || {}), ...(curData.exam || {}) };
+  out.exam.best = Math.max(Number(oldData.exam?.best) || 0, Number(curData.exam?.best) || 0);
+  out.exam.attempts = Math.max(Number(oldData.exam?.attempts) || 0, Number(curData.exam?.attempts) || 0);
+  out.review = { ...(oldData.review || {}), ...(curData.review || {}) };
+  out.chat = { ...(oldData.chat || {}), ...(curData.chat || {}) };
+  out.chat.learned = { ...(oldData.chat?.learned || {}), ...(curData.chat?.learned || {}) };
+  out.chat.sessions = Math.max(Number(oldData.chat?.sessions) || 0, Number(curData.chat?.sessions) || 0);
+  out.adaptive = curData.adaptive || oldData.adaptive || out.adaptive;
+  out.courseSnapshot = curData.courseSnapshot || oldData.courseSnapshot || null;
+  out.courseId = nextCourseId;
+  if (previousCourseId && previousCourseId !== nextCourseId) {
+    out.carriedOverFromCourseId = oldData.carriedOverFromCourseId || previousCourseId;
+    out.carriedOverAt = oldData.carriedOverAt || new Date().toISOString();
+  }
+  return out;
+}
+
+async function loadProgressForAccount(studentKey, account) {
+  const record = await getProgressRecord(studentKey);
+  if (!record) return { record: null, migrated: false };
+  const recordCourseId = record.courseId || 'default';
+  const expectedCourseId = activeCourseId(account);
+  if (recordCourseId === expectedCourseId) return { record, migrated: false };
+  if (!isBuiltInStageCourseId(recordCourseId) || !isBuiltInStageCourseId(expectedCourseId)) {
+    return { record: null, migrated: false };
+  }
+  const data = mergeProgressDataForStageChange(record.data, {}, expectedCourseId, recordCourseId);
+  const migratedRecord = { data, updated: data.updated_at, courseId: expectedCourseId };
+  const saved = await compareAndSetProgressRecord(studentKey, migratedRecord, record.updated ?? null);
+  if (saved) return { record: migratedRecord, migrated: true };
+  const latest = await getProgressRecord(studentKey);
+  if (latest && (latest.courseId || 'default') === expectedCourseId) return { record: latest, migrated: false };
+  return { record: null, migrated: false };
+}
+
 const CUSTOM_STUDENTS_SETTING = 'custom_students_v1';
 
 export async function getCustomStudents() {
@@ -4923,16 +5006,25 @@ function nextStagePrompt(baseStudent, nextLevel) {
 
 function learnerCourseUnits(account, progressRecord) {
   if (account?.curriculum?.units?.length) return account.curriculum.units;
-  const snapshotUnits = progressRecord?.data?.courseSnapshot?.units;
-  return Array.isArray(snapshotUnits) ? snapshotUnits : [];
+  const snapshot = progressRecord?.data?.courseSnapshot;
+  if (!snapshot || !Array.isArray(snapshot.units)) return [];
+  if ((snapshot.id || 'default') !== activeCourseId(account)) return [];
+  return snapshot.units;
 }
 
 function hasLearnerProgress(account, progressRecord) {
   if (!progressRecord) return false;
   const data = parseJsonMaybe(progressRecord.data) || {};
-  const examBest = Math.max(Number(data.exam?.best) || 0, Number(data.exam?.last?.score) || 0);
-  if (examBest > 0 || (Number(data.xp) || 0) > 0 || (Number(data.stats?.answers) || 0) > 0) return true;
   const prog = data.prog && typeof data.prog === 'object' ? data.prog : {};
+  const units = learnerCourseUnits(account, progressRecord);
+  if (units.length) {
+    const unitIds = units.map((unit) => unit?.id).filter(Boolean);
+    if (unitIds.length) {
+      return Object.entries(prog).some(([id, item]) => item?.done && unitIds.some((unitId) => id.startsWith(`${unitId}.`)));
+    }
+  }
+  const examBest = Math.max(Number(data.exam?.best) || 0, Number(data.exam?.last?.score) || 0);
+  if (examBest > 0) return true;
   return Object.values(prog).some((item) => Boolean(item?.done));
 }
 
@@ -5137,12 +5229,10 @@ export async function runAutoProgressSweep(options = {}) {
           const stage = Math.max(1, Number(account.moduleStage) || 1);
           const hasPending = Boolean(account.pendingNextCurriculum);
           if (!hasPending && stage >= 3) continue;
-          const currentProgress = await getProgressRecord(student.key);
-          const currentCourseId = activeCourseId(account);
-          const progressRecord = currentProgress && (currentProgress.courseId || 'default') === currentCourseId ? currentProgress : null;
+          const { record: progressRecord } = await loadProgressForAccount(student.key, account);
           const ready = isLearnerReadyToAdvance(student, account, progressRecord);
           const includeProgressed = options.includeProgressed !== false;
-          if (!hasPending && !ready && !(includeProgressed && hasLearnerProgress(account, progressRecord))) continue;
+          if (!hasPending && !ready && !(includeProgressed && stage === 1 && hasLearnerProgress(account, progressRecord))) continue;
           candidates.push({ student, account, progressRecord });
         } catch (studentError) {
           console.warn(`[auto-progress] skip ${student?.key}:`, studentError.message);
@@ -5212,9 +5302,7 @@ export async function handleGetCurriculum(req, res) {
     let autoUnlocked = null;
     const baseStudent = await findStudentByKey(caller.id);
     if (baseStudent && account?.activated) {
-      const currentProgress = await getProgressRecord(caller.id);
-      const currentCourseId = activeCourseId(account);
-      const progressRecord = currentProgress && (currentProgress.courseId || 'default') === currentCourseId ? currentProgress : null;
+      const { record: progressRecord } = await loadProgressForAccount(caller.id, account);
       const stage = Math.max(1, Number(account.moduleStage) || 1);
       if (progressRecord && (account.pendingNextCurriculum || stage < 3) && isLearnerReadyToAdvance(baseStudent, account, progressRecord)) {
         try {
@@ -5259,11 +5347,7 @@ export async function handleAdvanceModuleStage(req, res) {
   if (!baseStudent) return fail(res, 404, 'תלמיד לא נמצא');
   try {
     const account = await getStudentRecord(baseStudent.key) || { activated: true, authVersion: 0 };
-    const currentCourseId = activeCourseId(account);
-    const currentProgress = await getProgressRecord(baseStudent.key);
-    const progressRecord = currentProgress && (currentProgress.courseId || 'default') === currentCourseId
-      ? currentProgress
-      : null;
+    const { record: progressRecord } = await loadProgressForAccount(baseStudent.key, account);
     const requestedStage = Number.isInteger(Number(req.body?.stage)) ? Number(req.body.stage) : null;
     const promoted = await advanceBuiltInModuleStage(
       baseStudent.key,
@@ -5297,11 +5381,7 @@ export async function handleAdminAdvanceModuleStage(req, res) {
   if (!baseStudent) return fail(res, 404, 'תלמיד לא נמצא');
   try {
     const account = await getStudentRecord(baseStudent.key) || { activated: false, authVersion: 0 };
-    const currentCourseId = activeCourseId(account);
-    const currentProgress = await getProgressRecord(baseStudent.key);
-    const progressRecord = currentProgress && (currentProgress.courseId || 'default') === currentCourseId
-      ? currentProgress
-      : null;
+    const { record: progressRecord } = await loadProgressForAccount(baseStudent.key, account);
     const requestedStage = Number.isInteger(Number(req.body?.stage)) ? Number(req.body.stage) : null;
     const promoted = await advanceBuiltInModuleStage(
       baseStudent.key,
@@ -5539,7 +5619,7 @@ export async function handleAdminStudents(req, res) {
         const account = await getStudentRecord(baseStudent.key);
         const student = effectiveStudent(baseStudent, account);
         const suggestedNextLevel = nextCefrLevel(student.level, student.targetLevel);
-        const record = await getProgressRecord(student.key);
+        const { record } = await loadProgressForAccount(student.key, account);
         if (!account && !record) {
           students.push({
             username: student.username,
@@ -5865,8 +5945,8 @@ export async function handleGetProgress(req, res) {
   if (!caller) return fail(res, 401, 'נדרשת התחברות');
 
   try {
-    const record = await getProgressRecord(caller.id);
-    if (!record || (record.courseId || 'default') !== caller.courseId) {
+    const { record } = await loadProgressForAccount(caller.id, caller.account);
+    if (!record) {
       return res.json({ data: null, updated_at: null, storage: caller.source, courseId: caller.courseId });
     }
     res.json({
@@ -5886,16 +5966,25 @@ export async function handleSaveProgress(req, res) {
 
   const { data, client_updated_at } = req.body || {};
   if (!data || typeof data !== 'object') return fail(res, 400, 'חסר אובייקט התקדמות (data)');
-  if ((data.courseId || 'default') !== caller.courseId) {
-    return res.status(409).json({ ok: false, reason: 'course-changed', courseId: caller.courseId });
-  }
-
-  const stamped = stampState(data);
 
   try {
     const existing = await getProgressRecord(caller.id);
+    const existingCourseId = existing?.courseId || 'default';
+    let incomingData = data;
+    if ((data.courseId || 'default') !== caller.courseId) {
+      if (existing && isBuiltInStageCourseId(existingCourseId) && isBuiltInStageCourseId(caller.courseId)) {
+        incomingData = { ...data, courseId: caller.courseId };
+      } else {
+        return res.status(409).json({ ok: false, reason: 'course-changed', courseId: caller.courseId });
+      }
+    }
+    if (existing && existingCourseId !== caller.courseId
+      && isBuiltInStageCourseId(existingCourseId) && isBuiltInStageCourseId(caller.courseId)) {
+      incomingData = mergeProgressDataForStageChange(existing.data, incomingData, caller.courseId, existingCourseId);
+    }
+    const stamped = stampState(incomingData);
 
-    const existingForCourse = existing && (existing.courseId || 'default') === caller.courseId ? existing : null;
+    const existingForCourse = existing && existingCourseId === caller.courseId ? existing : null;
     if (existingForCourse?.updated) {
       const cloudTime = Date.parse(existingForCourse.updated);
       const localTime = Date.parse(client_updated_at || '');

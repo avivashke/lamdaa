@@ -7274,6 +7274,35 @@ const COMMON_ARABIC_TRANSLATIONS={
   'بعتت':'שלחה (בַּעְתַת)','لصديقها':'לחבר שלה (לְסַדִיאְהַא)','رد':'ענה (רַד)','عليها':'לה (עַלֵיהַא)',
   'كنت':'הייתי (כֻּנְת)','رأيك':'דעתך (רַאיַכּ)','ان':'אם (אִן)','شاء':'רצה (שָׁאא)','الله':'אלוהים (אִלְלַּה)'
 };
+function isFrenchLearning(){
+  return String(CURRENT_LEARNER_PROFILE?.learningLanguage||S?.activeLanguage||'').toLowerCase().startsWith('french');
+}
+function frenchGloss(word){
+  const gloss=window.LAMDA_FR_HE_GLOSS;
+  if(!gloss) return '';
+  const base=String(word||'').toLowerCase().replace(/[’]/g,"'").trim();
+  if(!base) return '';
+  const direct=[base, base.replace(/s$/,''), base.replace(/x$/,'')];
+  for(const key of direct){
+    if(key && Object.prototype.hasOwnProperty.call(gloss,key)) return gloss[key];
+  }
+  if(base.includes("'")){
+    const tail=base.slice(base.indexOf("'")+1);
+    for(const key of [tail, tail.replace(/s$/,'')]){
+      if(key && Object.prototype.hasOwnProperty.call(gloss,key)) return gloss[key];
+    }
+  }
+  if(base.includes('-')){
+    for(const part of base.split('-')){
+      if(part && Object.prototype.hasOwnProperty.call(gloss,part)) return gloss[part];
+    }
+  }
+  return '';
+}
+function frenchTapHTML(html){
+  if(!isFrenchLearning()) return String(html||'');
+  return clickableQuestionHTML(String(html||''),{audioOnly:false});
+}
 function wordTranslation(word,vocabulary=[]){
   const raw=String(word||'').trim();
   const key=raw.toLocaleLowerCase('en');
@@ -7295,6 +7324,10 @@ function wordTranslation(word,vocabulary=[]){
   if(arKey && COMMON_ARABIC_TRANSLATIONS[arKey]) return COMMON_ARABIC_TRANSLATIONS[arKey];
   if(arNoPrefix && COMMON_ARABIC_TRANSLATIONS[arNoPrefix]) return COMMON_ARABIC_TRANSLATIONS[arNoPrefix];
   if(CURRENT_UI_LANGUAGE==='he' && COMMON_WORD_TRANSLATIONS[key]) return COMMON_WORD_TRANSLATIONS[key];
+  if(isFrenchLearning()){
+    const fr=frenchGloss(raw);
+    if(fr) return fr;
+  }
   if(window.GEFEN_DICTIONARY?.get){
     const d=window.GEFEN_DICTIONARY.get(raw, CURRENT_UI_LANGUAGE);
     if(d) return d;
@@ -7307,6 +7340,10 @@ function wordTranslation(word,vocabulary=[]){
 }
 /* Built-in English→Hebrew gloss (public/en-he-gloss.js) so every tap resolves instantly, offline. */
 function localGloss(word){
+  if(isFrenchLearning()){
+    const fr=frenchGloss(word);
+    if(fr) return fr;
+  }
   const gloss=window.LAMDA_EN_HE_GLOSS;
   if(!gloss) return '';
   const base=String(word||'').toLowerCase().replace(/[’]/g,"'").trim();
@@ -7338,9 +7375,9 @@ function clickableEnglish(text,vocabulary=[],opts={}){
 function clickableQuestionHTML(html,opts={}){
   const raw=String(html||'');
   if(!raw) return '';
-  const audioOnly=opts.audioOnly!==false;
   const isEs=CURRENT_UI_LANGUAGE==='es';
-  const isFr=CURRENT_LEARNER_PROFILE.learningLanguage==='French';
+  const isFr=isFrenchLearning();
+  const audioOnly=opts.audioOnly!==false && !isFr;
   const isRu=CURRENT_LEARNER_PROFILE.learningLanguage==='Russian';
   const forceAllLatin=!!opts.forceAllLatin || (isEs && raw.includes('___') && !/[¿¡áéíóúñÁÉÍÓÚÑ]/.test(raw));
   const tip=isEs?'Pulsa para escuchar':isFr?'לחץ לשמיעה בצרפתית':isRu?'לחץ לשמיעה ברוסית':'לחץ לשמיעה';
@@ -7658,22 +7695,46 @@ function installCurriculum(result,force=false){
   buildData();
   rebuildScenarioMap();
 
+  const isBuiltInStageCourseId = (id) => {
+    const value = String(id || 'default');
+    return value === 'default' || /^stage-\d+$/.test(value);
+  };
+  const stageCarryOver = targetStage >= 2
+    && isBuiltInStageCourseId(courseId)
+    && (isBuiltInStageCourseId(S.courseId || 'default') || isBuiltInStageCourseId(CURRENT_COURSE_ID));
   S.courseId=courseId;
   S.moduleStage=CURRENT_MODULE_STAGE;
   if(courseChanged){
     const fresh=freshState();
-    const keepXp=S.xp||0, keepStreak=S.streak||0, keepBadges=S.badges||{}, keepDays=S.activeDays||{}, keepWords=S.words||{};
-    S.prog=fresh.prog;
-    S.words=targetStage>=2?keepWords:fresh.words;
-    S.rules=fresh.rules;
-    S.unitPos=fresh.unitPos;
-    S.seen=fresh.seen;
-    S.stats=fresh.stats;
-    S.daily={...fresh.daily,xp:S.daily?.xp||0};
-    S.exam=fresh.exam;
-    S.review=fresh.review;
-    S.chat=fresh.chat;
-    if(targetStage>=2){ S.xp=keepXp; S.streak=keepStreak; S.badges=keepBadges; S.activeDays=keepDays; }
+    if(stageCarryOver){
+      S.prog=S.prog||{};
+      S.words=S.words||{};
+      S.rules=S.rules||{};
+      S.unitPos=S.unitPos||{};
+      S.seen={...fresh.seen,...(S.seen||{}),intro:{...fresh.seen.intro,...(S.seen?.intro||{})},units:{...fresh.seen.units,...(S.seen?.units||{})}};
+      S.stats={...fresh.stats,...(S.stats||{}),bySkill:{...fresh.stats.bySkill,...(S.stats?.bySkill||{})}};
+      S.daily=(S.daily?.date===fresh.daily.date)?{...fresh.daily,...S.daily}:fresh.daily;
+      S.exam={...fresh.exam,...(S.exam||{}),active:null};
+      S.review=fresh.review;
+      S.chat={...fresh.chat,learned:{...(S.chat?.learned||{})},sessions:Number(S.chat?.sessions)||0,history:Array.isArray(S.chat?.history)?S.chat.history.slice(0,20):[]};
+      S.xp=Number(S.xp)||0;
+      S.streak=Number(S.streak)||0;
+      S.badges=S.badges||{};
+      S.activeDays=S.activeDays||{};
+    }else{
+      const keepXp=S.xp||0, keepStreak=S.streak||0, keepBadges=S.badges||{}, keepDays=S.activeDays||{}, keepWords=S.words||{};
+      S.prog=fresh.prog;
+      S.words=targetStage>=2?keepWords:fresh.words;
+      S.rules=fresh.rules;
+      S.unitPos=fresh.unitPos;
+      S.seen=fresh.seen;
+      S.stats=fresh.stats;
+      S.daily={...fresh.daily,xp:S.daily?.xp||0};
+      S.exam=fresh.exam;
+      S.review=fresh.review;
+      S.chat=fresh.chat;
+      if(targetStage>=2){ S.xp=keepXp; S.streak=keepStreak; S.badges=keepBadges; S.activeDays=keepDays; }
+    }
     S.settings.level=curriculum?.level||ACTIVE_CONTINUATION_META?.level||CURRENT_LEARNER_PROFILE.level||S.settings.level||'A1';
   }
   S.courseSnapshot=courseSnapshot();
@@ -8687,24 +8748,25 @@ function pageUnit(unitId, section){
   const tabs=[['explain','📖 הסבר'],['words','📚 מילים'],['reading','📖 קריאה'],['practice','✏️ תרגול'],['chat','💬 שיחה']];
   const sc=SCENARIOS.find(s=>s.unit===u.id);
   let inner='';
+  const isFrLesson=isFrenchLearning();
   if(section==='explain'){
     inner=`<div class="card flat" style="margin-bottom:12px">
         <div class="row"><span class="tag lime">🎯 מה תדע לעשות</span></div>
-        <ul style="margin:10px 0 0 0;padding-inline-start:18px;font-size:.88rem;line-height:1.9">${u.canDo.map(x=>`<li>${x}</li>`).join('')}</ul>
+        <ul style="margin:10px 0 0 0;padding-inline-start:18px;font-size:.88rem;line-height:1.9">${u.canDo.map(x=>`<li>${isFrLesson?frenchTapHTML(x):x}</li>`).join('')}</ul>
       </div>
       <div class="section-head" style="margin-top:16px"><h2>📌 הכללים – בקצרה ולעומק</h2><span class="tiny muted">פתוח תמיד בתרגיל</span></div>
       ${isRussianCourse()?`<div class="row" style="margin-bottom:10px"><button type="button" class="btn xs ghost" data-act="ru-alphabet">🔤 האלפבית הרוסי — האותיות ומקבילותיהן בעברית</button></div>`:''}
       ${u.rules.map((r,i)=>`<details class="rule" ${i===0?'open':''}>
         <summary><span class="n">${i+1}</span>${r.title}<span class="chev">▾</span></summary>
         <div class="rule-body">
-          <p>${r.body}</p>
-          <div class="formula">${esc(r.formula)}</div>
-          <ul class="ex-list">${r.examples.map(ex=>`<li data-no-translit><span class="en">${ex.en}</span> ${speakBtn(ex.en)}<span class="he">${ex.he}</span>${targetTranslitHTML(ex.en)}</li>`).join('')}</ul>
-          <div class="mistake"><b>⚠️ הטעות הנפוצה:</b> ${r.mistake}</div>
-          <div class="hook"><b>💡 טריק לזכור:</b> ${r.hook}</div>
+          <p>${isFrLesson?frenchTapHTML(r.body):r.body}</p>
+          <div class="formula">${isFrLesson?frenchTapHTML(r.formula):esc(r.formula)}</div>
+          <ul class="ex-list">${r.examples.map(ex=>`<li data-no-translit>${isFrLesson?clickableEnglish(ex.en):`<span class="en">${esc(ex.en)}</span>`} ${speakBtn(ex.en)}<span class="he">${ex.he}</span>${targetTranslitHTML(ex.en)}</li>`).join('')}</ul>
+          <div class="mistake"><b>⚠️ הטעות הנפוצה:</b> ${isFrLesson?frenchTapHTML(r.mistake):r.mistake}</div>
+          <div class="hook"><b>💡 טריק לזכור:</b> ${isFrLesson?frenchTapHTML(r.hook):r.hook}</div>
         </div>
       </details>`).join('')}
-      <div class="card" style="margin-top:14px"><div class="section-head"><h2>💡 עובדה שתדביק אותך</h2></div><div class="fact">${u.fact}</div></div>
+      <div class="card" style="margin-top:14px"><div class="section-head"><h2>💡 עובדה שתדביק אותך</h2></div><div class="fact">${isFrLesson?frenchTapHTML(u.fact):u.fact}</div></div>
       <div class="row" style="margin-top:14px;gap:8px">
         <button class="btn primary" style="flex:1" data-go="#/unit/${u.id}/practice">▶ ${done?'המשך לתרגל':'לתרגול היחידה'}</button>
         <button class="btn ghost" style="flex:1" data-go="#/unit/${u.id}/reading">📖 הבנת הנקרא של היחידה</button>
@@ -8723,7 +8785,7 @@ function pageUnit(unitId, section){
           : `<span class="en word-en">${esc(w.en)}</span>${translit?`<span class="pron" dir="ltr"> · ${esc(translit)}</span>`:''}`;
         const exBlock=heWord
           ? `<span dir="ltr">${esc(w.ex)}</span>${heExTranslit?` <span dir="ltr" class="muted" style="opacity:.75">(${esc(heExTranslit)})</span>`:''}<span class="he-note">${esc(w.exHe||'')}</span>`
-          : `<span class="en">${esc(w.ex)}</span><span class="he">${esc(w.exHe)}</span>`;
+          : `${isFrLesson?clickableEnglish(w.ex):`<span class="en">${esc(w.ex)}</span>`}<span class="he">${esc(w.exHe)}</span>`;
         return `<div class="word">
         <div class="word-main" data-no-translit>
           <div data-no-i18n>${head}<span class="word-he">${esc(w.he)}</span></div>
@@ -9043,12 +9105,12 @@ function practiceHTML(u){
         </div>
         <div id="practice-rule-box" class="${PRACTICE_RULE_OPEN ? '' : 'hide'}" style="margin-top:10px">
           ${activeRule ? `
-            <div class="rule-guide-body">${activeRule.body || u.lead}</div>
-            ${activeRule.formula ? `<div class="formula" style="margin:8px 0">${esc(activeRule.formula)}</div>` : ''}
-            ${activeRule.examples?.length ? `<div class="rule-guide-ex"><b>💡 דוגמה מנחה:</b> <span class="en">${activeRule.examples[0].en}</span> ${speakBtn(activeRule.examples[0].en)} <span class="muted">— ${activeRule.examples[0].he}</span></div>` : ''}
-            ${activeRule.mistake ? `<div class="mistake"><b>⚠️ שימי לב:</b> ${activeRule.mistake}</div>` : ''}
-            ${activeRule.hook ? `<div class="hook"><b>✨ טריק לזכור:</b> ${activeRule.hook}</div>` : ''}
-          ` : `<div class="rule-guide-body">${u.lead}</div>`}
+            <div class="rule-guide-body">${isFrenchLearning()?frenchTapHTML(activeRule.body||u.lead):(activeRule.body||u.lead)}</div>
+            ${activeRule.formula ? `<div class="formula" style="margin:8px 0">${isFrenchLearning()?frenchTapHTML(activeRule.formula):esc(activeRule.formula)}</div>` : ''}
+            ${activeRule.examples?.length ? `<div class="rule-guide-ex"><b>💡 דוגמה מנחה:</b> ${isFrenchLearning()?clickableEnglish(activeRule.examples[0].en):`<span class="en">${esc(activeRule.examples[0].en)}</span>`} ${speakBtn(activeRule.examples[0].en)} <span class="muted">— ${activeRule.examples[0].he}</span></div>` : ''}
+            ${activeRule.mistake ? `<div class="mistake"><b>⚠️ שימי לב:</b> ${isFrenchLearning()?frenchTapHTML(activeRule.mistake):activeRule.mistake}</div>` : ''}
+            ${activeRule.hook ? `<div class="hook"><b>✨ טריק לזכור:</b> ${isFrenchLearning()?frenchTapHTML(activeRule.hook):activeRule.hook}</div>` : ''}
+          ` : `<div class="rule-guide-body">${isFrenchLearning()?frenchTapHTML(u.lead):u.lead}</div>`}
         </div>
       </div>
       <div id="ex-host"></div>
@@ -9578,11 +9640,11 @@ function openRule(ruleId){
     <h3 style="margin-top:8px">${r.title}</h3>
     <p class="small muted">${r.short||''}</p>
     <div class="rule-body" style="padding:0;margin-top:10px">
-      <p>${r.body}</p>
-      <div class="formula">${esc(r.formula)}</div>
-      <ul class="ex-list">${r.examples.map(ex=>`<li><span class="en">${ex.en}</span> ${speakBtn(ex.en)}<span class="he">${ex.he}</span></li>`).join('')}</ul>
-      <div class="mistake"><b>⚠️ שימי לב:</b> ${r.mistake}</div>
-      <div class="hook"><b>💡 טריק:</b> ${r.hook}</div>
+      <p>${isFrenchLearning()?frenchTapHTML(r.body):r.body}</p>
+      <div class="formula">${isFrenchLearning()?frenchTapHTML(r.formula):esc(r.formula)}</div>
+      <ul class="ex-list">${r.examples.map(ex=>`<li>${isFrenchLearning()?clickableEnglish(ex.en):`<span class="en">${esc(ex.en)}</span>`} ${speakBtn(ex.en)}<span class="he">${ex.he}</span></li>`).join('')}</ul>
+      <div class="mistake"><b>⚠️ שימי לב:</b> ${isFrenchLearning()?frenchTapHTML(r.mistake):r.mistake}</div>
+      <div class="hook"><b>💡 טריק:</b> ${isFrenchLearning()?frenchTapHTML(r.hook):r.hook}</div>
     </div>
     <button class="btn primary wide" style="margin-top:12px" data-close>הבנתי, חזרה לתרגיל</button>`);
 }
@@ -13905,6 +13967,10 @@ function showVocabTooltip(anchor,word,translation='טוען תרגום…'){
 function knownWordTranslation(word){
   const cleanWord = String(word || '').trim();
   if (!cleanWord) return '';
+  if (isFrenchLearning()) {
+    const fr = frenchGloss(cleanWord);
+    if (fr) return fr;
+  }
   if (window.GEFEN_DICTIONARY) {
     const dictTrans = window.GEFEN_DICTIONARY.get(cleanWord, CURRENT_UI_LANGUAGE);
     if (dictTrans) return dictTrans;
@@ -14499,8 +14565,8 @@ document.addEventListener('keydown', e=>{
 });
 function openUnitRules(u){
   openModal(`<button class="x" data-close>✕</button><h3>📖 כללי ${u.he}</h3>
-    <p class="small muted">${u.lead}</p>
-    ${u.rules.map((r,i)=>`<details class="rule" style="margin-top:10px" ${i===0?'open':''}><summary><span class="n">${i+1}</span>${r.title}<span class="chev">▾</span></summary><div class="rule-body"><p>${r.body}</p><div class="formula">${esc(r.formula)}</div><ul class="ex-list">${r.examples.map(ex=>`<li><span class="en">${ex.en}</span> ${speakBtn(ex.en)}<span class="he">${ex.he}</span></li>`).join('')}</ul>${r.mistake?`<div class="mistake"><b>⚠️ שימי לב:</b> ${r.mistake}</div>`:''}${r.hook?`<div class="hook"><b>💡 טריק לזכור:</b> ${r.hook}</div>`:''}</div></details>`).join('')}
+    <p class="small muted">${isFrenchLearning()?frenchTapHTML(u.lead):u.lead}</p>
+    ${u.rules.map((r,i)=>`<details class="rule" style="margin-top:10px" ${i===0?'open':''}><summary><span class="n">${i+1}</span>${r.title}<span class="chev">▾</span></summary><div class="rule-body"><p>${isFrenchLearning()?frenchTapHTML(r.body):r.body}</p><div class="formula">${isFrenchLearning()?frenchTapHTML(r.formula):esc(r.formula)}</div><ul class="ex-list">${r.examples.map(ex=>`<li>${isFrenchLearning()?clickableEnglish(ex.en):`<span class="en">${esc(ex.en)}</span>`} ${speakBtn(ex.en)}<span class="he">${ex.he}</span></li>`).join('')}</ul>${r.mistake?`<div class="mistake"><b>⚠️ שימי לב:</b> ${isFrenchLearning()?frenchTapHTML(r.mistake):r.mistake}</div>`:''}${r.hook?`<div class="hook"><b>💡 טריק לזכור:</b> ${isFrenchLearning()?frenchTapHTML(r.hook):r.hook}</div>`:''}</div></details>`).join('')}
     <button class="btn primary wide" style="margin-top:12px" data-close>חזרה לתרגיל</button>`);
 }
 function handleGlobalSubmit(e){
