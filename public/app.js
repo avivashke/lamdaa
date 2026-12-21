@@ -11683,7 +11683,7 @@ function pageNews(){
           <button class="btn sm ghost" data-act="news-interests">⚙ Interests</button>
         </div>
         <div id="news-list"><p class="small muted">Loading…</p></div>
-    <p class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v24 · SW: lamdaa-shell-v24</p>
+    <p class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v25 · SW: lamdaa-shell-v25</p>
       </div>
     </div>
   `;
@@ -14536,8 +14536,9 @@ function openNewsNotifPanel(){
       <button class="btn sm ghost" data-act="update-app" style="margin-top:6px">Update app</button>
     </div>
     <div style="max-height:60vh;overflow:auto">${items}</div>
-    <div class="row" style="gap:8px;margin-top:10px">
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
       <button class="btn sm primary" data-go="#/news">Open news feed</button>
+      <button class="btn sm ghost" data-act="news-interests">News options</button>
       <button class="btn sm ghost" data-close>Close</button>
     </div>`);
   setTimeout(()=>{
