@@ -9525,6 +9525,10 @@ function openSpeakingCorner(ex){
       const data = await window.apiSync.aiChat(messages, { temperature: 0.7, max_tokens: 220 });
       const raw = data?.choices?.[0]?.message?.content || data?.reply || data?.message || data?.content || '';
       let reply = String(raw).trim();
+      if (isArabic) {
+        const cleaned = reply.replace(/^(?:We need to|The user|I should|Let'?s|Sure|Okay)[\s\S]*?(?=[\u0600-\u06FF]|$)/i, '').trim();
+        if (cleaned && /[\u0600-\u06FF]/.test(cleaned)) reply = cleaned;
+      }
       if (isArabic && !/[\u0600-\u06FF]/.test(reply)) {
         reply = 'أحسنت! جرّب جملة وحدة بالعامية: بدّي قهوة وسط، لو سمحت.';
       }
@@ -9570,7 +9574,11 @@ function openSpeakingCorner(ex){
       const data = await window.apiSync.aiChat(messages, { temperature: 0.7, max_tokens: 220 });
       const raw = data?.choices?.[0]?.message?.content || data?.reply || data?.message || data?.content || '';
       let reply = String(raw).trim();
-      if (isArabic && !/[\u0600-\u06FF]/.test(reply)) reply = 'قل جملة وحدة بالعامية: بدّي قهوة وسط، لو سمحت.';
+      if (isArabic) {
+        const cleaned = reply.replace(/^(?:We need to|The user|I should|Let'?s|Sure|Okay)[\s\S]*?(?=[\u0600-\u06FF]|$)/i, '').trim();
+        if (cleaned && /[\u0600-\u06FF]/.test(cleaned)) reply = cleaned;
+      }
+      if (isArabic && !/[\u0600-\u06FF]/.test(reply)) reply = 'قُل جملة وحدة بالعامية: بدّي قهوة وسط، لو سمحت.';
       if (!reply) reply = 'Say one sentence using what you just learned.';
       append('assistant', reply);
       messages.push({ role: 'assistant', content: reply });

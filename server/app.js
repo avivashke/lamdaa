@@ -6297,7 +6297,20 @@ export async function handleAiChat(req, res) {
       max_tokens,
       timeout: 20_000,
     }, req);
-
+    // Strip leaked reasoning and keep a short user-facing reply.
+    try {
+      const content = payload?.choices?.[0]?.message?.content;
+      if (typeof content === 'string') {
+        let t = content.trim();
+        // remove common reasoning leaks
+        t = t.replace(/^(?:We need to|The user|I should|Let'?s|Sure|Okay)[\s\S]*?(?=[\u0600-\u06FF]|$)/i, '').trim();
+        if (!t && /[\u0600-\u06FF]/.test(content)) {
+          const m = content.match(/[\u0600-\u06FF][^\n]{0,180}/g);
+          if (m && m.length) t = m[m.length - 1].trim();
+        }
+        if (t) payload.choices[0].message.content = t;
+      }
+    } catch {}
     res.json(payload);
   } catch (e) {
     // Graceful degradation: never leave the student without a reply.
