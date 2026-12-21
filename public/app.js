@@ -9469,6 +9469,96 @@ function markProg(ex,ok){
   p.done=true; p.seen=(p.seen||0)+1; p.ts=Date.now();
   if(ok){ p.correct=(p.correct||0)+1; if(p.seen===1) p.first=true; }
   else p.wrong=(p.wrong||0)+1;
+  // Speaking corner cadence: every 4 regular exercises.
+  S.speakingCorners = S.speakingCorners || { sinceLast:0, completed:0 };
+  S.speakingCorners.sinceLast = (S.speakingCorners.sinceLast||0) + 1;
+  if (S.speakingCorners.sinceLast >= 4) {
+    S.speakingCorners.sinceLast = 0;
+    setTimeout(function(){ try { openSpeakingCorner(ex); } catch(e){ console.warn(e); } }, 700);
+  }
+}
+
+function openSpeakingCorner(ex){
+  const mat = (function(){
+    const accepted = (typeof currentAccepted === 'function') ? currentAccepted() : [];
+    const answer = Array.isArray(accepted) ? accepted.join(' / ') : String(accepted || '');
+    return { lang: CURRENT_LEARNER_PROFILE?.learningLanguage || 'English', q: ex?.q || '', answer: answer, rule: ex?.rule || '' };
+  })();
+  const isArabic = /arab/i.test(mat.lang);
+  const systemPrompt = isArabic
+    ? 'You are a friendly speaking coach. Use Palestinian urban spoken Arabic (ammiya) ONLY. NEVER fusha/MSA. Keep it short (1-2 turns). Give brief encouraging feedback and a natural model answer.'
+    : 'You are a friendly speaking coach for ' + mat.lang + '. Keep it short (1-2 turns). Give brief encouraging feedback and a natural model answer.';
+  const goal = mat.q ? ('Practice using: "' + mat.q + '" (answer: "' + mat.answer + '").') : 'Practice speaking about what you just learned.';
+  const messages = [ { role: 'system', content: systemPrompt }, { role: 'user', content: 'I just finished an exercise. ' + goal + ' Ask me to say one sentence, then give feedback.' } ];
+  const modalHtml = '<div class="page" style="max-width:520px;margin:auto"><h2>Speaking corner</h2><p class="small muted">Short speaking practice on what you just learned (every 4 exercises).</p><div id="sc-chat" style="max-height:240px;overflow:auto;border:1px solid #ddd;padding:8px;border-radius:8px;margin:8px 0"></div><textarea id="sc-input" rows="2" style="width:100%" placeholder="Type or speak..."></textarea><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn primary sm" id="sc-send">Send</button><button class="btn ghost sm" id="sc-extend">Extend</button><button class="btn ghost sm" id="sc-skip">Skip</button><button class="btn ghost sm" id="sc-mic">Mic</button></div><p class="tiny muted" id="sc-status"></p></div>';
+  openModal(modalHtml);
+  const chatEl = document.getElementById('sc-chat');
+  const inputEl = document.getElementById('sc-input');
+  const statusEl = document.getElementById('sc-status');
+  let turns = 0;
+  function append(role, text){
+    const div = document.createElement('div');
+    div.style.margin = '4px 0';
+    div.innerHTML = '<b>' + (role === 'user' ? 'You' : 'Coach') + ':</b> ' + esc(text);
+    chatEl.appendChild(div);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+  async function sendOne(){
+    const text = (inputEl.value || '').trim();
+    if (!text) return;
+    inputEl.value = '';
+    append('user', text);
+    messages.push({ role: 'user', content: text });
+    statusEl.textContent = 'Thinking...';
+    try {
+      const data = await window.apiSync.aiChat(messages, { temperature: 0.7, max_tokens: 220 });
+      const reply = (data && (data.reply || data.message || data.content) ? (data.reply || data.message || data.content) : 'Nice try! Keep going.').trim();
+      append('assistant', reply);
+      messages.push({ role: 'assistant', content: reply });
+      turns++;
+      if (turns === 1) {
+        S.speakingCorners = S.speakingCorners || { sinceLast:0, completed:0 };
+        S.speakingCorners.completed = (S.speakingCorners.completed||0) + 1;
+        try { save(); } catch(e){}
+      }
+      statusEl.textContent = turns >= 2 ? 'You can extend or finish.' : '';
+    } catch (e) {
+      statusEl.textContent = 'AI unavailable. You can continue with regular exercises.';
+      append('assistant', 'AI is busy right now. Try again later or skip.');
+    }
+  }
+  document.getElementById('sc-send').onclick = sendOne;
+  document.getElementById('sc-skip').onclick = function(){ closeModal(); };
+  document.getElementById('sc-extend').onclick = function(){
+    messages.push({ role: 'user', content: 'Please continue with one more short exchange.' });
+    sendOne();
+  };
+  const micBtn = document.getElementById('sc-mic');
+  if (micBtn) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { micBtn.disabled = true; }
+    else {
+      micBtn.onclick = function(){
+        const r = new SR();
+        r.lang = isArabic ? 'ar-PS' : (mat.lang === 'Spanish' ? 'es-ES' : (mat.lang === 'French' ? 'fr-FR' : 'en-US'));
+        r.onresult = function(e){ inputEl.value = e.results[0][0].transcript; };
+        r.start();
+        statusEl.textContent = 'Listening...';
+      };
+    }
+  }
+  // initial coach prompt
+  (async function(){
+    try {
+      messages.push({ role: 'user', content: 'Start with a short prompt.' });
+      const data = await window.apiSync.aiChat(messages, { temperature: 0.7, max_tokens: 220 });
+      const reply = (data && (data.reply || data.message || data.content) ? (data.reply || data.message || data.content) : 'Say one sentence using what you just learned.').trim();
+      append('assistant', reply);
+      messages.push({ role: 'assistant', content: reply });
+    } catch (e) {
+      append('assistant', 'AI is busy. You can skip and continue exercises.');
+    }
+  })();
 }
 function showFeedback(ok,gain){
   const ex=QS.ex, slot=$('#fb-slot'); if(!slot) return;
