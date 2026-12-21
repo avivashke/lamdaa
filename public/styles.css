@@ -2948,6 +2948,9 @@ html[data-color-mode="light"] .gemini-msg-foot{border-top-color:var(--line)}
     background:rgba(10,18,30,.98);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
     box-shadow:0 26px 60px -22px rgba(0,0,0,.95);
   }
+  /* keep news bell visible on mobile for Aviv/admin */
+  #news-notif-bell{ position:relative; flex:none; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; z-index:5; }
+  #news-notif-bell .badge{ position:absolute; top:2px; inset-inline-end:2px; }
   .topbar.more-open .topbar-nav{display:flex;animation:fadeUp .16s ease both}
   .topbar-nav .topbar-action{
     width:100%;justify-content:flex-start;min-height:48px;padding:12px 14px;
@@ -3925,3 +3928,22 @@ html[data-color-mode="light"] .lp-reading-story{background:#ffffff}
   .conv-body{flex-direction:column}
   .conv-rail:not(.open){height:34px;width:100%}
 }
+
+/* Global audio pause/stop control */
+.global-audio-stop {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #334155);
+  background: var(--card, #1e293b);
+  color: var(--ink, #f1f5f9);
+  font-weight: 700;
+  font-size: 0.95rem;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+  cursor: pointer;
+}
+.global-audio-stop[hidden] { display: none; }

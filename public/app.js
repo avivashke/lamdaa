@@ -5513,9 +5513,13 @@ function calculatePlacementScores(answers){
   const questions = activePlacementQuestions();
   if (lang !== 'English' && window.LAMDA_LANG_MODULES?.PLACEMENT_BY_LANGUAGE?.[lang]) {
     let vocab = 0, reading = 0, sentence = 0, verb = 0, total = 0;
+    const catMap = {};
     questions.forEach(q => {
+      const c = q.category || 'other';
+      if (!catMap[c]) catMap[c] = { label: c, correct: 0, total: 0 };
+      catMap[c].total++;
       if (answers[q.id] === 'correct') {
-        total++;
+        total++; catMap[c].correct++;
         if (q.category === 'vocab') vocab++;
         else if (q.category === 'reading') reading++;
         else if (q.category === 'grammar') sentence++;
@@ -5529,7 +5533,9 @@ function calculatePlacementScores(answers){
     if (ratio >= 0.9) { level = 'B1'; levelLabel = 'B1 (עצמאי)'; }
     else if (ratio >= 0.6) { level = 'A2'; levelLabel = 'A2 (בסיסי מתקדם)'; }
     else if (ratio >= 0.4) { level = 'A1+'; levelLabel = 'A1+ (בסיסי מבוסס)'; }
-    return { vocab, reading, sentence, verb, total, maxTotal: maxQ, level, levelLabel };
+    const catLabels = { vocab:'אוצר מילים', reading:'הבנת הנקרא', grammar:'דקדוק', verb:'פועל/שימוש' };
+    const categories = Object.entries(catMap).map(([k,v]) => ({ ...v, label: catLabels[k] || k }));
+    return { vocab, reading, sentence, verb, total, maxTotal: maxQ, level, levelLabel, categories };
   }
 
   let vocab = 0;
@@ -5559,12 +5565,69 @@ function calculatePlacementScores(answers){
   else if (total >= 6) { level = 'A2'; levelLabel = 'A2 (בסיסי מתקדם)'; }
   else if (total >= 4) { level = 'A1+'; levelLabel = 'A1+ (בסיסי מבוסס)'; }
 
-  return { vocab, reading, sentence, verb, total, maxTotal: 10, level, levelLabel };
+  const categories = [
+    { label:'אוצר מילים', correct:vocab, total:3 },
+    { label:'הבנת הנקרא', correct:reading, total:2 },
+    { label:'מבנה משפט', correct:sentence, total:2 },
+    { label:'דקדוק וזמנים', correct:verb, total:3 },
+  ];
+  return { vocab, reading, sentence, verb, total, maxTotal: 10, level, levelLabel, categories };
 }
 
 function openStudentSignup(defaultLang){
   resetOnboardingState();
   if (defaultLang) ONBOARDING_STATE.learningLanguage = defaultLang;
+  renderOnboardingModal();
+}
+
+function assessmentKeyForLang(lang){ return String(lang||PRIMARY_LEARNING_LANGUAGE||'English'); }
+function hasAssessmentForLang(lang){
+  const k=assessmentKeyForLang(lang);
+  const map = (S && S.assessmentByLang) || {};
+  if(map[k] && map[k].completedAt) return true;
+  const acc = window.apiSync?.user?.();
+  if(acc && acc.assessmentResults && (acc.assessmentResults.language||PRIMARY_LEARNING_LANGUAGE)===k && acc.assessmentResults.completedAt) return true;
+  return false;
+}
+function markAssessmentDone(lang, result){
+  if(!S.assessmentByLang) S.assessmentByLang={};
+  S.assessmentByLang[assessmentKeyForLang(lang)] = { completedAt:new Date().toISOString(), level:result?.level||'', version:1 };
+  saveNow();
+}
+let DIAGNOSTIC_OPEN=false;
+function maybeTriggerDiagnostic(){
+  try{
+    const u = window.apiSync?.user?.();
+    if(!u || window.adminApi?.impersonatingStudent?.()) return;
+    if(sessionStorage.getItem('placementDismissed')==='1') return;
+    const root=parts()[0]||'home';
+    const practiceRoots=new Set(['home','learn','unit','review','drill','cards','chat','speak','reading','alefbet']);
+    if(!practiceRoots.has(root)) return;
+    const lang = CURRENT_LEARNER_PROFILE?.learningLanguage || S?.settings?.learningLanguage || PRIMARY_LEARNING_LANGUAGE || 'English';
+    if(hasAssessmentForLang(lang)) return;
+    if(DIAGNOSTIC_OPEN) return;
+    DIAGNOSTIC_OPEN=true;
+    openDiagnosticPlacement(lang);
+  }catch(e){ console.warn('diagnostic trigger',e); }
+}
+function openDiagnosticPlacement(lang){
+  ONBOARDING_STATE = {
+    step: 0,
+    name: window.apiSync?.user?.()?.username || S.name || '',
+    username: window.apiSync?.user?.()?.username || '',
+    password: '',
+    confirmPassword: '',
+    gender: CURRENT_LEARNER_GENDER || 'female',
+    interests: Array.isArray(CURRENT_LEARNER_PROFILE?.interests)&&CURRENT_LEARNER_PROFILE.interests.length?CURRENT_LEARNER_PROFILE.interests:['Animals and nature'],
+    learningLanguage: lang || 'English',
+    parentPhones: ['','',''],
+    parentNames: ['','',''],
+    quizIndex: 0,
+    answers: {},
+    error: '',
+    submitting: false,
+    diagnosticOnly: true,
+  };
   renderOnboardingModal();
 }
 
@@ -5582,7 +5645,18 @@ function renderOnboardingModal(){
     </div>
   `;
 
-  if (st.step === 1) {
+  if (st.step === 0) {
+    bodyHtml = `
+      <div class="auth-head">
+        <h3>✨ בדיקת רמה קצרה</h3>
+        <p class="small muted" style="line-height:1.8; direction:rtl; text-align:right; margin-top:8px;">
+          זו בדיקה קצרה של כשלוש דקות. היא עוזרת ל-Lomda להתאים את הלמידה בדיוק בשבילך. הבדיקה מוצאת את הרמה שלך בשפה שאתה לומד, מתאימה את השלבים והתרגילים, וכך תמיד תהיה מאותגר ברמה הנכונה — לא קל מדי ולא קשה מדי. זו לא בחינה ואין עובר/נכשל.
+        </p>
+      </div>
+      <button type="button" class="btn primary wide" data-act="diagnostic-start-quiz" style="margin-top:14px; font-weight:700;">להתחיל את הבדיקה</button>
+      <button type="button" class="btn ghost wide" data-act="diagnostic-dismiss" style="margin-top:8px; font-weight:600;">אחר כך</button>
+    `;
+  } else if (st.step === 1) {
     bodyHtml = `
       <div class="auth-head">
         <h3>✨ הרשמת תלמיד חדש</h3>
@@ -5727,10 +5801,20 @@ function renderOnboardingModal(){
         </div>
       `;
     } else {
+      const skillRows = (scores.categories||[]).map(c => {
+        const pct = c.total ? Math.round((c.correct/c.total)*100) : 0;
+        const label = pct >= 70 ? 'חוזק' : (pct >= 40 ? 'ביניים' : 'צריך חיזוק');
+        return `<div style="display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid rgba(255,255,255,.08);"><span>${esc(c.label)}</span><span style="font-weight:700;">${c.correct}/${c.total} · ${label}</span></div>`;
+      }).join('');
+      const stageNum = ({'A1':1,'A1+':1,'A2':2,'B1':2,'B2':3}[scores.level] || 1);
+      const nextStep = st.diagnosticOnly ? 'נמשיך מהשלב שהותאם לך בתרגול.' : 'נבנה לך מסלול מתאים ונמשיך לשלב הזה.';
+      const actionBtn = st.diagnosticOnly
+        ? `<button type="button" class="btn primary wide" data-act="diagnostic-finish" style="padding:14px; font-size:1.05rem; font-weight:800; border-radius:12px;">המשך ללמידה</button>`
+        : `<button type="button" class="btn primary wide" data-act="onboarding-submit-registration" style="padding:14px; font-size:1.05rem; font-weight:800; border-radius:12px;">🚀 יצירת הלומדה שלי ב${esc(learningLanguageLabel(st.learningLanguage))} והתחלת למידה!</button>`;
       bodyHtml = `
         <div class="auth-head">
-          <h3>🎉 תוצאות המבדק והלומדה האישית</h3>
-          <p class="small muted">הניתוח הסתיים בהצלחה! הנה תמונת המצב הפדגוגית שלך והרמה שהותאמה עבורך:</p>
+          <h3>🎉 תוצאות בדיקת הרמה</h3>
+          <p class="small muted">סיימנו. הנה הרמה שלך ומה שכדאי לעשות עכשיו.</p>
         </div>
         ${stepPills}
         ${st.error ? `<div class="auth-error" role="alert">${esc(st.error)}</div>` : ''}
@@ -5738,17 +5822,25 @@ function renderOnboardingModal(){
         <div class="level-banner" style="margin:14px 0; padding:14px; border-radius:12px; background:linear-gradient(135deg, rgba(var(--primary-rgb),.18), rgba(45,212,191,.12)); border:1px solid var(--lime); text-align:center;">
           <div class="small muted">שפת לימוד: <b>${esc(learningLanguageLabel(st.learningLanguage))}</b></div>
           <div style="font-size:1.5rem; font-weight:800; color:var(--lime); margin:4px 0;">${esc(scores.levelLabel)}</div>
-          <div class="small">ציון כולל: ${scores.total} מתוך ${maxQ} שאלות</div>
+          <div class="small">ציון כולל: ${scores.total} מתוך ${maxQ}</div>
+        </div>
+
+        <div style="margin:10px 0 14px 0;">
+          <div style="font-weight:700; margin-bottom:6px;">חוזקות ופערים לפי תחום</div>
+          <div class="small" style="direction:rtl;">${skillRows || '<div class="muted">אין פירוט תחומים.</div>'}</div>
+        </div>
+
+        <div class="small" style="margin-bottom:14px; line-height:1.7; direction:rtl; text-align:right;">
+          <div><strong>שלב התחלה מותאם:</strong> שלב ${stageNum}</div>
+          <div><strong>הצעד הבא:</strong> ${esc(nextStep)}</div>
         </div>
 
         <div style="margin-bottom:16px; font-size:0.9rem; line-height:1.5;">
-          <strong>🎯 נושאי העניין הנבחרים ללומדה:</strong><br>
-          <span style="color:var(--cyan); font-weight:600;">${esc(st.interests.join(' · '))}</span>
+          <strong>🎯 תחומי עניין ללמידה:</strong><br>
+          <span style="color:var(--cyan); font-weight:600;">${esc((st.interests||[]).join(' · ') || '—')}</span>
         </div>
 
-        <button type="button" class="btn primary wide" data-act="onboarding-submit-registration" style="padding:14px; font-size:1.05rem; font-weight:800; border-radius:12px;">
-          🚀 יצירת הלומדה שלי ב${esc(learningLanguageLabel(st.learningLanguage))} והתחלת למידה!
-        </button>
+        ${actionBtn}
       `;
     }
   }
@@ -5863,7 +5955,40 @@ function handleOnboardingPrevQuiz(){
   }
 }
 
+async function handleDiagnosticSubmit(){
+  if (ONBOARDING_STATE.submitting) return;
+  ONBOARDING_STATE.submitting = true;
+  ONBOARDING_STATE.error = '';
+  renderOnboardingModal();
+  const scores = calculatePlacementScores(ONBOARDING_STATE.answers);
+  const lang = ONBOARDING_STATE.learningLanguage || 'English';
+  try {
+    const res = await window.apiSync.saveAssessment({
+      scores: { vocab: scores.vocab, reading: scores.reading, sentence: scores.sentence, verb: scores.verb, total: scores.total },
+      answers: ONBOARDING_STATE.answers,
+      language: lang,
+    });
+    if (res && res.user) {
+      setStudentIdentity(res.user);
+      S.settings.level = res.user.level || S.settings.level;
+      if (res.moduleStage && res.moduleStage > (S.moduleStage||1)) S.moduleStage = res.moduleStage;
+    }
+    markAssessmentDone(lang, { level: scores.level });
+    DIAGNOSTIC_OPEN=false;
+    closeModal();
+    render();
+    updateHeader();
+    toast('🎉 האבחון הושלם — Lomda מותאם לרמה שלך!');
+  } catch (err) {
+    ONBOARDING_STATE.submitting = false;
+    ONBOARDING_STATE.error = err.message || 'שגיאה בשמירת האבחון';
+    DIAGNOSTIC_OPEN=false;
+    renderOnboardingModal();
+  }
+}
+
 async function handleOnboardingSubmitRegistration(){
+  if (ONBOARDING_STATE.diagnosticOnly) { await handleDiagnosticSubmit(); return; }
   if (ONBOARDING_STATE.submitting) return;
   ONBOARDING_STATE.submitting = true;
   ONBOARDING_STATE.error = '';
@@ -6209,11 +6334,19 @@ function stopSpeaking(){
     if('speechSynthesis' in window) speechSynthesis.cancel();
   }catch(e){}
   updateChatSpeakButtons();
+  updateGlobalAudioStop();
+}
+function updateGlobalAudioStop(){
+  const btn=document.getElementById('global-audio-stop');
+  if(!btn) return;
+  const playing = SPEAKING_TOKEN>0 && (ACTIVE_TTS_AUDIO || SPEAK_CTRL);
+  btn.hidden = !playing;
 }
 function playServerTtsChunks(chunks, langPrefix, rate, token, finishAll, startIdx=0){
   let idx=startIdx;
   let paused=false;
   let currentAudio=null;
+  let failCount=0;
   const playNext=()=>{
     if(SPEAKING_TOKEN!==token || paused) return;
     if(idx>=chunks.length){ finishAll(true); return; }
@@ -6228,34 +6361,41 @@ function playServerTtsChunks(chunks, langPrefix, rate, token, finishAll, startId
       ACTIVE_TTS_AUDIO=null;
       currentAudio=null;
       idx++;
+      failCount=0;
       if(idx>=chunks.length) finishAll(true);
       else SPEAK_CHUNK_TIMER=setTimeout(playNext, 110);
     };
-    audio.onerror=()=>{
+    const onFail=()=>{
       if(SPEAKING_TOKEN!==token) return;
       ACTIVE_TTS_AUDIO=null;
       currentAudio=null;
-      finishAll(false);
+      failCount++;
+      if(failCount<=1){
+        // one retry per chunk, then skip to next chunk; do not loop
+        SPEAK_CHUNK_TIMER=setTimeout(playNext, 250);
+      }else{
+        idx++; failCount=0;
+        if(idx>=chunks.length) finishAll(false);
+        else SPEAK_CHUNK_TIMER=setTimeout(playNext, 110);
+      }
     };
-    audio.play().catch(()=>{
-      if(SPEAKING_TOKEN!==token) return;
-      ACTIVE_TTS_AUDIO=null;
-      currentAudio=null;
-      finishAll(false);
-    });
+    audio.onerror=onFail;
+    audio.play().catch(onFail);
   };
-  // עצירה והמשך אמיתיים: <audio> תומך ב-pause/resume בכל הדפדפנים (בשונה מ-speechSynthesis באנדרואיד).
+  // Pause/resume: <audio> supports pause/resume in all browsers (unlike speechSynthesis on Android).
   SPEAK_CTRL={
     pause(){
       paused=true;
       clearTimeout(SPEAK_CHUNK_TIMER); SPEAK_CHUNK_TIMER=null;
       if(currentAudio){ try{ currentAudio.pause(); }catch(e){} }
+      updateGlobalAudioStop();
     },
     resume(){
       if(!paused) return;
       paused=false;
       if(currentAudio && currentAudio.paused){ currentAudio.play().catch(()=>{}); }
       else playNext();
+      updateGlobalAudioStop();
     },
   };
   playNext();
@@ -6316,7 +6456,13 @@ function playDialectAudio(file, token, finishAll, rate, onFail){
 function noAudioModeOn(){ return Boolean(S?.settings?.noAudioMode); }
 function speak(text, rate, options={}){
   try{
+    // Respect the sound on/off setting: do not play when sound is disabled.
+    if(S?.settings?.sound===false || S?.settings?.noAudioMode){
+      if(typeof options.onDone==='function') options.onDone();
+      return;
+    }
     const token=++SPEAKING_TOKEN;
+    window.__SPEAKING_TEXT=String(text||'');
     clearInterval(SPEAK_KEEPALIVE); SPEAK_KEEPALIVE=null;
     clearTimeout(SPEAK_CHUNK_TIMER); SPEAK_CHUNK_TIMER=null;
     if(ACTIVE_TTS_AUDIO){
@@ -6328,6 +6474,7 @@ function speak(text, rate, options={}){
     SPEAK_CTRL=null;
     SPEAKING_CHAT_INDEX=Number.isInteger(options.chatIndex)?options.chatIndex:null;
     updateChatSpeakButtons();
+    updateGlobalAudioStop();
 
     const rawText=String(text||'');
     const hasArabic=/[\u0600-\u06FF]/.test(rawText);
@@ -6381,11 +6528,8 @@ function speak(text, rate, options={}){
     // If no native voice for this language is installed (very common for Arabic) or speechSynthesis is unavailable,
     // immediately stream crisp MP3 audio via /api/tts!
     // French: browser voices are often missing or silent, so always stream French audio from /api/tts.
-    if(hasArabic && !dialectFile && !voice){
-      // No Palestinian dialect recording and no Levantine voice: do not fall back to fusha/MSA TTS.
-      finishAll(true);
-      return;
-    }
+    // No Palestinian dialect recording and no Levantine voice: fall back to server TTS instead of silence.
+    // (Manifest note: sentences without a recording fall back to system TTS.)
     if(!('speechSynthesis' in window) || !voice || langPrefix==='fr'){
       playServerTtsChunks(chunks, langPrefix, finalRate, token, finishAll, 0);
       return;
@@ -7550,6 +7694,8 @@ function renderCoreFoundationsSection({compact=false}={}){
   </section>`;
 }
 let CURRENT_MODULE_STAGE=1;
+let NEWS_Q='',NEWS_SRC='',NEWS_LANG='';
+let NEWS_ARTICLE=null;
 let ACTIVE_CONTINUATION_META=null;
 function courseSnapshot(){
   const totalExercises=UNITS.reduce((sum,u)=>sum+(u.exercises?.length||0),0);
@@ -7703,12 +7849,18 @@ function installCurriculum(result,force=false){
   if (__totalEx === 0 && window.__lastNonEmptyUnits && window.__lastNonEmptyUnits.length) {
     // Real fallback: reuse the last non-empty module's units as review practice.
     UNITS = JSON.parse(JSON.stringify(window.__lastNonEmptyUnits));
+    // Mark each unit as review practice so the UI can label it clearly.
+    UNITS.forEach(u => { u.isReviewPractice = true; if(u.title) u.title = 'תרגול חזרה: ' + u.title; });
     buildData();
     rebuildScenarioMap();
     S.emptyModuleFlagged = (S.emptyModuleFlagged||0) + 1;
+    S.reviewPracticeMode = true;
+    window.__REVIEW_PRACTICE_MODE = true;
     try { save(); } catch(e){}
     try { toast('מודול ההמשך ריק — נפתח תרגול חזרה מהמודול הקודם'); } catch(e){}
   } else if (__totalEx > 0) {
+    window.__REVIEW_PRACTICE_MODE = false;
+    if(S) S.reviewPracticeMode = false;
     window.__lastNonEmptyUnits = JSON.parse(JSON.stringify(UNITS));
   }
 
@@ -9497,31 +9649,49 @@ function markProg(ex,ok){
 
 function arabicCoachReply(userText){
   const t = String(userText || '').trim();
-  const low = t.toLowerCase();
-  let ack = 'أحسنت!';
-  let model = 'بدّي قهوة وسط، لو سمحت.';
-  let q = 'شو رأيك؟';
-  if (/سلام|هلا|مرحبا|كيفك|صباح|مساء/.test(t)) { ack='أهلاً وسهلاً!'; model='أهلاً، كيفك اليوم؟'; q='شو أخبارك؟'; }
-  else if (/ما بدّيش|ما أريد|لا أريد|ما أبي/.test(t)) { ack='ما في مشكلة.'; model='ما بدّيش، شكرًا.'; q='شو بدّك بدلها؟'; }
-  else if (/بدّي|أريد|أبي/.test(t)) { ack='ممتاز!'; model='بدّي قهوة وسط، لو سمحت.'; q='قدّيش الحساب؟'; }
-  else if (/وين/.test(t)) { ack='هذا سؤال جيد.'; model='وين المحطة؟'; q='وين تبي تذهب؟'; }
-  else if (/ليش/.test(t)) { ack='سؤال جيد.'; model='ليش؟'; q='ليش تبي هذا؟'; }
-  else if (/هلّأ|الحين|الآن/.test(t)) { ack='بالضبط.'; model='هلّأ ما بقدر.'; q='متى بقدر؟'; }
-  else if (/شكر|يعطيك|يسلمو/.test(t)) { ack='عافاك الله!'; model='يعطيك العافية!'; q='شو بقي؟'; }
-  return ack + ' ' + model + ' ' + q;
+  // Deterministic Palestinian urban 'ammiya coach: warm acknowledgement + model phrase + one follow-up question.
+  if (/سلام|هلا|مرحبا|أهلا|صباح|مساء|كيفك|شو أخبارك/.test(t)) {
+    return 'أهلاً وسهلاً! نورت. كيفك اليوم؟ شو أخبارك؟';
+  }
+  if (/ما بدّيش|ما بدي|ما بدنا|ما أريد|لا أريد|ما أبي/.test(t)) {
+    return 'ولا يهمّك، مفهوم. ما بدّيش هلّأ، شكرًا. شو بدّك بدل هيك؟';
+  }
+  if (/بدّي|بدي|بدنا|أريد|أبي/.test(t)) {
+    if (/قهوة|اهوة|قهو/.test(t)) return 'تمام، طلب حلو. بدّي قهوة وسط، لو سمحت. بتحبّها سادة ولا وسط؟';
+    return 'تمام، فهمت عليك. بدّي إشي خفيف هلّأ، لو سمحت. إنت شو بدّك؟';
+  }
+  if (/وين/.test(t)) {
+    return 'سؤال منيح. وين بدّك تروح؟ امشي دغري وبعدين لف يمين. إنت وين ساكن؟';
+  }
+  if (/ليش|ليه/.test(t)) {
+    return 'سؤال حلو. ليش؟ عشان هيك أحسن. إنت ليش بتسأل؟';
+  }
+  if (/هلّأ|هسا|الحين|الآن/.test(t)) {
+    return 'تمام، هلّأ واضح. هلّأ بقدر أساعدك شوي شوي. شو بدّك تعمل هلّأ؟';
+  }
+  if (/شكر|يسلمو|يعطيك|تسلم/.test(t)) {
+    return 'عفوًا، ولا يهمّك. يسلمو إيديك! بدّك تتعلّم جملة كمان؟';
+  }
+  if (/قدّيش|اديش|كم/.test(t)) {
+    return 'تمام. قدّيش بدّك؟ الحساب بسيط. شو بدّك تشتري؟';
+  }
+  // Default: sensible 'ammiya follow-up
+  return 'تمام، فهمت عليك. خلّينا نحكي بالعامية شوي شوي. شو بتحب نحكي عنه اليوم؟';
 }
 function isValidArabicReply(reply, userText){
   const r = String(reply || '').trim();
   if (!/[\u0600-\u06FF]/.test(r)) return false;
   if (/[A-Za-z]{4,}/.test(r)) return false;
-  if (/We need to|The user|I should|developer|Let'?s/i.test(r)) return false;
-  const words = r.match(/[؀-ۿ]+/g) || [];
+  if (/We need to|The user|I should|developer|Let'?s|Sure|Okay|As an AI/i.test(r)) return false;
+  const words = r.match(/[\u0600-\u06FF\u0640]+/g) || [];
   if (words.length < 3) return false;
-  const norm = (s) => String(s||'').replace(/["'،؟!.,:()\-]/g,'').trim();
+  const norm = (s) => String(s||'').replace(/["'،؟!.,:()\-\s]/g,'').trim();
   const u = norm(userText);
-  if (u && norm(r) === u) return false; // echo
-  // also reject if reply is just the user text plus punctuation
-  if (u && norm(r).startsWith(u) && norm(r).length <= u.length + 4) return false;
+  const nr = norm(r);
+  if (u && nr === u) return false; // echo
+  // reject if reply is basically just the user text repeated
+  if (u && nr.startsWith(u) && nr.length <= u.length + 6) return false;
+  if (u && u.length > 3 && nr.includes(u) && nr.length <= u.length + 10) return false;
   return true;
 }
 function openSpeakingCorner(ex){
@@ -11484,6 +11654,178 @@ function nextSpeak(){
 }
 
 /* ================= stats ================= */
+function pageNews(){
+  setTimeout(mountNews, 0);
+  return `
+    <div class="page">
+      <div class="card">
+        <h3>📰 חדשות והיסטוריה</h3>
+        <p class="small muted">Feed (Aviv-only private items).</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0">
+          <input id="news-q" placeholder="search" value="${escA(NEWS_Q||'')}" style="flex:1;min-width:120px">
+          <button class="btn sm" data-act="news-search">Search</button>
+          <button class="btn sm ghost" data-act="news-interests">⚙ Interests</button>
+        </div>
+        <div id="news-list"><p class="small muted">Loading…</p></div>
+      </div>
+    </div>
+  `;
+}
+async function mountNews(){
+  const list=document.getElementById('news-list');
+  if(!list) return;
+  let articles=[];
+  try { const r=await window.apiSync.newsFeed({q:NEWS_Q||'',source:NEWS_SRC||'',lang:NEWS_LANG||''}); articles=r.articles||[]; } catch(e){ articles=[]; }
+  list.innerHTML = articles.map(a=>`
+    <div class="card" style="margin:8px 0;padding:10px">
+      <div style="font-weight:700">${esc(a.title)}</div>
+      <div class="tiny muted">${esc(a.source?.platform||'')} · ${esc(a.source?.group||'')} · ${(a.date||'').slice(0,10)} ${(a.matchedInterests||[]).length? '· matches: '+esc((a.matchedInterests||[]).join(', ')):''}</div>
+      <div class="small">${esc(a.summary||'')}</div>
+      <div class="row" style="gap:6px;margin-top:6px">
+        <button class="btn xs" data-act="news-open" data-id="${escA(a.id)}">Read</button>
+        <button class="btn xs ghost" data-act="news-bookmark" data-id="${escA(a.id)}">${(a.bookmarkedBy||[]).includes((window.apiSync.user()||{}).id)?'★':'☆'}</button>
+        <button class="btn xs ghost" data-act="news-markread" data-id="${escA(a.id)}">Mark read</button>
+      </div>
+    </div>
+  `).join('') || '<p class="small muted">No articles yet.</p>';
+}
+
+async function openNewsReader(a){
+  const orig = (a.body||[]).join('\n') || a.summary || '';
+  const cacheKey = 'news-reader:'+a.id;
+  let cache = {}; try { cache = JSON.parse(localStorage.getItem(cacheKey)||'{}'); } catch(e){}
+  const langs = [{code:'orig',label:'Original'},{code:'en',label:'English'},{code:'he',label:'Hebrew'},{code:'fr',label:'French'},{code:'es',label:'Spanish'},{code:'ar',label:'Arabic'},{code:'de',label:'German'},{code:'ru',label:'Russian'},{code:'it',label:'Italian'},{code:'pt',label:'Portuguese'},{code:'nl',label:'Dutch'},{code:'pl',label:'Polish'},{code:'tr',label:'Turkish'},{code:'ja',label:'Japanese'},{code:'ko',label:'Korean'},{code:'zh-CN',label:'Chinese (Simplified)'},{code:'hi',label:'Hindi'},{code:'bn',label:'Bengali'},{code:'th',label:'Thai'},{code:'vi',label:'Vietnamese'},{code:'id',label:'Indonesian'},{code:'ms',label:'Malay'},{code:'sv',label:'Swedish'},{code:'no',label:'Norwegian'},{code:'da',label:'Danish'},{code:'fi',label:'Finnish'},{code:'cs',label:'Czech'},{code:'ro',label:'Romanian'},{code:'hu',label:'Hungarian'},{code:'el',label:'Greek'},{code:'uk',label:'Ukrainian'},{code:'fa',label:'Persian'}];
+  let selected = cache.lang || 'orig';
+  let showOrig = cache.showOrig !== false;
+  let showTrans = cache.showTrans !== false;
+  let showTranslit = cache.showTranslit !== false;
+  const box = document.createElement('div');
+  box.innerHTML = '<button class="x" data-close>✕</button><h3>'+esc(a.title)+'</h3>'
+    + '<div class="small muted">'+esc((a.source?.platform||'')+' · '+(a.source?.group||''))+'</div>'
+    + '<div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap">'
+    + '<label class="small">Language: <select id="nr-lang">'+langs.map(l=>'<option value="'+l.code+'">'+l.label+'</option>').join('')+'</select></label>'
+    + '<label class="small"><input type="checkbox" id="nr-orig" checked> Original</label>'
+    + '<label class="small"><input type="checkbox" id="nr-trans" checked> Translation</label>'
+    + '<label class="small"><input type="checkbox" id="nr-translit" checked> Transliteration</label>'
+    + '</div>'
+    + '<div id="nr-body" style="white-space:pre-wrap;margin-top:8px"></div>'
+    + '<div class="row" style="gap:8px;margin-top:10px">'
+    + '<button class="btn sm" id="nr-play">🔊 Play</button>'
+    + '<button class="btn sm ghost" id="nr-stop">⏹ Stop</button>'
+    + '<a class="btn sm ghost" href="'+escA(a.source?.url||'#')+'" target="_blank" rel="noopener">Source</a>'
+    + '</div>';
+  openModal(box.innerHTML);
+  const modal = document.querySelector('.modal, .overlay, [role="dialog"]') || document.body;
+  const langSel = document.getElementById('nr-lang');
+  const cbOrig = document.getElementById('nr-orig');
+  const cbTrans = document.getElementById('nr-trans');
+  const cbTranslit = document.getElementById('nr-translit');
+  const bodyEl = document.getElementById('nr-body');
+  if (langSel) langSel.value = selected;
+  if (cbOrig) cbOrig.checked = showOrig;
+  if (cbTrans) cbTrans.checked = showTrans;
+  if (cbTranslit) cbTranslit.checked = showTranslit;
+
+  function transliterate(text, toScript) {
+    // Simple phonetic transliteration Latin->Hebrew for short words; for Hebrew/Arabic->Latin use a basic map.
+    const heToLat = {'א':'a','ב':'b','ג':'g','ד':'d','ה':'h','ו':'v','ז':'z','ח':'ch','ט':'t','י':'y','כ':'k','ל':'l','מ':'m','נ':'n','ס':'s','ע':'a','פ':'p','צ':'ts','ק':'k','ר':'r','ש':'sh','ת':'t'};
+    const arToLat = {'ا':'a','ب':'b','ت':'t','ث':'th','ج':'j','ح':'h','خ':'kh','د':'d','ذ':'dh','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'w','ي':'y'};
+    const ruToLat = {'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'yo','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'shch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya','А':'A','Б':'B','В':'V','Г':'G','Д':'D','Е':'E','Ё':'Yo','Ж':'Zh','З':'Z','И':'I','Й':'Y','К':'K','Л':'L','М':'M','Н':'N','О':'O','П':'P','Р':'R','С':'S','Т':'T','У':'U','Ф':'F','Х':'Kh','Ц':'Ts','Ч':'Ch','Ш':'Sh','Щ':'Shch','Ъ':'','Ы':'Y','Ь':'','Э':'E','Ю':'Yu','Я':'Ya'};
+    const elToLat = {'α':'a','β':'b','γ':'g','δ':'d','ε':'e','ζ':'z','η':'i','θ':'th','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'x','ο':'o','π':'p','ρ':'r','σ':'s','τ':'t','υ':'y','φ':'ph','χ':'ch','ψ':'ps','ω':'o','Α':'A','Β':'B','Γ':'G','Δ':'D','Ε':'E','Ζ':'Z','Η':'I','Θ':'Th','Ι':'I','Κ':'K','Λ':'L','Μ':'M','Ν':'N','Ξ':'X','Ο':'O','Π':'P','Ρ':'R','Σ':'S','Τ':'T','Υ':'Y','Φ':'Ph','Χ':'Ch','Ψ':'Ps','Ω':'O'};
+    let out = '';
+    for (const ch of text) {
+      if (toScript === 'lat') {
+        if (heToLat[ch]) out += heToLat[ch];
+        else if (arToLat[ch]) out += arToLat[ch];
+        else if (ruToLat[ch]) out += ruToLat[ch];
+        else if (elToLat[ch]) out += elToLat[ch];
+        else out += ch;
+      } else {
+        out += ch;
+      }
+    }
+    return out;
+  }
+
+  async function renderBody() {
+    selected = langSel ? langSel.value : selected;
+    showOrig = cbOrig ? cbOrig.checked : showOrig;
+    showTrans = cbTrans ? cbTrans.checked : showTrans;
+    showTranslit = cbTranslit ? cbTranslit.checked : showTranslit;
+    cache.lang = selected; cache.showOrig = showOrig; cache.showTrans = showTrans; cache.showTranslit = showTranslit;
+    try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){}
+    let html = '';
+    if (showOrig && selected === 'orig') {
+      html += '<div><b>Original:</b><br>'+esc(orig)+'</div>';
+    }
+    if (showOrig && selected !== 'orig') {
+      html += '<div><b>Original:</b><br>'+esc(orig)+'</div>';
+    }
+    let translated = '';
+    if (selected !== 'orig' && showTrans) {
+      if (cache['t_'+selected]) translated = cache['t_'+selected];
+      else {
+        try {
+          const rr = await fetch('/api/ai/translate-text', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:orig.slice(0,4000),targetLang:selected,sourceLang:'auto'})});
+          const jj = await rr.json();
+          translated = jj.translated || '';
+          cache['t_'+selected] = translated;
+          try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){}
+        } catch(e) { translated = ''; }
+      }
+      html += '<div style="margin-top:8px"><b>Translation ('+selected+'):</b><br>'+esc(translated)+'</div>';
+    }
+    if (showTranslit) {
+      const src = (selected !== 'orig' && translated) ? translated : orig;
+      const tl = transliterate(src, 'lat');
+      if (tl && tl !== src) html += '<div style="margin-top:8px" dir="ltr"><b>Transliteration:</b><br>'+esc(tl)+'</div>';
+    }
+    if (bodyEl) bodyEl.innerHTML = html || '<span class="muted">Nothing to show.</span>';
+  }
+
+  if (langSel) langSel.addEventListener('change', renderBody);
+  if (cbOrig) cbOrig.addEventListener('change', renderBody);
+  if (cbTrans) cbTrans.addEventListener('change', renderBody);
+  if (cbTranslit) cbTranslit.addEventListener('change', renderBody);
+  const playBtn = document.getElementById('nr-play');
+  const stopBtn = document.getElementById('nr-stop');
+  if (playBtn) playBtn.addEventListener('click', () => {
+    const txt = bodyEl ? bodyEl.innerText : orig;
+    if (window.speakText) window.speakText(txt.slice(0,500), selected==='orig'?'en':selected);
+  });
+  if (stopBtn) stopBtn.addEventListener('click', () => { if (window.stopSpeaking) window.stopSpeaking(); });
+  renderBody();
+}
+async function openNewsInterests(){
+  let cur = { topics:[], keywords:[], languages:['en','he'], preferredSources:[], blockedSources:[] };
+  try { if(window.apiSync?.newsInterestsGet) cur = await window.apiSync.newsInterestsGet() || cur; } catch(e){}
+  const topics = ['history','archaeology','science','politics','culture','languages','education','technology','environment','middle-east','world-affairs','animals','nature','space','health','economics'];
+  const sources = ['nasa','bbc-world','guardian-science','smithsonian-history','lemonde','haaretz-headlines'];
+  const box = document.createElement('div');
+  box.innerHTML = '<button class="x" data-close>✕</button><h3>📰 News interests</h3>'
+    + '<div class="small muted">Choose topics, keywords, languages, and sources. Saved server-side.</div>'
+    + '<div style="margin-top:8px"><b>Topics</b><br>'+topics.map(t=>'<label class="small" style="margin-right:8px"><input type="checkbox" data-topic="'+t+'" '+((cur.topics||[]).includes(t)?'checked':'')+'> '+t+'</label>').join('')+'</div>'
+    + '<div style="margin-top:8px"><b>Keywords (comma)</b><br><input id="ni-kw" style="width:100%" value="'+escA((cur.keywords||[]).join(', '))+'"></div>'
+    + '<div style="margin-top:8px"><b>Languages (comma codes)</b><br><input id="ni-lang" style="width:100%" value="'+escA((cur.languages||[]).join(', '))+'"></div>'
+    + '<div style="margin-top:8px"><b>Preferred sources (comma ids)</b><br><input id="ni-pref" style="width:100%" value="'+escA((cur.preferredSources||[]).join(', '))+'"></div>'
+    + '<div style="margin-top:8px"><b>Blocked sources (comma ids)</b><br><input id="ni-block" style="width:100%" value="'+escA((cur.blockedSources||[]).join(', '))+'"></div>'
+    + '<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" id="ni-save">Save</button><button class="btn sm ghost" data-close>Cancel</button></div>';
+  openModal(box.innerHTML);
+  const saveBtn = document.getElementById('ni-save');
+  if (saveBtn) saveBtn.addEventListener('click', async () => {
+    const selTopics = Array.from(document.querySelectorAll('[data-topic]')).filter(c=>c.checked).map(c=>c.dataset.topic);
+    const kw = (document.getElementById('ni-kw')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const langs = (document.getElementById('ni-lang')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const pref = (document.getElementById('ni-pref')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const block = (document.getElementById('ni-block')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
+    try {
+      if (window.apiSync?.newsInterestsSet) await window.apiSync.newsInterestsSet({topics:selTopics,keywords:kw,languages:langs,preferredSources:pref,blockedSources:block});
+      toast('Interests saved');
+      const m = document.querySelector('.modal, .overlay, [role="dialog"]'); if (m && m.querySelector('[data-close]')) m.querySelector('[data-close]').click();
+      render();
+    } catch(e) { toast('Save failed'); }
+  });
+}
 function pageStats(){
   const li=levelInfo(), acc=accuracy(), ds=wordStats(), readiness=overallReadiness();
   const bySkill=S.stats.bySkill||{};
@@ -12856,7 +13198,10 @@ function pageAdmin(){
         <h1 class="page-title">🛡️ דשבורד התקדמות · ${esc(adminName)}</h1>
         <p class="page-sub">מעקב מלא אחרי התקדמות התלמידים, יחידות, דיוק, דוחות וואטסאפ ומודולי המשך.</p>
       </div>
-      <div class="row" style="margin-inline-start:auto">
+      <div class="row" style="margin-inline-start:auto; gap:6px; flex-wrap:wrap">
+        <button class="btn sm ghost" data-go="#/home">🏠 תצוגת תלמיד</button>
+        <button class="btn sm ghost" data-go="#/news">📰 חדשות</button>
+        <button class="btn sm ghost" data-act="news-notif-open">🔔 התראות</button>
         <button class="btn sm ghost" data-act="admin-refresh">🔄 רענון</button>
         <button class="btn sm danger" data-act="admin-logout">יציאה</button>
       </div>
@@ -13816,6 +14161,10 @@ function openSettings(){
     </div>`:''}
 
     <div class="divider"></div>
+    <h3 style="font-size:1rem">🧠 אבחון רמה</h3>
+    <button type="button" class="btn sm ghost" data-act="retake-diagnostic">🔄 בדיקת רמה מחדש</button>
+
+    <div class="divider"></div>
     <form data-submit-act="save-settings">
       <div class="field"><label>יעד יומי (XP)</label><input type="number" id="set-goal" min="10" max="300" step="10" value="${S.settings.goal}"></div>
       <div class="grid two">
@@ -13932,7 +14281,11 @@ function openModal(html){
   o.hidden=false; document.body.style.overflow='hidden';
 }
 function closeModal(){
-  const o=$('#overlay'); o.hidden=true; o.innerHTML=''; document.body.style.overflow='';
+  const o=$('#overlay');
+  const wasDiagnostic = DIAGNOSTIC_OPEN && ONBOARDING_STATE && ONBOARDING_STATE.diagnosticOnly && ONBOARDING_STATE.step !== 4;
+  o.hidden=true; o.innerHTML=''; document.body.style.overflow='';
+  if(wasDiagnostic){ try{ sessionStorage.setItem('placementDismissed','1'); }catch(e){} }
+  DIAGNOSTIC_OPEN=false;
 }
 
 /* ================= chat report hooks (defined in chat.js) ================= */
@@ -13974,19 +14327,141 @@ function handleHashChange(){
 }
 function updateNav(){
   const p=parts(), root=p[0]||'home';
-  const map={home:'home',learn:'learn',unit:'learn',reading:'reading',alefbet:'alefbet',cards:'cards',review:'review',drill:'review',exam:'review',speak:'review',chat:'chat',stats:'stats',admin:'admin'};
+  const map={home:'home',learn:'learn',unit:'learn',reading:'reading',alefbet:'alefbet',cards:'cards',review:'review',drill:'review',exam:'review',speak:'review',chat:'chat',stats:'stats',admin:'admin',news:'news'};
   const activeNav=map[root]||'home';
   $$('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.nav===activeNav));
   $$('.top-nav-tab').forEach(b=>b.classList.toggle('active',b.dataset.nav===activeNav));
   $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.nav===activeNav));
   const isLearner=Boolean(window.apiSync?.user?.());
-  $$('[data-nav="admin"]').forEach(button=>button.classList.toggle('hide',isLearner));
+  const isAvivOrAdmin = (typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || String(window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV' || String(window.apiSync?.user?.()?.username||'').toUpperCase()==='AVIV';
+  $$('[data-nav="admin"]').forEach(button=>button.classList.toggle('hide',isLearner && !isAvivOrAdmin));
+  $$('[data-aviv-only="1"]').forEach(button=>button.classList.toggle('hide',!isAvivOrAdmin));
   const showAlefBet=CURRENT_LEARNER_PROFILE.learningLanguage==='Hebrew';
   $$('[data-nav="alefbet"]').forEach(button=>button.classList.toggle('hide',!showAlefBet));
   const activeTop=$('.top-nav-tab.active');
   if(activeTop&&typeof activeTop.scrollIntoView==='function'){
     try{ activeTop.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'}); }catch(e){}
   }
+  if(isAvivOrAdmin) refreshNewsNotifications();
+  else clearNewsNotifications();
+  updatePushBanner();
+}
+let NEWS_NOTIFS=[];
+let NEWS_NOTIF_UNREAD=0;
+function clearNewsNotifications(){
+  NEWS_NOTIFS=[]; NEWS_NOTIF_UNREAD=0;
+  const badge=document.getElementById('news-notif-badge');
+  if(badge){ badge.textContent='0'; badge.classList.add('hide'); }
+}
+async function refreshNewsNotifications(){
+  if(!(typeof window.adminApi?.isEnabled==='function' && window.adminApi.isEnabled()) && String(window.apiSync?.user?.()?.id||'').toUpperCase()!=='AVIV' && String(window.apiSync?.user?.()?.username||'').toUpperCase()!=='AVIV'){
+    clearNewsNotifications(); return;
+  }
+  try{
+    const r=await window.apiSync.newsNotifications();
+    NEWS_NOTIFS = (r&&r.notifications)||[];
+    NEWS_NOTIF_UNREAD = (r&&typeof r.unread==='number') ? r.unread : NEWS_NOTIFS.filter(n=>!n.read).length;
+  }catch(e){ NEWS_NOTIFS=[]; NEWS_NOTIF_UNREAD=0; }
+  const badge=document.getElementById('news-notif-badge');
+  if(badge){
+    badge.textContent=String(NEWS_NOTIF_UNREAD);
+    badge.classList.toggle('hide', NEWS_NOTIF_UNREAD===0);
+  }
+}
+function isPushSupported(){ return ('Notification' in window) && ('serviceWorker' in navigator) && ('PushManager' in window); }
+function iosNeedsHomeScreen(){
+  const ua=navigator.userAgent||'';
+  const isIOS=/iPhone|iPad|iPod/i.test(ua);
+  const standalone = (window.navigator.standalone===true) || window.matchMedia('(display-mode: standalone)').matches;
+  return isIOS && !standalone;
+}
+function notificationPermission(){ try { return (typeof Notification!=='undefined')?Notification.permission:'unsupported'; } catch(e){ return 'unsupported'; } }
+async function enablePushNotifications(){
+  const statusEl=document.getElementById('push-status');
+  const set=(m)=>{ if(statusEl) statusEl.textContent=m; };
+  if(!isPushSupported()){
+    if(iosNeedsHomeScreen()) set('iOS requires installing the app to the Home Screen before notifications can be enabled.');
+    else set('This browser does not support notifications.');
+    return;
+  }
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){ set('Permission denied. Enable notifications in your browser/site settings, then try again.'); updatePushBanner(); return; }
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub){
+      let key='';
+      try{ const r=await window.apiSync.vapidPublicKey(); key=r&&r.publicKey; }catch(e){ key='BMOCdmB5UtNfwOyuHxAeoVOMcZbHYvfrrs5Jn3RDsqwRiyh1eGXa9S_szi4FF4UkXVYLMDZDzzPVhF2Qfl_-f_c'; }
+      sub=await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:urlBase64ToUint8Array(key) });
+    }
+    try{ await window.apiSync.pushSubscribe(sub.toJSON?sub.toJSON():sub); }catch(e){}
+    set('Notifications enabled.');
+    try{ new Notification('Lamdaa', { body:'Notifications are enabled.', icon:'/icons/icon-180.png' }); }catch(e){}
+  }catch(e){ set('Could not enable notifications: '+(e&&e.message?e.message:e)); }
+  updatePushBanner();
+}
+function urlBase64ToUint8Array(base64String){
+  const padding='='.repeat((4-base64String.length%4)%4);
+  const base64=(base64String+padding).replace(/-/g,'+').replace(/_/g,'/');
+  const raw=window.atob(base64);
+  const out=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++) out[i]=raw.charCodeAt(i);
+  return out;
+}
+function updatePushBanner(){
+  const banner=document.getElementById('push-enable-banner');
+  if(!banner) return;
+  const isAvivOrAdmin = (typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || String(window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV' || String(window.apiSync?.user?.()?.username||'').toUpperCase()==='AVIV';
+  const perm=notificationPermission();
+  const dismissed=localStorage.getItem('pushBannerDismissed')==='1';
+  const show = isAvivOrAdmin && perm==='default' && !dismissed;
+  banner.classList.toggle('hide', !show);
+}
+function pushStatusText(){
+  const perm=notificationPermission();
+  if(perm==='granted') return 'Notifications enabled.';
+  if(perm==='denied') return 'Notifications blocked. Enable them in browser/site settings.';
+  if(perm==='unsupported'){
+    if(iosNeedsHomeScreen()) return 'On iPhone, add this app to the Home Screen first, then enable notifications.';
+    return 'This browser does not support notifications.';
+  }
+  return 'Notifications not enabled yet.';
+}
+function openNewsNotifPanel(){
+  const items = NEWS_NOTIFS.length
+    ? NEWS_NOTIFS.map(n=>`<div class="card" style="margin:8px 0;padding:10px;cursor:pointer" data-news-notif="${escA(n.id)}" data-news-article="${escA(n.articleId||'')}">
+        <div style="font-weight:700">${esc(n.title||'')}${n.read?'':' <span class="badge">NEW</span>'}</div>
+        <div class="small">${esc(n.body||'')}</div>
+        <div class="tiny muted">${esc(n.createdAt||'')}</div>
+      </div>`).join('')
+    : '<p class="small muted">No notifications.</p>';
+  openModal(`<button class="x" data-close>✕</button>
+    <h3>🔔 News notifications</h3>
+    <div class="card" style="margin:8px 0;padding:10px">
+      <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+        <b>Notifications</b>
+        <span class="small muted" id="push-status">${pushStatusText()}</span>
+      </div>
+      ${notificationPermission()==='default'?'<button class="btn sm primary" data-act="enable-push" style="margin-top:8px">Enable notifications</button>':''}
+      ${notificationPermission()==='denied'?'<p class="tiny muted" style="margin-top:6px">To re-enable: browser settings → Site settings → Notifications → Allow for lamdaa.org.</p>':''}
+      ${iosNeedsHomeScreen()?'<p class="tiny muted" style="margin-top:6px">On iPhone: tap Share → Add to Home Screen, then open the installed app and enable notifications.</p>':''}
+    </div>
+    <div style="max-height:60vh;overflow:auto">${items}</div>
+    <div class="row" style="gap:8px;margin-top:10px">
+      <button class="btn sm primary" data-go="#/news">Open news feed</button>
+      <button class="btn sm ghost" data-close>Close</button>
+    </div>`);
+  setTimeout(()=>{
+    document.querySelectorAll('[data-news-notif]').forEach(el=>{
+      el.addEventListener('click', async ()=>{
+        const id=el.getAttribute('data-news-notif');
+        try{ await window.apiSync.newsNotifRead(id); }catch(e){}
+        closeModal();
+        go('#/news');
+        refreshNewsNotifications();
+      });
+    });
+  },0);
 }
 function personalizedCoursePendingHTML(){
   const isSpanish=CURRENT_UI_LANGUAGE==='es';
@@ -14056,6 +14531,7 @@ function render(){
     else if(root==='speak') html=pageSpeak();
     else if(root==='chat') html=pageChat(p[1]||'');
     else if(root==='stats') html=pageStats();
+    else if(root==='news') html=pageNews();
     else if(root==='admin') html=pageAdmin();
     else if(root==='exam') html=pageExam();
     else if(root==='import'){ handleImportRoute(p.slice(1).join('/')); return; }
@@ -14091,6 +14567,7 @@ function render(){
   arEnhanceTranslit(main);
   if(root!=='admin'){ S.last.route=location.hash||'#/home'; save(); }
   window.scrollTo({top:0,behavior:'instant'});
+  setTimeout(maybeTriggerDiagnostic, 300);
 }
 function handleImportRoute(data){
   try{
@@ -14242,7 +14719,7 @@ function openAvatarDesigner(){
   const name=(S.name && S.name!=='תלמיד/ה')?S.name:'';
   openModal(LamdaAvatar.designerHTML(S.avatar,name));
 }
-function handleGlobalClick(e){
+async function handleGlobalClick(e){
   const topbarBar=$('#topbar');
   if(topbarBar?.classList.contains('more-open') && !e.target.closest('#topbar-account-btn')){
     if(e.target.closest('#topbar .topbar-nav') || !e.target.closest('#topbar')) setTopbarMore(false);
@@ -14256,7 +14733,9 @@ function handleGlobalClick(e){
     readingWord.classList.add('speaking');
     setTimeout(()=>{ if(readingWord.isConnected) readingWord.classList.remove('speaking'); },650);
     if(readingWord.dataset.audioOnly==='1'){
-      speak(readingWord.dataset.wordAudio);
+      const w=String(readingWord.dataset.wordAudio||'');
+      if(window.__SPEAKING_TEXT===w && (ACTIVE_TTS_AUDIO||SPEAK_CTRL)){ stopSpeaking(); }
+      else { speak(w); }
       return;
     }
     document.querySelectorAll('.word-translation-bubble').forEach(bubble=>bubble.remove());
@@ -14278,13 +14757,25 @@ function handleGlobalClick(e){
       if(bubble.isConnected) bubble.textContent=bubbleText(result)||localizedText('תרגום לא זמין');
     }).catch(()=>{ if(bubble.isConnected) bubble.textContent=bubbleText('')||localizedText('התרגום לא זמין כרגע. נסי שוב.'); });
     wordBubbleTimer=setTimeout(()=>bubble.remove(),4000);
-    speak(readingWord.dataset.wordAudio);
+    const w=String(readingWord.dataset.wordAudio||'');
+    if(window.__SPEAKING_TEXT===w && (ACTIVE_TTS_AUDIO||SPEAK_CTRL)){ stopSpeaking(); }
+    else { speak(w); }
     return;
   }
   const t=e.target.closest('[data-say]');
-  if(t){ speak(t.dataset.say); return; }
+  if(t){
+    const text=String(t.dataset.say||'');
+    if(window.__SPEAKING_TEXT && window.__SPEAKING_TEXT===text && (ACTIVE_TTS_AUDIO||SPEAK_CTRL)){ stopSpeaking(); }
+    else { speak(text); }
+    return;
+  }
   const vocabSay=e.target.closest('[data-vocab-say]');
-  if(vocabSay){ speak(vocabSay.dataset.vocabSay); return; }
+  if(vocabSay){
+    const text=String(vocabSay.dataset.vocabSay||'');
+    if(window.__SPEAKING_TEXT===text && (ACTIVE_TTS_AUDIO||SPEAK_CTRL)){ stopSpeaking(); }
+    else { speak(text); }
+    return;
+  }
   const vocabWord=e.target.closest('[data-vocab-word]');
   if(vocabWord){ showWordTranslation(vocabWord,vocabWord.dataset.vocabWord); return; }
   const nav=e.target.closest('[data-nav]');
@@ -14368,7 +14859,12 @@ function handleGlobalClick(e){
     case 'card-next': navigateCard(1); break;
     case 'card-star': e.stopPropagation(); toggleCardStar(act.dataset.key); break;
     case 'card-hint': e.stopPropagation(); toggleCardHint(); break;
-    case 'card-speak': e.stopPropagation(); speak(act.dataset.word); break;
+    case 'card-speak': e.stopPropagation(); {
+      const w=act.dataset.word||'';
+      if(w && window.__SPEAKING_TEXT===w && (ACTIVE_TTS_AUDIO||SPEAK_CTRL)){ stopSpeaking(); }
+      else { speak(w); }
+      break;
+    }
     case 'card-shuffle': initCards(CARDS_STATE.unitFilter, CARDS_STATE.mode); toast('🔀 הכרטיסיות עורבבו'); renderCardsPage(); break;
     case 'card-timer-cycle': cycleCardTimer(); break;
     case 'card-autoplay-toggle': toggleAutoPlay(); break;
@@ -14394,6 +14890,9 @@ function handleGlobalClick(e){
       openAvatarDesigner();
       break;
     case 'voice-picker': openVoicePickerModal(); break;
+         case 'news-notif-open': openNewsNotifPanel(); break;
+     case 'enable-push': enablePushNotifications(); break;
+     case 'dismiss-push-banner': { localStorage.setItem('pushBannerDismissed','1'); updatePushBanner(); } break;
     case 'voice-set-rate': {
       S.settings.ttsRate=Number(act.dataset.rate)||0.95;
       saveNow();
@@ -14487,6 +14986,8 @@ function handleGlobalClick(e){
     case 'onboarding-prev-quiz': handleOnboardingPrevQuiz(); break;
     case 'onboarding-next-quiz': handleOnboardingNextQuiz(); break;
     case 'onboarding-submit-registration': handleOnboardingSubmitRegistration(); break;
+    case 'diagnostic-start-quiz': ONBOARDING_STATE.step=3; ONBOARDING_STATE.quizIndex=0; renderOnboardingModal(); break;
+    case 'diagnostic-dismiss': try{ sessionStorage.setItem('placementDismissed','1'); }catch(e){} DIAGNOSTIC_OPEN=false; closeModal(); break;
     case 'password-setup-open': openPasswordSetup('', act.dataset.mode||'create'); break;
     case 'password-mode-switch': openPasswordSetup('', act.dataset.mode||'create'); break;
     case 'student-request-reset': submitForgotPasswordRequest(); break;
@@ -14526,6 +15027,13 @@ function handleGlobalClick(e){
     case 'open-parent-phones-modal': openParentPhonesModal(); break;
     case 'save-parent-phones-modal': saveStudentParentPhonesFrom('modal-parent', true); break;
     case 'save-student-parent-phones': saveStudentParentPhonesFrom('set-parent', false); break;
+    case 'retake-diagnostic': { closeModal(); const __lang=CURRENT_LEARNER_PROFILE?.learningLanguage||'English'; DIAGNOSTIC_OPEN=true; openDiagnosticPlacement(__lang); break; }
+    case 'diagnostic-finish': { await handleDiagnosticSubmit(); break; }
+    case 'news-search': { NEWS_Q = document.getElementById('news-q')?.value||''; render(); break; }
+    case 'news-bookmark': { if(window.apiSync?.newsBookmark) await window.apiSync.newsBookmark(act.dataset.id); render(); break; }
+    case 'news-markread': { if(window.apiSync?.newsMarkRead) await window.apiSync.newsMarkRead(act.dataset.id); render(); break; }
+    case 'news-interests': { openNewsInterests(); break; }
+    case 'news-open': { try{ const r=await window.apiSync.newsFeed({}); const a=(r.articles||[]).find(x=>x.id===act.dataset.id); if(a){ openNewsReader(a); if(window.apiSync?.newsMarkRead) window.apiSync.newsMarkRead(a.id); } }catch(e){ toast('Cannot open article'); } break; }
     case 'dismiss-parent-prompt':
       try{ sessionStorage.setItem('lamda_parent_prompt_dismissed','1'); }catch{}
       closeModal();
@@ -14578,11 +15086,15 @@ function handleGlobalClick(e){
       break;
     case 'reading-speak': {
       const entry=allReadingPassages().find(r=>r.id===(act.dataset.readingId||READING_UI.activeId));
-      if(entry?.passage) speak(entry.passage, READING_UI.rate||S.settings.ttsRate||0.95);
+      if(entry?.passage){
+        const p=entry.passage;
+        if(window.__SPEAKING_TEXT===p && (ACTIVE_TTS_AUDIO||SPEAK_CTRL)){ stopSpeaking(); }
+        else { speak(p, READING_UI.rate||S.settings.ttsRate||0.95); }
+      }
       break;
     }
     case 'reading-stop':
-      try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(_){}
+      stopSpeaking();
       break;
     case 'reading-rate': {
       READING_UI.rate=Number(act.dataset.rate)||0.95;
@@ -15471,7 +15983,7 @@ function chatDelegatedClick(e){
   const say=e.target.closest('[data-chat-say]');
   if(say){
     const i=+say.dataset.chatSay;
-    if(SPEAKING_CHAT_INDEX===i && window.speechSynthesis?.speaking){
+    if(SPEAKING_CHAT_INDEX===i && (window.speechSynthesis?.speaking || ACTIVE_TTS_AUDIO || SPEAK_CTRL)){
       stopSpeaking();
     }else{
       const m=S.chat.messages[i];
@@ -15610,3 +16122,10 @@ function chatMic(){
   });
 }
 boot();
+
+
+document.addEventListener('click', function(e){
+  const b=e.target && e.target.closest && e.target.closest('#global-audio-stop');
+  if(b){ e.preventDefault(); stopSpeaking(); }
+});
+setInterval(updateGlobalAudioStop, 400);

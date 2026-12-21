@@ -12,6 +12,7 @@ import {
   setStudentRecord,
 } from './storage.js';
 import * as PracticeReminders from './practice-reminders.js';
+import * as NewsFeed from './news-feed.js';
 
 // Support both ESM (local dev) and CJS (Netlify Functions)
 const isESM = typeof import.meta !== 'undefined' && import.meta.url;
@@ -4387,6 +4388,267 @@ export async function handleStudentChangePassword(req, res) {
   }
 }
 
+export async function handleStudentSaveAssessment(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'נדרשת התחברות');
+  try {
+    const student = await findStudentByKey(caller.id);
+    if (!student) return fail(res, 404, 'תלמיד לא נמצא');
+    const record = (await getStudentRecord(student.key)) || {};
+    const body = req.body || {};
+    const scores = body.scores || {};
+    const totalScore = Number(scores.total ?? body.totalScore ?? 0);
+    const answers = body.answers || {};
+    const language = String(body.language || caller.student?.learningLanguage || 'English').trim();
+    let level = 'A1';
+    if (totalScore >= 10) level = 'B2';
+    else if (totalScore >= 8) level = 'B1';
+    else if (totalScore >= 6) level = 'A2';
+    else if (totalScore >= 4) level = 'A1+';
+    const levelToStage = { 'A1': 1, 'A1+': 1, 'A2': 2, 'B1': 2, 'B2': 3 };
+    const placedStage = levelToStage[level] || 1;
+    const currentStage = Number(record.moduleStage) || 1;
+    const newStage = Math.max(currentStage, placedStage);
+    const cefrOrder = ['A1', 'A1+', 'A2', 'B1', 'B2'];
+    const currentLevel = String(record.level || student.level || 'A1');
+    const newLevel = cefrOrder.indexOf(level) > cefrOrder.indexOf(currentLevel) ? level : currentLevel;
+    const assessmentResults = {
+      ...(record.assessmentResults || {}),
+      scores: { vocab: scores.vocab ?? 0, reading: scores.reading ?? 0, sentence: scores.sentence ?? 0, verb: scores.verb ?? 0, total: totalScore },
+      answers,
+      level,
+      language,
+      completedAt: new Date().toISOString(),
+      version: 1,
+    };
+    await setStudentRecord(student.key, {
+      ...record,
+      level: newLevel,
+      targetLevel: newLevel === 'B2' ? 'B2' : (cefrOrder[cefrOrder.indexOf(newLevel) + 1] || 'B2'),
+      levelStage: record.levelStage || level,
+      moduleStage: newStage,
+      assessmentResults,
+    });
+    const updated = await getStudentRecord(student.key);
+    const prof = learnerProfile(effectiveStudent(student, updated || record));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, user: prof, level, placedStage, moduleStage: newStage, scores: assessmentResults.scores });
+  } catch (e) {
+    fail(res, e.status || 500, 'שמירת אבחון הרמה נכשלה: ' + e.message);
+  }
+}
+
+// ---- News feed (Lomda) ----
+function newsIngestAuthorized(req) {
+  const secret = process.env[NewsFeed.NEWS_INGEST_SECRET_ENV] || '';
+  const h = req.headers.authorization || '';
+  const bearer = h.startsWith('Bearer ') ? h.slice(7) : '';
+  const hdr = req.headers['x-news-ingest-secret'] || '';
+  return secret.length >= 16 && (bearer === secret || hdr === secret);
+}
+
+export async function handleNewsIngest(req, res) {
+  if (!newsIngestAuthorized(req)) return fail(res, 401, 'סוד ingest שגוי');
+  try {
+    const body = req.body || {};
+    const items = Array.isArray(body.items) ? body.items : (body.item ? [body.item] : []);
+    const articles = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
+    const notifs = (await getAppSetting(NewsFeed.NEWS_NOTIFY_KEY)) || [];
+    let added = 0;
+    const addedIds = [];
+    for (const raw of items) {
+      const isX = raw?.platform === 'x' || raw?.source?.platform === 'x';
+      const norm = isX ? NewsFeed.normalizeXItem(raw) : NewsFeed.normalizeItem(raw);
+      if (NewsFeed.isNoise && NewsFeed.isNoise((norm.body || []).join(' '))) continue;
+      if (!norm.title) continue;
+      const existingIdx = articles.findIndex((a) => a.dedupeKey === norm.dedupeKey || NewsFeed.clusterKey(a) === NewsFeed.clusterKey(norm));
+      const interests = (await getAppSetting(NewsFeed.NEWS_INTERESTS_KEY)) || NewsFeed.DEFAULT_INTERESTS;
+      const match = NewsFeed.matchInterests(norm, interests);
+      norm.matchScore = match.score;
+      norm.matchedInterests = match.matched;
+      norm.clusterKey = NewsFeed.clusterKey(norm);
+      if (existingIdx >= 0) {
+        articles[existingIdx].sources = NewsFeed.mergeSources(articles[existingIdx], norm);
+        // bump match if higher
+        if ((norm.matchScore || 0) > (articles[existingIdx].matchScore || 0)) {
+          articles[existingIdx].matchScore = norm.matchScore;
+          articles[existingIdx].matchedInterests = norm.matchedInterests;
+        }
+        continue;
+      }
+      norm.id = 'news_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      norm.sources = [norm.source];
+      articles.unshift(norm);
+      added++;
+      addedIds.push(norm.id);
+      // notification only if matches interests (or no interests configured)
+      const hasInterests = (interests.topics || []).length || (interests.keywords || []).length;
+      const shouldNotify = !hasInterests || (norm.matchScore || 0) > 0;
+      if (shouldNotify) {
+        notifs.unshift({ id: 'n_' + norm.id, articleId: norm.id, title: norm.title, createdAt: new Date().toISOString(), read: false, forAdmin: true, matched: norm.matchedInterests || [] });
+      }
+    }
+    await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles.slice(0, 500));
+    await setAppSetting(NewsFeed.NEWS_NOTIFY_KEY, notifs.slice(0, 200));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, added, ids: addedIds, total: articles.length });
+  } catch (e) {
+    fail(res, e.status || 500, 'ingest failed: ' + e.message);
+  }
+}
+
+export async function handleNewsFeed(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'נדרשת התחברות');
+  try {
+    const articles = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
+    const visible = NewsFeed.filterVisible(articles, caller);
+    const q = String(req.query?.q || '').toLowerCase();
+    const src = String(req.query?.source || '').toLowerCase();
+    const lang = String(req.query?.lang || '').toLowerCase();
+    let out = visible;
+    if (q) out = out.filter((a) => (a.title + ' ' + (a.summary || '') + ' ' + (a.body || []).join(' ')).toLowerCase().includes(q));
+    if (src) out = out.filter((a) => String(a.source?.platform || '').toLowerCase().includes(src) || (a.sources || []).some((s) => String(s.group || '').toLowerCase().includes(src)));
+    if (lang) out = out.filter((a) => String(a.originalLang || '').toLowerCase().includes(lang));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, articles: out.slice(0, 100) });
+  } catch (e) {
+    fail(res, e.status || 500, 'feed failed: ' + e.message);
+  }
+}
+
+export async function handleNewsRead(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'נדרשת התחברות');
+  try {
+    const articles = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
+    const a = articles.find((x) => x.id === req.params.id);
+    if (!a) return fail(res, 404, 'article not found');
+    a.readBy = a.readBy || {};
+    a.readBy[caller.id] = new Date().toISOString();
+    await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  } catch (e) {
+    fail(res, e.status || 500, 'mark read failed: ' + e.message);
+  }
+}
+
+export async function handleNewsBookmark(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'נדרשת התחברות');
+  try {
+    const articles = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
+    const a = articles.find((x) => x.id === req.params.id);
+    if (!a) return fail(res, 404, 'article not found');
+    a.bookmarkedBy = Array.isArray(a.bookmarkedBy) ? a.bookmarkedBy : [];
+    const idx = a.bookmarkedBy.indexOf(caller.id);
+    if (idx >= 0) a.bookmarkedBy.splice(idx, 1); else a.bookmarkedBy.push(caller.id);
+    await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, bookmarked: a.bookmarkedBy.includes(caller.id) });
+  } catch (e) {
+    fail(res, e.status || 500, 'bookmark failed: ' + e.message);
+  }
+}
+
+export async function handleNewsNotifications(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'נדרשת התחברות');
+  try {
+    const notifs = (await getAppSetting(NewsFeed.NEWS_NOTIFY_KEY)) || [];
+    const isAdmin = NewsFeed.isAvivOrAdmin(caller);
+    const out = notifs.filter((n) => (isAdmin ? true : false));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, notifications: out.slice(0, 50), unread: out.filter((n) => !n.read).length });
+  } catch (e) {
+    fail(res, e.status || 500, 'notifications failed: ' + e.message);
+  }
+}
+
+export async function handlePushVapidPublicKey(req, res) {
+  // Public key is not secret; safe to return to any signed-in user.
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'נדרשת התחברות');
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, publicKey: process.env.VAPID_PUBLIC_KEY || 'BMOCdmB5UtNfwOyuHxAeoVOMcZbHYvfrrs5Jn3RDsqwRiyh1eGXa9S_szi4FF4UkXVYLMDZDzzPVhF2Qfl_-f_c' });
+}
+
+export async function handlePushSubscribe(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'נדרשת התחברות');
+  try {
+    const sub = req.body && typeof req.body === 'object' ? req.body : {};
+    const list = (await getAppSetting('push:subscriptions')) || [];
+    const key = String(caller.key || caller.username || caller.id || '');
+    const entry = { userKey: key, subscription: sub, updatedAt: new Date().toISOString() };
+    const idx = list.findIndex((x) => x.userKey === key);
+    if (idx >= 0) list[idx] = entry; else list.push(entry);
+    await setAppSetting('push:subscriptions', list);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  } catch (e) {
+    fail(res, e.status || 500, 'push subscribe failed: ' + e.message);
+  }
+}
+
+export async function handleNewsNotificationRead(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'נדרשת התחברות');
+  try {
+    const notifs = (await getAppSetting(NewsFeed.NEWS_NOTIFY_KEY)) || [];
+    const n = notifs.find((x) => x.id === req.params.id);
+    if (n) n.read = true;
+    await setAppSetting(NewsFeed.NEWS_NOTIFY_KEY, notifs);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  } catch (e) {
+    fail(res, e.status || 500, 'mark notif read failed: ' + e.message);
+  }
+}
+
+// ---- News interests + sources ----
+export async function handleNewsInterestsGet(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !NewsFeed.isAvivOrAdmin(caller)) return fail(res, 401, 'Aviv only');
+  try {
+    const interests = (await getAppSetting(NewsFeed.NEWS_INTERESTS_KEY)) || NewsFeed.DEFAULT_INTERESTS;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, interests });
+  } catch (e) { fail(res, e.status || 500, 'interests get failed: ' + e.message); }
+}
+export async function handleNewsInterestsSet(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !NewsFeed.isAvivOrAdmin(caller)) return fail(res, 401, 'Aviv only');
+  try {
+    const interests = req.body?.interests || req.body || {};
+    await setAppSetting(NewsFeed.NEWS_INTERESTS_KEY, interests);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  } catch (e) { fail(res, e.status || 500, 'interests set failed: ' + e.message); }
+}
+export async function handleNewsSourcesGet(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'login required');
+  try {
+    let sources = await getAppSetting(NewsFeed.NEWS_SOURCES_KEY);
+    if (!Array.isArray(sources)) { sources = NewsFeed.DEFAULT_SOURCES; await setAppSetting(NewsFeed.NEWS_SOURCES_KEY, sources); }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, sources });
+  } catch (e) { fail(res, e.status || 500, 'sources get failed: ' + e.message); }
+}
+export async function handleNewsSourcesSet(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !NewsFeed.isAvivOrAdmin(caller)) return fail(res, 401, 'Aviv only');
+  try {
+    const sources = req.body?.sources;
+    if (!Array.isArray(sources)) return fail(res, 400, 'sources array required');
+    await setAppSetting(NewsFeed.NEWS_SOURCES_KEY, sources);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  } catch (e) { fail(res, e.status || 500, 'sources set failed: ' + e.message); }
+}
+
 export async function handleAdminLogin(req, res) {
   const inputUsername = String(req.body?.username || '').trim();
   const inputPassword = String(req.body?.password || '');
@@ -4777,6 +5039,7 @@ function learnerProfile(student) {
     nativeLanguage: student.nativeLanguage || 'Hebrew',
     uiLanguage: student.uiLanguage || 'he',
     learningLanguage: student.learningLanguage || 'English',
+    assessmentResults: student.assessmentResults || null,
   };
 }
 
@@ -6703,7 +6966,7 @@ export async function handleTranslateWord(req, res) {
   async function googleTranslateFallback() {
     try {
       const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(slCode)}&tl=${encodeURIComponent(tlCode)}&dt=t&q=${encodeURIComponent(word)}`;
-      const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LamdaCoach/1.0)', Referer: 'https://translate.google.com/' }, signal: AbortSignal.timeout(8000) });
       if (!r.ok) return '';
       const arr = await r.json();
       const translated = Array.isArray(arr?.[0]) ? arr[0].map((seg) => seg?.[0] || '').join('').trim() : '';
@@ -6757,9 +7020,94 @@ export async function handleTranslateWord(req, res) {
   }
 }
 
+const TRANSLATE_CACHE = new Map(); // key -> {translated, provider, ts}
+const TRANSLATE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const TRANSLATE_CACHE_MAX = 500;
+function translateCacheKey(sl, tl, text) {
+  // simple stable key (text slice to limit memory)
+  return sl + '|' + tl + '|' + text.slice(0, 4000);
+}
+function getTranslateCache(key) {
+  const v = TRANSLATE_CACHE.get(key);
+  if (!v) return null;
+  if (Date.now() - v.ts > TRANSLATE_CACHE_TTL_MS) { TRANSLATE_CACHE.delete(key); return null; }
+  return v;
+}
+function setTranslateCache(key, value) {
+  if (TRANSLATE_CACHE.size > TRANSLATE_CACHE_MAX) {
+    const first = TRANSLATE_CACHE.keys().next().value;
+    if (first) TRANSLATE_CACHE.delete(first);
+  }
+  TRANSLATE_CACHE.set(key, value);
+}
+
+async function translateViaGoogle(text, slCode, tlCode) {
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(slCode)}&tl=${encodeURIComponent(tlCode)}&dt=t&q=${encodeURIComponent(text)}`;
+  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LamdaCoach/1.0)', Referer: 'https://translate.google.com/' }, signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error('google-http-' + r.status);
+  const arr = await r.json();
+  const translated = Array.isArray(arr?.[0]) ? arr[0].map((seg) => seg?.[0] || '').join('').trim() : '';
+  if (!translated) throw new Error('google-empty');
+  return translated;
+}
+
+async function translateViaAiProvider(text, slCode, tlCode) {
+  // Fallback: use configured OpenAI-compatible proxy (existing free pool). No user data logged.
+  const target = AI_TARGET;
+  if (!target || !target.url || target.kind === 'none' || target.kind === 'invalid') throw new Error('ai-not-configured');
+  const langName = ({he:'Hebrew',en:'English',fr:'French',es:'Spanish',ar:'Arabic',de:'German',ru:'Russian',it:'Italian',pt:'Portuguese',nl:'Dutch',pl:'Polish',tr:'Turkish',ja:'Japanese',ko:'Korean','zh-CN':'Chinese (Simplified)',hi:'Hindi',bn:'Bengali',th:'Thai',vi:'Vietnamese',id:'Indonesian',ms:'Malay',sv:'Swedish',no:'Norwegian',da:'Danish',fi:'Finnish',cs:'Czech',ro:'Romanian',hu:'Hungarian',el:'Greek',uk:'Ukrainian',fa:'Persian'})[tlCode] || tlCode;
+  const body = {
+    model: target.model || 'openai/gpt-oss-20b',
+    messages: [
+      { role: 'system', content: 'You are a translator. Return only the translated text. No quotes, no explanation.' },
+      { role: 'user', content: `Translate the following text to ${langName}. Keep meaning and tone. Return only the translation.
+
+${text.slice(0, 3500)}` }
+    ],
+    temperature: 0.1,
+    max_tokens: 1200,
+  };
+  const headers = { 'Content-Type': 'application/json', ...(target.headers || {}) };
+  const r = await fetch(target.url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error('ai-http-' + r.status);
+  const j = await r.json();
+  const translated = String(j?.choices?.[0]?.message?.content || '').trim();
+  if (!translated) throw new Error('ai-empty');
+  return translated;
+}
+
+export async function handleTranslateText(req, res) {
+  const text = String(req.body?.text || '').trim();
+  const targetLang = String(req.body?.targetLang || 'he').trim();
+  const sourceLang = String(req.body?.sourceLang || 'auto').trim();
+  if (!text || text.length > 5000) return fail(res, 400, 'טקסט לא תקין');
+  const ALIAS = { hebrew:'he', english:'en', french:'fr', spanish:'es', arabic:'ar', german:'de', russian:'ru', italian:'it', portuguese:'pt', dutch:'nl', polish:'pl', turkish:'tr', japanese:'ja', korean:'ko', chinese:'zh-CN', hindi:'hi', bengali:'bn', thai:'th', vietnamese:'vi', indonesian:'id', malay:'ms', swedish:'sv', norwegian:'no', danish:'da', finnish:'fi', czech:'cs', romanian:'ro', hungarian:'hu', greek:'el', ukrainian:'uk', persian:'fa' };
+  const norm = (v) => { const k = String(v||'').trim().toLowerCase(); return ALIAS[k] || k || 'auto'; };
+  const slCode = norm(sourceLang) === 'auto' ? 'auto' : norm(sourceLang);
+  const tlCode = norm(targetLang) || 'he';
+  const cacheKey = translateCacheKey(slCode, tlCode, text);
+  const cached = getTranslateCache(cacheKey);
+  if (cached) return res.json({ ok: true, translated: cached.translated, provider: cached.provider, cached: true });
+  try {
+    const translated = await translateViaGoogle(text, slCode, tlCode);
+    setTranslateCache(cacheKey, { translated, provider: 'google', ts: Date.now() });
+    return res.json({ ok: true, translated, provider: 'google' });
+  } catch (googleErr) {
+    // Fallback to existing AI provider pool on 429 / errors.
+    try {
+      const translated = await translateViaAiProvider(text, slCode, tlCode);
+      setTranslateCache(cacheKey, { translated, provider: 'ai', ts: Date.now() });
+      return res.json({ ok: true, translated, provider: 'ai' });
+    } catch (aiErr) {
+      return fail(res, 502, 'תרגום נכשל');
+    }
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Express app                                                         */
 /* ------------------------------------------------------------------ */
+
 
 export function createApp({ serveStatic = true } = {}, expressModule, corsModule) {
   refreshAiTarget();
@@ -6817,6 +7165,19 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.get('/api/student/parent-phones', handleStudentGetParentPhones);
   app.put('/api/student/parent-phones', handleStudentSaveParentPhones);
   app.post('/api/auth/change-password', handleStudentChangePassword);
+  app.post('/api/news/ingest', handleNewsIngest);
+  app.get('/api/news/feed', handleNewsFeed);
+  app.post('/api/news/:id/read', handleNewsRead);
+  app.post('/api/news/:id/bookmark', handleNewsBookmark);
+  app.get('/api/news/notifications', handleNewsNotifications);
+  app.post('/api/news/notifications/:id/read', handleNewsNotificationRead);
+  app.get('/api/push/vapid-public-key', handlePushVapidPublicKey);
+  app.post('/api/push/subscribe', handlePushSubscribe);
+  app.get('/api/news/interests', handleNewsInterestsGet);
+  app.post('/api/news/interests', handleNewsInterestsSet);
+  app.get('/api/news/sources', handleNewsSourcesGet);
+  app.post('/api/news/sources', handleNewsSourcesSet);
+  app.post('/api/student/assessment', handleStudentSaveAssessment);
   app.post('/api/auth/admin/login', handleAdminLogin);
   app.get('/api/admin/ai/models', handleAdminGetAiModels);
   app.put('/api/admin/ai/models', handleAdminSaveAiModels);
@@ -6861,6 +7222,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/ai/gemini-stream', handleGeminiStream);
   app.post('/api/ai/adaptive-booster', handleAdaptiveBooster);
   app.post('/api/ai/translate-word', handleTranslateWord);
+  app.post('/api/ai/translate-text', handleTranslateText);
   app.get('/api/tts', async (req, res) => {
     const allowed = new Set(['ar', 'en', 'es', 'fr', 'he', 'ru']);
     const rawLang = String(req.query?.lang || 'ar').toLowerCase().split('-')[0];

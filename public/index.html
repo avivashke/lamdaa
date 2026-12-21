@@ -38,9 +38,8 @@
       <a class="nav-item" data-nav="review" href="#/review"><span class="ic">🔁</span><span>חזרה</span><span class="badge hide" id="nav-dot-review"></span></a>
       <a class="nav-item" data-nav="chat" href="#/chat"><span class="ic">💬</span><span>מאמנת AI</span></a>
       <a class="nav-item" data-nav="stats" href="#/stats"><span class="ic">📈</span><span>התקדמות</span></a>
+      <a class="nav-item hide" data-nav="news" data-aviv-only="1" href="#/news"><span class="ic">📰</span><span>חדשות</span></a>
       <a class="nav-item" data-nav="admin" href="#/admin"><span class="ic">🛡️</span><span>ניהול מורה</span></a>
-      <a class="nav-item" href="/news"><span class="ic">📰</span><span>חדשות</span></a>
-      <a class="nav-item" href="/news-admin"><span class="ic">🗞️</span><span>ניהול חדשות</span></a>
     </nav>
     <div class="sidebar-footer">
       <div class="sidebar-user">
@@ -77,6 +76,7 @@
           <button class="topbar-action ghost sync-indicator" id="topbar-sync-indicator" title="מצב סנכרון בענן" aria-label="מצב סנכרון בענן" data-act="settings">☁️ <span class="hide-mobile">סנכרון</span></button>
           <button class="topbar-action ghost install-topbar-btn hide" id="topbar-install-btn" data-act="pwa-install" aria-label="הורדת האפליקציה" title="הורדת האפליקציה למסך הבית">📲 <span class="hide-mobile">הורדת האפליקציה</span></button>
         </div>
+        <button class="topbar-action ghost hide" data-act="news-notif-open" data-aviv-only="1" id="news-notif-bell" aria-label="התראות חדשות" title="התראות חדשות">🔔 <span class="badge hide" id="news-notif-badge">0</span></button>
         <div class="hstats">
           <div class="hpill streak" title="ימים ברצף" aria-label="ימים ברצף">🔥 <b id="h-streak">0</b></div>
           <div class="hpill" title="נקודות ניסיון" aria-label="נקודות ניסיון">⭐ <b id="h-xp">0</b></div>
@@ -92,6 +92,7 @@
         <button class="top-nav-tab" data-nav="review"><span class="ic" aria-hidden="true">🔁</span><span>חזרה</span><span class="badge hide" id="nav-dot-review-top"></span></button>
         <button class="top-nav-tab" data-nav="chat"><span class="ic" aria-hidden="true">💬</span><span>שיחה</span></button>
         <button class="top-nav-tab" data-nav="stats"><span class="ic" aria-hidden="true">📈</span><span>התקדמות</span></button>
+        <button class="top-nav-tab hide" data-nav="news" data-aviv-only="1"><span class="ic" aria-hidden="true">📰</span><span>חדשות</span></button>
         <button class="top-nav-tab" data-nav="admin"><span class="ic" aria-hidden="true">🛡️</span><span>מורה</span></button>
       </nav>
     </div>
@@ -100,6 +101,16 @@
   <main id="main" class="main" tabindex="-1"></main>
 </div>
 
+<div id="push-enable-banner" class="install-banner hide" role="region" aria-label="הפעלת התראות">
+  <div class="install-banner-txt">
+    <b>הפעלת התראות</b>
+    <span>קבל התראות חדשות על מסך הבית</span>
+  </div>
+  <div class="install-banner-actions">
+    <button type="button" class="btn primary" data-act="enable-push">הפעלה</button>
+    <button type="button" class="btn ghost" data-act="dismiss-push-banner">אחר כך</button>
+  </div>
+</div>
 <div id="install-banner" class="install-banner" hidden role="region" aria-label="הורדת האפליקציה">
   <img class="install-banner-logo" src="/favicon.svg" alt="" aria-hidden="true">
   <div class="install-banner-txt">
@@ -112,6 +123,7 @@
   </div>
 </div>
 <div id="overlay" class="overlay" hidden></div>
+<button id="global-audio-stop" class="global-audio-stop" type="button" hidden aria-label="עצירת השמעה" title="עצור השמעה">⏸ עצור השמעה</button>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><div style="padding:30px;text-align:center">האפליקציה צריכה JavaScript. אנא הפעל אותו בדפדפן.</div></noscript>
 <script src="/api-sync.js" defer></script>

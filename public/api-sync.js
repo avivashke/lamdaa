@@ -206,6 +206,29 @@
     return result.user;
   }
 
+
+  function newsFeed(params={}) {
+    const q = new URLSearchParams(params).toString();
+    return apiRequest('/news/feed' + (q?('?'+q):''));
+  }
+  function newsNotifications(){ return apiRequest('/news/notifications'); }
+  function newsMarkRead(id){ return apiRequest('/news/'+encodeURIComponent(id)+'/read',{method:'POST'}); }
+  function newsBookmark(id){ return apiRequest('/news/'+encodeURIComponent(id)+'/bookmark',{method:'POST'}); }
+  function newsNotifRead(id){ return apiRequest('/news/notifications/'+encodeURIComponent(id)+'/read',{method:'POST'}); }
+  function vapidPublicKey(){ return apiRequest('/push/vapid-public-key'); }
+  function pushSubscribe(sub){ return apiRequest('/push/subscribe',{method:'POST',body:JSON.stringify(sub||{})}); }
+
+  function newsInterestsGet(){ return apiRequest('/news/interests'); }
+  function newsInterestsSet(interests){ return apiRequest('/news/interests',{method:'POST',body:JSON.stringify({interests})}); }
+  function newsSourcesGet(){ return apiRequest('/news/sources'); }
+  function newsSourcesSet(sources){ return apiRequest('/news/sources',{method:'POST',body:JSON.stringify({sources})}); }
+  async function saveAssessment(payload) {
+    return await apiRequest('/student/assessment', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    });
+  }
+
   async function signup(registrationData) {
     const result = await apiRequest('/auth/signup', {
       method: 'POST',
@@ -522,6 +545,18 @@
     token: () => authToken,
     user,
     login,
+    newsFeed,
+    newsNotifications,
+    newsMarkRead,
+    newsBookmark,
+    newsNotifRead,
+    vapidPublicKey,
+    pushSubscribe,
+    newsInterestsGet,
+    newsInterestsSet,
+    newsSourcesGet,
+    newsSourcesSet,
+    saveAssessment,
     signup,
     activate,
     requestReset: (username, studentPhone = '') => apiRequest('/auth/request-reset', {

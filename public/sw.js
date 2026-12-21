@@ -1,7 +1,7 @@
 /* Lamdaa service worker.
    Exists mainly so browsers offer "Install app". Network-first: online users
    always get fresh files; the cache is only a fallback when offline. */
-const CACHE = 'lamdaa-shell-v7';
+const CACHE = 'lamdaa-shell-v19';
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -19,6 +19,30 @@ self.addEventListener('activate', (event) => {
       .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data ? event.data.text() : '' }; }
+  const title = data.title || 'Lamdaa';
+  const options = {
+    body: data.body || '',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    data: { url: data.url || '/#/news' },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || '/#/news';
+  event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+    for (const w of wins) {
+      if ('focus' in w) { w.navigate(target); return w.focus(); }
+    }
+    if (clients.openWindow) return clients.openWindow(target);
+  }));
 });
 
 self.addEventListener('fetch', (event) => {
