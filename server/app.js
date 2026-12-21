@@ -6260,18 +6260,23 @@ export async function handleAiChat(req, res) {
   ))) return fail(res, 400, 'הודעות השיחה אינן תקינות');
 
   try {
-    const payload = await executeAiCompletion(messages, {
-      temperature,
-      max_tokens,
-      timeout: 45_000,
+        const payload = await executeAiCompletion(messages, {
+      temperature,
+      max_tokens,
+      timeout: 20_000,
     }, req);
 
     res.json(payload);
-  } catch (e) {
-    fail(res, e.status || 503, `שירות ה-AI אינו זמין: ${e.message}`);
-  }
-}
-
+    } catch (e) {
+    // Graceful degradation: never leave the student without a reply.
+    res.json({
+      choices: [{ message: { role: 'assistant', content: 'I am here, but my AI brain is resting right now. Please try again in a moment. 🌟' } }],
+      _provider: { id: 'fallback', name: 'fallback', model: 'none' },
+      _error: String(e?.message || '').slice(0, 120),
+    });
+  }
+}
+
 export async function callGeminiDirect(messages, options = {}) {
   const apiKey = String(options.apiKey || process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
