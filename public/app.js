@@ -9530,7 +9530,7 @@ function openSpeakingCorner(ex){
   document.getElementById('sc-send').onclick = sendOne;
   document.getElementById('sc-skip').onclick = function(){ closeModal(); };
   document.getElementById('sc-extend').onclick = function(){
-    messages.push({ role: 'user', content: 'Please continue with one more short exchange.' });
+    inputEl.value = 'Please continue with one more short exchange.';
     sendOne();
   };
   const micBtn = document.getElementById('sc-mic');
