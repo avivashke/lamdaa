@@ -8600,6 +8600,7 @@ function landingPage(){
       <div class="lp-brand-txt"><b>Lamdaa</b><span>LANGUAGE COACH</span></div>
     </div>
     <nav class="lp-nav-actions" aria-label="פעולות ראשיות">
+      <button type="button" class="topbar-action ghost" data-act="news-notif-open" aria-label="התראות חדשות" title="התראות חדשות" style="position:relative;flex:none;min-width:44px;min-height:44px">🔔 <span class="badge hide news-notif-badge">0</span></button>
       <button type="button" class="btn ghost sm" data-act="a11y-open" aria-label="פתח תפריט נגישות">♿ נגישות</button>
       <button type="button" class="btn ghost sm" data-act="student-login-open">כניסה</button>
       <button type="button" class="btn primary sm" data-act="student-signup-open">הרשמה חינם</button>
@@ -14365,8 +14366,7 @@ let NEWS_NOTIFS=[];
 let NEWS_NOTIF_UNREAD=0;
 function clearNewsNotifications(){
   NEWS_NOTIFS=[]; NEWS_NOTIF_UNREAD=0;
-  const badge=document.getElementById('news-notif-badge');
-  if(badge){ badge.textContent='0'; badge.classList.add('hide'); }
+  document.querySelectorAll('#news-notif-badge, .news-notif-badge').forEach(badge=>{ badge.textContent='0'; badge.classList.add('hide'); });
 }
 async function refreshNewsNotifications(){
   if(!(typeof window.adminApi?.isEnabled==='function' && window.adminApi.isEnabled()) && String(window.apiSync?.user?.()?.id||'').toUpperCase()!=='AVIV' && String(window.apiSync?.user?.()?.username||'').toUpperCase()!=='AVIV'){
@@ -14377,11 +14377,10 @@ async function refreshNewsNotifications(){
     NEWS_NOTIFS = (r&&r.notifications)||[];
     NEWS_NOTIF_UNREAD = (r&&typeof r.unread==='number') ? r.unread : NEWS_NOTIFS.filter(n=>!n.read).length;
   }catch(e){ NEWS_NOTIFS=[]; NEWS_NOTIF_UNREAD=0; }
-  const badge=document.getElementById('news-notif-badge');
-  if(badge){
+  document.querySelectorAll('#news-notif-badge, .news-notif-badge').forEach(badge=>{
     badge.textContent=String(NEWS_NOTIF_UNREAD);
     badge.classList.toggle('hide', NEWS_NOTIF_UNREAD===0);
-  }
+  });
 }
 function isPushSupported(){ return ('Notification' in window) && ('serviceWorker' in navigator) && ('PushManager' in window); }
 function iosNeedsHomeScreen(){
@@ -14460,7 +14459,7 @@ function openNewsNotifPanel(){
       ${(typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || String(window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV' || String(window.apiSync?.user?.()?.username||'').toUpperCase()==='AVIV' ? (notificationPermission()==='default'?'<button class="btn sm primary" data-act="enable-push" style="margin-top:8px">Enable notifications</button>':'') : ''}
       ${notificationPermission()==='denied' && ((typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || String(window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV' || String(window.apiSync?.user?.()?.username||'').toUpperCase()==='AVIV') ?'<p class="tiny muted" style="margin-top:6px">To re-enable: browser settings → Site settings → Notifications → Allow for lamdaa.org.</p>':''}
       ${iosNeedsHomeScreen()?'<p class="tiny muted" style="margin-top:6px">On iPhone: tap Share → Add to Home Screen, then open the installed app and enable notifications.</p>':''}
-      <div class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v20 · SW: lamdaa-shell-v20</div>
+      <div class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v21 · SW: lamdaa-shell-v21</div>
       <button class="btn sm ghost" data-act="update-app" style="margin-top:6px">Update app</button>
     </div>
     <div style="max-height:60vh;overflow:auto">${items}</div>
