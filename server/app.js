@@ -6300,13 +6300,17 @@ export async function handleAiChat(req, res) {
     // Strip leaked reasoning and keep a short user-facing reply.
     try {
       const content = payload?.choices?.[0]?.message?.content;
+      const wantsArabic = messages.some((m) => /Palestinian urban spoken Arabic|[\u0600-\u06FF]|بالعامية الفلسطينية/.test(String(m?.content || '')));
       if (typeof content === 'string') {
         let t = content.trim();
-        // remove common reasoning leaks
-        t = t.replace(/^(?:We need to|The user|I should|Let'?s|Sure|Okay)[\s\S]*?(?=[\u0600-\u06FF]|$)/i, '').trim();
-        if (!t && /[\u0600-\u06FF]/.test(content)) {
-          const m = content.match(/[\u0600-\u06FF][^\n]{0,180}/g);
-          if (m && m.length) t = m[m.length - 1].trim();
+        if (wantsArabic) {
+          // take last Arabic block; drop reasoning
+          const blocks = t.match(/[\u0600-\u06FF][\u0600-\u06FF\s،؟!.,:'"()\-]{0,260}/g) || [];
+          const good = blocks.filter(b => !/We need to|The user|I should|developer/i.test(b)).pop();
+          if (good) t = good.trim();
+          if (!/[\u0600-\u06FF]/.test(t) || /We need to|The user|I should|Let'?s/i.test(t)) {
+            t = 'أحسنت! قُل جملة بالعامية: بدّي قهوة وسط، لو سمحت. شو بدّك تشرب؟';
+          }
         }
         if (t) payload.choices[0].message.content = t;
       }
