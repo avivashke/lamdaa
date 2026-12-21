@@ -11683,6 +11683,7 @@ function pageNews(){
           <button class="btn sm ghost" data-act="news-interests">⚙ Interests</button>
         </div>
         <div id="news-list"><p class="small muted">Loading…</p></div>
+    <p class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v24 · SW: lamdaa-shell-v24</p>
       </div>
     </div>
   `;
@@ -11714,7 +11715,8 @@ async function openNewsReader(a){
   let selected = cache.lang || 'orig';
   let showOrig = cache.showOrig !== false;
   let showTrans = cache.showTrans !== false;
-  let showTranslit = cache.showTranslit !== false;
+  let tls = {enabled:true,scope:'nonlatin',position:'under',systems:['he','ar','ru','el']}; try { const loc=JSON.parse(localStorage.getItem('news.interests.local')||'null'); if(loc&&loc.transliteration) tls=Object.assign(tls,loc.transliteration); } catch(e){}
+  let showTranslit = cache.showTranslit !== false && tls.enabled !== false;
   const box = document.createElement('div');
   box.innerHTML = '<button class="x" data-close>✕</button><h3>'+esc(a.title)+'</h3>'
     + '<div class="small muted">'+esc((a.source?.platform||'')+' · '+(a.source?.group||''))+'</div>'
@@ -11812,34 +11814,95 @@ async function openNewsReader(a){
   if (stopBtn) stopBtn.addEventListener('click', () => { if (window.stopSpeaking) window.stopSpeaking(); });
   renderBody();
 }
+const NEWS_LANGS = [{code:'en',label:'English'},{code:'he',label:'Hebrew'},{code:'fr',label:'French'},{code:'es',label:'Spanish'},{code:'ar',label:'Arabic'},{code:'de',label:'German'},{code:'ru',label:'Russian'},{code:'it',label:'Italian'},{code:'pt',label:'Portuguese'},{code:'nl',label:'Dutch'},{code:'pl',label:'Polish'},{code:'tr',label:'Turkish'},{code:'ja',label:'Japanese'},{code:'ko',label:'Korean'},{code:'zh-CN',label:'Chinese (Simplified)'},{code:'hi',label:'Hindi'},{code:'bn',label:'Bengali'},{code:'th',label:'Thai'},{code:'vi',label:'Vietnamese'},{code:'id',label:'Indonesian'},{code:'ms',label:'Malay'},{code:'sv',label:'Swedish'},{code:'no',label:'Norwegian'},{code:'da',label:'Danish'},{code:'fi',label:'Finnish'},{code:'cs',label:'Czech'},{code:'ro',label:'Romanian'},{code:'hu',label:'Hungarian'},{code:'el',label:'Greek'},{code:'uk',label:'Ukrainian'},{code:'fa',label:'Persian'}];
+const NEWS_TOPICS = ['history','archaeology','science','politics','culture','languages','education','technology','environment','middle-east','world-affairs','animals','nature','space','health','economics'];
+const NEWS_SOURCES = ['nasa','bbc-world','guardian-science','smithsonian-history','lemonde','haaretz-headlines','haaretz','arxiv-physics','arxiv-cs','arxiv-eess','x-twitter'];
+const TRANSLIT_SYSTEMS = [{id:'he',label:'Hebrew',ex:'שלום'},{id:'ar',label:'Arabic',ex:'مرحبا'},{id:'ru',label:'Russian (Cyrillic)',ex:'Привет'},{id:'el',label:'Greek',ex:'Γεια'}];
+function newsTranslitPreview(sysId){ try { return transliterate(TRANSLIT_SYSTEMS.find(s=>s.id===sysId).ex, 'lat'); } catch(e){ return TRANSLIT_SYSTEMS.find(s=>s.id===sysId).ex; } }
 async function openNewsInterests(){
-  let cur = { topics:[], keywords:[], languages:['en','he'], preferredSources:[], blockedSources:[] };
-  try { if(window.apiSync?.newsInterestsGet) cur = await window.apiSync.newsInterestsGet() || cur; } catch(e){}
-  const topics = ['history','archaeology','science','politics','culture','languages','education','technology','environment','middle-east','world-affairs','animals','nature','space','health','economics'];
-  const sources = ['nasa','bbc-world','guardian-science','smithsonian-history','lemonde','haaretz-headlines'];
-  const box = document.createElement('div');
-  box.innerHTML = '<button class="x" data-close>✕</button><h3>📰 News interests</h3>'
-    + '<div class="small muted">Choose topics, keywords, languages, and sources. Saved server-side.</div>'
-    + '<div style="margin-top:8px"><b>Topics</b><br>'+topics.map(t=>'<label class="small" style="margin-right:8px"><input type="checkbox" data-topic="'+t+'" '+((cur.topics||[]).includes(t)?'checked':'')+'> '+t+'</label>').join('')+'</div>'
-    + '<div style="margin-top:8px"><b>Keywords (comma)</b><br><input id="ni-kw" style="width:100%" value="'+escA((cur.keywords||[]).join(', '))+'"></div>'
-    + '<div style="margin-top:8px"><b>Languages (comma codes)</b><br><input id="ni-lang" style="width:100%" value="'+escA((cur.languages||[]).join(', '))+'"></div>'
-    + '<div style="margin-top:8px"><b>Preferred sources (comma ids)</b><br><input id="ni-pref" style="width:100%" value="'+escA((cur.preferredSources||[]).join(', '))+'"></div>'
-    + '<div style="margin-top:8px"><b>Blocked sources (comma ids)</b><br><input id="ni-block" style="width:100%" value="'+escA((cur.blockedSources||[]).join(', '))+'"></div>'
-    + '<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" id="ni-save">Save</button><button class="btn sm ghost" data-close>Cancel</button></div>';
+  let cur = { topics:[], keywords:[], languages:['en','he','fr'], preferredSources:[], blockedSources:[], transliteration:{enabled:true,scope:'nonlatin',position:'under',systems:['he','ar','ru','el']} };
+  try { const loc=JSON.parse(localStorage.getItem('news.interests.local')||'null'); if(loc) cur=Object.assign(cur,loc); } catch(e){}
+  try { if(window.apiSync?.newsInterestsGet) { const r=await window.apiSync.newsInterestsGet(); if(r) cur=Object.assign(cur,r); } } catch(e){}
+  const t = cur.transliteration||{};
+  const chip=(cls,val,label,checked)=>'<button type="button" class="chip '+(checked?'active':'')+'" data-'+cls+'="'+escA(val)+'" style="min-height:36px">'+esc(label)+'</button>';
+  const box=document.createElement('div');
+  box.innerHTML = '<button class="x" data-close>✕</button><h3>📰 News options</h3>'
+    + '<div class="small muted">Topics, languages, transliteration, sources. Saved for you.</div>'
+    + '<div style="margin-top:10px"><b>Topics <span id="ni-topic-count" class="tiny muted"></span></b><br><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px" id="ni-topics">'+NEWS_TOPICS.map(tp=>chip('topic',tp,tp,(cur.topics||[]).includes(tp))).join('')+'</div>'
+    + '<div class="row" style="gap:6px;margin-top:6px"><button class="btn xs ghost" data-act="ni-topics-all">Select all</button><button class="btn xs ghost" data-act="ni-topics-clear">Clear</button></div></div>'
+    + '<div style="margin-top:10px"><b>Keywords</b><br><input id="ni-kw" style="width:100%" value="'+escA((cur.keywords||[]).join(', '))+'"></div>'
+    + '<div style="margin-top:10px"><b>Languages <span id="ni-lang-count" class="tiny muted"></span></b><br><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px" id="ni-langs">'+NEWS_LANGS.map(l=>chip('lang',l.code,l.label+' ('+l.code+')',(cur.languages||[]).includes(l.code))).join('')+'</div>'
+    + '<div class="row" style="gap:6px;margin-top:6px"><button class="btn xs ghost" data-act="ni-langs-all">Select all</button><button class="btn xs ghost" data-act="ni-langs-clear">Clear</button></div></div>'
+    + '<div style="margin-top:10px"><b>Transliteration</b><br>'
+    + '<label class="small"><input type="checkbox" id="ni-tl-on" '+(t.enabled!==false?'checked':'')+'> Show transliteration</label>'
+    + '<div style="margin-top:4px"><span class="small">Scope:</span> <label class="small"><input type="radio" name="ni-tl-scope" value="all" '+(t.scope==='all'?'checked':'')+'> All languages</label> <label class="small"><input type="radio" name="ni-tl-scope" value="nonlatin" '+(t.scope!=='all'?'checked':'')+'> Non-Latin only</label></div>'
+    + '<div style="margin-top:4px"><span class="small">Position:</span> <select id="ni-tl-pos"><option value="under" '+(t.position==='under'?'selected':'')+'>Under title</option><option value="inline" '+(t.position==='inline'?'selected':'')+'>Inline</option><option value="article" '+(t.position==='article'?'selected':'')+'>In article view</option></select></div>'
+    + '<div style="margin-top:4px"><span class="small">Systems:</span><br>'+TRANSLIT_SYSTEMS.map(s=>'<label class="small" style="margin-right:8px"><input type="checkbox" data-tlsys="'+s.id+'" '+((t.systems||[]).includes(s.id)?'checked':'')+'> '+s.label+'</label>').join('')+'</div>'
+    + '<div class="small muted" style="margin-top:6px">Preview: <span id="ni-tl-preview" style="font-weight:700"></span></div></div>'
+    + '<div style="margin-top:10px"><b>Sources</b><br><div class="small muted">Preferred:</div><div class="row" style="gap:6px;flex-wrap:wrap" id="ni-pref">'+NEWS_SOURCES.map(s=>chip('pref',s,s,(cur.preferredSources||[]).includes(s))).join('')+'</div>'
+    + '<div class="small muted" style="margin-top:6px">Blocked:</div><div class="row" style="gap:6px;flex-wrap:wrap" id="ni-block">'+NEWS_SOURCES.map(s=>chip('block',s,s,(cur.blockedSources||[]).includes(s))).join('')+'</div>'
+    + '<div style="margin-top:6px"><span class="tiny muted">Advanced ids (preferred):</span><br><input id="ni-pref-adv" style="width:100%" value="'+escA((cur.preferredSources||[]).join(', '))+'"></div>'
+    + '<div style="margin-top:6px"><span class="tiny muted">Advanced ids (blocked):</span><br><input id="ni-block-adv" style="width:100%" value="'+escA((cur.blockedSources||[]).join(', '))+'"></div></div>'
+    + '<div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm" id="ni-save">Save</button><button class="btn sm ghost" data-act="ni-reset">Reset defaults</button><button class="btn sm ghost" data-close>Cancel</button></div>'
+    + '<div id="ni-status" class="tiny muted" style="margin-top:6px"></div>';
   openModal(box.innerHTML);
-  const saveBtn = document.getElementById('ni-save');
-  if (saveBtn) saveBtn.addEventListener('click', async () => {
-    const selTopics = Array.from(document.querySelectorAll('[data-topic]')).filter(c=>c.checked).map(c=>c.dataset.topic);
-    const kw = (document.getElementById('ni-kw')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
-    const langs = (document.getElementById('ni-lang')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
-    const pref = (document.getElementById('ni-pref')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
-    const block = (document.getElementById('ni-block')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
+  function countSelected(sel){ return document.querySelectorAll(sel+'.active, '+sel+' input:checked').length; }
+  function updateCounts(){
+    const tc = document.querySelectorAll('#ni-topics .active, #ni-topics input:checked').length;
+    const lc = document.querySelectorAll('#ni-langs .active, #ni-langs input:checked').length;
+    const el1=document.getElementById('ni-topic-count'); if(el1) el1.textContent='('+tc+'/'+NEWS_TOPICS.length+')';
+    const el2=document.getElementById('ni-lang-count'); if(el2) el2.textContent='('+lc+'/'+NEWS_LANGS.length+')';
+  }
+  function updatePreview(){
+    const sys = (Array.from(document.querySelectorAll('[data-tlsys]:checked')).map(c=>c.dataset.tlsys))[0] || 'he';
+    const p=document.getElementById('ni-tl-preview'); if(p) p.textContent = newsTranslitPreview(sys);
+  }
+  // chip toggles
+  box.querySelectorAll('[data-topic],[data-lang],[data-pref],[data-block]').forEach(b=>{
+    b.addEventListener('click', (e)=>{ e.preventDefault(); b.classList.toggle('active'); updateCounts(); });
+  });
+  document.querySelectorAll('[data-tlsys]').forEach(c=>c.addEventListener('change', updatePreview));
+  // select all/clear
+  const wire=(allSel,clearSel,containerSel)=>{
+    document.querySelector(allSel)?.addEventListener('click', ()=>{ document.querySelectorAll(containerSel+' .chip').forEach(c=>c.classList.add('active')); updateCounts(); });
+    document.querySelector(clearSel)?.addEventListener('click', ()=>{ document.querySelectorAll(containerSel+' .chip').forEach(c=>c.classList.remove('active')); updateCounts(); });
+  };
+  wire('[data-act="ni-topics-all"]','[data-act="ni-topics-clear"]','#ni-topics');
+  wire('[data-act="ni-langs-all"]','[data-act="ni-langs-clear"]','#ni-langs');
+  updateCounts(); updatePreview();
+  // reset
+  document.querySelector('[data-act="ni-reset"]')?.addEventListener('click', ()=>{
+    document.querySelectorAll('#ni-topics .chip').forEach(c=>c.classList.add('active'));
+    document.querySelectorAll('#ni-langs .chip').forEach(c=>c.classList.add('active'));
+    document.getElementById('ni-kw').value='';
+    document.getElementById('ni-tl-on').checked=true;
+    document.querySelectorAll('input[name="ni-tl-scope"]').forEach(r=>r.checked=(r.value==='nonlatin'));
+    document.getElementById('ni-tl-pos').value='under';
+    document.querySelectorAll('[data-tlsys]').forEach(c=>c.checked=true);
+    updateCounts(); updatePreview();
+  });
+  const saveBtn=document.getElementById('ni-save');
+  if(saveBtn) saveBtn.addEventListener('click', async ()=>{
+    const selTopics=Array.from(document.querySelectorAll('#ni-topics .chip.active')).map(c=>c.dataset.topic);
+    const selLangs=Array.from(document.querySelectorAll('#ni-langs .chip.active')).map(c=>c.dataset.lang);
+    const prefChips=Array.from(document.querySelectorAll('#ni-pref .chip.active')).map(c=>c.dataset.pref);
+    const blockChips=Array.from(document.querySelectorAll('#ni-block .chip.active')).map(c=>c.dataset.block);
+    const prefAdv=(document.getElementById('ni-pref-adv')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const blockAdv=(document.getElementById('ni-block-adv')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const pref=[...new Set([...prefChips,...prefAdv])];
+    const block=[...new Set([...blockChips,...blockAdv])];
+    const kw=(document.getElementById('ni-kw')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const tl={enabled:document.getElementById('ni-tl-on')?.checked!==false, scope:document.querySelector('input[name="ni-tl-scope"]:checked')?.value||'nonlatin', position:document.getElementById('ni-tl-pos')?.value||'under', systems:Array.from(document.querySelectorAll('[data-tlsys]:checked')).map(c=>c.dataset.tlsys)};
+    const payload={topics:selTopics,keywords:kw,languages:selLangs,preferredSources:pref,blockedSources:block,transliteration:tl};
+    const status=document.getElementById('ni-status');
     try {
-      if (window.apiSync?.newsInterestsSet) await window.apiSync.newsInterestsSet({topics:selTopics,keywords:kw,languages:langs,preferredSources:pref,blockedSources:block});
-      toast('Interests saved');
-      const m = document.querySelector('.modal, .overlay, [role="dialog"]'); if (m && m.querySelector('[data-close]')) m.querySelector('[data-close]').click();
-      render();
-    } catch(e) { toast('Save failed'); }
+      if(window.apiSync?.newsInterestsSet) await window.apiSync.newsInterestsSet(payload);
+      else { localStorage.setItem('news.interests.local', JSON.stringify(payload)); }
+      if(!window.apiSync?.newsInterestsSet) localStorage.setItem('news.interests.local', JSON.stringify(payload));
+      localStorage.setItem('news.interests.local', JSON.stringify(payload));
+      if(status) status.textContent='Saved.';
+      toast('Options saved');
+    } catch(e){ if(status) status.textContent='Save failed: '+(e&&e.message?e.message:e); toast('Save failed'); }
   });
 }
 function pageStats(){
