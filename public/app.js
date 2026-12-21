@@ -9495,6 +9495,32 @@ function markProg(ex,ok){
   }
 }
 
+function arabicCoachReply(userText){
+  const t = String(userText || '').trim();
+  const low = t.toLowerCase();
+  let ack = 'أحسنت!';
+  let model = 'بدّي قهوة وسط، لو سمحت.';
+  let q = 'شو رأيك؟';
+  if (/سلام|هلا|مرحبا|كيفك|صباح|مساء/.test(t)) { ack='أهلاً وسهلاً!'; model='أهلاً، كيفك اليوم؟'; q='شو أخبارك؟'; }
+  else if (/ما بدّيش|ما أريد|لا أريد|ما أبي/.test(t)) { ack='ما في مشكلة.'; model='ما بدّيش، شكرًا.'; q='شو بدّك بدلها؟'; }
+  else if (/بدّي|أريد|أبي/.test(t)) { ack='ممتاز!'; model='بدّي قهوة وسط، لو سمحت.'; q='قدّيش الحساب؟'; }
+  else if (/وين/.test(t)) { ack='هذا سؤال جيد.'; model='وين المحطة؟'; q='وين تبي تذهب؟'; }
+  else if (/ليش/.test(t)) { ack='سؤال جيد.'; model='ليش؟'; q='ليش تبي هذا؟'; }
+  else if (/هلّأ|الحين|الآن/.test(t)) { ack='بالضبط.'; model='هلّأ ما بقدر.'; q='متى بقدر؟'; }
+  else if (/شكر|يعطيك|يسلمو/.test(t)) { ack='عافاك الله!'; model='يعطيك العافية!'; q='شو بقي؟'; }
+  return ack + ' ' + model + ' ' + q;
+}
+function isValidArabicReply(reply, userText){
+  const r = String(reply || '').trim();
+  if (!/[\u0600-\u06FF]/.test(r)) return false;
+  if (/[A-Za-z]{4,}/.test(r)) return false;
+  if (/We need to|The user|I should|developer|Let'?s/i.test(r)) return false;
+  const words = r.match(/[؀-ۿ]+/g) || [];
+  if (words.length < 3) return false;
+  const u = String(userText||'').trim();
+  if (u && r === u) return false; // echo
+  return true;
+}
 function openSpeakingCorner(ex){
   const mat = (function(){
     const accepted = (typeof currentAccepted === 'function') ? currentAccepted() : [];
@@ -9532,15 +9558,23 @@ function openSpeakingCorner(ex){
       const raw = data?.choices?.[0]?.message?.content || data?.reply || data?.message || data?.content || '';
       let reply = String(raw).trim();
       if (isArabic) {
-        // keep only the last Arabic sentence block (strip reasoning leaks)
         const matches = reply.match(/[\u0600-\u06FF][^]*?(?=\n\n|$)/g);
         if (matches && matches.length) {
           const last = matches[matches.length - 1].trim();
           if (last && /[\u0600-\u06FF]/.test(last)) reply = last;
         }
       }
-      if (isArabic && !/[\u0600-\u06FF]/.test(reply)) {
-        reply = 'أحسنت! جرّب جملة وحدة بالعامية: بدّي قهوة وسط، لو سمحت.';
+      // Quality validation + retry + deterministic fallback (Arabic only)
+      if (isArabic && !isValidArabicReply(reply, text)) {
+        try {
+          const retryData = await window.apiSync.aiChat(messages.concat([{role:'user',content:'رد بالعامية الفلسطينية فقط. جملة أو جملتين. اسأل سؤال بسيط. ممنوع إنجليزي.'}]), { temperature: 0.4, max_tokens: 80 });
+          const r2 = retryData?.choices?.[0]?.message?.content || '';
+          const cleaned2 = (r2.match(/[\u0600-\u06FF][^]*?(?=\n\n|$)/g)||[]).pop()?.trim() || r2.trim();
+          if (isValidArabicReply(cleaned2, text)) reply = cleaned2;
+        } catch(e){}
+      }
+      if (isArabic && !isValidArabicReply(reply, text)) {
+        reply = arabicCoachReply(text);
       }
       if (!reply) reply = 'Nice try! Keep going.';
       append('assistant', reply);
@@ -9591,7 +9625,9 @@ function openSpeakingCorner(ex){
           if (last && /[\u0600-\u06FF]/.test(last)) reply = last;
         }
       }
-      if (isArabic && !/[\u0600-\u06FF]/.test(reply)) reply = 'قُل جملة وحدة بالعامية: بدّي قهوة وسط، لو سمحت.';
+      if (isArabic && !isValidArabicReply(reply, '')) {
+        reply = 'يلا، قول جملة بالعامية: بدّي قهوة وسط، لو سمحت. شو بتحب تشرب أنت؟';
+      }
       if (!reply) reply = 'Say one sentence using what you just learned.';
       append('assistant', reply);
       messages.push({ role: 'assistant', content: reply });

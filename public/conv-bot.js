@@ -634,7 +634,14 @@
 
     try {
       const parsed = await callAI(msgs);
-      const reply = parsed.reply || 'Tell me more!';
+      let reply = parsed.reply || 'Tell me more!';
+      const isArabicConv = /arab/i.test(String(profile?.learningLanguage || ''));
+      if (isArabicConv) {
+        const valid = (r) => /[\u0600-\u06FF]/.test(r) && !/[A-Za-z]{4,}/.test(r) && !/We need to|The user|I should/i.test(r) && r.trim().split(/\s+/).length >= 3;
+        if (!valid(reply)) {
+          reply = 'أهلاً! كيفك اليوم؟ شو بتحب تتحدث عنه؟';
+        }
+      }
       const hasCorrection = parsed.corrections && parsed.corrections.length > 0;
       // mark last user turn
       const lastUser = turns[turns.length - 1];
