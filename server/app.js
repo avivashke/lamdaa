@@ -694,37 +694,51 @@ function hashOneTimeCode(code) {
   return crypto.createHash('sha256').update(String(code)).digest('hex');
 }
 
+function adminLinkedStudentKey() {
+  // Optional config. Default is AVIV (Aviv's student account) so the admin login
+  // can also act as that student in the same session. Set to empty string to disable.
+  const raw = process.env.ADMIN_LINKED_STUDENT_KEY;
+  if (raw === '') return '';
+  return String(raw || 'AVIV').trim().toUpperCase();
+}
+
 function signAdminToken() {
   const secret = requireAdminSessionSecret();
+  const linkedStudentKey = adminLinkedStudentKey();
   const payload = Buffer.from(JSON.stringify({
     id: 'teacher-admin',
     role: 'admin',
+    ...(linkedStudentKey ? { linkedStudentKey } : {}),
     exp: Math.floor(Date.now() / 1000) + 60 * 60 * 8,
   })).toString('base64url');
   const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${sig}.admin`;
 }
 
-function adminTokenIsValid(authorization) {
+function readAdminClaims(authorization) {
   const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
   const [payload, signature, marker] = String(token).split('.');
   let secret;
   try {
     secret = requireAdminSessionSecret();
   } catch {
-    return false;
+    return null;
   }
-  if (marker !== 'admin' || !payload || !signature) return false;
+  if (marker !== 'admin' || !payload || !signature) return null;
   const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
-  if (!secureEqual(signature, expected)) return false;
+  if (!secureEqual(signature, expected)) return null;
   try {
     const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return claims.id === 'teacher-admin'
-      && claims.role === 'admin'
-      && claims.exp > Math.floor(Date.now() / 1000);
+    if (claims.id !== 'teacher-admin' || claims.role !== 'admin') return null;
+    if (!(claims.exp > Math.floor(Date.now() / 1000))) return null;
+    return claims;
   } catch {
-    return false;
+    return null;
   }
+}
+
+function adminTokenIsValid(authorization) {
+  return Boolean(readAdminClaims(authorization));
 }
 
 function resolveAuthSecret() {
@@ -938,6 +952,25 @@ export async function findStudentByUsername(username) {
 export async function resolveCaller(authorization) {
   const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
   if (!token) return null;
+
+  // Merged admin session: an admin token that carries a linked student key
+  // (ADMIN_LINKED_STUDENT_KEY) can act as that student in the same session.
+  const adminClaims = readAdminClaims(authorization);
+  if (adminClaims?.linkedStudentKey) {
+    const baseStudent = await findStudentByKey(adminClaims.linkedStudentKey);
+    if (!baseStudent) return null;
+    const account = (await getStudentRecord(baseStudent.key)) || { activated: false, authVersion: 0 };
+    const student = effectiveStudent(baseStudent, account);
+    return {
+      id: student.key,
+      source: activeStorage(),
+      courseId: activeCourseId(account),
+      impersonatedByAdmin: true,
+      isAdmin: true,
+      student,
+      account,
+    };
+  }
 
   if (!isHmacToken(token)) return null;
   const claims = verifyToken(token);
@@ -4371,6 +4404,16 @@ export async function handleAdminLogin(req, res) {
   if (!usernameMatches || !passwordMatches) {
     return fail(res, 401, 'שם המשתמש או הסיסמה שגויים');
   }
+  const linkedKey = adminLinkedStudentKey();
+  let linkedStudent = null;
+  if (linkedKey) {
+    const base = await findStudentByKey(linkedKey);
+    if (base) {
+      const account = await getStudentRecord(base.key);
+      const eff = effectiveStudent(base, account || {});
+      linkedStudent = learnerProfile(eff);
+    }
+  }
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     token: signAdminToken(),
@@ -4379,6 +4422,8 @@ export async function handleAdminLogin(req, res) {
       displayName: process.env.ADMIN_DISPLAY_NAME?.trim() || 'אביב',
       gender: 'male',
       role: 'admin',
+      isAdmin: true,
+      ...(linkedStudent ? { linkedStudentKey: linkedKey, student: linkedStudent } : {}),
     },
   });
 }

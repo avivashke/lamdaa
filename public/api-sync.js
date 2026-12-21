@@ -262,12 +262,23 @@
     });
     localStorage.setItem(ADMIN_TOKEN_KEY, result.token);
     localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(result.user));
+    // Merged session: the admin token also carries the linked student identity.
+    // Set the student session so the same login can practice as that student.
+    if (result.user?.linkedStudentKey && result.user?.student) {
+      authToken = result.token;
+      authUser = { ...result.user.student, isAdmin: true, mergedAdminSession: true };
+      localStorage.setItem(STORAGE_KEYS.TOKEN, authToken);
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(authUser));
+      emit('login', authUser);
+    }
     return result.user;
   }
 
   function adminLogout() {
     localStorage.removeItem(ADMIN_TOKEN_KEY);
     localStorage.removeItem(ADMIN_USER_KEY);
+    // Clear merged student session too.
+    if (authUser?.mergedAdminSession) logout();
   }
 
   function adminStudents() {
