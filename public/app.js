@@ -7699,6 +7699,12 @@ function installCurriculum(result,force=false){
   RULES.clear();
   buildData();
   rebuildScenarioMap();
+  const __totalEx = UNITS.reduce((s,u)=>s+(u.exercises?.length||0),0);
+  if (__totalEx === 0) {
+    S.emptyModuleFlagged = (S.emptyModuleFlagged||0) + 1;
+    try { save(); } catch(e){}
+    try { toast('מודול ההמשך ריק כרגע — נפתח תרגול חזרה'); } catch(e){}
+  }
 
   const isBuiltInStageCourseId = (id) => {
     const value = String(id || 'default');
@@ -9491,7 +9497,7 @@ function openSpeakingCorner(ex){
   })();
   const isArabic = /arab/i.test(mat.lang);
   const systemPrompt = isArabic
-    ? 'You are a friendly speaking coach. Use Palestinian urban spoken Arabic (ammiya) ONLY. NEVER fusha/MSA. Keep it short (1-2 turns). Give brief encouraging feedback and a natural model answer.'
+    ? 'You are a friendly speaking coach. Reply ONLY in Palestinian urban spoken Arabic (ammiya). Use forms like بدّي، شو، هيك، هلّأ، منيح، كيفك، ما بدّيش. NEVER use fusha/MSA or English. Keep it short (1-2 turns). Give brief encouraging feedback and a natural model answer in ammiya.'
     : 'You are a friendly speaking coach for ' + mat.lang + '. Keep it short (1-2 turns). Give brief encouraging feedback and a natural model answer.';
   const goal = mat.q ? ('Practice using: "' + mat.q + '" (answer: "' + mat.answer + '").') : 'Practice speaking about what you just learned.';
   const messages = [ { role: 'system', content: systemPrompt }, { role: 'user', content: 'I just finished an exercise. ' + goal + ' Ask me to say one sentence, then give feedback.' } ];
