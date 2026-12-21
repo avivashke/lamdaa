@@ -601,7 +601,9 @@
       const data = await res.json();
       const content = data?.choices?.[0]?.message?.content || '';
       const provider = data?._provider?.id || '';
-      if (provider === 'fallback' || !content) throw new Error('server fallback');
+      const isArabic = /arab/i.test(String(profile?.learningLanguage || ''));
+      if (!content) throw new Error('server fallback');
+      if (provider === 'fallback' && !isArabic) throw new Error('server fallback');
       return L.parseBotJson(content);
     } catch (e) {
       // Fallback to in-browser WebLLM tier when server pool is busy/exhausted.

@@ -6301,8 +6301,12 @@ export async function handleAiChat(req, res) {
     res.json(payload);
   } catch (e) {
     // Graceful degradation: never leave the student without a reply.
+    const wantsArabic = messages.some((m) => /Palestinian urban spoken Arabic|[\u0600-\u06FF]/.test(String(m?.content || '')));
+    const fallbackText = wantsArabic
+      ? 'أهلًا! أنا هون معك. قُل جملة وحدة بسيطة بالعامية الفلسطينية، وأنا بساعدك. 🌟'
+      : 'I am here, but my AI brain is resting right now. Please try again in a moment. 🌟';
     res.json({
-      choices: [{ message: { role: 'assistant', content: 'I am here, but my AI brain is resting right now. Please try again in a moment. 🌟' } }],
+      choices: [{ message: { role: 'assistant', content: fallbackText } }],
       _provider: { id: 'fallback', name: 'fallback', model: 'none' },
       _error: String(e?.message || '').slice(0, 120),
     });

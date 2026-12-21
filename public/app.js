@@ -9523,7 +9523,12 @@ function openSpeakingCorner(ex){
     statusEl.textContent = 'Thinking...';
     try {
       const data = await window.apiSync.aiChat(messages, { temperature: 0.7, max_tokens: 220 });
-      const reply = (data && (data.reply || data.message || data.content) ? (data.reply || data.message || data.content) : 'Nice try! Keep going.').trim();
+      const raw = data?.choices?.[0]?.message?.content || data?.reply || data?.message || data?.content || '';
+      let reply = String(raw).trim();
+      if (isArabic && !/[\u0600-\u06FF]/.test(reply)) {
+        reply = 'أحسنت! جرّب جملة وحدة بالعامية: بدّي قهوة وسط، لو سمحت.';
+      }
+      if (!reply) reply = 'Nice try! Keep going.';
       append('assistant', reply);
       messages.push({ role: 'assistant', content: reply });
       turns++;
@@ -9535,7 +9540,7 @@ function openSpeakingCorner(ex){
       statusEl.textContent = turns >= 2 ? 'You can extend or finish.' : '';
     } catch (e) {
       statusEl.textContent = 'AI unavailable. You can continue with regular exercises.';
-      append('assistant', 'AI is busy right now. Try again later or skip.');
+      append('assistant', isArabic ? 'الذكاء مشغول هلّأ. جرّب كمان شوي أو كمّل التمارين.' : 'AI is busy right now. Try again later or skip.');
     }
   }
   document.getElementById('sc-send').onclick = sendOne;
@@ -9563,7 +9568,10 @@ function openSpeakingCorner(ex){
     try {
       messages.push({ role: 'user', content: 'Start with a short prompt.' });
       const data = await window.apiSync.aiChat(messages, { temperature: 0.7, max_tokens: 220 });
-      const reply = (data && (data.reply || data.message || data.content) ? (data.reply || data.message || data.content) : 'Say one sentence using what you just learned.').trim();
+      const raw = data?.choices?.[0]?.message?.content || data?.reply || data?.message || data?.content || '';
+      let reply = String(raw).trim();
+      if (isArabic && !/[\u0600-\u06FF]/.test(reply)) reply = 'قل جملة وحدة بالعامية: بدّي قهوة وسط، لو سمحت.';
+      if (!reply) reply = 'Say one sentence using what you just learned.';
       append('assistant', reply);
       messages.push({ role: 'assistant', content: reply });
     } catch (e) {
