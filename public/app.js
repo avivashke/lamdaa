@@ -1,8 +1,8 @@
 /* ============================================================
    GEFEN ENGLISH
    Build: APP_BUILD / APP_SW */
-const APP_BUILD = '2026-12-21-v30';
-const APP_SW = 'lamdaa-shell-v30';
+const APP_BUILD = '2026-12-21-v31';
+const APP_SW = 'lamdaa-shell-v31';
 /* ============================================================
    GEFEN ENGLISH COACH — curriculum (4 units) · dance & friends
    Level: A1 → A1+ (continues from "to be" and pronouns)
@@ -15867,7 +15867,26 @@ async function aiTurn(userText, hiddenPrompt=''){
 
   const data=await window.apiSync.aiChat(msgs,{temperature:0.75,max_tokens:950});
   if(!data.choices?.[0]?.message?.content) throw new Error('empty response');
-  return parseAI(data.choices[0].message.content);
+  let res=parseAI(data.choices[0].message.content);
+  // Arabic quality validation + retry + deterministic fallback (bubble)
+  const isArabicChat = /arab/i.test(CURRENT_LEARNER_PROFILE?.learningLanguage||'');
+  if (isArabicChat) {
+    const reply = String(res.reply||'').trim();
+    if (!isValidArabicReply(reply, userText)) {
+      try {
+        const retryData = await window.apiSync.aiChat(msgs.concat([{role:'user',content:'رد بالعامية الفلسطينية فقط. جملة أو جملتين. اسأل سؤال بسيط. ممنوع إنجليزي.'}]), {temperature:0.4,max_tokens:80});
+        if (retryData?.choices?.[0]?.message?.content) {
+          const r2 = parseAI(retryData.choices[0].message.content);
+          if (isValidArabicReply(String(r2.reply||'').trim(), userText)) res = r2;
+          else res.reply = arabicCoachReply(userText);
+        } else {
+          res.reply = arabicCoachReply(userText);
+        }
+      } catch(e){ res.reply = arabicCoachReply(userText); }
+    }
+    if (!isValidArabicReply(String(res.reply||'').trim(), userText)) res.reply = arabicCoachReply(userText);
+  }
+  return res;
 }
 function buildSystemPrompt(sc){
   const level=S.settings.level||'A1';
