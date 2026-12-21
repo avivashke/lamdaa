@@ -9517,8 +9517,11 @@ function isValidArabicReply(reply, userText){
   if (/We need to|The user|I should|developer|Let'?s/i.test(r)) return false;
   const words = r.match(/[؀-ۿ]+/g) || [];
   if (words.length < 3) return false;
-  const u = String(userText||'').trim();
-  if (u && r === u) return false; // echo
+  const norm = (s) => String(s||'').replace(/["'،؟!.,:()\-]/g,'').trim();
+  const u = norm(userText);
+  if (u && norm(r) === u) return false; // echo
+  // also reject if reply is just the user text plus punctuation
+  if (u && norm(r).startsWith(u) && norm(r).length <= u.length + 4) return false;
   return true;
 }
 function openSpeakingCorner(ex){
