@@ -11683,7 +11683,7 @@ function pageNews(){
           <button class="btn sm ghost" data-act="news-interests">⚙ Interests</button>
         </div>
         <div id="news-list"><p class="small muted">Loading…</p></div>
-    <p class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v27 · SW: lamdaa-shell-v27</p>
+    <p class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v28 · SW: lamdaa-shell-v28</p>
       </div>
     </div>
   `;
@@ -11715,7 +11715,9 @@ async function openNewsReader(a){
   let selected = cache.lang || 'orig';
   let showOrig = cache.showOrig !== false;
   let showTrans = cache.showTrans !== false;
-  let tls = {enabled:true,scope:'nonlatin',position:'under',systems:['he','ar','ru','el']}; try { const loc=JSON.parse(localStorage.getItem('news.interests.local')||'null'); if(loc&&loc.transliteration) tls=Object.assign(tls,loc.transliteration); } catch(e){}
+  let tls = {enabled:true,scope:'nonlatin',position:'under',systems:['he','ar','ru','el']};
+  try { const loc=JSON.parse(localStorage.getItem('news.interests.local')||'null'); if(loc&&loc.transliteration) tls=Object.assign(tls,loc.transliteration); } catch(e){}
+  try { if(window.apiSync?.newsInterestsGet){ const r=await window.apiSync.newsInterestsGet(); if(r&&r.transliteration) tls=Object.assign(tls,r.transliteration); } } catch(e){}
   let showTranslit = cache.showTranslit !== false && tls.enabled !== false;
   const box = document.createElement('div');
   box.innerHTML = '<button class="x" data-close>✕</button><h3>'+esc(a.title)+'</h3>'
@@ -14564,7 +14566,7 @@ function openNewsNotifPanel(){
     });
   },0);
   } catch(e) {
-    try { openModal(`<button class="x" data-close>✕</button><h3>🔔 News notifications</h3><p class="small muted">Could not load panel.</p><div class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v23 · SW: lamdaa-shell-v23</div><button class="btn sm ghost" data-act="update-app" style="margin-top:6px">Update app</button>`); } catch(_){}
+    try { openModal(`<button class="x" data-close>✕</button><h3>🔔 News notifications</h3><p class="small muted">Could not load panel.</p><div class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v28 · SW: lamdaa-shell-v28</div><button class="btn sm ghost" data-act="update-app" style="margin-top:6px">Update app</button>`); } catch(_){}
   }
 }
 function personalizedCoursePendingHTML(){
