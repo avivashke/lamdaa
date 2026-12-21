@@ -376,6 +376,40 @@ async function syncNow() {
         }
       }
     }
+    // --- תזכורות תרגול (3 ימים ללא תרגול) ---
+    try {
+      const duePr = await apiPost('/api/automation/due-practice-reminders');
+      if (duePr.ok) {
+        const reminders = duePr.json?.reminders || [];
+        if (reminders.length) {
+          log(`נמצאו ${reminders.length} תזכורות תרגול לשליחה.`);
+          for (const r of reminders) {
+            const phone = String(r.phone || '').replace(/\D/g, '');
+            if (!phone) { log(`  ✖ ${r.username}: אין מספר`); continue; }
+            try {
+              const resolved = await resolveWhatsAppJid(phone);
+              if (!resolved.exists) {
+                log(`  ✖ ${r.username} → ${phone}: המספר לא רשום בוואטסאפ`);
+                await apiPost('/api/automation/practice-reminder-sent', { key: r.key, phone, delivered: 0, lastActive: r.lastActive });
+                continue;
+              }
+              await sock.sendMessage(resolved.jid, { text: r.message });
+              log(`  ✔ תזכורת תרגול → ${r.username} → ${phone}`);
+              await apiPost('/api/automation/practice-reminder-sent', { key: r.key, phone, delivered: 1, lastActive: r.lastActive });
+            } catch (error) {
+              log(`  ✖ ${r.username} → ${phone}: ${error.message}`);
+              await apiPost('/api/automation/practice-reminder-sent', { key: r.key, phone, delivered: 0, lastActive: r.lastActive }).catch(() => {});
+            }
+            await new Promise((resolve) => setTimeout(resolve, SEND_DELAY_MS));
+          }
+        }
+      } else if (duePr.status && duePr.status !== 404) {
+        log(`שגיאה בשליפת תזכורות תרגול (HTTP ${duePr.status}): ${String(duePr.json?.error || duePr.text).slice(0, 200)}`);
+      }
+    } catch (prErr) {
+      log(`שגיאה בסבב תזכורות תרגול: ${prErr.message}`);
+    }
+
   } catch (error) {
     log(`שגיאה בסבב השליחה: ${error.message}`);
   } finally {
