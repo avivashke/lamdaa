@@ -32,7 +32,7 @@
             { en: 'قدّيش الساعة هلّأ؟ (אַדֵּיש א-סָּאעָה הַלַּא?)', he: 'מה השעה עכשיו?' },
             { en: 'هاد منيح كتير (הָאד מְנִיח כְּתִיר)', he: 'זה טוב מאוד' }
           ],
-          mistake: 'לא אומרים "כַּתִיר" (فصحى) אלא <b>كتير (כְּתִיר)</b>; ולא "כַּם" אלא <b>قدّيش (אַדֵּיש)</b>.',
+          mistake: 'במדוברת עירונית אומרים <b>كتير (כְּתִיר)</b> ו-<b>قدّيش (אַדֵּיש)</b> — ההגייה העירונית הטבעית.',
           hook: 'רואה ق במדוברת עירונית? תחליף אותה בלב ב-א׳ ותישמע מיד מקומי!'
         },
         {
@@ -102,13 +102,13 @@
           title: 'להביע רצון: بدّي / بدّك / بدّنا (אני/אתה/אנחנו רוצים)',
           short: 'بدّي (בִּדִּי) = אני רוצה · بدّك (בִּדַּכּ) = אתה רוצה',
           formula: 'أنا بدّي (אַנַא בִּדִּי) = אני רוצה\nإنت بدّك (אִנְתֶּ בִּדַּכּ) = אתה רוצה\nإنتي بدّيك (אִנְתִּי בִּדִּכּ) = את רוצה\nإحنا بدّنا (אִחְנַא בִּדְנַא) = אנחנו רוצים\nשלילה: ما بدّيش (מַא בִּדִּיש) = אני לא רוצה',
-          body: 'במדוברת פלסטינית לא משתמשים ב-"أريد" הספרותית אלא במילה <b>بدّ</b> + כינוי שייכות: <b>بدّي</b> (בִּדִּי). אפשר להוסיף אחריה שם עצם ("بدي قهوة") או פועל ("بدي أشرب").',
+          body: 'במדוברת פלסטינית עירונית משתמשים במילה <b>بدّ</b> + כינוי שייכות: <b>بدّي</b> (בִּדִّי). אפשר להוסיף אחריה שם עצם ("بدي قهوة") או פועל ("بدي أشرب").',
           examples: [
             { en: 'بدّي قهوة سادة لو سمحت (בִּדִּי אַהְוֶוה סָאדָה לַוְ סַמַחְת)', he: 'אני רוצה קפה שחור בלי סוכר, בבקשה' },
             { en: 'شو بدّك تشرب؟ (שוּ בִּדַּכּ תִשְׁרַבּ?)', he: 'מה תרצה לשתות?' },
             { en: 'ما بدّيش سكر، يسلمو (מַא בִּדִּיש סֻכַּר, יִסְלַמוּ)', he: 'אני לא רוצה סוכר, תודה' }
           ],
-          mistake: 'לא אומרים "أريد قهوة" בשיחה עירונית — אומרים <b>بدّي قهوة</b>!',
+          mistake: 'בשיחה עירונית אומרים <b>بدّي قهوة</b> (בִّדِّي אַהְוֶוה).',
           hook: 'بدّי נשמע כמו "בִּדִּי" — מילת הקסם לכל הזמנה!'
         },
         {
@@ -154,7 +154,7 @@
       },
       grammar: [
         { t: 'mcq', id: 'u2.x1', skill: 'grammar', rule: 'ar-biddi', q: 'השלם: ___ قهوة وسط لو سمحت. (אני רוצה קפה בינוני בבקשה)', opts: ['بدّي', 'بدّك', 'بدّنا'], ans: 'بدّي', why: 'لגוף ראשון יחיד ("אני רוצה") אומרים بدّي (בִּדִּי).', hint: 'סיומת ־י = אני.' },
-        { t: 'mcq', id: 'u2.x2', skill: 'grammar', rule: 'ar-biddi', q: 'איך אומרים "אני לא רוצה סוכר" במדוברת עירונית?', opts: ['ما بدّيش سكر', 'لا أريد سكر', 'بدّي مش سكر'], ans: 'ما بدّيش سكر', why: 'שלילה של بدّي במדוברת פלסטינית היא ما بدّيش (מַא בִּדִּיש).', hint: 'ما ... ش סוגרת את השלילה.' },
+        { t: 'mcq', id: 'u2.x2', skill: 'grammar', rule: 'ar-biddi', q: 'איך אומרים "אני לא רוצה סוכר" במדוברת עירונית?', opts: ['ما بدّيش سكر', 'بدّي سكر كتير', 'بدّي مش سكر'], ans: 'ما بدّيش سكر', why: 'שלילה של بدّي במדוברת פלסטינית היא ما بدّيش (מַא בִּדִּיש).', hint: 'ما ... ش סוגרת את השלילה.' },
         { t: 'gap', id: 'u2.x3', skill: 'grammar', rule: 'ar-prices', q: 'השלם את מילת השאלה ("כמה"):', sentence: 'لو سمحت، ___ الحساب؟', ans: ['قدّيش'], opts: ['قدّيش', 'كيفك', 'وين', 'ليش'], why: '"قدّيش" (אַדֵּיש) = כמה.', hint: 'נהגה עירונית אַדֵּיש.' },
         { t: 'mcq', id: 'u2.x4', skill: 'vocab', rule: 'ar-prices', q: 'כשמגישים לך אוכל ואומרים "صحتين", מה הכוונה?', opts: ['בתאבון / לבריאות', 'כמה זה עולה', 'איפה השוק', 'סליחה'], ans: 'בתאבון / לבריאות', why: '"صحتين" (צַחְתֵין) = שתי בריאויות, כלומר בתאבון/לבריאות! עונים לה "على قلبك" (עַלַא אַלְבַּכּ).', hint: 'ברכה לאוכל ושתייה.' }
       ]
@@ -181,7 +181,7 @@
             { en: 'أنا بحكي شوي عربي (אַנַא בַּחְכִּי שְׁוַי עַרַבִּי)', he: 'אני מדבר קצת ערבית' },
             { en: 'بفهم عليك منيح (בַּפְהַם עַלֵיכּ מְנִיח)', he: 'אני מבין אותך טוב' }
           ],
-          mistake: 'במדוברת לא אומרים "أذهب" אלא <b>بروح (בַּרוּח)</b>.',
+          mistake: 'במדוברת עירונית אומרים <b>بروح (בַּרוּח)</b>.',
           hook: 'רוצה הווה? שים بـ לפני הפועל!'
         },
         {
@@ -436,8 +436,8 @@ Scenario: ${sc.title} — ${sc.desc}. Learner interests: ${learnerInterests}.
 Target vocabulary to weave in organically: ${target}.
 
 CRITICAL DIALECT RULES (STRICT — NEVER VIOLATE):
-1. Speak ONLY authentic Urban Palestinian Spoken Arabic (محكي فلسطيني مدني).
-2. NEVER use Modern Standard Arabic / Fusha (فصحى) words like أريد، كيف حالك، لماذا، أين، كثيراً، حسناً، جميل جداً، أذهب، لا يوجد.
+1. Speak ONLY authentic Urban Palestinian Spoken Arabic (محكي فلسطيني مدني) — street dialect ('ammiya) only.
+2. No fusha/MSA at all. Every word, phrase, verb form, negation, question word and example must be natural Palestinian urban spoken Arabic.
 3. ALWAYS use authentic Urban Palestinian equivalents:
    - بدّي / بدّك (want), كيفك / كيفيك / شو أخبارك (how are you), ليش (why), وين (where), كتير (very), منيح / تمام (good), زاكي (delicious), هلّأ / هسّا (now), قدّيش (how much), عشان (because/for), يلا (let's go), عنجد (really), مش / ما...ش (negation), في / ما فيش (there is / isn't).
    - Present tense with بـ prefix (بحكي، بروح، بشرب، بفهم). Future with رح (رح أروح).
@@ -446,7 +446,7 @@ CRITICAL DIALECT RULES (STRICT — NEVER VIOLATE):
 6. Keep "reply" concise (2–3 natural spoken sentences) ending with ONE engaging question. No markdown or emojis inside "reply".
 7. CEFR ${level}. Correction style: ${style}.
 8. Make the conversation feel alive and useful for learning: vary your follow-up question (preference, experience, opinion, plan), occasionally add a tiny cultural note about urban Palestinian life (coffee, market, sea, family) inside "praise" or "why", and make the 3 "suggestions" clearly different in length/politeness (short, natural, fuller).
-9. If the learner writes in Hebrew or Arabizi, warmly accept it and show the natural Urban Palestinian way in "corrections" with transliteration. Never answer in Fusha.
+9. If the learner writes in Hebrew or Arabizi, warmly accept it and show the natural Urban Palestinian way in "corrections" with transliteration. Always answer in Palestinian urban spoken Arabic only.
 10. Keep "words" to 1-2 high-value items actually used in your reply, with accurate urban transliteration in "he".
 
 Return ONLY one valid JSON object (no markdown fences):
@@ -465,15 +465,13 @@ Return ONLY one valid JSON object (no markdown fences):
     let words = [];
     let praise = '';
 
-    // Detect Fusha slips and gently recast to Urban Palestinian
-    if (/أريد|اريد/.test(raw)) {
-      corrections.push({ wrong: 'أريد', right: 'بدّي (בִּדִּי)', why: 'במדוברת פלסטינית עירונית אומרים بدّي במקום أريد הספרותית.' });
-    } else if (/كيف حالك/.test(raw)) {
-      corrections.push({ wrong: 'كيف حالك', right: 'كيفك / شو أخبارك؟ (כִּיפַכּ / שוּ אַחְ׳בָּארַכּ)', why: 'במדוברת עירונית שואלים كيفك או شو أخبارك.' });
-    } else if (/لماذا|أين/.test(raw)) {
-      corrections.push({ wrong: raw.match(/لماذا|أين/)[0], right: /لماذا/.test(raw) ? 'ليش (לֵישׁ)' : 'وين (וֵין)', why: 'במדוברת אומרים ليش (למה) ו-وين (איפה).' });
-    } else if (/لا يوجد/.test(raw)) {
-      corrections.push({ wrong: 'لا يوجد', right: 'ما فيش (מַא פִישׁ)', why: 'במדוברת עירונית אומרים ما فيش במקום لا يوجد.' });
+    // Gentle recast to natural Urban Palestinian spoken Arabic
+    if (/\bانا بدي|انا عايز|عايز\b/.test(raw)) {
+      corrections.push({ wrong: 'אני רוצה (ניסוח לא עירוני)', right: "بدّي (בִّדِّي)", why: 'במדוברת פלסטינית עירונית אומרים بدّي.' });
+    } else if (/كيف الحال|شلونك/.test(raw)) {
+      corrections.push({ wrong: 'איך המצב (ניסוח לא עירוני)', right: "كيفك / شو أخبارك؟ (כִّיפַכّ / שוּ אַחְ׳בָّארַכّ)", why: 'במדוברת עירונית שואלים كيفك או شو أخبارك.' });
+    } else if (/وينك|فين/.test(raw)) {
+      corrections.push({ wrong: 'איפה (ניסוח לא עירוני)', right: "وين (וֵין)", why: 'במדוברת פלסטינית עירונית אומרים وين.' });
     }
 
     // Intent matching across Arabic script, Hebrew transliteration, and Arabizi
@@ -824,7 +822,7 @@ Return ONLY one valid JSON object (no markdown fences):
     'Palestinian Arabic': [
       { id: 'ar1', category: 'vocab', categoryLabel: 'הגייה עירונית', question: 'איך הוגים "قهوة" (קפה) בערבית מדוברת פלסטינית עירונית?', options: [{ label: 'אַהְוֶוה (ahwe)', value: 'correct' }, { label: 'קַהְוַה (qahwa)', value: 'a' }, { label: 'גַּהְוַה (gahwa)', value: 'b' }, { label: 'לא יודע/ת עדיין (מתחיל)', value: 'skip' }] },
       { id: 'ar2', category: 'vocab', categoryLabel: 'שיחה יומיומית', question: 'מה הפירוש של "قدّيش هاد؟" (אַדֵּיש הָאד)?', options: [{ label: 'כמה זה עולה?', value: 'correct' }, { label: 'איפה השוק?', value: 'a' }, { label: 'מה שלומך?', value: 'b' }, { label: 'לא יודע/ת עדיין', value: 'skip' }] },
-      { id: 'ar3', category: 'grammar', categoryLabel: 'דקדוק מדוברת', question: 'איך אומרים "אני רוצה קפה" במדוברת פלסטינית עירונית?', options: [{ label: 'بدّي قهوة (בִּדִּי אַהְוֶוה)', value: 'correct' }, { label: 'أريد قهوة (אֻרִיד קַהְוַה)', value: 'a' }, { label: 'وين قهوة (וֵין אַהְוֶוה)', value: 'b' }, { label: 'לא יודע/ת עדיין', value: 'skip' }] },
+      { id: 'ar3', category: 'grammar', categoryLabel: 'דקדוק מדוברת', question: 'איך אומרים "אני רוצה קפה" במדוברת פלסטינית עירונית?', options: [{ label: 'بدّي قهوة (בִּדִּי אַהְוֶוה)', value: 'correct' }, { label: 'بدّي قهوة (בִּדִّי אַהְוֶוה)', value: 'a' }, { label: 'وين قهوة (וֵין אַהְוֶוה)', value: 'b' }, { label: 'לא יודע/ת עדיין', value: 'skip' }] },
       { id: 'ar4', category: 'reading', categoryLabel: 'הבנת הנקרא', passage: 'المحطة مش بعيدة! امشي دغري خمس دقايق وبعدين لف عاليمين.', question: 'לאיזה כיוון פונים אחרי שהולכים ישר 5 דקות?', options: [{ label: 'ימינה (عاليمين)', value: 'correct' }, { label: 'שמאלה', value: 'a' }, { label: 'אחורה', value: 'b' }, { label: 'לא יודע/ת עדיין', value: 'skip' }] },
       { id: 'ar5', category: 'verb', categoryLabel: 'עתיד ושלילה', question: 'מה משמעות המשפט "بكرا رح أروح عحيفا"?', options: [{ label: 'מחר אלך לחיפה', value: 'correct' }, { label: 'אתמול הייתי בחיפה', value: 'a' }, { label: 'אני גר בחיפה', value: 'b' }, { label: 'לא יודע/ת עדיין', value: 'skip' }] }
     ],

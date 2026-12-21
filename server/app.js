@@ -156,7 +156,17 @@ export const FREE_TIER_PROVIDER_TEMPLATES = [
 const AI_PROVIDER_HEALTH = new Map();
 const AI_PROVIDER_COOLDOWN_MS = 60_000;
 
-function recordAiProviderHealth(id, ok, errorMessage = '') {
+function cooldownForFailure(errorMessage, statusCode) {
+  const msg = String(errorMessage || '').toLowerCase();
+  const code = Number(statusCode) || 0;
+  if (code === 429 || msg.includes('rate limit') || msg.includes('too many')) return 5 * 60_000;
+  if (code === 401 || code === 403) return 10 * 60_000;
+  if (code >= 500) return 2 * 60_000;
+  if (msg.includes('timeout') || msg.includes('aborted')) return 60_000;
+  return AI_PROVIDER_COOLDOWN_MS;
+}
+
+function recordAiProviderHealth(id, ok, errorMessage = '', statusCode = 0) {
   if (!id) return;
   const prev = AI_PROVIDER_HEALTH.get(id) || { successCount: 0, failCount: 0, cooledUntil: 0, lastError: '', lastSuccessAt: null };
   if (ok) {
@@ -168,10 +178,14 @@ function recordAiProviderHealth(id, ok, errorMessage = '') {
       lastSuccessAt: new Date().toISOString(),
     });
   } else {
+    const failCount = prev.failCount + 1;
+    // Circuit breaker: repeated failures extend cooldown.
+    const base = cooldownForFailure(errorMessage, statusCode);
+    const cooldown = Math.min(30 * 60_000, base * Math.min(failCount, 4));
     AI_PROVIDER_HEALTH.set(id, {
       ...prev,
-      failCount: prev.failCount + 1,
-      cooledUntil: Date.now() + AI_PROVIDER_COOLDOWN_MS,
+      failCount,
+      cooledUntil: Date.now() + cooldown,
       lastError: String(errorMessage || '').slice(0, 160),
     });
   }
@@ -487,7 +501,7 @@ export async function executeAiCompletion(messages, options = {}, req = null) {
         const errorText = await response.text().catch(() => '');
         const msg = `HTTP ${response.status}: ${errorText.slice(0, 100)}`;
         console.warn(`[AI failover] Provider "${candidate.name}" returned ${msg}`);
-        recordAiProviderHealth(candidate.id, false, msg);
+        recordAiProviderHealth(candidate.id, false, msg, response.status);
         lastError = new Error(msg);
         continue;
       }
@@ -502,7 +516,7 @@ export async function executeAiCompletion(messages, options = {}, req = null) {
 
       if (!payload || !Array.isArray(payload.choices) || !payload.choices.length) {
         console.warn(`[AI failover] Provider "${candidate.name}" returned invalid payload: ${text.slice(0, 100)}`);
-        recordAiProviderHealth(candidate.id, false, 'Invalid AI response structure');
+        recordAiProviderHealth(candidate.id, false, 'Invalid AI response structure', 502);
         lastError = new Error('Invalid AI response structure');
         continue;
       }
@@ -517,7 +531,7 @@ export async function executeAiCompletion(messages, options = {}, req = null) {
       return payload;
     } catch (err) {
       console.warn(`[AI failover] Provider "${candidate.name}" failed: ${err.message}. Trying next candidate...`);
-      recordAiProviderHealth(candidate.id, false, err.message);
+      recordAiProviderHealth(candidate.id, false, err.message, err.status || 0);
       lastError = err;
     }
   }
@@ -1570,7 +1584,7 @@ Diagnostic Assessment Results:
 Key focus areas: Build vocabulary around interests, reinforce verb conjugations and tenses, and practice natural sentence structure.`;
 
   const arabicNote = learningLanguage === 'Palestinian Arabic'
-    ? ' CRITICAL: Teach strictly authentic Urban Palestinian Spoken Arabic (لهجة فلسطينية مدنية — Jerusalem/Jaffa/Haifa). NEVER use Modern Standard Arabic/Fusha. Use urban vocabulary (بدّي، قدّيش، هلّأ، شو، وين، كتير، منيح، زاكي، مش، ما فيش، بـ present, رح future) and include accurate Hebrew transliteration with urban ق→א pronunciation.'
+    ? ' CRITICAL: Teach strictly authentic Urban Palestinian Spoken Arabic (لهجة فلسطينية مدنية — Jerusalem/Jaffa/Haifa). Palestinian urban spoken Arabic only (ammiya/street dialect). Never use Modern Standard Arabic or fusha forms. Use urban vocabulary (بدّي، قدّيش، هلّأ، شو، وين، كتير، منيح، زاكي، مش، ما فيش، بـ present, رح future) and include accurate Hebrew transliteration with urban ق→א pronunciation.'
     : '';
 
   try {
@@ -6303,7 +6317,7 @@ export function buildHiddenGeminiSystemPrompt(student = {}, context = {}) {
   const dialectRules = learningLanguage === 'Palestinian Arabic'
     ? `\nCRITICAL URBAN PALESTINIAN DIALECT RULES:
 - Speak ONLY authentic Urban Palestinian Spoken Arabic (لهجة فلسطينية مدنية — Jerusalem / Jaffa / Haifa / Nazareth).
-- NEVER use Modern Standard Arabic / Fusha (no أريد، كيف حالك، أين، لماذا، لا يوجد).
+- Palestinian urban spoken Arabic only. No fusha/MSA forms in any reply, example, or correction.
 - Use authentic urban vocabulary (بدّي، قدّيش، هلّأ، شو، وين، كتير، منيح، زاكي، مش، ما فيش، بـ present, رح future).
 - Format every reply clearly:
   1) Natural Urban Palestinian Arabic in Arabic script (1–3 crisp sentences + 1 curious question).

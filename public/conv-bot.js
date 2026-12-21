@@ -533,19 +533,82 @@
     setTimeout(() => { if (el) el.hidden = true; }, 4000);
   }
 
+  const WEBLLM_MODEL = 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
+  let webllmEngine = null;
+  let webllmLoading = false;
+  let webllmFailed = false;
+
+  function hasWebGPU() {
+    try { return !!navigator.gpu; } catch (e) { return false; }
+  }
+
+  async function ensureWebLLM() {
+    if (webllmEngine) return webllmEngine;
+    if (webllmFailed || !hasWebGPU()) return null;
+    if (webllmLoading) {
+      // wait briefly for in-flight load
+      for (let i = 0; i < 60 && webllmLoading; i++) await new Promise((r) => setTimeout(r, 500));
+      return webllmEngine;
+    }
+    webllmLoading = true;
+    try {
+      const mod = await import('https://esm.run/@mlc-ai/web-llm');
+      const engine = await mod.CreateMLCEngine(WEBLLM_MODEL, {
+        initProgressCallback: (p) => {
+          try { console.log('[conv-bot] WebLLM load', Math.round((p.progress || 0) * 100) + '%'); } catch (e) {}
+        },
+      });
+      webllmEngine = engine;
+      return engine;
+    } catch (e) {
+      console.warn('[conv-bot] WebLLM unavailable', e);
+      webllmFailed = true;
+      return null;
+    } finally {
+      webllmLoading = false;
+    }
+  }
+
+  async function tryWebLLM(messages) {
+    const engine = await ensureWebLLM();
+    if (!engine) return null;
+    try {
+      const out = await engine.chat.completions.create({
+        messages,
+        temperature: 0.7,
+        max_tokens: 400,
+      });
+      const content = out?.choices?.[0]?.message?.content || '';
+      if (!content) return null;
+      return L.parseBotJson(content);
+    } catch (e) {
+      console.warn('[conv-bot] WebLLM completion failed', e);
+      return null;
+    }
+  }
+
   async function callAI(messages) {
     const token = (global.apiSync && global.apiSync.token) ? global.apiSync.token() : '';
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch('/api/ai/chat', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ messages, temperature: 0.7, max_tokens: 900 }),
-    });
-    if (!res.ok) throw new Error('AI HTTP ' + res.status);
-    const data = await res.json();
-    const content = data?.choices?.[0]?.message?.content || '';
-    return L.parseBotJson(content);
+    try {
+      const res = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ messages, temperature: 0.7, max_tokens: 900 }),
+      });
+      if (!res.ok) throw new Error('AI HTTP ' + res.status);
+      const data = await res.json();
+      const content = data?.choices?.[0]?.message?.content || '';
+      const provider = data?._provider?.id || '';
+      if (provider === 'fallback' || !content) throw new Error('server fallback');
+      return L.parseBotJson(content);
+    } catch (e) {
+      // Fallback to in-browser WebLLM tier when server pool is busy/exhausted.
+      const parsed = await tryWebLLM(messages);
+      if (parsed) return parsed;
+      throw e;
+    }
   }
 
   async function sendText(textOverride) {

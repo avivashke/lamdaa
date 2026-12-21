@@ -227,19 +227,23 @@
     return parts.length ? parts.join('·') : w;
   }
 
+  function isLoggedInStudent(user) {
+    if (!user || typeof user !== 'object') return false;
+    const name = String(user.username || user.name || user.displayName || '').trim();
+    const key = String(user.id || user.key || user.studentKey || '').trim();
+    return Boolean(name || key);
+  }
+
+  // Backward-compatible name kept for tests/callers; no pilot gate.
   function isPilotUser(user) {
-    if (!user) return false;
-    const name = String(user.username || user.name || user.displayName || '').trim().toLowerCase();
-    const key = String(user.id || user.key || user.studentKey || '').trim().toUpperCase();
-    if (key === 'AVIV') return true;
-    if (name === 'aviv' || name === 'אביב') return true;
-    return false;
+    return isLoggedInStudent(user);
   }
 
   function shouldShowBubble(user, env) {
     const e = env || {};
-    if (isPilotUser(user)) return true;
-    if (e.hostname === 'localhost' || e.hostname === '127.0.0.1') return true;
+    // Live for all logged-in students. Never show to anonymous visitors.
+    if (isLoggedInStudent(user)) return true;
+    // Local dev convenience: allow explicit force flag only.
     try {
       if (typeof localStorage !== 'undefined' && localStorage.getItem('lamda_conv_bot_force') === '1') return true;
     } catch (err) {}
@@ -274,7 +278,7 @@
   const api = {
     STATES, INTENTS, MAX_CONTEXT_CHARS, MAX_TURNS,
     stripHtml, assemblePageContext, detectLanguage, buildSystemPrompt, buildMessages,
-    parseBotJson, diffWords, transliterateEnToHe, syllableBreak, isPilotUser,
+    parseBotJson, diffWords, transliterateEnToHe, syllableBreak, isPilotUser, isLoggedInStudent,
     shouldShowBubble, transition, intentFromText,
   };
 
