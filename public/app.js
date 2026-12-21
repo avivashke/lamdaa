@@ -6280,7 +6280,7 @@ function dialectAudioKey(text){
 async function loadDialectAudio(){
   if(DIALECT_AUDIO!==null) return DIALECT_AUDIO;
   try{
-    const res=await fetch('/audio/ar-ps/manifest.json',{cache:'force-cache'});
+    const res=await fetch('/audio/ar-ps/manifest.json?v=2',{cache:'no-cache'});
     const data=res.ok?await res.json():null;
     DIALECT_AUDIO=(data && typeof data==='object' && !Array.isArray(data))?data:{};
   }catch(e){ DIALECT_AUDIO={}; }
@@ -6343,7 +6343,7 @@ function speak(text, rate, options={}){
       return;
     }
 
-    const locale = options.locale || (hasArabic ? 'ar-SA' : speechLocaleForText(text));
+    const locale = options.locale || (hasArabic ? 'ar-JO' : speechLocaleForText(text));
     const langPrefix = locale.replace('_','-').toLowerCase().split('-')[0];
     const matchedVoice = options.voice || findBestVoice(locale);
     const voiceMatchesLang = matchedVoice && (matchedVoice.lang||'').replace('_','-').toLowerCase().startsWith(langPrefix);
@@ -6381,6 +6381,11 @@ function speak(text, rate, options={}){
     // If no native voice for this language is installed (very common for Arabic) or speechSynthesis is unavailable,
     // immediately stream crisp MP3 audio via /api/tts!
     // French: browser voices are often missing or silent, so always stream French audio from /api/tts.
+    if(hasArabic && !dialectFile && !voice){
+      // No Palestinian dialect recording and no Levantine voice: do not fall back to fusha/MSA TTS.
+      finishAll(true);
+      return;
+    }
     if(!('speechSynthesis' in window) || !voice || langPrefix==='fr'){
       playServerTtsChunks(chunks, langPrefix, finalRate, token, finishAll, 0);
       return;

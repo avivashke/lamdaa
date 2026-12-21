@@ -6813,7 +6813,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
       if (!upstream.ok) return fail(res, 502, 'TTS upstream error');
       const buf = Buffer.from(await upstream.arrayBuffer());
       res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Cache-Control', 'no-store');
       res.send(buf);
     } catch (e) {
       fail(res, 502, `TTS failed: ${e.message}`);
