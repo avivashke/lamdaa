@@ -11683,7 +11683,7 @@ function pageNews(){
           <button class="btn sm ghost" data-act="news-interests">⚙ Interests</button>
         </div>
         <div id="news-list"><p class="small muted">Loading…</p></div>
-    <p class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v26 · SW: lamdaa-shell-v26</p>
+    <p class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v27 · SW: lamdaa-shell-v27</p>
       </div>
     </div>
   `;
@@ -11746,7 +11746,7 @@ async function openNewsReader(a){
 
   function transliterate(text, toScript) {
     // Simple phonetic transliteration Latin->Hebrew for short words; for Hebrew/Arabic->Latin use a basic map.
-    const heToLat = {'א':'a','ב':'b','ג':'g','ד':'d','ה':'h','ו':'v','ז':'z','ח':'ch','ט':'t','י':'y','כ':'k','ל':'l','מ':'m','נ':'n','ס':'s','ע':'a','פ':'p','צ':'ts','ק':'k','ר':'r','ש':'sh','ת':'t'};
+    const heToLat = {'א':'a','ב':'b','ג':'g','ד':'d','ה':'h','ו':'v','ז':'z','ח':'ch','ט':'t','י':'y','כ':'k','ך':'k','ל':'l','מ':'m','ם':'m','נ':'n','ן':'n','ס':'s','ע':'a','פ':'p','ף':'f','צ':'ts','ץ':'ts','ק':'k','ר':'r','ש':'sh','ת':'t'};
     const arToLat = {'ا':'a','ب':'b','ت':'t','ث':'th','ج':'j','ح':'h','خ':'kh','د':'d','ذ':'dh','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'w','ي':'y'};
     const ruToLat = {'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'yo','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'shch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya','А':'A','Б':'B','В':'V','Г':'G','Д':'D','Е':'E','Ё':'Yo','Ж':'Zh','З':'Z','И':'I','Й':'Y','К':'K','Л':'L','М':'M','Н':'N','О':'O','П':'P','Р':'R','С':'S','Т':'T','У':'U','Ф':'F','Х':'Kh','Ц':'Ts','Ч':'Ch','Ш':'Sh','Щ':'Shch','Ъ':'','Ы':'Y','Ь':'','Э':'E','Ю':'Yu','Я':'Ya'};
     const elToLat = {'α':'a','β':'b','γ':'g','δ':'d','ε':'e','ζ':'z','η':'i','θ':'th','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'x','ο':'o','π':'p','ρ':'r','σ':'s','τ':'t','υ':'y','φ':'ph','χ':'ch','ψ':'ps','ω':'o','Α':'A','Β':'B','Γ':'G','Δ':'D','Ε':'E','Ζ':'Z','Η':'I','Θ':'Th','Ι':'I','Κ':'K','Λ':'L','Μ':'M','Ν':'N','Ξ':'X','Ο':'O','Π':'P','Ρ':'R','Σ':'S','Τ':'T','Υ':'Y','Φ':'Ph','Χ':'Ch','Ψ':'Ps','Ω':'O'};
@@ -11816,7 +11816,7 @@ async function openNewsReader(a){
 }
 const NEWS_LANGS = [{code:'en',label:'English'},{code:'he',label:'Hebrew'},{code:'fr',label:'French'},{code:'es',label:'Spanish'},{code:'ar',label:'Arabic'},{code:'de',label:'German'},{code:'ru',label:'Russian'},{code:'it',label:'Italian'},{code:'pt',label:'Portuguese'},{code:'nl',label:'Dutch'},{code:'pl',label:'Polish'},{code:'tr',label:'Turkish'},{code:'ja',label:'Japanese'},{code:'ko',label:'Korean'},{code:'zh-CN',label:'Chinese (Simplified)'},{code:'hi',label:'Hindi'},{code:'bn',label:'Bengali'},{code:'th',label:'Thai'},{code:'vi',label:'Vietnamese'},{code:'id',label:'Indonesian'},{code:'ms',label:'Malay'},{code:'sv',label:'Swedish'},{code:'no',label:'Norwegian'},{code:'da',label:'Danish'},{code:'fi',label:'Finnish'},{code:'cs',label:'Czech'},{code:'ro',label:'Romanian'},{code:'hu',label:'Hungarian'},{code:'el',label:'Greek'},{code:'uk',label:'Ukrainian'},{code:'fa',label:'Persian'}];
 function translitToLatin(text){
-  const heToLat = {'א':'a','ב':'b','ג':'g','ד':'d','ה':'h','ו':'v','ז':'z','ח':'ch','ט':'t','י':'y','כ':'k','ל':'l','מ':'m','נ':'n','ס':'s','ע':'a','פ':'p','צ':'ts','ק':'k','ר':'r','ש':'sh','ת':'t'};
+  const heToLat = {'א':'a','ב':'b','ג':'g','ד':'d','ה':'h','ו':'v','ז':'z','ח':'ch','ט':'t','י':'y','כ':'k','ך':'k','ל':'l','מ':'m','ם':'m','נ':'n','ן':'n','ס':'s','ע':'a','פ':'p','ף':'f','צ':'ts','ץ':'ts','ק':'k','ר':'r','ש':'sh','ת':'t'};
   const arToLat = {'ا':'a','ب':'b','ت':'t','ث':'th','ج':'j','ح':'h','خ':'kh','د':'d','ذ':'dh','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'w','ي':'y'};
   const ruToLat = {'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'yo','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'shch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya'};
   const elToLat = {'α':'a','β':'b','γ':'g','δ':'d','ε':'e','ζ':'z','η':'i','θ':'th','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'x','ο':'o','π':'p','ρ':'r','σ':'s','τ':'t','υ':'y','φ':'ph','χ':'ch','ψ':'ps','ω':'o'};
