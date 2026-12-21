@@ -11683,7 +11683,7 @@ function pageNews(){
           <button class="btn sm ghost" data-act="news-interests">⚙ Interests</button>
         </div>
         <div id="news-list"><p class="small muted">Loading…</p></div>
-    <p class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v25 · SW: lamdaa-shell-v25</p>
+    <p class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v26 · SW: lamdaa-shell-v26</p>
       </div>
     </div>
   `;
@@ -11795,7 +11795,7 @@ async function openNewsReader(a){
     }
     if (showTranslit) {
       const src = (selected !== 'orig' && translated) ? translated : orig;
-      const tl = transliterate(src, 'lat');
+      const tl = translitToLatin(src);
       if (tl && tl !== src) html += '<div style="margin-top:8px" dir="ltr"><b>Transliteration:</b><br>'+esc(tl)+'</div>';
     }
     if (bodyEl) bodyEl.innerHTML = html || '<span class="muted">Nothing to show.</span>';
@@ -11815,10 +11815,21 @@ async function openNewsReader(a){
   renderBody();
 }
 const NEWS_LANGS = [{code:'en',label:'English'},{code:'he',label:'Hebrew'},{code:'fr',label:'French'},{code:'es',label:'Spanish'},{code:'ar',label:'Arabic'},{code:'de',label:'German'},{code:'ru',label:'Russian'},{code:'it',label:'Italian'},{code:'pt',label:'Portuguese'},{code:'nl',label:'Dutch'},{code:'pl',label:'Polish'},{code:'tr',label:'Turkish'},{code:'ja',label:'Japanese'},{code:'ko',label:'Korean'},{code:'zh-CN',label:'Chinese (Simplified)'},{code:'hi',label:'Hindi'},{code:'bn',label:'Bengali'},{code:'th',label:'Thai'},{code:'vi',label:'Vietnamese'},{code:'id',label:'Indonesian'},{code:'ms',label:'Malay'},{code:'sv',label:'Swedish'},{code:'no',label:'Norwegian'},{code:'da',label:'Danish'},{code:'fi',label:'Finnish'},{code:'cs',label:'Czech'},{code:'ro',label:'Romanian'},{code:'hu',label:'Hungarian'},{code:'el',label:'Greek'},{code:'uk',label:'Ukrainian'},{code:'fa',label:'Persian'}];
+function translitToLatin(text){
+  const heToLat = {'א':'a','ב':'b','ג':'g','ד':'d','ה':'h','ו':'v','ז':'z','ח':'ch','ט':'t','י':'y','כ':'k','ל':'l','מ':'m','נ':'n','ס':'s','ע':'a','פ':'p','צ':'ts','ק':'k','ר':'r','ש':'sh','ת':'t'};
+  const arToLat = {'ا':'a','ب':'b','ت':'t','ث':'th','ج':'j','ح':'h','خ':'kh','د':'d','ذ':'dh','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'w','ي':'y'};
+  const ruToLat = {'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'yo','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'shch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya'};
+  const elToLat = {'α':'a','β':'b','γ':'g','δ':'d','ε':'e','ζ':'z','η':'i','θ':'th','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'x','ο':'o','π':'p','ρ':'r','σ':'s','τ':'t','υ':'y','φ':'ph','χ':'ch','ψ':'ps','ω':'o'};
+  let out='';
+  for(const ch of String(text||'')){
+    out += heToLat[ch]||arToLat[ch]||ruToLat[ch]||ruToLat[ch.toLowerCase()]||elToLat[ch]||elToLat[ch.toLowerCase()]||ch;
+  }
+  return out;
+}
 const NEWS_TOPICS = ['history','archaeology','science','politics','culture','languages','education','technology','environment','middle-east','world-affairs','animals','nature','space','health','economics'];
 const NEWS_SOURCES = ['nasa','bbc-world','guardian-science','smithsonian-history','lemonde','haaretz-headlines','haaretz','arxiv-physics','arxiv-cs','arxiv-eess','x-twitter'];
 const TRANSLIT_SYSTEMS = [{id:'he',label:'Hebrew',ex:'שלום'},{id:'ar',label:'Arabic',ex:'مرحبا'},{id:'ru',label:'Russian (Cyrillic)',ex:'Привет'},{id:'el',label:'Greek',ex:'Γεια'}];
-function newsTranslitPreview(sysId){ try { return transliterate(TRANSLIT_SYSTEMS.find(s=>s.id===sysId).ex, 'lat'); } catch(e){ return TRANSLIT_SYSTEMS.find(s=>s.id===sysId).ex; } }
+function newsTranslitPreview(sysId){ const s=TRANSLIT_SYSTEMS.find(x=>x.id===sysId); if(!s) return ''; try { const tl=translitToLatin(s.ex); return tl&&tl!==s.ex?tl:s.ex; } catch(e){ return s.ex; } }
 async function openNewsInterests(){
   let cur = { topics:[], keywords:[], languages:['en','he','fr'], preferredSources:[], blockedSources:[], transliteration:{enabled:true,scope:'nonlatin',position:'under',systems:['he','ar','ru','el']} };
   try { const loc=JSON.parse(localStorage.getItem('news.interests.local')||'null'); if(loc) cur=Object.assign(cur,loc); } catch(e){}
