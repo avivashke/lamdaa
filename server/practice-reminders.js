@@ -4,7 +4,15 @@
 // Storage + sending happen in server/app.js.
 // ---------------------------------------------------------------------
 
-import { normalizePhone } from './booking.js';
+function normalizePhone(raw) {
+  let digits = String(raw || '').replace(/\D+/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('9720') && digits.length >= 12 && digits.length <= 13) digits = '972' + digits.slice(4);
+  if (digits.startsWith('0')) digits = '972' + digits.slice(1);
+  if (digits.length === 9 && digits.startsWith('5')) digits = '972' + digits;
+  return digits.length >= 10 ? digits : '';
+}
 
 export const PRACTICE_INACTIVITY_DAYS = 3;
 export const PRACTICE_REMINDER_COOLDOWN_DAYS = 7;
