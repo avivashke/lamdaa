@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "dialect": "ar-PS",
   "note": "מיפוי משפט ערבי (בלי תעתיק עברי) לקובץ הקלטה בניב פלסטיני מדובר. משפט שאין לו קובץ נופל חזרה ל-TTS של המערכת.",
   "مرحبا! كيفك اليوم؟": "/audio/ar-ps/01-marhaba-kifik-el-yom.m4a",
@@ -18,5 +18,7 @@
   "ليش؟": "/audio/ar-ps/15-leish.m4a",
   "هلّأ ما بقدر.": "/audio/ar-ps/16-halla-ma-bakdar.m4a",
   "هيك منيح.": "/audio/ar-ps/17-heik-munih.m4a",
-  "منيح، شكرًا.": "/audio/ar-ps/18-munih-shukran.m4a"
+  "منيح، شكرًا.": "/audio/ar-ps/18-munih-shukran.m4a",
+  "بدّي قهوة سادة لو سمحت.": "/audio/ar-ps/19-biddi-qahwa-sada.m4a",
+  "بدّي كاسة شاي مع نعنع.": "/audio/ar-ps/20-biddi-kasat-shay.m4a"
 }
