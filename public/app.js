@@ -14459,7 +14459,7 @@ function openNewsNotifPanel(){
       ${(typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || String(window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV' || String(window.apiSync?.user?.()?.username||'').toUpperCase()==='AVIV' ? (notificationPermission()==='default'?'<button class="btn sm primary" data-act="enable-push" style="margin-top:8px">Enable notifications</button>':'') : ''}
       ${notificationPermission()==='denied' && ((typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || String(window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV' || String(window.apiSync?.user?.()?.username||'').toUpperCase()==='AVIV') ?'<p class="tiny muted" style="margin-top:6px">To re-enable: browser settings → Site settings → Notifications → Allow for lamdaa.org.</p>':''}
       ${iosNeedsHomeScreen()?'<p class="tiny muted" style="margin-top:6px">On iPhone: tap Share → Add to Home Screen, then open the installed app and enable notifications.</p>':''}
-      <div class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v21 · SW: lamdaa-shell-v21</div>
+      <div class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v22 · SW: lamdaa-shell-v22</div>
       <button class="btn sm ghost" data-act="update-app" style="margin-top:6px">Update app</button>
     </div>
     <div style="max-height:60vh;overflow:auto">${items}</div>

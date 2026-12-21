@@ -1,7 +1,7 @@
 /* Lamdaa service worker.
    Exists mainly so browsers offer "Install app". Network-first: online users
    always get fresh files; the cache is only a fallback when offline. */
-const CACHE = 'lamdaa-shell-v21';
+const CACHE = 'lamdaa-shell-v22';
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -53,14 +53,33 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
+  // Network-first for everything. For navigations/critical assets, never fall back to stale shell except offline.
+  const isNav = request.mode === 'navigate';
+  const isCritical = isNav || url.pathname === '/' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname === '/sw.js';
+  if (isCritical) {
+    event.respondWith(
+      fetch(new Request(request, { cache: 'no-store' })).then((resp) => {
+        const copy = resp.clone();
+        caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+        return resp;
+      }).catch(async () => {
+        const cached = await caches.match(request);
+        if (cached) return cached;
+        if (isNav) { const shell = await caches.match('/'); if (shell) return shell; }
+        return Response.error();
+      })
+    );
+    return;
+  }
+
   event.respondWith(
-    fetch(request).catch(async () => {
+    fetch(request).then((resp) => {
+      const copy = resp.clone();
+      caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+      return resp;
+    }).catch(async () => {
       const cached = await caches.match(request);
       if (cached) return cached;
-      if (request.mode === 'navigate') {
-        const shell = await caches.match('/');
-        if (shell) return shell;
-      }
       return Response.error();
     })
   );
