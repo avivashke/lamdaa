@@ -7700,10 +7700,16 @@ function installCurriculum(result,force=false){
   buildData();
   rebuildScenarioMap();
   const __totalEx = UNITS.reduce((s,u)=>s+(u.exercises?.length||0),0);
-  if (__totalEx === 0) {
+  if (__totalEx === 0 && window.__lastNonEmptyUnits && window.__lastNonEmptyUnits.length) {
+    // Real fallback: reuse the last non-empty module's units as review practice.
+    UNITS = JSON.parse(JSON.stringify(window.__lastNonEmptyUnits));
+    buildData();
+    rebuildScenarioMap();
     S.emptyModuleFlagged = (S.emptyModuleFlagged||0) + 1;
     try { save(); } catch(e){}
-    try { toast('מודול ההמשך ריק כרגע — נפתח תרגול חזרה'); } catch(e){}
+    try { toast('מודול ההמשך ריק — נפתח תרגול חזרה מהמודול הקודם'); } catch(e){}
+  } else if (__totalEx > 0) {
+    window.__lastNonEmptyUnits = JSON.parse(JSON.stringify(UNITS));
   }
 
   const isBuiltInStageCourseId = (id) => {
