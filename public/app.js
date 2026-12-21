@@ -9497,7 +9497,7 @@ function openSpeakingCorner(ex){
   })();
   const isArabic = /arab/i.test(mat.lang);
   const systemPrompt = isArabic
-    ? 'You are a friendly speaking coach. Reply ONLY in Palestinian urban spoken Arabic (ammiya). Use forms like بدّي، شو، هيك، هلّأ، منيح، كيفك، ما بدّيش. NEVER use fusha/MSA or English. Keep it short (1-2 turns). Give brief encouraging feedback and a natural model answer in ammiya.'
+    ? 'رد بالعامية الفلسطينية فقط. ممنوع الفصحى وممنوع الإنجليزي. جملة أو جملتين. اسأل سؤال بسيط بالعامية.'
     : 'You are a friendly speaking coach for ' + mat.lang + '. Keep it short (1-2 turns). Give brief encouraging feedback and a natural model answer.';
   const goal = mat.q ? ('Practice using: "' + mat.q + '" (answer: "' + mat.answer + '").') : 'Practice speaking about what you just learned.';
   const messages = [ { role: 'system', content: systemPrompt }, { role: 'user', content: 'I just finished an exercise. ' + goal + ' Ask me to say one sentence, then give feedback.' } ];
@@ -9526,8 +9526,12 @@ function openSpeakingCorner(ex){
       const raw = data?.choices?.[0]?.message?.content || data?.reply || data?.message || data?.content || '';
       let reply = String(raw).trim();
       if (isArabic) {
-        const cleaned = reply.replace(/^(?:We need to|The user|I should|Let'?s|Sure|Okay)[\s\S]*?(?=[\u0600-\u06FF]|$)/i, '').trim();
-        if (cleaned && /[\u0600-\u06FF]/.test(cleaned)) reply = cleaned;
+        // keep only the last Arabic sentence block (strip reasoning leaks)
+        const matches = reply.match(/[\u0600-\u06FF][^]*?(?=\n\n|$)/g);
+        if (matches && matches.length) {
+          const last = matches[matches.length - 1].trim();
+          if (last && /[\u0600-\u06FF]/.test(last)) reply = last;
+        }
       }
       if (isArabic && !/[\u0600-\u06FF]/.test(reply)) {
         reply = 'أحسنت! جرّب جملة وحدة بالعامية: بدّي قهوة وسط، لو سمحت.';
@@ -9575,8 +9579,11 @@ function openSpeakingCorner(ex){
       const raw = data?.choices?.[0]?.message?.content || data?.reply || data?.message || data?.content || '';
       let reply = String(raw).trim();
       if (isArabic) {
-        const cleaned = reply.replace(/^(?:We need to|The user|I should|Let'?s|Sure|Okay)[\s\S]*?(?=[\u0600-\u06FF]|$)/i, '').trim();
-        if (cleaned && /[\u0600-\u06FF]/.test(cleaned)) reply = cleaned;
+        const matches = reply.match(/[\u0600-\u06FF][^]*?(?=\n\n|$)/g);
+        if (matches && matches.length) {
+          const last = matches[matches.length - 1].trim();
+          if (last && /[\u0600-\u06FF]/.test(last)) reply = last;
+        }
       }
       if (isArabic && !/[\u0600-\u06FF]/.test(reply)) reply = 'قُل جملة وحدة بالعامية: بدّي قهوة وسط، لو سمحت.';
       if (!reply) reply = 'Say one sentence using what you just learned.';
