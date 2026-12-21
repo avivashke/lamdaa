@@ -8112,7 +8112,22 @@ async function pwaInstall(){
 function initPwaInstall(){
   if(pwaIsStandalone() || pwaIsInstalled()){ pwaHideTopButton(); return; }
   if('serviceWorker' in navigator){
-    window.addEventListener('load',()=>{ navigator.serviceWorker.register('/sw.js').catch(()=>{}); },{once:true});
+    window.addEventListener('load',()=>{
+      navigator.serviceWorker.register('/sw.js').then((reg)=>{
+        try{ reg.update(); }catch(e){}
+        document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ try{ reg.update(); }catch(e){} } });
+      }).catch(()=>{});
+    },{once:true});
+    let reloading=false;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(reloading) return;
+      if(sessionStorage.getItem('swReloaded')==='1') return;
+      sessionStorage.setItem('swReloaded','1');
+      reloading=true;
+      window.location.reload();
+    });
+    // clear loop guard after a successful load
+    setTimeout(()=>{ try{ sessionStorage.removeItem('swReloaded'); }catch(e){} }, 5000);
   }
   window.addEventListener('beforeinstallprompt',event=>{
     event.preventDefault();
@@ -14442,9 +14457,11 @@ function openNewsNotifPanel(){
         <b>Notifications</b>
         <span class="small muted" id="push-status">${pushStatusText()}</span>
       </div>
-      ${notificationPermission()==='default'?'<button class="btn sm primary" data-act="enable-push" style="margin-top:8px">Enable notifications</button>':''}
-      ${notificationPermission()==='denied'?'<p class="tiny muted" style="margin-top:6px">To re-enable: browser settings → Site settings → Notifications → Allow for lamdaa.org.</p>':''}
+      ${(typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || String(window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV' || String(window.apiSync?.user?.()?.username||'').toUpperCase()==='AVIV' ? (notificationPermission()==='default'?'<button class="btn sm primary" data-act="enable-push" style="margin-top:8px">Enable notifications</button>':'') : ''}
+      ${notificationPermission()==='denied' && ((typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || String(window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV' || String(window.apiSync?.user?.()?.username||'').toUpperCase()==='AVIV') ?'<p class="tiny muted" style="margin-top:6px">To re-enable: browser settings → Site settings → Notifications → Allow for lamdaa.org.</p>':''}
       ${iosNeedsHomeScreen()?'<p class="tiny muted" style="margin-top:6px">On iPhone: tap Share → Add to Home Screen, then open the installed app and enable notifications.</p>':''}
+      <div class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v20 · SW: lamdaa-shell-v20</div>
+      <button class="btn sm ghost" data-act="update-app" style="margin-top:6px">Update app</button>
     </div>
     <div style="max-height:60vh;overflow:auto">${items}</div>
     <div class="row" style="gap:8px;margin-top:10px">
@@ -14893,6 +14910,7 @@ async function handleGlobalClick(e){
          case 'news-notif-open': openNewsNotifPanel(); break;
      case 'enable-push': enablePushNotifications(); break;
      case 'dismiss-push-banner': { localStorage.setItem('pushBannerDismissed','1'); updatePushBanner(); } break;
+     case 'update-app': (async()=>{ try{ if('serviceWorker' in navigator){ const regs=await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); } if('caches' in window){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){} window.location.reload(); })(); break;
     case 'voice-set-rate': {
       S.settings.ttsRate=Number(act.dataset.rate)||0.95;
       saveNow();
