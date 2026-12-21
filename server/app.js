@@ -5242,7 +5242,7 @@ function hasLearnerProgress(account, progressRecord) {
   return Object.values(prog).some((item) => Boolean(item?.done));
 }
 
-function isLearnerReadyToAdvance(baseStudent, account, progressRecord) {
+export function isLearnerReadyToAdvance(baseStudent, account, progressRecord) {
   if (!baseStudent || !progressRecord) return false;
   const currentCourseId = activeCourseId(account);
   if ((progressRecord.courseId || 'default') !== currentCourseId) return false;
