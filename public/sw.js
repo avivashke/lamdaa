@@ -1,7 +1,7 @@
 /* Lamdaa service worker.
    Exists mainly so browsers offer "Install app". Network-first: online users
    always get fresh files; the cache is only a fallback when offline. */
-const CACHE = 'lamdaa-shell-v22';
+const CACHE = 'lamdaa-shell-v23';
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {

@@ -76,7 +76,7 @@
           <button class="topbar-action ghost sync-indicator" id="topbar-sync-indicator" title="מצב סנכרון בענן" aria-label="מצב סנכרון בענן" data-act="settings">☁️ <span class="hide-mobile">סנכרון</span></button>
           <button class="topbar-action ghost install-topbar-btn hide" id="topbar-install-btn" data-act="pwa-install" aria-label="הורדת האפליקציה" title="הורדת האפליקציה למסך הבית">📲 <span class="hide-mobile">הורדת האפליקציה</span></button>
         </div>
-        <button class="topbar-action ghost" data-act="news-notif-open" id="news-notif-bell" aria-label="התראות חדשות" title="התראות חדשות" style="position:relative;flex:none;min-width:44px;min-height:44px">🔔 <span class="badge hide" id="news-notif-badge">0</span></button>
+        <button class="topbar-action ghost" data-act="news-notif-open" id="news-notif-bell" aria-label="התראות חדשות" title="התראות חדשות" style="position:relative;flex:none;min-width:44px;min-height:44px" onclick="if(typeof openNewsNotifPanel==='function')openNewsNotifPanel();return false;">🔔 <span class="badge hide" id="news-notif-badge">0</span></button>
         <div class="hstats">
           <div class="hpill streak" title="ימים ברצף" aria-label="ימים ברצף">🔥 <b id="h-streak">0</b></div>
           <div class="hpill" title="נקודות ניסיון" aria-label="נקודות ניסיון">⭐ <b id="h-xp">0</b></div>
