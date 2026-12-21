@@ -88,7 +88,7 @@ export default {
       }
 
       try {
-        const sweep = runAutoProgressSweep().catch((error) => console.warn('[auto-progress] sweep failed:', error.message));
+        const sweep = runAutoProgressSweep({ ai: false, maxStudents: 25 }).catch((error) => console.warn('[auto-progress] sweep failed:', error.message));
         if (ctx?.waitUntil) ctx.waitUntil(sweep);
       } catch {}
       return new Response(lambdaResult.body, {

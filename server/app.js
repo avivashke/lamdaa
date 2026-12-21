@@ -5365,7 +5365,7 @@ export async function runAutoProgressSweep(options = {}) {
       if (startedAt && !state.finishedAt && now - startedAt < AUTO_SWEEP_LOCK_MS) {
         return { skipped: 'running', lastRunAt: state.lastRunAt || null, processed: Number(state.processed) || 0, remaining: Number(state.remaining) || 0 };
       }
-      if (lastRunAt && now - lastRunAt < AUTO_SWEEP_COOLDOWN_MS) {
+      if (lastRunAt && now - lastRunAt < 2000) {
         return { skipped: 'cooldown', lastRunAt: state.lastRunAt || null, processed: Number(state.processed) || 0, remaining: Number(state.remaining) || 0 };
       }
     }
@@ -5388,7 +5388,7 @@ export async function runAutoProgressSweep(options = {}) {
         return summary;
       }
 
-      const maxStudents = Math.max(1, Number(options.maxStudents) || 1);
+      const maxStudents = Math.max(1, Number(options.maxStudents) || 25);
       const students = await getAllStudents();
       const candidates = [];
       for (const student of students) {
@@ -6174,7 +6174,7 @@ export async function handleSaveProgress(req, res) {
 
     const examBest = Math.max(Number(stamped.exam?.best) || 0, Number(stamped.exam?.last?.score) || 0);
     const baseStudent = await findStudentByKey(caller.id);
-    const account = await getStudentRecord(caller.id);
+    let account = await getStudentRecord(caller.id);
     if (examBest >= 80 && account?.pendingNextCurriculum && baseStudent) {
       const promoted = await promotePendingNextCurriculum(caller.id, baseStudent, account, newRecord, 'exam-80');
       if (promoted) {
@@ -6187,6 +6187,44 @@ export async function handleSaveProgress(req, res) {
           level: promoted.account.level,
           curriculum: curriculumMeta(promoted.curriculum),
         });
+      }
+    }
+
+    // Automatic module progression: unlock next module immediately when the
+    // current module is complete (exam >= 75 or all exercises done). No
+    // teacher approval and no waiting. Safe to run on every save.
+    if (baseStudent && account?.activated) {
+      const stage = Math.max(1, Number(account.moduleStage) || 1);
+      const canAdvance = (account.pendingNextCurriculum || stage < 3)
+        && isLearnerReadyToAdvance(baseStudent, account, newRecord);
+      if (canAdvance) {
+        try {
+          const promoted = await advanceProgressedStudent(caller.id, req, {
+            ai: false,
+            reason: 'auto-progressed-on-save',
+            preloaded: { baseStudent, account, progressRecord: newRecord },
+          });
+          if (promoted && !promoted.skipped) {
+            const fresh = await getStudentRecord(caller.id) || account;
+            return res.json({
+              ok: true,
+              updated_at: stamped.updated_at,
+              storage: caller.source,
+              nextModuleUnlocked: true,
+              autoUnlocked: {
+                moduleStage: promoted.moduleStage,
+                level: promoted.level,
+                title: promoted.title,
+                source: promoted.source,
+              },
+              courseId: activeCourseId(fresh),
+              level: promoted.level,
+              moduleStage: promoted.moduleStage,
+            });
+          }
+        } catch (advanceError) {
+          console.warn('[progress] auto-advance on save failed:', advanceError.message);
+        }
       }
     }
 

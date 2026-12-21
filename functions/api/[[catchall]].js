@@ -46,10 +46,15 @@ export async function onRequest(context) {
   // Automatically open the next stage with level-adapted AI content for every
   // learner who is ready. Runs after the response is sent, with a short
   // cooldown lock in storage, so no teacher click or student action is needed.
-  try {
-    const sweep = runAutoProgressSweep().catch((error) => console.warn('[auto-progress] sweep failed:', error.message));
-    if (typeof waitUntil === 'function') waitUntil(sweep);
-  } catch {}
+  // Skip the sweep on the heavy AI optimize endpoints to avoid CPU/contention.
+  const url = new URL(request.url);
+  const skipSweep = /\/optimize(\/|$)/.test(url.pathname);
+  if (!skipSweep) {
+    try {
+      const sweep = runAutoProgressSweep({ ai: false, maxStudents: 25 }).catch((error) => console.warn('[auto-progress] sweep failed:', error.message));
+      if (typeof waitUntil === 'function') waitUntil(sweep);
+    } catch {}
+  }
 
   return response;
 }
