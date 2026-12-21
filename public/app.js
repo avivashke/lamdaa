@@ -1,4 +1,9 @@
 /* ============================================================
+   GEFEN ENGLISH
+   Build: APP_BUILD / APP_SW */
+const APP_BUILD = '2026-12-21-v29';
+const APP_SW = 'lamdaa-shell-v29';
+/* ============================================================
    GEFEN ENGLISH COACH — curriculum (4 units) · dance & friends
    Level: A1 → A1+ (continues from "to be" and pronouns)
    ============================================================ */
@@ -8111,9 +8116,26 @@ async function pwaInstall(){
 }
 function initPwaInstall(){
   if(pwaIsStandalone() || pwaIsInstalled()){ pwaHideTopButton(); return; }
+  // Self-heal: if a stale SW is controlling this page, unregister + clear caches + reload once.
+  try {
+    if('serviceWorker' in navigator && navigator.serviceWorker.controller){
+      const ctrlUrl = navigator.serviceWorker.controller.scriptURL || '';
+      if(ctrlUrl && ctrlUrl.indexOf(APP_SW) === -1){
+        if(!sessionStorage.getItem('swSelfHealTried')){
+          sessionStorage.setItem('swSelfHealTried','1');
+          navigator.serviceWorker.getRegistrations().then((regs)=>Promise.all(regs.map((r)=>r.unregister()))).then(()=>{
+            if('caches' in window) return caches.keys().then((ks)=>Promise.all(ks.map((k)=>caches.delete(k))));
+          }).then(()=>{ window.location.replace(window.location.pathname + '?_cb=' + Date.now() + window.location.hash); }).catch(()=>{});
+          return;
+        }
+      } else {
+        try{ sessionStorage.removeItem('swSelfHealTried'); }catch(e){}
+      }
+    }
+  } catch(e){}
   if('serviceWorker' in navigator){
     window.addEventListener('load',()=>{
-      navigator.serviceWorker.register('/sw.js').then((reg)=>{
+      navigator.serviceWorker.register('/sw.js?v=' + encodeURIComponent(APP_SW), { updateViaCache: 'none' }).then((reg)=>{
         try{ reg.update(); }catch(e){}
         document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ try{ reg.update(); }catch(e){} } });
       }).catch(()=>{});
@@ -11683,7 +11705,7 @@ function pageNews(){
           <button class="btn sm ghost" data-act="news-interests">⚙ Interests</button>
         </div>
         <div id="news-list"><p class="small muted">Loading…</p></div>
-    <p class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v28 · SW: lamdaa-shell-v28</p>
+    <p class="tiny muted" style="margin-top:8px">Build: ${APP_BUILD} · SW: ${APP_SW}</p>
       </div>
     </div>
   `;
@@ -14545,7 +14567,7 @@ function openNewsNotifPanel(){
       ${(typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || String(window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV' || String(window.apiSync?.user?.()?.username||'').toUpperCase()==='AVIV' ? (notificationPermission()==='default'?'<button class="btn sm primary" data-act="enable-push" style="margin-top:8px">Enable notifications</button>':'') : ''}
       ${notificationPermission()==='denied' && ((typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || String(window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV' || String(window.apiSync?.user?.()?.username||'').toUpperCase()==='AVIV') ?'<p class="tiny muted" style="margin-top:6px">To re-enable: browser settings → Site settings → Notifications → Allow for lamdaa.org.</p>':''}
       ${iosNeedsHomeScreen()?'<p class="tiny muted" style="margin-top:6px">On iPhone: tap Share → Add to Home Screen, then open the installed app and enable notifications.</p>':''}
-      <div class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v23 · SW: lamdaa-shell-v23</div>
+      <div class="tiny muted" style="margin-top:8px">Build: ${APP_BUILD} · SW: ${APP_SW}</div>
       <button class="btn sm ghost" data-act="update-app" style="margin-top:6px">Update app</button>
     </div>
     <div style="max-height:60vh;overflow:auto">${items}</div>
@@ -14566,7 +14588,7 @@ function openNewsNotifPanel(){
     });
   },0);
   } catch(e) {
-    try { openModal(`<button class="x" data-close>✕</button><h3>🔔 News notifications</h3><p class="small muted">Could not load panel.</p><div class="tiny muted" style="margin-top:8px">Build: 2026-12-21-v28 · SW: lamdaa-shell-v28</div><button class="btn sm ghost" data-act="update-app" style="margin-top:6px">Update app</button>`); } catch(_){}
+    try { openModal(`<button class="x" data-close>✕</button><h3>🔔 News notifications</h3><p class="small muted">Could not load panel.</p><div class="tiny muted" style="margin-top:8px">Build: ${APP_BUILD} · SW: ${APP_SW}</div><button class="btn sm ghost" data-act="update-app" style="margin-top:6px">Update app</button>`); } catch(_){}
   }
 }
 function personalizedCoursePendingHTML(){
@@ -14999,7 +15021,7 @@ async function handleGlobalClick(e){
          case 'news-notif-open': openNewsNotifPanel(); break;
      case 'enable-push': enablePushNotifications(); break;
      case 'dismiss-push-banner': { localStorage.setItem('pushBannerDismissed','1'); updatePushBanner(); } break;
-     case 'update-app': (async()=>{ try{ if('serviceWorker' in navigator){ const regs=await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); } if('caches' in window){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){} window.location.reload(); })(); break;
+     case 'update-app': (async()=>{ try{ if('serviceWorker' in navigator){ const regs=await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); } if('caches' in window){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){} try{ sessionStorage.setItem('updateAppTried','1'); }catch(e){} window.location.replace(window.location.pathname + '?_cb=' + Date.now() + window.location.hash); })(); break;
     case 'voice-set-rate': {
       S.settings.ttsRate=Number(act.dataset.rate)||0.95;
       saveNow();
