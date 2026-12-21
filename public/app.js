@@ -1,8 +1,8 @@
 /* ============================================================
    GEFEN ENGLISH
    Build: APP_BUILD / APP_SW */
-const APP_BUILD = '2026-12-21-v29';
-const APP_SW = 'lamdaa-shell-v29';
+const APP_BUILD = '2026-12-21-v30';
+const APP_SW = 'lamdaa-shell-v30';
 /* ============================================================
    GEFEN ENGLISH COACH — curriculum (4 units) · dance & friends
    Level: A1 → A1+ (continues from "to be" and pronouns)
