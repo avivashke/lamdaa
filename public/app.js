@@ -6280,7 +6280,7 @@ function dialectAudioKey(text){
 async function loadDialectAudio(){
   if(DIALECT_AUDIO!==null) return DIALECT_AUDIO;
   try{
-    const res=await fetch('/audio/ar-ps/manifest.json?v=3',{cache:'no-cache'});
+    const res=await fetch('/audio/ar-ps/manifest.json?v=4',{cache:'no-cache'});
     const data=res.ok?await res.json():null;
     DIALECT_AUDIO=(data && typeof data==='object' && !Array.isArray(data))?data:{};
   }catch(e){ DIALECT_AUDIO={}; }
