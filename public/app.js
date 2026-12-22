@@ -3895,7 +3895,7 @@ function freshState(){
     v:1, name:'תלמיד/ה', courseId:'default', courseSnapshot:null,
     xp:0, streak:0, lastDay:'', activeDays:{},
     daily:{date:todayKey(), xp:0, answers:0, reviews:0, chats:0, minutes:0},
-    settings:{sound:true, ttsRate:.9, autoSpeak:false, noAudioMode:false, showTr:true, fontScale:1, colorMode:'dark', highContrast:false, readingSpacing:false, goal:60, correction:'balanced', level:'A1'},
+    settings:{sound:true, ttsRate:.9, autoSpeak:false, noAudioMode:false, showTr:true, fontScale:1, colorMode:'dark', highContrast:false, readingSpacing:false, goal:60, correction:'balanced', level:'A1', speakingCornerCadence:4},
     prog:{}, words:{}, rules:{}, unitPos:{}, seen:{intro:{},units:{}},
     stats:{answers:0, correct:0, streak:0, bestStreak:0, reviews:0, chats:0, speak:0, speakScore:0, totalMinutes:0, bySkill:{vocab:{a:0,c:0},grammar:{a:0,c:0},reading:{a:0,c:0},listening:{a:0,c:0},writing:{a:0,c:0}}},
     badges:{}, exam:{last:null, best:0, attempts:0, active:null},
@@ -9709,8 +9709,9 @@ function markProg(ex,ok){
   else p.wrong=(p.wrong||0)+1;
   // Speaking corner cadence: every 4 regular exercises.
   S.speakingCorners = S.speakingCorners || { sinceLast:0, completed:0 };
+  const cadence = Math.max(2, Math.min(8, Number(S.settings?.speakingCornerCadence) || 4));
   S.speakingCorners.sinceLast = (S.speakingCorners.sinceLast||0) + 1;
-  if (S.speakingCorners.sinceLast >= 4) {
+  if (S.speakingCorners.sinceLast >= cadence) {
     S.speakingCorners.sinceLast = 0;
     setTimeout(function(){ try { openSpeakingCorner(ex); } catch(e){ console.warn(e); } }, 700);
   }
@@ -9775,7 +9776,7 @@ function openSpeakingCorner(ex){
     : 'You are a friendly speaking coach for ' + mat.lang + '. Keep it short (1-2 turns). Give brief encouraging feedback and a natural model answer.';
   const goal = mat.q ? ('Practice using: "' + mat.q + '" (answer: "' + mat.answer + '").') : 'Practice speaking about what you just learned.';
   const messages = [ { role: 'system', content: systemPrompt }, { role: 'user', content: 'I just finished an exercise. ' + goal + ' Ask me to say one sentence, then give feedback.' } ];
-  const modalHtml = '<div class="page" style="max-width:520px;margin:auto"><h2>Speaking corner</h2><p class="small muted">Short speaking practice on what you just learned (every 4 exercises).</p><div id="sc-chat" style="max-height:240px;overflow:auto;border:1px solid #ddd;padding:8px;border-radius:8px;margin:8px 0"></div><textarea id="sc-input" rows="2" style="width:100%" placeholder="Type or speak..."></textarea><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn primary sm" id="sc-send">Send</button><button class="btn ghost sm" id="sc-extend">Extend</button><button class="btn ghost sm" id="sc-skip">Skip</button><button class="btn ghost sm" id="sc-mic">Mic</button></div><p class="tiny muted" id="sc-status"></p></div>';
+  const modalHtml = '<div class="page" style="max-width:520px;margin:auto"><h2>Speaking corner</h2><p class="small muted">Short speaking practice on what you just learned.</p><div id="sc-chat" style="max-height:240px;overflow:auto;border:1px solid #ddd;padding:8px;border-radius:8px;margin:8px 0"></div><textarea id="sc-input" rows="2" style="width:100%" placeholder="Type or speak..."></textarea><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn primary sm" id="sc-send">Send</button><button class="btn ghost sm" id="sc-extend">Extend</button><button class="btn ghost sm" id="sc-skip">Skip</button><button class="btn ghost sm" id="sc-mic">Mic</button></div><p class="tiny muted" id="sc-status"></p></div>';
   openModal(modalHtml);
   const chatEl = document.getElementById('sc-chat');
   const inputEl = document.getElementById('sc-input');
