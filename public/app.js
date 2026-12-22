@@ -8795,6 +8795,7 @@ function pageHome(){
       </div>
     </div>
     ${ds.due?`<button type="button" class="duo-due" data-go="#/review">🔁 <b>${ds.due}</b> ${ds.due===1?'מילה מחכה':'מילים מחכות'} לחזרה חכמה <span aria-hidden="true">→</span></button>`:''}
+    ${isHadarStudent()?renderHadarExamHomeCard():''}
     ${renderHomeLanguagesStrip()}
     <div class="duo-top">
       <div>
@@ -14668,6 +14669,180 @@ function personalizedCoursePendingHTML(){
     </div>
   </section>`;
 }
+/* ================= Hadar exam prep module ================= */
+function isHadarStudent(){
+  try{
+    return S.name==='הדר' || (CURRENT_LEARNER_PROFILE && CURRENT_LEARNER_PROFILE.id==='HADAR') || (window.apiSync && window.apiSync.user && (String(window.apiSync.user().username||'').toUpperCase()==='HADAR' || String(window.apiSync.user().id||'').toUpperCase()==='HADAR'));
+  }catch(e){ return false; }
+}
+function renderHadarExamHomeCard(){
+  const st = (window.HADAR_EXAM_PREP_STATE = window.HADAR_EXAM_PREP_STATE || {sectionId:null,idx:0,correct:0,total:0,mock:false,finished:false});
+  return `<div class="card flat" style="margin:14px 0;border-color:rgba(6,182,212,.5);background:linear-gradient(135deg,rgba(6,182,212,.12),rgba(16,185,129,.08))">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <b class="small">📝 הכנה למבחן באנגלית — 28.12.2026</b>
+        <div class="tiny muted" style="margin-top:3px">הכנה ממוקדת: דרגות השוואה + 20 מילים. ${HADAR_PREP_TOTAL()} תרגילים + מבחן דמה.</div>
+      </div>
+      <button type="button" class="btn primary" data-go="#/hadar-exam">▶ התחל הכנה</button>
+    </div>
+  </div>`;
+}
+function HADAR_PREP_TOTAL(){ try{ return (window.HADAR_EXAM_PREP && window.HADAR_EXAM_PREP.totalExercises) || 0; }catch(e){return 0;} }
+let HADAR_PREP = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false };
+function hadarPrepReset(){ HADAR_PREP = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false }; }
+function pageHadarExamPrep(){
+  if(!isHadarStudent()){
+    return `<div class="page"><div class="card"><h3>המודול הזה זמין רק להדר</h3><p class="small muted">This page is for Hadar only.</p><button class="btn ghost" data-go="#/home">לבית</button></div></div>`;
+  }
+  const data = window.HADAR_EXAM_PREP;
+  if(!data){ return `<div class="page"><div class="card"><h3>המודול לא נטען</h3><p class="small muted">רענן את הדף.</p><button class="btn ghost" data-go="#/home">לבית</button></div></div>`; }
+  const st = HADAR_PREP;
+  // section list view
+  if(!st.sectionId){
+    const secs = data.sections.map(s=>`
+      <div class="card" style="margin:8px 0;padding:12px">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <b>${s.titleHe}</b>
+            <div class="tiny muted">${s.descHe} · ${s.exercises.length} תרגילים</div>
+          </div>
+          <button class="btn xs primary" data-act="hadar-section" data-sec="${s.id}">▶ התחל</button>
+        </div>
+      </div>`).join('');
+    const vocabTable = data.words.map(w=>`<tr><td dir="ltr" style="font-weight:700">${w.en}</td><td>${w.he}</td><td>${w.posHe}</td><td dir="ltr" class="tiny">${w.ex}</td></tr>`).join('');
+    const summary = (data.studySummary.points||[]).map(p=>`<li>${p}</li>`).join('');
+    return `<div class="page">
+      <div class="page-head"><button class="back" data-go="#/home">→</button><div><h1 class="page-title">📝 הכנה למבחן באנגלית — 28.12</h1><div class="tiny muted">הדר · כיתה ז׳ · ${data.totalExercises} תרגילים + ${data.mockCount} שאלות מבחן דמה</div></div></div>
+      <div class="card flat" style="margin-bottom:12px">
+        <b>סיכום: ${data.studySummary.titleHe}</b>
+        <ul style="margin:6px 0 0 0;padding-inline-start:20px;line-height:1.7">${summary}</ul>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <b>20 מילים (רשימת חובה)</b>
+        <div style="overflow:auto;margin-top:8px">
+          <table style="width:100%;border-collapse:collapse;font-size:.9rem">
+            <thead><tr><th style="text-align:left;padding:4px">English</th><th style="text-align:right;padding:4px">עברית</th><th style="text-align:right;padding:4px">חלק דיבר</th><th style="text-align:left;padding:4px">Example</th></tr></thead>
+            <tbody>${vocabTable}</tbody>
+          </table>
+        </div>
+        <p class="tiny muted" style="margin-top:8px">הערה: מבית הספר גם הוזכר כל אוצר המילים של פרק 1 (עמודים 32-33). אין לנו את הספר, לכן המודול בנוי רק על 20 המילים שצוינו.</p>
+      </div>
+      <h3 style="margin:12px 0 6px">בחר נושא לתרגול</h3>
+      ${secs}
+    </div>`;
+  }
+  // runner view
+  const sec = data.sections.find(s=>s.id===st.sectionId);
+  if(!sec){ hadarPrepReset(); return pageHadarExamPrep(); }
+  const ex = sec.exercises[st.idx];
+  const isMock = !!sec.isMock;
+  if(st.finished){
+    const score = st.total? Math.round((st.correct/st.total)*100) : 0;
+    return `<div class="page">
+      <div class="page-head"><button class="back" data-go="#/hadar-exam" data-act="hadar-back">→</button><div><h1 class="page-title">${sec.titleHe}</h1></div></div>
+      <div class="card result-hero" style="text-align:center">
+        <div style="font-size:2.4rem">${score>=80?'🏆':score>=60?'🎯':'🌱'}</div>
+        <div class="result-score">${score}</div>
+        <h2>${score>=80?'מצוין!':score>=60?'עבודה טובה':'בסיס טוב – ממשיכים'}</h2>
+        <p class="muted small">${st.correct} מתוך ${st.total} נכונות.</p>
+        <div class="row" style="justify-content:center;margin-top:14px;gap:8px">
+          <button class="btn primary" data-act="hadar-retry">🔁 נסה שוב</button>
+          <button class="btn ghost" data-go="#/hadar-exam" data-act="hadar-back">📋 חזרה לרשימה</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  const progress = `${st.idx+1} מתוך ${sec.exercises.length}`;
+  return `<div class="page">
+    <div class="page-head"><button class="back" data-go="#/hadar-exam" data-act="hadar-back">→</button><div><h1 class="page-title" style="font-size:1.1rem">${sec.titleHe}</h1><div class="tiny muted">${progress}${isMock?' · מבחן דמה':''}</div></div>
+      ${isMock?`<span class="tag lime" style="margin-inline-start:auto">${st.correct} נכונות</span>`:''}</div>
+    <div id="hadar-ex-host"></div>
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+      <button class="btn sm ghost" data-act="hadar-prev" ${st.idx===0?'disabled':''}>← הקודם</button>
+      <button class="btn sm primary" data-act="hadar-next">הבא →</button>
+      ${isMock?'':`<button class="btn sm ghost" data-act="hadar-back">סיום</button>`}
+    </div>
+  </div>`;
+}
+function mountHadarExamPrep(){
+  const st = HADAR_PREP;
+  const data = window.HADAR_EXAM_PREP;
+  if(!data || st.sectionId===null || st.finished) return;
+  const sec = data.sections.find(s=>s.id===st.sectionId);
+  if(!sec) return;
+  const host = document.getElementById('hadar-ex-host');
+  if(!host) return;
+  const ex = sec.exercises[st.idx];
+  if(!ex) return;
+  const isMock = !!sec.isMock;
+  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length };
+  // wrap mountExercise to track score
+  const origFinalize = window.__hadarOrigFinalize;
+  mountExercise(host, ex, ctx);
+  // monkey: track answer correctness by overriding finalize? Instead, poll QS.answered
+  if(!window.__hadarTrackTimer){
+    window.__hadarTrackTimer = setInterval(()=>{
+      try{
+        if(window.QS && window.QS.answered && !window.QS._hadarCounted){
+          window.QS._hadarCounted = true;
+          const ok = window.QS.choiceCorrect || (window.QS.lastResult===true);
+          // We'll instead check via a stored flag set in checkTyped? fallback: count on next
+        }
+      }catch(e){}
+    }, 200);
+  }
+}
+/* event delegation for hadar prep */
+document.addEventListener('click', function(e){
+  const t = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  if(!t) return;
+  const act = t.getAttribute('data-act');
+  if(act==='hadar-section'){
+    const sec = t.getAttribute('data-sec');
+    HADAR_PREP.sectionId = sec;
+    HADAR_PREP.idx = 0;
+    HADAR_PREP.correct = 0;
+    HADAR_PREP.total = 0;
+    HADAR_PREP.finished = false;
+    const d = window.HADAR_EXAM_PREP;
+    const s = d.sections.find(x=>x.id===sec);
+    HADAR_PREP.total = s ? s.exercises.length : 0;
+    HADAR_PREP.mock = !!(s && s.isMock);
+    render();
+  }
+  if(act==='hadar-back'){
+    hadarPrepReset();
+    render();
+  }
+  if(act==='hadar-retry'){
+    const sid = HADAR_PREP.sectionId;
+    HADAR_PREP.idx = 0;
+    HADAR_PREP.correct = 0;
+    HADAR_PREP.finished = false;
+    render();
+  }
+  if(act==='hadar-prev'){
+    if(HADAR_PREP.idx>0){ HADAR_PREP.idx--; render(); }
+  }
+  if(act==='hadar-next'){
+    const d = window.HADAR_EXAM_PREP;
+    const sec = d.sections.find(s=>s.id===HADAR_PREP.sectionId);
+    if(!sec) return;
+    // count correctness: check QS
+    try{
+      if(window.QS && window.QS.answered){
+        if(window.QS.correct === true) HADAR_PREP.correct++;
+      }
+    }catch(e){}
+    if(HADAR_PREP.idx < sec.exercises.length-1){
+      HADAR_PREP.idx++;
+      render();
+    } else {
+      HADAR_PREP.finished = true;
+      render();
+    }
+  }
+}, true);
 function render(){
   clearInterval(examTimer);
   cleanupCardsTimers();
@@ -14693,6 +14868,7 @@ function render(){
     else if(root==='chat') html=pageChat(p[1]||'');
     else if(root==='stats') html=pageStats();
     else if(root==='news') html=pageNews();
+    else if(root==='hadar-exam') html=pageHadarExamPrep();
     else if(root==='admin') html=pageAdmin();
     else if(root==='exam') html=pageExam();
     else if(root==='import'){ handleImportRoute(p.slice(1).join('/')); return; }
@@ -14721,6 +14897,7 @@ function render(){
     if(root==='drill') mountDrill();
     if(root==='speak') {} // rendered directly
     if(root==='exam') mountExam();
+    if(root==='hadar-exam') mountHadarExamPrep();
     if(root==='chat' && typeof mountChat==='function') mountChat();
     if(root==='admin'&&window.adminApi?.isEnabled()&&!ADMIN_STUDENTS) loadAdminDashboard();
     if(root==='admin'&&!window.adminApi?.isEnabled()){ setTimeout(()=>$('#admin-username')?.focus(),0); }
