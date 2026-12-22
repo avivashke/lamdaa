@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import { STUDENTS, studentByUsername } from './students.js';
 import {
   activeStorage,
+  compareAndSetAppSetting,
   compareAndSetProgressRecord,
   getAppSetting,
   getProgressRecord,
@@ -13,6 +14,13 @@ import {
 } from './storage.js';
 import * as PracticeReminders from './practice-reminders.js';
 import * as NewsFeed from './news-feed.js';
+import * as _Booking from './booking.js';
+import * as _Gcal from './gcal.js';
+const { LESSON_BOOKING_KEY, DEFAULT_PUBLIC_BASE, DAY_NAMES_HE, DEFAULT_HOURS, DEFAULT_HOLDS, DEFAULT_PRIORITY_BLOCKS, createEmptyState, ilParts, israelDateStr, israelMinutes, ilLocalToUtcMs, israelTimeLabel, israelDateLabel, weekdayOfDate, addDaysStr, isValidDateStr, isHHMM, toMin, fromMin, normalizePhone, israelDayLabel, shortDateLabel, validateHours, validateConfigPatch, validateHolds, validatePriorityBlocks, buildSlots, findSlot, priorityActive, bookingsOfStudent, bookingOfStudent, reservationsForSlot, activeHoldersForSlot, slotInfo, slotReservedForStudent, hashCode, inviteRequiresCode, inviteCodeMatches, normalizeAccessCode, makeInvite, buildBookingNoticeText, studentDisplayName, buildInviteMessage, buildConfirmationMessage, buildSummaryMessage, buildInviteView, confirmHold, bookSlot, cancelBooking, adminCancelBooking, openWeek, startNewWeek, adminBook, replyIntentLabel, parseReplyIntent, ingestWhatsAppReply, recordManualReply, resolveDecision, buildRepliesReport, buildRepliesDigest, buildRepliesFeed, reservationForStudentText, recordInviteView, markInviteSent, buildPendingReport, buildDailyPendingDigest, ensureDailyReport, buildReminderMessage, approveReminders, markReminderSent, REVIEW_REQUEST_LINE, fmtWhenIL } = _Booking;
+const { gcalCalendarId, gcalConfigured, gcalTestMode, gcalEventBody, gcalCreateEvent, gcalUpdateEvent, gcalDeleteEvent } = _Gcal;
+const BOOKING_CODE_MAX_FAILS = 5;
+const BOOKING_CODE_LOCK_MS = 10 * 60 * 1000;
+const bookingCodeFails = new Map();
 
 // Support both ESM (local dev) and CJS (Netlify Functions)
 const isESM = typeof import.meta !== 'undefined' && import.meta.url;
@@ -7109,6 +7117,659 @@ export async function handleTranslateText(req, res) {
 /* ------------------------------------------------------------------ */
 
 
+// ---- Booking helpers ----
+
+
+function bookingCodeGuard(req, res, invite) {
+  if (invite && invite.accessCodeHash) return true;
+  if (!invite || !inviteRequiresCode(invite)) return true;
+  const ip = req.headers?.["cf-connecting-ip"] || req.ip || "unknown";
+  const key = `${invite.token}:${ip}`;
+  const entry = bookingCodeFails.get(key);
+  const now = Date.now();
+  if (entry && entry.until && entry.until > now) {
+    res.status(429).json({ error: "\u05D9\u05D5\u05EA\u05E8 \u05DE\u05D3\u05D9 \u05E0\u05D9\u05E1\u05D9\u05D5\u05E0\u05D5\u05EA \u05E2\u05DD \u05E7\u05D5\u05D3 \u05E9\u05D2\u05D5\u05D9. \u05E0\u05E1\u05D5 \u05E9\u05D5\u05D1 \u05D1\u05E2\u05D5\u05D3 10 \u05D3\u05E7\u05D5\u05EA.", code: "code-locked" });
+    return false;
+  }
+  if (inviteCodeMatches(invite, bookingCodeFromReq(req))) {
+    bookingCodeFails.delete(key);
+    return true;
+  }
+  const count3 = (entry && !entry.until ? entry.count : 0) + 1;
+  if (count3 >= BOOKING_CODE_MAX_FAILS) bookingCodeFails.set(key, { count: count3, until: now + BOOKING_CODE_LOCK_MS });
+  else bookingCodeFails.set(key, { count: count3, until: 0 });
+  res.status(401).json({ error: bookingCodeFromReq(req) ? "\u05E7\u05D5\u05D3 \u05D4\u05D2\u05D9\u05E9\u05D4 \u05E9\u05D2\u05D5\u05D9. \u05E0\u05E1\u05D5 \u05E9\u05D5\u05D1." : "\u05E0\u05D3\u05E8\u05E9 \u05E7\u05D5\u05D3 \u05D2\u05D9\u05E9\u05D4 \u05D0\u05D9\u05E9\u05D9 \u05E9\u05E7\u05D9\u05D1\u05DC\u05EA\u05DD \u05D9\u05D7\u05D3 \u05E2\u05DD \u05D4\u05E7\u05D9\u05E9\u05D5\u05E8.", code: "code-required" });
+  return false;
+}
+function bookingActor(req) {
+  return {
+    ip: req.headers?.["cf-connecting-ip"] || req.ip || "",
+    userAgent: String(req.headers?.["user-agent"] || "").slice(0, 200)
+  };
+}
+async function bookingInviteFromReq(req) {
+  const token = String(req.params.token || "");
+  const state = await loadBookingState();
+  return { token, invite: state.invites?.[token] || null };
+}
+async function bookingActionResponse(res, token, result) {
+  if (!result.ok) {
+    return res.status(result.status || 400).json({ error: result.error, code: result.code || null });
+  }
+  const state = result.state;
+  const nowMs = Date.now();
+  const invite = state.invites?.[token];
+  const view = buildInviteView(state, token, nowMs);
+  const message = result.booking && invite ? buildConfirmationMessage(state, invite, result.booking) : "";
+  res.setHeader("Cache-Control", "no-store");
+  return res.json({ ok: true, unchanged: Boolean(result.unchanged), message, view });
+}
+
+function bookingAdminAuthorized(req) {
+  if (adminTokenIsValid(req.headers.authorization)) return true;
+  const expected = String(process.env.BOOKING_AUTOMATION_KEY || "").trim();
+  if (expected.length < 24) return false;
+  const given = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+  return given.length === expected.length && secureEqual(given, expected);
+}
+async function mutateBookingState(mutator) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const current = await loadBookingState();
+    const result = mutator(current);
+    if (!result?.ok) return result;
+    const next = result.state || current;
+    if (next === current) return { ...result, previousState: current, state: current };
+    const ok = await saveBookingState(current, next);
+    if (ok) return { ...result, state: next, previousState: current };
+  }
+  return { ok: false, status: 409, error: "\u05D4\u05DE\u05E2\u05E8\u05DB\u05EA \u05E2\u05DE\u05D5\u05E1\u05D4 \u05DB\u05E8\u05D2\u05E2. \u05E0\u05E1\u05D5 \u05E9\u05D5\u05D1 \u05D1\u05E2\u05D5\u05D3 \u05E8\u05D2\u05E2." };
+}
+async function loadBookingState() {
+  const raw = await getAppSetting(LESSON_BOOKING_KEY);
+  if (!raw || typeof raw !== "object") return createEmptyState();
+  const base = createEmptyState();
+  return { ...base, ...raw, config: { ...base.config, ...raw.config || {} } };
+}
+async function saveBookingState(current, next) {
+  next.rev = (Number(current?.rev) || 0) + 1;
+  next.updated = `${(/* @__PURE__ */ new Date()).toISOString()}#${next.rev}`;
+  return compareAndSetAppSetting(LESSON_BOOKING_KEY, next, current?.updated ?? null);
+}
+function adminBookingPayload(state, req) {
+  const nowMs = Date.now();
+  const base = bookingBaseUrl(req);
+  const invites = Object.values(state.invites || {}).map((inv) => {
+    const { accessCodeHash, ...safe } = inv;
+    return {
+      ...safe,
+      codeRequired: Boolean(accessCodeHash),
+      studentName: studentDisplayName(inv.studentKey),
+      link: `${base}/booking.html?t=${encodeURIComponent(inv.token)}`,
+      message: buildInviteMessage(state, inv, { linkBase: base, nowMs })
+    };
+  });
+  return {
+    ok: true,
+    nowMs,
+    base,
+    state: {
+      updated: state.updated,
+      status: state.status,
+      config: state.config,
+      holds: state.holds || [],
+      priorityBlocks: state.priorityBlocks || [],
+      bookings: state.bookings || {},
+      archiveCount: (state.archive || []).length,
+      log: (state.log || []).slice(-300)
+    },
+    board: bookingBoard(state, nowMs),
+    invites,
+    summary: buildSummaryMessage(state, { nowMs, adminLink: `${base}/booking-admin.html` }),
+    pendingReport: buildPendingReport(state, nowMs, { linkBase: base }),
+    repliesReport: buildRepliesReport(state, nowMs),
+    dailyReport: {
+      dueHour: Number.isFinite(Number(state.config?.dailyReportHour)) ? Number(state.config.dailyReportHour) : 8,
+      today: (state.dailyReports || []).find((r) => r.date === buildPendingReport(state, nowMs).date) || null,
+      history: (state.dailyReports || []).slice(-14).reverse()
+    },
+    reminderBatches: (state.reminderBatches || []).slice(-10).reverse(),
+    notifications: (state.notifications || []).slice(-30).reverse(),
+    pendingNotifications: (state.notifications || []).filter((n) => !n.deliveredAt).length,
+    calendar: {
+      configured: gcalConfigured(),
+      calendarId: gcalCalendarId(),
+      testMode: gcalTestMode(),
+      events: state.calendarEvents || {},
+      setupSteps: [
+        "\u05DC\u05D4\u05D9\u05DB\u05E0\u05E1 \u05DC-Google Cloud Console \u05E2\u05DD avivashke95@gmail.com \u05D5\u05DC\u05E4\u05EA\u05D5\u05D7 \u05E4\u05E8\u05D5\u05D9\u05E7\u05D8 \u05D7\u05D3\u05E9 (\u05D0\u05D5 \u05E7\u05D9\u05D9\u05DD).",
+        "\u05DC\u05D4\u05E4\u05E2\u05D9\u05DC \u05D0\u05EA Google Calendar API.",
+        "\u05DC\u05D9\u05E6\u05D5\u05E8 OAuth Client (Web application) \u05D5\u05DC\u05D4\u05D2\u05D3\u05D9\u05E8 \u05DE\u05E1\u05DA \u05D4\u05E1\u05DB\u05DE\u05D4 (External, Publishing status: Testing \u05D0\u05D5 In production \u05E2\u05DD \u05D4\u05DE\u05E9\u05EA\u05DE\u05E9 \u05E9\u05DC\u05DA \u05DB-Test user).",
+        "\u05DC\u05D0\u05E9\u05E8 \u05D4\u05E8\u05E9\u05D0\u05D4 \u05DE\u05E1\u05D5\u05D2 calendar.events (\u05D9\u05E6\u05D9\u05E8\u05D4/\u05E2\u05D3\u05DB\u05D5\u05DF/\u05DE\u05D7\u05D9\u05E7\u05D4 \u05E9\u05DC \u05D0\u05D9\u05E8\u05D5\u05E2\u05D9\u05DD \u05D1\u05D9\u05D5\u05DE\u05DF \u05E9\u05DC\u05DA) \u05D5\u05DC\u05E7\u05D1\u05DC refresh token.",
+        "\u05DC\u05D4\u05D6\u05D9\u05DF \u05D1\u05E9\u05E8\u05EA: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN (\u05D0\u05D5\u05E4\u05E6\u05D9\u05D5\u05E0\u05DC\u05D9 GOOGLE_CALENDAR_ID=avivashke95@gmail.com).",
+        '\u05D7\u05DC\u05D5\u05E4\u05D4 \u05E4\u05E9\u05D5\u05D8\u05D4 \u05DC\u05D3\u05E9\u05D1\u05D5\u05E8\u05D3: Service Account \u05E2\u05DD \u05D4\u05E8\u05E9\u05D0\u05EA \u05DB\u05EA\u05D9\u05D1\u05D4 \u05DC\u05D9\u05D5\u05DE\u05DF \u2013 \u05D5\u05D0\u05D6 \u05DC\u05E9\u05EA\u05E3 \u05D0\u05EA \u05D4\u05D9\u05D5\u05DE\u05DF avivashke95@gmail.com \u05E2\u05DD \u05DB\u05EA\u05D5\u05D1\u05EA \u05D4\u05DE\u05D9\u05D9\u05DC \u05E9\u05DC \u05D4-Service Account (\u05D4\u05E8\u05E9\u05D0\u05EA "\u05E9\u05D9\u05E0\u05D5\u05D9 \u05D0\u05D9\u05E8\u05D5\u05E2\u05D9\u05DD").'
+      ]
+    }
+  };
+}
+function bookingBaseUrl(req) {
+  const raw = String(req.query?.base || "").trim();
+  if (/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(raw)) return raw.replace(/\/+$/, "");
+  return String(process.env.PUBLIC_BASE_URL || DEFAULT_PUBLIC_BASE).replace(/\/+$/, "");
+}
+async function afterBookingMutation(result) {
+  if (!result || !result.ok || !result.state) return result;
+  try {
+    await syncBookingCalendar(result.previousState || null, result.state);
+  } catch (e) {
+    console.error("[booking calendar]", e.message);
+  }
+  try {
+    await deliverBookingNotifications();
+  } catch (e) {
+    console.error("[booking notify]", e.message);
+  }
+  return result;
+}
+async function syncBookingCalendar(prev, next) {
+  if (!gcalConfigured() || !prev || !next) return null;
+  const prevB = prev.bookings || {};
+  const nextB = next.bookings || {};
+  const changed = (a, b) => !a || !b || a.studentKey !== b.studentKey || a.date !== b.date || a.start !== b.start || a.end !== b.end || a.kind !== b.kind || a.recipientName !== b.recipientName;
+  const removed = Object.keys(prevB).filter((k) => !nextB[k]);
+  const added = Object.keys(nextB).filter((k) => changed(prevB[k], nextB[k]));
+  if (!removed.length && !added.length) return [];
+  const map = { ...next.calendarEvents || {} };
+  const ops = [];
+  for (const key of removed) {
+    const ev = map[key];
+    if (ev && ev.eventId) {
+      const r = await gcalDeleteEvent(ev.eventId);
+      ops.push({ op: "delete", key, eventId: ev.eventId, ok: r.ok !== false, error: r.error || "", studentKey: prevB[key]?.studentKey || "" });
+    }
+    delete map[key];
+  }
+  const test = gcalTestMode();
+  for (const key of added) {
+    const b = nextB[key];
+    const existing = map[key];
+    let r;
+    try {
+      r = existing && existing.eventId ? await gcalUpdateEvent(existing.eventId, b, { test }) : await gcalCreateEvent(b, { test });
+    } catch (e) {
+      r = { ok: false, error: e.message || "Google Calendar \u05E0\u05DB\u05E9\u05DC" };
+    }
+    const ev = {
+      eventId: r.eventId || existing?.eventId || "",
+      htmlLink: r.htmlLink || existing?.htmlLink || "",
+      studentKey: b.studentKey,
+      studentName: b.studentName,
+      date: b.date,
+      start: b.start,
+      end: b.end,
+      kind: b.kind,
+      test,
+      syncedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      error: r.ok === false ? r.error || "" : ""
+    };
+    map[key] = ev;
+    ops.push({ op: existing && existing.eventId ? "update" : "create", key, ok: r.ok !== false, eventId: ev.eventId, error: ev.error, studentKey: b.studentKey });
+  }
+  try {
+    await mutateBookingState((cur) => {
+      const nx = JSON.parse(JSON.stringify(cur));
+      nx.calendarEvents = { ...nx.calendarEvents || {}, ...map };
+      for (const k of removed) if (!nextB[k] && map[k] === void 0) delete nx.calendarEvents[k];
+      nx.log = Array.isArray(nx.log) ? nx.log : [];
+      for (const op of ops) {
+        nx.log.push({ at: (/* @__PURE__ */ new Date()).toISOString(), type: "calendar-sync", actor: "system", calendarOp: op.op, bookingKey: op.key, eventId: op.eventId || "", ok: op.ok, error: op.error || "", studentKey: op.studentKey || "" });
+      }
+      return { ok: true, state: nx };
+    });
+  } catch (e) {
+    console.error("[booking calendar] save map failed:", e.message);
+  }
+  return ops;
+}
+
+async function deliverBookingNotifications() {
+  const url2 = String(process.env.BOOKING_NOTIFY_URL || "").trim();
+  if (!url2) return { attempted: 0, delivered: 0 };
+  const state = await loadBookingState();
+  const pending = (state.notifications || []).filter((n) => !n.deliveredAt).slice(-25);
+  let delivered = 0;
+  const prefix = String(process.env.BOOKING_NOTICE_TEST || "") === "1" ? "\u{1F9EA} [\u05D8\u05E1\u05D8] " : "";
+  for (const n of pending) {
+    let ok = false;
+    try {
+      const r = await fetch(url2, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: prefix + n.text, source: "lesson-booking", notificationId: n.id }),
+        signal: AbortSignal.timeout(5e3)
+      });
+      ok = r.ok;
+    } catch {
+      ok = false;
+    }
+    if (!ok) continue;
+    delivered += 1;
+    await mutateBookingState((cur) => {
+      const idx = (cur.notifications || []).findIndex((x) => x.id === n.id);
+      if (idx < 0 || cur.notifications[idx].deliveredAt) return { ok: true, state: cur };
+      const nx = JSON.parse(JSON.stringify(cur));
+      nx.notifications[idx].deliveredAt = (/* @__PURE__ */ new Date()).toISOString();
+      nx.notifications[idx].deliveryChannel = "whatsapp";
+      nx.notifications[idx].deliveryAttempts = (Number(nx.notifications[idx].deliveryAttempts) || 0) + 1;
+      return { ok: true, state: nx };
+    });
+  }
+  return { attempted: pending.length, delivered };
+}
+
+async function handleAdminGetLessonBooking(req, res) {
+  if (!bookingAdminAuthorized(req)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const result = await mutateBookingState((state) => ensureDailyReport(state, Date.now()));
+    if (!result.ok) return fail(res, result.status || 500, result.error);
+    res.setHeader("Cache-Control", "no-store");
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05D8\u05E2\u05D9\u05E0\u05EA \u05DE\u05E2\u05E8\u05DB\u05EA \u05E7\u05D1\u05D9\u05E2\u05EA \u05D4\u05E9\u05D9\u05E2\u05D5\u05E8\u05D9\u05DD \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminRefreshBookingDailyReport(req, res) {
+  if (!bookingAdminAuthorized(req)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const result = await mutateBookingState((state) => ensureDailyReport(state, Date.now(), { force: true }));
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05E2\u05D3\u05DB\u05D5\u05DF \u05D4\u05D3\u05D5\u05D7 \u05D4\u05D9\u05D5\u05DE\u05D9 \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+async function handleAdminApproveBookingReminders(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await mutateBookingState((state) => approveReminders(state, {
+      tokens: body.tokens,
+      approve: body.approve === true,
+      approvedBy: body.approvedBy || "\u05D0\u05D1\u05D9\u05D1",
+      linkBase: bookingBaseUrl(req)
+    }, Date.now()));
+    if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code || null });
+    res.json({ ...adminBookingPayload(result.state, req), batch: result.batch });
+  } catch (e) {
+    fail(res, 500, `\u05D0\u05D9\u05E9\u05D5\u05E8 \u05D4\u05EA\u05D6\u05DB\u05D5\u05E8\u05D5\u05EA \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+async function handleAdminMarkBookingReminderSent(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await mutateBookingState((state) => markReminderSent(state, { tokens: body.tokens, batchId: body.batchId || "" }, Date.now()));
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05E1\u05D9\u05DE\u05D5\u05DF \u05D4\u05EA\u05D6\u05DB\u05D5\u05E8\u05EA \u05DB\u05E0\u05E9\u05DC\u05D7\u05D4 \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+async function handleAdminSaveLessonBookingConfig(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await mutateBookingState((state) => {
+      const next = JSON.parse(JSON.stringify(state));
+      const patch = body.config && typeof body.config === "object" ? body.config : body;
+      const check = validateConfigPatch(patch, next.config);
+      if (check.error) return { ok: false, status: 400, error: check.error };
+      const prevOpened = next.config.openedAt;
+      const prevWindow = next.config.priorityWindowHours;
+      next.config = check.config;
+      if (body.holds !== void 0) {
+        const vh = validateHolds(body.holds, next.config);
+        if (vh.error) return { ok: false, status: 400, error: vh.error };
+        next.holds = vh.holds;
+      }
+      if (body.priorityBlocks !== void 0) {
+        const vb = validatePriorityBlocks(body.priorityBlocks, next.config);
+        if (vb.error) return { ok: false, status: 400, error: vb.error };
+        next.priorityBlocks = vb.priorityBlocks;
+      }
+      if (next.status === "open" && next.config.priorityWindowHours) {
+        const windowChanged = next.config.openedAt !== prevOpened || next.config.priorityWindowHours !== prevWindow;
+        if (windowChanged && patch.priorityUntil === void 0) {
+          next.config.priorityUntil = new Date(
+            Date.parse(next.config.openedAt || (/* @__PURE__ */ new Date()).toISOString()) + Number(next.config.priorityWindowHours) * 3600 * 1e3
+          ).toISOString();
+        }
+      }
+      next.log = Array.isArray(next.log) ? next.log : [];
+      next.log.push({ at: (/* @__PURE__ */ new Date()).toISOString(), type: "config-updated", actor: "admin" });
+      return { ok: true, state: next };
+    });
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05E9\u05DE\u05D9\u05E8\u05EA \u05D4\u05D4\u05D2\u05D3\u05E8\u05D5\u05EA \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminOpenLessonBookingWeek(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await mutateBookingState((state) => openWeek(state, {
+      dates: body.dates,
+      openedAt: body.openedAt,
+      priorityUntil: body.priorityUntil,
+      weekLabel: body.weekLabel
+    }, Date.now()));
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05E4\u05EA\u05D9\u05D7\u05EA \u05D4\u05E9\u05D1\u05D5\u05E2 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminNewLessonBookingWeek(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await mutateBookingState((state) => startNewWeek(state, {
+      dates: body.dates,
+      openedAt: body.openedAt,
+      priorityUntil: body.priorityUntil,
+      weekLabel: body.weekLabel
+    }, Date.now()));
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05E4\u05EA\u05D9\u05D7\u05EA \u05E9\u05D1\u05D5\u05E2 \u05D7\u05D3\u05E9 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminLessonBookingInvite(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const action = String(body.action || "upsert");
+    const result = await mutateBookingState((state) => {
+      const next = JSON.parse(JSON.stringify(state));
+      next.invites = next.invites || {};
+      next.log = Array.isArray(next.log) ? next.log : [];
+      const token = String(body.token || "").trim();
+      if (action === "mark-sent" || action === "unmark-sent") {
+        const mark = markInviteSent(state, token, { sent: action === "mark-sent", at: body.at || null }, Date.now());
+        if (!mark.ok) return mark;
+        return { ok: true, state: mark.state, invite: mark.state.invites[token] };
+      }
+      if (action === "remove") {
+        if (!token || !next.invites[token]) return { ok: false, status: 404, error: "\u05D4\u05E0\u05DE\u05E2\u05DF \u05DC\u05D0 \u05E0\u05DE\u05E6\u05D0" };
+        const removed = next.invites[token];
+        delete next.invites[token];
+        next.log.push({ at: (/* @__PURE__ */ new Date()).toISOString(), type: "invite-removed", actor: "admin", studentKey: removed.studentKey, recipientName: removed.recipientName });
+        return { ok: true, state: next };
+      }
+      const fields = body.invite && typeof body.invite === "object" ? body.invite : body;
+      if (token && next.invites[token]) {
+        const inv = next.invites[token];
+        if (fields.recipientName !== void 0) inv.recipientName = String(fields.recipientName || "").trim().slice(0, 40) || inv.recipientName;
+        if (fields.role !== void 0) inv.role = fields.role === "student" ? "student" : "parent";
+        if (fields.phone !== void 0) inv.phone = normalizePhone(fields.phone);
+        if (fields.tone !== void 0) inv.tone = fields.tone === "reconnect" ? "reconnect" : "standard";
+        delete inv.accessCodeHash;
+        next.log.push({ at: (/* @__PURE__ */ new Date()).toISOString(), type: "invite-updated", actor: "admin", studentKey: inv.studentKey, recipientName: inv.recipientName });
+        return { ok: true, state: next, invite: inv };
+      }
+      const made = makeInvite(next, {
+        studentKey: fields.studentKey,
+        recipientName: fields.recipientName,
+        role: fields.role,
+        phone: fields.phone,
+        tone: fields.tone
+      });
+      if (!made.ok) return made;
+      next.invites[made.invite.token] = made.invite;
+      next.log.push({ at: (/* @__PURE__ */ new Date()).toISOString(), type: "invite-created", actor: "admin", studentKey: made.invite.studentKey, recipientName: made.invite.recipientName, role: made.invite.role });
+      return { ok: true, state: next, invite: made.invite };
+    });
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json({ ...adminBookingPayload(result.state, req), invite: result.invite || null });
+  } catch (e) {
+    fail(res, 500, `\u05E9\u05DE\u05D9\u05E8\u05EA \u05D4\u05E0\u05DE\u05E2\u05DF \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminCancelLessonBooking(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await afterBookingMutation(await mutateBookingState((state) => adminCancelBooking(state, String(body.studentKey || "").toUpperCase(), { date: body.date, start: body.start }, Date.now(), "admin")));
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(await loadBookingState(), req));
+  } catch (e) {
+    fail(res, 500, `\u05D1\u05D9\u05D8\u05D5\u05DC \u05D4\u05E9\u05D9\u05E2\u05D5\u05E8 \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+async function handleAdminBookLessonBooking(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await afterBookingMutation(await mutateBookingState((state) => adminBook(state, body.studentKey, {
+      date: body.date,
+      start: body.start,
+      recipientName: body.recipientName,
+      recipientRole: body.recipientRole
+    }, Date.now())));
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(await loadBookingState(), req));
+  } catch (e) {
+    fail(res, 500, `\u05E7\u05D1\u05D9\u05E2\u05EA \u05D4\u05E9\u05D9\u05E2\u05D5\u05E8 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminMarkBookingNotificationsDelivered(req, res) {
+  if (!bookingAdminAuthorized(req)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map((x) => String(x || "")).filter(Boolean) : [];
+    if (!ids.length) return fail(res, 400, "\u05D7\u05E1\u05E8\u05D9\u05DD \u05DE\u05D6\u05D4\u05D9 \u05D4\u05EA\u05E8\u05D0\u05D5\u05EA");
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const result = await mutateBookingState((state) => {
+      const next = JSON.parse(JSON.stringify(state));
+      let count3 = 0;
+      next.notifications = (next.notifications || []).map((n) => {
+        if (!ids.includes(n.id) || n.deliveredAt) return n;
+        count3 += 1;
+        return { ...n, deliveredAt: nowIso, deliveryChannel: "scanner-whatsapp", deliveryAttempts: (Number(n.deliveryAttempts) || 0) + 1 };
+      });
+      if (!count3) return { ok: true, state };
+      next.log = Array.isArray(next.log) ? next.log : [];
+      next.log.push({ at: nowIso, type: "notifications-marked-delivered", actor: "scanner", count: count3 });
+      return { ok: true, state: next };
+    });
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05E1\u05D9\u05DE\u05D5\u05DF \u05D4\u05D4\u05EA\u05E8\u05D0\u05D5\u05EA \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+function bookingInboundAuthorized(req) {
+  const expected = whatsappAutosendSecret();
+  if (expected.length >= 16) return automationAuthorized(req);
+  return true;
+}
+async function handleBookingInboundReply(req, res) {
+  if (!bookingInboundAuthorized(req)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9 \u05D0\u05E1\u05D9\u05DE\u05D5\u05DF \u05E9\u05D5\u05DC\u05D7 \u05EA\u05E7\u05E3");
+  try {
+    const body = req.body || {};
+    const result = await afterBookingMutation(await mutateBookingState((state) => ingestWhatsAppReply(state, {
+      from: body.from ?? body.phone,
+      text: body.text ?? body.message,
+      at: body.at,
+      messageId: body.messageId || body.id || "",
+      channel: "whatsapp"
+    }, Date.now(), { source: "whatsapp" })));
+    if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code || null, phone: result.phone || null });
+    res.json({
+      ok: true,
+      duplicate: Boolean(result.duplicate),
+      results: (result.results || []).map((r) => ({ id: r.id, inviteToken: r.inviteToken, recipientName: r.recipientName, studentName: r.studentName, intent: r.intent, intentLabel: replyIntentLabel(r.intent), status: r.status, decisionId: r.decisionId || "", date: r.date || "", start: r.start || "", end: r.end || "", note: r.note || "" }))
+    });
+  } catch (e) {
+    fail(res, 500, `\u05E7\u05DC\u05D9\u05D8\u05EA \u05D4\u05EA\u05E9\u05D5\u05D1\u05D4 \u05DE\u05D5\u05D5\u05D0\u05D8\u05E1\u05D0\u05E4 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAutomationBookingReplies(req, res) {
+  if (!bookingInboundAuthorized(req)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9 \u05D0\u05E1\u05D9\u05DE\u05D5\u05DF \u05E9\u05D5\u05DC\u05D7 \u05EA\u05E7\u05E3");
+  try {
+    const state = await loadBookingState();
+    const feed = buildRepliesFeed(state, { since: String(req.query.since || "") }, Date.now());
+    res.setHeader("Cache-Control", "no-store");
+    res.json(feed);
+  } catch (e) {
+    fail(res, 500, `\u05D8\u05E2\u05D9\u05E0\u05EA \u05EA\u05E9\u05D5\u05D1\u05D5\u05EA \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminRecordBookingReply(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await afterBookingMutation(await mutateBookingState((state) => recordManualReply(state, { token: body.token, intent: body.intent, text: body.text }, Date.now())));
+    if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code || null });
+    res.json({ ...adminBookingPayload(await loadBookingState(), req), response: result.response, decision: result.decision || null });
+  } catch (e) {
+    fail(res, 500, `\u05E8\u05D9\u05E9\u05D5\u05DD \u05D4\u05EA\u05E9\u05D5\u05D1\u05D4 \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+async function handleAdminResolveBookingDecision(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const id = String(req.params.id || body.decisionId || body.id || "");
+    const result = await afterBookingMutation(await mutateBookingState((state) => resolveDecision(state, id, {
+      action: body.action || "approve",
+      date: body.date,
+      start: body.start,
+      note: body.note
+    }, Date.now(), body.approvedBy || "\u05D0\u05D1\u05D9\u05D1")));
+    if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code || null });
+    res.json({ ...adminBookingPayload(await loadBookingState(), req), decision: result.decision, applied: result.applied || null });
+  } catch (e) {
+    fail(res, 500, `\u05D4\u05D7\u05DC\u05D8\u05EA \u05D4\u05EA\u05E9\u05D5\u05D1\u05D4 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+
+
+async function handleBookingGetInvite(req, res) {
+  try {
+    const token = String(req.params.token || "");
+    const pre = await loadBookingState();
+    const invite = pre.invites?.[token] || null;
+    if (!invite) return fail(res, 404, "\u05D4\u05E7\u05D9\u05E9\u05D5\u05E8 \u05D0\u05D9\u05E0\u05D5 \u05EA\u05E7\u05D9\u05DF \u05D0\u05D5 \u05E9\u05E4\u05D2 \u05EA\u05D5\u05E7\u05E4\u05D5");
+    if (!bookingCodeGuard(req, res, invite)) return;
+    const nowMs = Date.now();
+    const result = await mutateBookingState((state) => recordInviteView(state, token, nowMs, bookingActor(req)));
+    if (!result.ok) return fail(res, result.status || 404, result.error);
+    const view = buildInviteView(result.state, token, nowMs);
+    if (!view.ok) return fail(res, view.status || 404, view.error);
+    view.codeRequired = inviteRequiresCode(invite);
+    res.setHeader("Cache-Control", "no-store");
+    res.json(view);
+  } catch (e) {
+    fail(res, 500, `\u05D8\u05E2\u05D9\u05E0\u05EA \u05D4\u05DC\u05D5\u05D7 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleBookingConfirm(req, res) {
+  try {
+    const token = String(req.params.token || "");
+    const { invite } = await bookingInviteFromReq(req);
+    if (invite && !bookingCodeGuard(req, res, invite)) return;
+    const result = await afterBookingMutation(await mutateBookingState((state) => confirmHold(state, token, Date.now(), bookingActor(req))));
+    return bookingActionResponse(res, token, result);
+  } catch (e) {
+    fail(res, 500, `\u05D0\u05D9\u05E9\u05D5\u05E8 \u05D4\u05E9\u05E2\u05D4 \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+async function handleBookingBook(req, res) {
+  try {
+    const token = String(req.params.token || "");
+    const body = req.body || {};
+    const { invite } = await bookingInviteFromReq(req);
+    if (invite && !bookingCodeGuard(req, res, invite)) return;
+    const result = await afterBookingMutation(await mutateBookingState((state) => bookSlot(state, token, {
+      date: body.date,
+      start: body.start
+    }, Date.now(), bookingActor(req))));
+    return bookingActionResponse(res, token, result);
+  } catch (e) {
+    fail(res, 500, `\u05E7\u05D1\u05D9\u05E2\u05EA \u05D4\u05E9\u05E2\u05D4 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleBookingCancel(req, res) {
+  try {
+    const token = String(req.params.token || "");
+    const body = req.body || {};
+    const { invite } = await bookingInviteFromReq(req);
+    if (invite && !bookingCodeGuard(req, res, invite)) return;
+    const result = await afterBookingMutation(await mutateBookingState((state) => cancelBooking(state, token, { date: body.date, start: body.start }, Date.now(), bookingActor(req))));
+    if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code || null });
+    const latest = await loadBookingState();
+    const view = buildInviteView(latest, token, Date.now());
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ ok: true, message: "", view });
+  } catch (e) {
+    fail(res, 500, `\u05D1\u05D9\u05D8\u05D5\u05DC \u05D4\u05E9\u05D9\u05E2\u05D5\u05E8 \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}function bookingBoard(state, nowMs) {
+  const invByStudent = {};
+  for (const inv of Object.values(state.invites || {})) {
+    if (!invByStudent[inv.studentKey]) invByStudent[inv.studentKey] = [];
+    invByStudent[inv.studentKey].push(inv);
+  }
+  const slots = buildSlots(state.config).map((slot) => {
+    const info3 = slotInfo(state, slot, nowMs);
+    const holders = Array.isArray(info3.holders) ? info3.holders : info3.studentKey ? [info3.studentKey] : [];
+    return {
+      key: slot.key,
+      date: slot.date,
+      weekday: slot.weekday,
+      start: slot.start,
+      end: slot.end,
+      state: info3.status,
+      studentKey: info3.studentKey || null,
+      studentName: info3.studentKey ? studentDisplayName(info3.studentKey) : "",
+      holders,
+      holderNames: holders.map((k) => studentDisplayName(k)),
+      kind: info3.booking?.kind || "",
+      booking: info3.booking || null
+    };
+  });
+  const keys = /* @__PURE__ */ new Set([
+    ...(state.holds || []).map((h) => h.studentKey),
+    ...(state.priorityBlocks || []).flatMap((b) => b.studentKeys || []),
+    ...Object.keys(invByStudent),
+    ...Object.values(state.bookings || {}).map((b) => b.studentKey)
+  ]);
+  const students = [...keys].map((studentKey) => {
+    const hold = (state.holds || []).find((h) => h.studentKey === studentKey) || null;
+    const block = (state.priorityBlocks || []).find((b) => (b.studentKeys || []).includes(studentKey)) || null;
+    return {
+      studentKey,
+      studentName: studentDisplayName(studentKey),
+      hold,
+      block,
+      bookings: bookingsOfStudent(state, studentKey),
+      booking: bookingOfStudent(state, studentKey) || null,
+      invites: (invByStudent[studentKey] || []).map((i) => ({
+        token: i.token,
+        recipientName: i.recipientName,
+        role: i.role,
+        phone: i.phone,
+        tone: i.tone,
+        createdAt: i.createdAt
+      }))
+    };
+  });
+  return { slots, students };
+}
+
+
 export function createApp({ serveStatic = true } = {}, expressModule, corsModule) {
   refreshAiTarget();
 
@@ -7248,6 +7909,25 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
     }
   });
 
+  app.get('/api/booking/invite/:token', handleBookingGetInvite);
+  app.post('/api/booking/invite/:token/confirm', handleBookingConfirm);
+  app.post('/api/booking/invite/:token/book', handleBookingBook);
+  app.post('/api/booking/invite/:token/cancel', handleBookingCancel);
+  app.post('/api/booking/inbound', handleBookingInboundReply);
+  app.get('/api/automation/booking-replies', handleAutomationBookingReplies);
+  app.get('/api/admin/lesson-booking', handleAdminGetLessonBooking);
+  app.put('/api/admin/lesson-booking/config', handleAdminSaveLessonBookingConfig);
+  app.post('/api/admin/lesson-booking/open-week', handleAdminOpenLessonBookingWeek);
+  app.post('/api/admin/lesson-booking/new-week', handleAdminNewLessonBookingWeek);
+  app.post('/api/admin/lesson-booking/invites', handleAdminLessonBookingInvite);
+  app.post('/api/admin/lesson-booking/cancel-booking', handleAdminCancelLessonBooking);
+  app.post('/api/admin/lesson-booking/book', handleAdminBookLessonBooking);
+  app.post('/api/admin/lesson-booking/daily-report/refresh', handleAdminRefreshBookingDailyReport);
+  app.post('/api/admin/lesson-booking/reminders/approve', handleAdminApproveBookingReminders);
+  app.post('/api/admin/lesson-booking/reminders/mark-sent', handleAdminMarkBookingReminderSent);
+  app.post('/api/admin/lesson-booking/replies/manual', handleAdminRecordBookingReply);
+  app.post('/api/admin/lesson-booking/decisions/:id/resolve', handleAdminResolveBookingDecision);
+  app.post('/api/admin/lesson-booking/notifications/mark-delivered', handleAdminMarkBookingNotificationsDelivered);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   if (serveStatic) {
