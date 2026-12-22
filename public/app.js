@@ -1,8 +1,8 @@
 /* ============================================================
    GEFEN ENGLISH
    Build: APP_BUILD / APP_SW */
-const APP_BUILD = '2026-12-21-v31';
-const APP_SW = 'lamdaa-shell-v31';
+const APP_BUILD = '2026-12-22-v32';
+const APP_SW = 'lamdaa-shell-v32';
 /* ============================================================
    GEFEN ENGLISH COACH — curriculum (4 units) · dance & friends
    Level: A1 → A1+ (continues from "to be" and pronouns)
@@ -6243,21 +6243,23 @@ function cleanSpeechText(text){
     .replace(/[*#`_~]/g, '')
     .replace(/\([^)]{1,40}\)/g, ' ')
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
-    .replace(/\s*([.!?…])\s*/g, '$1 ')
-    .replace(/\s+/g, ' ')
+    .replace(/\s*([.!?…؟。，！？])\s*/g, '$1 ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{2,}/g, '\n')
     .trim();
 }
 function splitSpeechChunks(text){
   const clean = cleanSpeechText(text);
   if(!clean) return [];
-  const rawSentences = clean.match(/[^.!?…]+[.!?…]*\s*/g) || [clean];
+  // Keep paragraph/newline boundaries, and split on Latin/Arabic/CJK sentence punctuation.
+  const rawSentences = clean.match(/[^.!?…؟\n]+[.!?…؟]*\s*/g) || [clean];
   const chunks = [];
   rawSentences.forEach(s => {
     const part = s.trim();
     if(!part) return;
     if(part.length <= 165){ chunks.push(part); return; }
-    // Split long clauses cleanly at commas/dashes so Windows/Chrome never stalls
-    const subParts = part.split(/(?<=[,;—–])\s+/);
+    // Split long clauses cleanly at commas/dashes/Arabic comma so Windows/Chrome never stalls
+    const subParts = part.split(/(?<=[,;—–،])\s+/);
     let buf = '';
     subParts.forEach(sub => {
       if((buf + ' ' + sub).trim().length > 160 && buf){
@@ -6267,7 +6269,24 @@ function splitSpeechChunks(text){
         buf = (buf + ' ' + sub).trim();
       }
     });
-    if(buf) chunks.push(buf);
+    if(buf){
+      // Hard-split any remaining over-long run at word boundaries so TTS never stalls/truncates.
+      if(buf.length > 165){
+        const words = buf.split(/\s+/);
+        let b = '';
+        words.forEach(w => {
+          if((b + ' ' + w).trim().length > 150 && b){
+            chunks.push(b.trim());
+            b = w;
+          }else{
+            b = (b + ' ' + w).trim();
+          }
+        });
+        if(b) chunks.push(b.trim());
+      }else{
+        chunks.push(buf.trim());
+      }
+    }
   });
   return chunks;
 }
@@ -6347,6 +6366,10 @@ function updateGlobalAudioStop(){
   const playing = SPEAKING_TOKEN>0 && (ACTIVE_TTS_AUDIO || SPEAK_CTRL);
   btn.hidden = !playing;
 }
+// Expose for other modules (conv-bot, gemini-nested, news reader).
+window.speak = speak;
+window.stopSpeaking = stopSpeaking;
+window.speakText = (text, lang) => speak(text, undefined, { locale: lang || undefined });
 function playServerTtsChunks(chunks, langPrefix, rate, token, finishAll, startIdx=0){
   let idx=startIdx;
   let paused=false;
@@ -6533,9 +6556,16 @@ function speak(text, rate, options={}){
     // If no native voice for this language is installed (very common for Arabic) or speechSynthesis is unavailable,
     // immediately stream crisp MP3 audio via /api/tts!
     // French: browser voices are often missing or silent, so always stream French audio from /api/tts.
-    // No Palestinian dialect recording and no Levantine voice: fall back to server TTS instead of silence.
-    // (Manifest note: sentences without a recording fall back to system TTS.)
-    if(!('speechSynthesis' in window) || !voice || langPrefix==='fr'){
+    // Arabic: Palestinian dialect recordings only. Never fall back to fusha (MSA) server TTS.
+    //   If a Palestinian recording exists it was already played above. Otherwise use a local Arabic voice
+    //   if one is installed; if none, finish silently rather than speak fusha.
+    if(langPrefix === 'ar'){
+      // Never fusha: no server TTS for Arabic. Use a local Arabic voice if present, else finish silently.
+      if(!voice || !('speechSynthesis' in window)){
+        finishAll(false);
+        return;
+      }
+    } else if(!('speechSynthesis' in window) || !voice || langPrefix==='fr'){
       playServerTtsChunks(chunks, langPrefix, finalRate, token, finishAll, 0);
       return;
     }
@@ -11832,10 +11862,13 @@ async function openNewsReader(a){
   const playBtn = document.getElementById('nr-play');
   const stopBtn = document.getElementById('nr-stop');
   if (playBtn) playBtn.addEventListener('click', () => {
-    const txt = bodyEl ? bodyEl.innerText : orig;
-    if (window.speakText) window.speakText(txt.slice(0,500), selected==='orig'?'en':selected);
+    const txt = (bodyEl ? (bodyEl.innerText || bodyEl.textContent || '') : orig).trim();
+    const locale = (langSel && langSel.value && langSel.value !== 'orig') ? langSel.value : 'en';
+    if (!txt) return;
+    if (typeof stopSpeaking === 'function') stopSpeaking();
+    if (typeof speak === 'function') speak(txt, undefined, { locale });
   });
-  if (stopBtn) stopBtn.addEventListener('click', () => { if (window.stopSpeaking) window.stopSpeaking(); });
+  if (stopBtn) stopBtn.addEventListener('click', () => { if (typeof stopSpeaking === 'function') stopSpeaking(); });
   renderBody();
 }
 const NEWS_LANGS = [{code:'en',label:'English'},{code:'he',label:'Hebrew'},{code:'fr',label:'French'},{code:'es',label:'Spanish'},{code:'ar',label:'Arabic'},{code:'de',label:'German'},{code:'ru',label:'Russian'},{code:'it',label:'Italian'},{code:'pt',label:'Portuguese'},{code:'nl',label:'Dutch'},{code:'pl',label:'Polish'},{code:'tr',label:'Turkish'},{code:'ja',label:'Japanese'},{code:'ko',label:'Korean'},{code:'zh-CN',label:'Chinese (Simplified)'},{code:'hi',label:'Hindi'},{code:'bn',label:'Bengali'},{code:'th',label:'Thai'},{code:'vi',label:'Vietnamese'},{code:'id',label:'Indonesian'},{code:'ms',label:'Malay'},{code:'sv',label:'Swedish'},{code:'no',label:'Norwegian'},{code:'da',label:'Danish'},{code:'fi',label:'Finnish'},{code:'cs',label:'Czech'},{code:'ro',label:'Romanian'},{code:'hu',label:'Hungarian'},{code:'el',label:'Greek'},{code:'uk',label:'Ukrainian'},{code:'fa',label:'Persian'}];
