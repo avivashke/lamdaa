@@ -12,8 +12,8 @@ Created 2026-12-22 (local only). Reminder has NOT been sent. Decision needed bef
 Fixed-hour families are told up front that their hour is already reserved. The link is only for keep/change/add. No other family's closed hour is offered.
 
 - Nurit (Hadar, Maayan): Mon 17:00-19:00 (family window) — already reserved.
-- Shir / Shiri (MILA): Wed 16:30-17:30 (hold) — already reserved.
-- Shiran (MIA_SHIRAN): Thu 16:30-17:30 (hold) — already reserved.
+- Shiri (parent, invite recipient) / Mila (student, key MILA): Wed 16:30-17:30 (hold) — already reserved. (Source: D1 hold-MILA-3-1630 Wed 16:30-17:30; server/booking.js DEFAULT_HOLDS line 28; server/students.js MILA=מילא. "Shir" is only a test name in scripts/test-booking.mjs, not prod data.)
+- Shiran (parent, invite recipient) / Mia Sh. (student, key MIA_SHIRAN, מיה ש.): Thu 16:30-17:30 (hold) — already reserved. (Source: D1 hold-MIA_SHIRAN-4-1630 Thu 16:30-17:30; server/booking.js DEFAULT_HOLDS line 29.)
 - Hofit (Gefen, Barry, Shaked): Fri 10:00-13:00 (family window) — already reserved.
 - Sela (MIA): reconnect, no fixed hour, no phone — not reminded until phone provided.
 
