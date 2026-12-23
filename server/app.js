@@ -166,6 +166,7 @@ export const FREE_TIER_PROVIDER_TEMPLATES = [
 
 const AI_PROVIDER_HEALTH = new Map();
 const AI_PROVIDER_COOLDOWN_MS = 60_000;
+const AI_LATENCY_WINDOW = 20; // keep last N latencies per provider
 
 function cooldownForFailure(errorMessage, statusCode) {
   const msg = String(errorMessage || '').toLowerCase();
@@ -177,9 +178,14 @@ function cooldownForFailure(errorMessage, statusCode) {
   return AI_PROVIDER_COOLDOWN_MS;
 }
 
-function recordAiProviderHealth(id, ok, errorMessage = '', statusCode = 0) {
+function recordAiProviderHealth(id, ok, errorMessage = '', statusCode = 0, latencyMs = null) {
   if (!id) return;
-  const prev = AI_PROVIDER_HEALTH.get(id) || { successCount: 0, failCount: 0, cooledUntil: 0, lastError: '', lastSuccessAt: null };
+  const prev = AI_PROVIDER_HEALTH.get(id) || { successCount: 0, failCount: 0, cooledUntil: 0, lastError: '', lastSuccessAt: null, latencies: [] };
+  const latencies = Array.isArray(prev.latencies) ? prev.latencies.slice() : [];
+  if (ok && Number.isFinite(latencyMs) && latencyMs > 0) {
+    latencies.push(latencyMs);
+    if (latencies.length > AI_LATENCY_WINDOW) latencies.shift();
+  }
   if (ok) {
     AI_PROVIDER_HEALTH.set(id, {
       ...prev,
@@ -187,6 +193,7 @@ function recordAiProviderHealth(id, ok, errorMessage = '', statusCode = 0) {
       cooledUntil: 0,
       lastError: '',
       lastSuccessAt: new Date().toISOString(),
+      latencies,
     });
   } else {
     const failCount = prev.failCount + 1;
@@ -198,12 +205,23 @@ function recordAiProviderHealth(id, ok, errorMessage = '', statusCode = 0) {
       failCount,
       cooledUntil: Date.now() + cooldown,
       lastError: String(errorMessage || '').slice(0, 160),
+      latencies,
     });
   }
 }
 
 export function resetAiProviderHealth() {
   AI_PROVIDER_HEALTH.clear();
+}
+
+export function getAiLatencyStats() {
+  const out = {};
+  for (const [id, h] of AI_PROVIDER_HEALTH.entries()) {
+    const ls = Array.isArray(h.latencies) ? h.latencies.slice().sort((a, b) => a - b) : [];
+    const p = (q) => ls.length ? ls[Math.min(ls.length - 1, Math.floor(ls.length * q))] : null;
+    out[id] = { count: ls.length, p50: p(0.5), p90: p(0.9), last: ls.length ? ls[ls.length - 1] : null };
+  }
+  return out;
 }
 
 export function resolveAiTarget(env = process.env) {
@@ -396,7 +414,15 @@ function getPoolHealthSnapshot() {
   return out;
 }
 
-export async function getAiCandidates(preferredId = null) {
+function medianLatency(id) {
+  const h = AI_PROVIDER_HEALTH.get(id);
+  if (!h || !Array.isArray(h.latencies) || !h.latencies.length) return null;
+  const sorted = h.latencies.slice().sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+
+export async function getAiCandidates(preferredId = null, chatMode = false) {
   const candidates = [];
   const seenKey = new Set();
   const pushUnique = (candidate) => {
@@ -472,18 +498,69 @@ export async function getAiCandidates(preferredId = null) {
     if (h && h.cooledUntil > now) cooled.push(candidate);
     else healthy.push(candidate);
   }
+  if (chatMode) {
+    // Latency-aware: fastest healthy provider first.
+    healthy.sort((a, b) => {
+      const la = medianLatency(a.id);
+      const lb = medianLatency(b.id);
+      if (la === null && lb === null) return 0;
+      if (la === null) return 1;
+      if (lb === null) return -1;
+      return la - lb;
+    });
+  }
   return [...healthy, ...cooled];
 }
 
 export async function executeAiCompletion(messages, options = {}, req = null) {
-  const candidates = await getAiCandidates(options.preferredProviderId);
+  const chatMode = Boolean(options.chat);
+  const candidates = await getAiCandidates(options.preferredProviderId, chatMode);
   if (!candidates.length) {
     throw settingError('לא הוגדר אף מקור AI זמין בשרת', 503);
   }
 
   const temperature = Number.isFinite(options.temperature) ? Math.min(1, Math.max(0, options.temperature)) : 0.72;
   const max_tokens = Number.isFinite(options.max_tokens) ? Math.min(6000, Math.max(10, options.max_tokens)) : 900;
+  const timeout = chatMode ? 7_000 : (options.timeout || 35_000);
   let lastError = null;
+
+  // Hedged request for chat: fire at top 2 providers in parallel, use first success.
+  if (chatMode && candidates.length >= 2) {
+    const hedged = candidates.slice(0, 2);
+    const results = await Promise.allSettled(hedged.map(async (candidate) => {
+      const t0 = Date.now();
+      const requestHeaders = buildProviderHeaders(candidate.url, candidate.apiKey, candidate.headers, req?.headers?.origin || '');
+      const requestBody = JSON.stringify({ model: candidate.model, messages, temperature, max_tokens });
+      const response = await fetch(candidate.url, { method: 'POST', headers: requestHeaders, signal: AbortSignal.timeout(timeout), body: requestBody });
+      const latency = Date.now() - t0;
+      if (!response.ok) {
+        const errorText = await response.text().catch(() => '');
+        const msg = `HTTP ${response.status}: ${errorText.slice(0, 100)}`;
+        recordAiProviderHealth(candidate.id, false, msg, response.status, latency);
+        throw new Error(msg);
+      }
+      const text = await response.text();
+      let payload = null;
+      try { payload = text ? JSON.parse(text) : null; } catch { payload = null; }
+      if (!payload || !Array.isArray(payload.choices) || !payload.choices.length) {
+        recordAiProviderHealth(candidate.id, false, 'Invalid AI response structure', 502, latency);
+        throw new Error('Invalid AI response structure');
+      }
+      const firstChoice = payload.choices[0];
+      if (firstChoice?.message && !firstChoice.message.content && firstChoice.message.reasoning) {
+        firstChoice.message.content = firstChoice.message.reasoning;
+      }
+      recordAiProviderHealth(candidate.id, true, '', 0, latency);
+      payload._provider = { id: candidate.id, name: candidate.name, model: candidate.model };
+      return payload;
+    }));
+    for (const r of results) {
+      if (r.status === 'fulfilled') return r.value;
+      lastError = r.reason;
+      console.warn(`[AI hedge] provider failed: ${r.reason?.message}`);
+    }
+    // Fall through to sequential for remaining candidates
+  }
 
   for (const candidate of candidates) {
     try {
@@ -501,18 +578,20 @@ export async function executeAiCompletion(messages, options = {}, req = null) {
         max_tokens,
       });
 
+      const t0 = Date.now();
       const response = await fetch(candidate.url, {
         method: 'POST',
         headers: requestHeaders,
-        signal: AbortSignal.timeout(options.timeout || 35_000),
+        signal: AbortSignal.timeout(timeout),
         body: requestBody,
       });
+      const latency = Date.now() - t0;
 
       if (!response.ok) {
         const errorText = await response.text().catch(() => '');
         const msg = `HTTP ${response.status}: ${errorText.slice(0, 100)}`;
         console.warn(`[AI failover] Provider "${candidate.name}" returned ${msg}`);
-        recordAiProviderHealth(candidate.id, false, msg, response.status);
+        recordAiProviderHealth(candidate.id, false, msg, response.status, latency);
         lastError = new Error(msg);
         continue;
       }
@@ -527,7 +606,7 @@ export async function executeAiCompletion(messages, options = {}, req = null) {
 
       if (!payload || !Array.isArray(payload.choices) || !payload.choices.length) {
         console.warn(`[AI failover] Provider "${candidate.name}" returned invalid payload: ${text.slice(0, 100)}`);
-        recordAiProviderHealth(candidate.id, false, 'Invalid AI response structure', 502);
+        recordAiProviderHealth(candidate.id, false, 'Invalid AI response structure', 502, latency);
         lastError = new Error('Invalid AI response structure');
         continue;
       }
@@ -537,12 +616,13 @@ export async function executeAiCompletion(messages, options = {}, req = null) {
         firstChoice.message.content = firstChoice.message.reasoning;
       }
 
-      recordAiProviderHealth(candidate.id, true);
+      recordAiProviderHealth(candidate.id, true, '', 0, latency);
       payload._provider = { id: candidate.id, name: candidate.name, model: candidate.model };
       return payload;
     } catch (err) {
+      const latency = Date.now() - t0;
       console.warn(`[AI failover] Provider "${candidate.name}" failed: ${err.message}. Trying next candidate...`);
-      recordAiProviderHealth(candidate.id, false, err.message, err.status || 0);
+      recordAiProviderHealth(candidate.id, false, err.message, err.status || 0, latency);
       lastError = err;
     }
   }
@@ -6971,6 +7051,23 @@ export async function handleSaveProgress(req, res) {
   }
 }
 
+function localChatReply(messages) {
+  // Local short-circuit for greetings, thanks, simple prompts — no AI call.
+  const last = messages.filter((m) => m.role === 'user').slice(-1)[0];
+  const text = String(last?.content || '').trim().toLowerCase();
+  if (!text) return null;
+  if (/^(hi|hello|hey|shalom|שלום|היי|בוקר טוב|good morning|good evening)\b/.test(text)) {
+    return 'Hey! 👋 Ready to practice? Pick a topic or just start talking — I\'m here.';
+  }
+  if (/^(thanks|thank you|תודה|תודה רבה|thanks a lot)\b/.test(text)) {
+    return 'You\'re welcome! 😊 Want to keep going or try something new?';
+  }
+  if (/^(bye|goodbye|להתראות|ביי)\b/.test(text)) {
+    return 'Bye! 👋 Great practice today. Come back soon!';
+  }
+  return null;
+}
+
 export async function handleAiChat(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller) return fail(res, 401, 'יש להתחבר לחשבון תלמיד כדי להשתמש במאמנת');
@@ -6983,11 +7080,16 @@ export async function handleAiChat(req, res) {
     || message.content.length > 6000
   ))) return fail(res, 400, 'הודעות השיחה אינן תקינות');
 
+  const local = localChatReply(messages);
+  if (local) {
+    res.json({ choices: [{ message: { role: 'assistant', content: local } }], _provider: { id: 'local', name: 'Local bank' } });
+    return;
+  }
   try {
     const payload = await executeAiCompletion(messages, {
       temperature,
       max_tokens,
-      timeout: 20_000,
+      chat: true,
     }, req);
     // Strip leaked reasoning and keep a short user-facing reply.
     try {
@@ -7345,13 +7447,18 @@ export async function handleGeminiChat(req, res) {
   const resolved = await resolveGeminiStreamRequest(req.headers.authorization, req.body || {});
   if (resolved.error) return fail(res, resolved.error.status, resolved.error.message);
   const fullMessages = [{ role: 'system', content: resolved.systemPrompt }, ...resolved.messages];
+  const local = localChatReply(resolved.messages || []);
+  if (local) {
+    res.json({ choices: [{ message: { role: 'assistant', content: local } }], _provider: { id: 'local', name: 'Local bank' } });
+    return;
+  }
   try {
     // Always route through the AI pool (failover + context preservation).
     // No hard-coded single provider. Direct Gemini is only a fallback inside streamGeminiTokens.
     const payload = await executeAiCompletion(fullMessages, {
       temperature: resolved.temperature,
       max_tokens: resolved.max_tokens,
-      timeout: 45_000,
+      chat: true,
     }, req);
     res.json(payload);
   } catch (e) {
@@ -8540,6 +8647,7 @@ export async function startServer(port = Number(process.env.PORT) || 3000) {
     console.log(`Server running on port ${port}`);
     console.log(`Serving: ${PUBLIC_DIR}`);
     console.log(`Storage: ${activeStorage()}`);
+  console.log(`AI latency stats: ${JSON.stringify(getAiLatencyStats())}`);
     console.log(`AI: ${AI_TARGET.label}`);
   });
 
