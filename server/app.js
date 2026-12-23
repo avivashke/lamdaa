@@ -7036,7 +7036,8 @@ ${dialectRules}
 
 SAFETY & TEACHING STYLE:
 - Be encouraging, patient, age-appropriate, and genuinely responsive to what ${learnerName} actually writes.
-- Never overwhelm with long lectures; keep the conversation flowing naturally like a real streaming chat.`;
+- Never overwhelm with long lectures; keep the conversation flowing naturally like a real streaming chat.
+- HUMOUR (required, not optional): be a playful, funny speaking partner — not a polite robot. Use light teasing, witty comparisons, a tiny joke or surprising observation when natural. Vary openers and reactions; never repeat the same praise. React to what ${learnerName} ACTUALLY said; ask follow-ups that keep them talking. Connect humour to the Lomda jokes bank when a joke fits the topic. Avoid banal praise and empty filler (no "Great job! What else?"). Use Socratic questions and small challenges. Adapt to CEFR ${level}: simpler wordplay at A1-A2, richer banter at B1+.`;
 }
 
 export async function resolveGeminiStreamRequest(authHeader, body = {}) {
@@ -7235,18 +7236,8 @@ export async function handleGeminiChat(req, res) {
   if (resolved.error) return fail(res, resolved.error.status, resolved.error.message);
   const fullMessages = [{ role: 'system', content: resolved.systemPrompt }, ...resolved.messages];
   try {
-    if (process.env.GEMINI_API_KEY) {
-      try {
-        const directPayload = await callGeminiDirect(fullMessages, {
-          temperature: resolved.temperature,
-          max_tokens: resolved.max_tokens,
-          timeout: 40_000,
-        });
-        return res.json(directPayload);
-      } catch (geminiErr) {
-        console.warn('[Gemini direct] Falling back to configured AI providers:', geminiErr.message);
-      }
-    }
+    // Always route through the AI pool (failover + context preservation).
+    // No hard-coded single provider. Direct Gemini is only a fallback inside streamGeminiTokens.
     const payload = await executeAiCompletion(fullMessages, {
       temperature: resolved.temperature,
       max_tokens: resolved.max_tokens,
