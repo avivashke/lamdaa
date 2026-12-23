@@ -7291,8 +7291,8 @@ export async function streamGeminiTokens(systemPrompt, messages, options = {}, o
   const max_tokens = options.max_tokens ?? 800;
 
   // 1. AI pool FIRST (failover + context preservation across providers).
-  //    Direct Google Gemini is only a fallback below.
-  const poolCandidates = await getAiCandidates(null, true);
+  //    Quality-first ordering for the floating bot conversation (not latency-sorted).
+  const poolCandidates = await getAiCandidates();
   for (const candidate of poolCandidates) {
     try {
       const t0 = Date.now();
