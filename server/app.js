@@ -2,6 +2,8 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { STUDENTS, studentByUsername } from './students.js';
+import { PARENT_REPORTS_DEFAULT_CONFIG, loadParentReportsConfig, saveParentReportsConfig, buildStudentSummary, buildParentReportText, generateParentReports } from './parent-reports.js';
+import { getOrCreateConversation, appendMessage, listPendingForWhatsApp, markDeliveredToWhatsApp, listMessagesForVisitor, listConversationsForAdmin } from './site-chat-relay.js';
 import {
   activeStorage,
   compareAndSetAppSetting,
@@ -1865,6 +1867,68 @@ export async function ensureAllPreseededStudentAccounts() {
   }
 }
 
+
+
+const GOOGLE_CLIENT_ID = '482534569015-nj05j9rs2sd65d852mskhd2igb2i2l4r.apps.googleusercontent.com';
+async function verifyGoogleIdToken(idToken) {
+  const res = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(idToken||'')));
+  if (!res.ok) throw Object.assign(new Error('Google token verification failed'), { status: 401 });
+  const data = await res.json();
+  if (String(data.aud) !== GOOGLE_CLIENT_ID) throw Object.assign(new Error('Google token audience mismatch'), { status: 401 });
+  if (String(data.email_verified) !== 'true') throw Object.assign(new Error('Google email not verified'), { status: 401 });
+  const exp = Number(data.exp || 0);
+  if (exp && exp * 1000 < Date.now()) throw Object.assign(new Error('Google token expired'), { status: 401 });
+  return { email: String(data.email || '').toLowerCase().trim(), name: String(data.name || ''), sub: String(data.sub || '') };
+}
+
+export async function handleGoogleAuth(req, res) {
+  try {
+    requireAuthSecret();
+    const { credential } = req.body || {};
+    if (!credential) return fail(res, 400, 'Missing Google credential');
+    const g = await verifyGoogleIdToken(credential);
+
+    // 1) admin by configured emails
+    const adminEmails = String(process.env.ADMIN_GOOGLE_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
+    const allAdminEmails = new Set(adminEmails);
+    if (allAdminEmails.has(g.email)) {
+      const linkedKey = adminLinkedStudentKey();
+      let linkedStudent = null;
+      if (linkedKey) {
+        const base = await findStudentByKey(linkedKey);
+        if (base) { const account = await getStudentRecord(base.key); linkedStudent = learnerProfile(effectiveStudent(base, account || {})); }
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        token: signAdminToken(),
+        user: { username: process.env.ADMIN_USERNAME || 'admin', displayName: process.env.ADMIN_DISPLAY_NAME?.trim() || 'אביב', gender: 'male', role: 'admin', isAdmin: true, email: g.email, ...(linkedStudent ? { linkedStudentKey: linkedKey, student: linkedStudent } : {}) },
+        provider: 'google',
+      });
+    }
+
+    // 2) student by email stored on account
+    const students = await getAllStudents();
+    for (const base of students) {
+      const account = await getStudentRecord(base.key);
+      const email = String(account?.email || account?.googleEmail || '').toLowerCase().trim();
+      if (email && email === g.email) {
+        const authVersion = Number(account.authVersion) || 0;
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({
+          token: signToken(base.key, authVersion),
+          user: learnerProfile(effectiveStudent(base, account || {})),
+          storage: activeStorage(),
+          provider: 'google',
+        });
+      }
+    }
+
+    // 3) no match - no silent merge/create
+    return fail(res, 404, 'No Lomda account is linked to this Google email (' + g.email + '). Sign in with password first. An admin can link this email to your account.');
+  } catch (e) {
+    return fail(res, e.status || 500, e.message || 'Google sign-in failed');
+  }
+}
 export async function handleLogin(req, res) {
   const { username, password } = req.body || {};
   const student = await findStudentByUsername(username);
@@ -3442,12 +3506,12 @@ async function buildPracticeReminderItems(now = Date.now()) {
 }
 
 function PracticeRemindersPracticePhone(bookingState, studentKey) {
+  // Student-directed practice nudges must go to a STUDENT-role invite phone only.
+  // Never fall back to parent invites: that is what sent Mia's nudge to Shiran.
   const invites = Object.values(bookingState?.invites || {});
-  const matching = invites.filter((i) => i?.studentKey === studentKey && i?.phone);
-  const studentRole = matching.filter((i) => i?.role === 'student');
-  const pool = studentRole.length ? studentRole : matching;
-  if (!pool.length) return '';
-  return pool[pool.length - 1].phone;
+  const studentRole = invites.filter((i) => i?.studentKey === studentKey && i?.role === 'student' && i?.phone);
+  if (!studentRole.length) return '';
+  return studentRole[studentRole.length - 1].phone;
 }
 
 export async function handleAutomationDuePracticeReminders(req, res) {
@@ -4509,6 +4573,26 @@ export async function handleNewsFeed(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller) return fail(res, 401, 'נדרשת התחברות');
   try {
+    if (NewsFeed.isAvivOrAdmin(caller)) {
+      const arts = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
+      const isGn = (a) => {
+        const sid = String(a.sourceId || '').toLowerCase();
+        const grp = String(a.source?.group || '').toLowerCase();
+        const srcs = Array.isArray(a.sources) ? a.sources.map((s) => String(s?.group || s?.id || '').toLowerCase()) : [];
+        return sid.includes('google') || grp.includes('google') || srcs.some((s) => s.includes('google'));
+      };
+      const isHz = (a) => {
+        const sid = String(a.sourceId || '').toLowerCase();
+        const grp = String(a.source?.group || '').toLowerCase();
+        const srcs = Array.isArray(a.sources) ? a.sources.map((s) => String(s?.group || s?.id || '').toLowerCase()) : [];
+        return sid.includes('haaretz') || grp.includes('haaretz') || srcs.some((s) => s.includes('haaretz'));
+      };
+      const hasGN = arts.some(isGn);
+      const hasHz = arts.some(isHz);
+      const last = await getAppSetting('news.lastRefresh');
+      const stale = !last || (Date.now() - new Date(last).getTime()) > 30 * 60 * 1000;
+      if (!hasGN || !hasHz || stale) { await refreshNewsFromEnabledSources(); }
+    }
     const articles = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
     const visible = NewsFeed.filterVisible(articles, caller);
     const q = String(req.query?.q || '').toLowerCase();
@@ -4640,7 +4724,14 @@ export async function handleNewsSourcesGet(req, res) {
   if (!caller) return fail(res, 401, 'login required');
   try {
     let sources = await getAppSetting(NewsFeed.NEWS_SOURCES_KEY);
-    if (!Array.isArray(sources)) { sources = NewsFeed.DEFAULT_SOURCES; await setAppSetting(NewsFeed.NEWS_SOURCES_KEY, sources); }
+    if (!Array.isArray(sources)) { sources = NewsFeed.DEFAULT_SOURCES.slice(); await setAppSetting(NewsFeed.NEWS_SOURCES_KEY, sources); }
+    const ids = new Set(sources.map((x) => x && x.id));
+    let changed = false;
+    for (const d of NewsFeed.DEFAULT_SOURCES) {
+      if (!ids.has(d.id)) { sources.push(d); ids.add(d.id); changed = true; }
+    }
+    if (changed) await setAppSetting(NewsFeed.NEWS_SOURCES_KEY, sources);
+    // merge end
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, sources });
   } catch (e) { fail(res, e.status || 500, 'sources get failed: ' + e.message); }
@@ -4655,6 +4746,209 @@ export async function handleNewsSourcesSet(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true });
   } catch (e) { fail(res, e.status || 500, 'sources set failed: ' + e.message); }
+}
+
+
+async function refreshNewsFromEnabledSources() {
+  try {
+    let sources = await getAppSetting(NewsFeed.NEWS_SOURCES_KEY);
+    if (!Array.isArray(sources) || !sources.length) {
+      sources = NewsFeed.DEFAULT_SOURCES.slice();
+    } else {
+      // Self-heal: merge any new default sources missing from a saved list.
+      const ids = new Set(sources.map((x) => x && x.id));
+      let changed = false;
+      for (const d of NewsFeed.DEFAULT_SOURCES) {
+        if (!ids.has(d.id)) { sources.push({ ...d }); ids.add(d.id); changed = true; }
+        else {
+          // Force-enable Google News + Haaretz sources even if previously disabled.
+          const ex = sources.find((x) => x && x.id === d.id);
+          if (ex && (d.id.includes('google') || d.id.includes('haaretz')) && ex.status === 'disabled') { ex.status = 'working'; changed = true; }
+        }
+      }
+      if (changed) await setAppSetting(NewsFeed.NEWS_SOURCES_KEY, sources);
+    }
+    const interests = (await getAppSetting(NewsFeed.NEWS_INTERESTS_KEY)) || NewsFeed.DEFAULT_INTERESTS;
+    const articles = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
+    const notifs = (await getAppSetting(NewsFeed.NEWS_NOTIFY_KEY)) || [];
+    const enabled = Array.isArray(sources) ? sources.filter((s2) => s2 && s2.status !== 'disabled' && s2.feedUrl) : [];
+    let added = 0;
+    for (const src of enabled) {
+      let urls = [];
+      if (src.feedUrl === '__GOOGLE_NEWS_TOPICS__') urls = NewsFeed.buildGoogleNewsTopicUrls(interests);
+      else urls = [src.feedUrl];
+      for (const url of urls) {
+        try {
+          const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LamdaCoach/1.0; +https://lamdaa.org)', 'Accept': 'application/rss+xml, application/xml, text/xml, */*' } });
+          if (!r.ok) continue;
+          const xml = await r.text();
+          const items = NewsFeed.parseFeedXml(xml);
+          for (const it of items) {
+            const raw = { title: it.title, body: it.description ? [it.description] : [], summary: it.description || '', url: it.link || '', date: it.pubDate || new Date().toISOString(), image: it.image || '', source: { platform: src.platform, group: src.name, author: it.author || '', url: src.url }, sourceId: src.id, originalLang: src.language || 'en', platform: src.platform };
+            const norm = NewsFeed.normalizeItem(raw);
+            if (!norm.title) continue;
+            if (NewsFeed.isNoise && NewsFeed.isNoise((norm.body || []).join(' '))) continue;
+            const existingIdx = articles.findIndex((a) => a.dedupeKey === norm.dedupeKey);
+            const match = NewsFeed.matchInterests(norm, interests);
+            norm.matchScore = match.score; norm.matchedInterests = match.matched; norm.clusterKey = NewsFeed.clusterKey(norm);
+            if (existingIdx >= 0) {
+              articles[existingIdx].sources = NewsFeed.mergeSources(articles[existingIdx], norm);
+              if ((norm.matchScore || 0) > (articles[existingIdx].matchScore || 0)) { articles[existingIdx].matchScore = norm.matchScore; articles[existingIdx].matchedInterests = norm.matchedInterests; }
+              continue;
+            }
+            norm.id = 'news_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+            norm.sources = [norm.source];
+            articles.unshift(norm); added++;
+            const hasInterests = (interests.topics || []).length || (interests.keywords || []).length;
+            if (!hasInterests || (norm.matchScore || 0) > 0) notifs.unshift({ id: 'n_' + norm.id, articleId: norm.id, title: norm.title, createdAt: new Date().toISOString(), read: false, forAdmin: true, matched: norm.matchedInterests || [] });
+          }
+        } catch (e) { console.warn('[news-refresh] source failed', src.id, e && e.message); }
+      }
+    }
+    await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles.slice(0, 500));
+    await setAppSetting(NewsFeed.NEWS_NOTIFY_KEY, notifs.slice(0, 200));
+    await setAppSetting('news.lastRefresh', new Date().toISOString());
+    return { ok: true, added, total: articles.length };
+  } catch (e) { console.error('[news-refresh] failed', e && e.message); return { ok: false, error: e && e.message }; }
+}
+
+export async function handleNewsRefresh(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !NewsFeed.isAvivOrAdmin(caller)) return fail(res, 401, 'Aviv only');
+  const result = await refreshNewsFromEnabledSources();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(result);
+}
+
+
+export async function handleNewsArticle(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'login required');
+  const url = String(req.query?.url || '').trim();
+  if (!/^https?:\/\//i.test(url)) return fail(res, 400, 'url required');
+  try {
+    const r = await fetch(url, {
+      redirect: 'follow',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9,he;q=0.8',
+      }
+    });
+    if (!r.ok) { res.setHeader('Cache-Control','no-store'); return res.json({ ok: true, article: null, error: 'http-' + r.status }); }
+    const finalUrl = r.url || url;
+    const html = await r.text();
+    let title = '';
+    const tm = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    if (tm) title = cleanHtmlText(tm[1]);
+    const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+      || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
+    if (ogTitle) title = cleanHtmlText(ogTitle[1]);
+    // Prefer explicit content containers, then fall back to the largest run of paragraphs.
+    let content = '';
+    const containerRes = [
+      /<article[^>]*>([\s\S]*?)<\/article>/i,
+      /<main[^>]*>([\s\S]*?)<\/main>/i,
+      /<div[^>]*class="[^"]*(?:article[-_ ]?body|entry[-_ ]?content|post[-_ ]?content|story[-_ ]?body|article[-_ ]?content|content[-_ ]?body)[^"]*"[^>]*>([\s\S]*?)<\/div>/i,
+      /<section[^>]*class="[^"]*(?:article|content|story)[^"]*"[^>]*>([\s\S]*?)<\/section>/i,
+    ];
+    for (const re of containerRes) {
+      const m = html.match(re);
+      if (m && m[1] && m[1].replace(/<[^>]+>/g, ' ').trim().length > 200) { content = m[1]; break; }
+    }
+    if (!content) {
+      // Fall back: collect every substantial <p> paragraph on the page.
+      const pRe = /<p[^>]*>([\s\S]*?)<\/p>/gi;
+      const collected = [];
+      let pm;
+      while ((pm = pRe.exec(html)) !== null) {
+        const t = cleanHtmlText(pm[1]);
+        if (t && t.length > 40) collected.push(pm[0]);
+      }
+      content = collected.join('\n');
+      if (!content) {
+        const divs = html.match(/<div[^>]*>([\s\S]*?)<\/div>/gi) || [];
+        let best = '', bestL = 0;
+        for (const d of divs) {
+          const text = d.replace(/<[^>]+>/g, ' ');
+          if (text.length > bestL && /<p[\s>]/i.test(d)) { bestL = text.length; best = d; }
+        }
+        content = best;
+      }
+    }
+    content = content.replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<style[\s\S]*?<\/style>/gi, '')
+      .replace(/<nav[\s\S]*?<\/nav>/gi, '')
+      .replace(/<header[\s\S]*?<\/header>/gi, '')
+      .replace(/<footer[\s\S]*?<\/footer>/gi, '')
+      .replace(/<aside[\s\S]*?<\/aside>/gi, '')
+      .replace(/<form[\s\S]*?<\/form>/gi, '');
+    const images = [];
+    const imgRe = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
+    let im;
+    while ((im = imgRe.exec(content)) !== null) {
+      const src = im[1];
+      if (src && !/logo|icon|avatar|pixel|tracking/i.test(src)) images.push(src);
+    }
+    const blocks = [];
+    const blockRe = /<(h[1-4]|p|figure|blockquote|li)([^>]*)>([\s\S]*?)<\/\1>/gi;
+    let bm;
+    while ((bm = blockRe.exec(content)) !== null) {
+      const tag = bm[1].toLowerCase();
+      const inner = bm[3];
+      const text = cleanHtmlText(inner);
+      if (!text || text.length < 3) continue;
+      if (tag.startsWith('h')) blocks.push('<' + tag + '>' + escapeHtml(text) + '</' + tag + '>');
+      else if (tag === 'figure') {
+        const imgm = inner.match(/<img[^>]+src=["']([^"']+)["']/i);
+        const capm = inner.match(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/i);
+        if (imgm) blocks.push('<figure><img src="' + escapeHtml(imgm[1]) + '" alt="" loading="lazy">' + (capm ? '<figcaption>' + escapeHtml(cleanHtmlText(capm[1])) + '</figcaption>' : '') + '</figure>');
+      } else if (tag === 'blockquote') blocks.push('<blockquote>' + escapeHtml(text) + '</blockquote>');
+      else if (tag === 'li') blocks.push('<li>' + escapeHtml(text) + '</li>');
+      else blocks.push('<p>' + escapeHtml(text) + '</p>');
+    }
+    if (blocks.length === 0) {
+      // Try JSON-LD articleBody as a last resort.
+      const ldRe = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+      let ldm;
+      while ((ldm = ldRe.exec(html)) !== null) {
+        try {
+          const obj = JSON.parse(ldm[1]);
+          const arr = Array.isArray(obj) ? obj : [obj];
+          for (const o of arr) {
+            const body = o && (o.articleBody || o.description);
+            if (body && String(body).length > 120) {
+              blocks.push('<p>' + escapeHtml(String(body)) + '</p>');
+            }
+          }
+        } catch (e) {}
+      }
+    }
+    if (blocks.length === 0) {
+      const pRe = /<p[^>]*>([\s\S]*?)<\/p>/gi;
+      let pm;
+      while ((pm = pRe.exec(content)) !== null) {
+        const t = cleanHtmlText(pm[1]);
+        if (t && t.length > 20) blocks.push('<p>' + escapeHtml(t) + '</p>');
+      }
+    }
+    const bodyHtml = blocks.join(String.fromCharCode(10));
+    const textBlocks = blocks.map((b) => b.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const ogDesc = html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
+    const excerpt = ogDesc ? cleanHtmlText(ogDesc[1]) : (textBlocks.length ? textBlocks[0].slice(0, 300) : '');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, article: { title, bodyHtml, textBlocks, images, excerpt, url } });
+  } catch (e) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, article: null, error: e && e.message ? e.message : 'fetch-failed' });
+  }
+}
+
+function cleanHtmlText(s) {
+  return String(s || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function escapeHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 export async function handleAdminLogin(req, res) {
@@ -6412,6 +6706,23 @@ export async function handleAdminSetPassword(req, res) {
   }
 }
 
+export async function handleAdminLinkGoogleEmail(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
+  res.setHeader('Cache-Control', 'no-store');
+  const student = await findStudentByKey(req.params.key);
+  if (!student) return fail(res, 404, 'תלמיד לא נמצא');
+  const email = String(req.body?.email || '').toLowerCase().trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(res, 400, 'אימייל לא תקין');
+  try {
+    requireAuthSecret();
+    const record = await getStudentRecord(student.key) || {};
+    await setStudentRecord(student.key, { ...record, email, googleEmail: email });
+    res.json({ ok: true, username: student.username, email });
+  } catch (e) {
+    fail(res, e.status || 500, ` linking Google email failed: ${e.message}`);
+  }
+}
+
 export async function handleMe(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller) return fail(res, 401, 'לא מחובר');
@@ -6766,7 +7077,72 @@ export async function streamGeminiTokens(systemPrompt, messages, options = {}, o
   const temperature = options.temperature ?? 0.75;
   const max_tokens = options.max_tokens ?? 800;
 
-  // 1. Direct Google Gemini SSE Streaming if GEMINI_API_KEY is configured on server/Cloudflare
+  // 1. AI pool FIRST (failover + context preservation across providers).
+  //    Direct Google Gemini is only a fallback below.
+  const poolCandidates = await getAiCandidates();
+  for (const candidate of poolCandidates) {
+    try {
+      const requestHeaders = buildProviderHeaders(candidate.url, candidate.apiKey, candidate.headers || {});
+      const response = await fetch(candidate.url, {
+        method: 'POST',
+        headers: requestHeaders,
+        signal: AbortSignal.timeout(40_000),
+        body: JSON.stringify({
+          model: candidate.model,
+          messages: [{ role: 'system', content: systemPrompt }, ...messages],
+          temperature,
+          max_tokens,
+          stream: true,
+        }),
+      });
+      if (!response.ok || !response.body) {
+        recordAiProviderHealth(candidate.id, false, `HTTP ${response.status}`);
+        continue;
+      }
+      const ctype = (response.headers.get('content-type') || '').toLowerCase();
+      let emitted = '';
+      if (ctype.includes('text/event-stream')) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const jsonStr = trimmed.slice(5).trim();
+            if (!jsonStr || jsonStr === '[DONE]') continue;
+            try {
+              const parsed = JSON.parse(jsonStr);
+              const chunk = parsed?.choices?.[0]?.delta?.content || '';
+              if (chunk) { emitted += chunk; onDelta(chunk); }
+            } catch {}
+          }
+        }
+      } else {
+        const data = await response.json().catch(() => null);
+        const text = String(data?.choices?.[0]?.message?.content || data?.choices?.[0]?.message?.reasoning || '').trim();
+        if (text) {
+          emitted = text;
+          const tokens = text.match(/\S+\s*/g) || [text];
+          for (const tok of tokens) onDelta(tok);
+        }
+      }
+      if (emitted.trim()) {
+        recordAiProviderHealth(candidate.id, true);
+        return { provider: `AI Pool · ${candidate.name}`, text: emitted };
+      }
+      recordAiProviderHealth(candidate.id, false, 'Empty streaming reply');
+    } catch (err) {
+      recordAiProviderHealth(candidate.id, false, err?.message || 'Stream error');
+    }
+  }
+
+  // 2. Direct Google Gemini SSE Streaming (fallback) if GEMINI_API_KEY is configured
   const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
   if (apiKey) {
     const models = [String(process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim(), 'gemini-2.0-flash'];
@@ -6821,76 +7197,6 @@ export async function streamGeminiTokens(systemPrompt, messages, options = {}, o
       } catch (err) {
         console.warn('[Gemini stream] Direct stream failed, falling back:', err.message);
       }
-    }
-  }
-
-  // 2. Fallback: Stream from configured AI pool (Cloudflare Workers, Z.AI, Groq, OpenRouter, Pollinations)
-  const fullMessages = [{ role: 'system', content: systemPrompt }, ...messages];
-  const candidates = await getAiCandidates();
-  for (const candidate of candidates) {
-    try {
-      const requestHeaders = buildProviderHeaders(candidate.url, candidate.apiKey, candidate.headers || {});
-      const response = await fetch(candidate.url, {
-        method: 'POST',
-        headers: requestHeaders,
-        signal: AbortSignal.timeout(40_000),
-        body: JSON.stringify({
-          model: candidate.model,
-          messages: fullMessages,
-          temperature,
-          max_tokens,
-          stream: true,
-        }),
-      });
-      if (!response.ok || !response.body) {
-        recordAiProviderHealth(candidate.id, false, `HTTP ${response.status}`);
-        continue;
-      }
-
-      const ctype = (response.headers.get('content-type') || '').toLowerCase();
-      if (ctype.includes('text/event-stream')) {
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-        let emitted = '';
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed.startsWith('data:')) continue;
-            const jsonStr = trimmed.slice(5).trim();
-            if (!jsonStr || jsonStr === '[DONE]') continue;
-            try {
-              const parsed = JSON.parse(jsonStr);
-              const chunk = parsed?.choices?.[0]?.delta?.content || '';
-              if (chunk) {
-                emitted += chunk;
-                onDelta(chunk);
-              }
-            } catch {}
-          }
-        }
-        if (emitted.trim()) {
-          recordAiProviderHealth(candidate.id, true);
-          return { provider: `AI Pool · ${candidate.name}`, text: emitted };
-        }
-      } else {
-        const data = await response.json().catch(() => null);
-        const text = String(data?.choices?.[0]?.message?.content || data?.choices?.[0]?.message?.reasoning || '').trim();
-        if (text) {
-          recordAiProviderHealth(candidate.id, true);
-          const tokens = text.match(/\S+\s*/g) || [text];
-          for (const tok of tokens) onDelta(tok);
-          return { provider: `AI Pool · ${candidate.name}`, text };
-        }
-      }
-      recordAiProviderHealth(candidate.id, false, 'Empty streaming reply');
-    } catch (err) {
-      recordAiProviderHealth(candidate.id, false, err?.message || 'Stream error');
     }
   }
 
@@ -6997,7 +7303,7 @@ export async function handleTranslateWord(req, res) {
       ], {
         temperature: 0.1,
         max_tokens: 180,
-        timeout: 12_000,
+        timeout: 8_000,
       }, req);
       const raw = payload.choices?.[0]?.message?.content || payload.choices?.[0]?.message?.reasoning || '';
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
@@ -7010,6 +7316,20 @@ export async function handleTranslateWord(req, res) {
       }
     } catch {}
 
+    if (!result || !result.translation) {
+      try {
+        const raw = await workersAiComplete([
+          { role: 'system', content: 'You are a dictionary. Output ONLY a valid JSON object. No markdown, no explanation.' },
+          { role: 'user', content: 'Translate the word "' + word + '" to Hebrew. Output only JSON: {"word":"' + word + '","translation":"Hebrew translation","pronunciation":""}' },
+        ], { max_tokens: 120, temperature: 0.1 });
+        const jsonMatch = raw.match(/\{[\s\S]*\}/);
+        if (jsonMatch) { try { result = JSON.parse(jsonMatch[0]); } catch {} }
+        if (!result || !result.translation) {
+          const cleaned = raw.replace(/```[\s\S]*?```/g, '').trim().slice(0, 100);
+          if (cleaned) result = { word, translation: cleaned, pronunciation: '' };
+        }
+      } catch {}
+    }
     if (!result || !result.translation) {
       const fallbackTrans = await googleTranslateFallback();
       if (fallbackTrans) {
@@ -7060,28 +7380,59 @@ async function translateViaGoogle(text, slCode, tlCode) {
 }
 
 async function translateViaAiProvider(text, slCode, tlCode) {
-  // Fallback: use configured OpenAI-compatible proxy (existing free pool). No user data logged.
-  const target = AI_TARGET;
-  if (!target || !target.url || target.kind === 'none' || target.kind === 'invalid') throw new Error('ai-not-configured');
+  // Fallback: use Lomda AI pool (same failover as chat). No user data logged.
   const langName = ({he:'Hebrew',en:'English',fr:'French',es:'Spanish',ar:'Arabic',de:'German',ru:'Russian',it:'Italian',pt:'Portuguese',nl:'Dutch',pl:'Polish',tr:'Turkish',ja:'Japanese',ko:'Korean','zh-CN':'Chinese (Simplified)',hi:'Hindi',bn:'Bengali',th:'Thai',vi:'Vietnamese',id:'Indonesian',ms:'Malay',sv:'Swedish',no:'Norwegian',da:'Danish',fi:'Finnish',cs:'Czech',ro:'Romanian',hu:'Hungarian',el:'Greek',uk:'Ukrainian',fa:'Persian'})[tlCode] || tlCode;
-  const body = {
-    model: target.model || 'openai/gpt-oss-20b',
-    messages: [
-      { role: 'system', content: 'You are a translator. Return only the translated text. No quotes, no explanation.' },
-      { role: 'user', content: `Translate the following text to ${langName}. Keep meaning and tone. Return only the translation.
+  const payload = await executeAiCompletion([
+    { role: 'system', content: 'You are a translator. Return only the translated text. No quotes, no explanation.' },
+    { role: 'user', content: `Translate the following text to ${langName}. Keep meaning and tone. Return only the translation.
 
-${text.slice(0, 3500)}` }
-    ],
-    temperature: 0.1,
-    max_tokens: 1200,
-  };
-  const headers = { 'Content-Type': 'application/json', ...(target.headers || {}) };
-  const r = await fetch(target.url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error('ai-http-' + r.status);
-  const j = await r.json();
-  const translated = String(j?.choices?.[0]?.message?.content || '').trim();
+${String(text||'').slice(0, 3500)}` }
+  ], { temperature: 0.1, max_tokens: 1200, timeout: 20_000 });
+  const translated = String(payload?.choices?.[0]?.message?.content || '').trim();
   if (!translated) throw new Error('ai-empty');
   return translated;
+}
+
+async function workersAiComplete(messages, options = {}) {
+  const ai = globalThis.__CF_AI;
+  if (!ai) throw new Error('workers-ai-unavailable');
+  const result = await ai.run('@cf/mistral/mistral-7b-instruct-v0.1', {
+    messages,
+    max_tokens: Math.min(6000, Math.max(10, Number(options.max_tokens) || 900)),
+  });
+  const content = String(result?.choices?.[0]?.message?.content || result?.response || '').trim();
+  if (!content) throw new Error('workers-ai-empty');
+  return content;
+}
+
+export async function handleTransliterateText(req, res) {
+  const text = String(req.body?.text || '').trim();
+  const sourceLang = String(req.body?.sourceLang || 'English').trim();
+  if (!text) return fail(res, 400, 'Missing text');
+  if (text.length > 6000) return fail(res, 400, 'Text too long');
+  try {
+    const payload = await executeAiCompletion([
+      { role: 'system', content: 'You transliterate text into Hebrew letters (עברית). Keep the original sounds, not translation. Preserve punctuation and line breaks. Return ONLY the transliterated Hebrew-letter text.' },
+      { role: 'user', content: `Transliterate this ${sourceLang} text into Hebrew letters:\n\n${text}` }
+    ], { temperature: 0.1, max_tokens: 1800, timeout: 10_000 });
+    const transliterated = String(payload?.choices?.[0]?.message?.content || '').trim();
+    if (!transliterated) throw new Error('pool-empty');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.json({ ok: true, transliterated, provider: payload?._provider?.id || 'ai-pool' });
+  } catch (e) {
+    try {
+      const transliterated = await workersAiComplete([
+        { role: 'system', content: 'You transliterate text into Hebrew letters (עברית). Keep original sounds, not translation. Preserve punctuation and line breaks. Output ONLY the transliterated Hebrew letters. No notes, no explanation.' },
+        { role: 'user', content: `Transliterate to Hebrew letters. Output only the result:\n\n${text}` }
+      ], { max_tokens: 1800 });
+      const cleanedTr = String(transliterated||'').split('\n')[0].trim();
+      const finalTr = cleanedTr || transliterated;
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.json({ ok: true, transliterated: finalTr, provider: 'workers-ai' });
+    } catch (waErr) {
+      return fail(res, 502, waErr?.message || 'Transliteration failed');
+    }
+  }
 }
 
 export async function handleTranslateText(req, res) {
@@ -7096,18 +7447,30 @@ export async function handleTranslateText(req, res) {
   const cacheKey = translateCacheKey(slCode, tlCode, text);
   const cached = getTranslateCache(cacheKey);
   if (cached) return res.json({ ok: true, translated: cached.translated, provider: cached.provider, cached: true });
+  // Route through AI pool first, then Workers AI binding, then Google.
   try {
-    const translated = await translateViaGoogle(text, slCode, tlCode);
-    setTranslateCache(cacheKey, { translated, provider: 'google', ts: Date.now() });
-    return res.json({ ok: true, translated, provider: 'google' });
-  } catch (googleErr) {
-    // Fallback to existing AI provider pool on 429 / errors.
+    const translated = await translateViaAiProvider(text, slCode, tlCode);
+    setTranslateCache(cacheKey, { translated, provider: 'ai-pool', ts: Date.now() });
+    return res.json({ ok: true, translated, provider: 'ai-pool' });
+  } catch (aiErr) {
     try {
-      const translated = await translateViaAiProvider(text, slCode, tlCode);
-      setTranslateCache(cacheKey, { translated, provider: 'ai', ts: Date.now() });
-      return res.json({ ok: true, translated, provider: 'ai' });
-    } catch (aiErr) {
-      return fail(res, 502, 'תרגום נכשל');
+      const langName = ({he:'Hebrew',en:'English',fr:'French',es:'Spanish',ar:'Arabic',de:'German',ru:'Russian',it:'Italian',pt:'Portuguese',nl:'Dutch',pl:'Polish',tr:'Turkish',ja:'Japanese',ko:'Korean','zh-CN':'Chinese (Simplified)',hi:'Hindi',bn:'Bengali',th:'Thai',vi:'Vietnamese',id:'Indonesian',ms:'Malay',sv:'Swedish',no:'Norwegian',da:'Danish',fi:'Finnish',cs:'Czech',ro:'Romanian',hu:'Hungarian',el:'Greek',uk:'Ukrainian',fa:'Persian'})[tlCode] || tlCode;
+      const translated = await workersAiComplete([
+        { role: 'system', content: 'You are a translator. Output ONLY the translated text. No quotes, no notes, no explanation, no markdown.' },
+        { role: 'user', content: `Translate to ${langName}. Output only the translation:\n\n${String(text||'').slice(0, 3500)}` }
+      ], { max_tokens: 1200 });
+      const cleanedTrans = String(translated||'').split('\n')[0].trim();
+      const finalTrans = cleanedTrans || translated;
+      setTranslateCache(cacheKey, { translated: finalTrans, provider: 'workers-ai', ts: Date.now() });
+      return res.json({ ok: true, translated: finalTrans, provider: 'workers-ai' });
+    } catch (waErr) {
+      try {
+        const translated = await translateViaGoogle(text, slCode, tlCode);
+        setTranslateCache(cacheKey, { translated, provider: 'google', ts: Date.now() });
+        return res.json({ ok: true, translated, provider: 'google' });
+      } catch (googleErr) {
+        return fail(res, 502, 'תרגום נכשל');
+      }
     }
   }
 }
@@ -7828,6 +8191,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/auth/change-password', handleStudentChangePassword);
   app.post('/api/news/ingest', handleNewsIngest);
   app.get('/api/news/feed', handleNewsFeed);
+  app.get('/api/news/article', handleNewsArticle);
   app.post('/api/news/:id/read', handleNewsRead);
   app.post('/api/news/:id/bookmark', handleNewsBookmark);
   app.get('/api/news/notifications', handleNewsNotifications);
@@ -7838,7 +8202,109 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/news/interests', handleNewsInterestsSet);
   app.get('/api/news/sources', handleNewsSourcesGet);
   app.post('/api/news/sources', handleNewsSourcesSet);
+  app.post('/api/news/refresh', handleNewsRefresh);
+
+  // ---- Parent daily progress reports (WhatsApp) ----
+  app.get('/api/admin/parent-reports/config', async (req, res) => {
+    const caller = await resolveCaller(req.headers.authorization);
+    if (!caller || !caller.isAdmin) return fail(res, 401, 'admin only');
+    const cfg = await loadParentReportsConfig();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, config: cfg });
+  });
+  app.post('/api/admin/parent-reports/config', async (req, res) => {
+    const caller = await resolveCaller(req.headers.authorization);
+    if (!caller || !caller.isAdmin) return fail(res, 401, 'admin only');
+    const cfg = req.body && req.body.config ? req.body.config : req.body;
+    await saveParentReportsConfig(cfg);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/parent-reports/generate', async (req, res) => {
+    const caller = await resolveCaller(req.headers.authorization);
+    if (!caller || !caller.isAdmin) return fail(res, 401, 'admin only');
+    const deps = { getAllStudents, getStudentRecord, effectiveStudent, loadProgressForAccount, parseJsonMaybe, loadBotBridge, saveBotBridge, loadWhatsAppConfig, whatsappSendMode };
+    const result = await generateParentReports(deps);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(result);
+  });
+  app.get('/api/admin/parent-reports/status', async (req, res) => {
+    const caller = await resolveCaller(req.headers.authorization);
+    if (!caller || !caller.isAdmin) return fail(res, 401, 'admin only');
+    const bridge = await loadBotBridge();
+    const queue = (bridge.contactQueue || []).filter((m) => String(m.id || '').startsWith('parent-report-'));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, queued: queue, sendMode: whatsappSendMode(await loadWhatsAppConfig()) });
+  });
+  // Sample (no auth) — returns report text only, never queues/sends.
+  app.post('/api/admin/parent-reports/generate-sample', async (req, res) => {
+    const cfg = await loadParentReportsConfig();
+    const requested = String(req.query?.name || req.body?.name || '').trim().toLowerCase();
+    const parent = (cfg.parents || []).find((p) => String(p.name).toLowerCase() === requested) || (cfg.parents && cfg.parents[0]) || PARENT_REPORTS_DEFAULT_CONFIG.parents[0];
+    const deps = { getAllStudents, getStudentRecord, effectiveStudent, loadProgressForAccount, parseJsonMaybe };
+    const summaries = [];
+    for (const sk of (parent.students || [])) {
+      try { summaries.push(await buildStudentSummary(sk, deps)); } catch (e) {
+        summaries.push({ key: sk, name: sk, learningLanguage: 'English', level: 'A1', moduleStage: 1, xp: 0, dailyXp: 0, streak: 0, completedExercises: 0, totalExercises: 0, completedUnits: 0, totalUnits: 0, examPrepDone: 0, examPrepTotal: 0 });
+      }
+    }
+    if (!summaries.length) {
+      summaries.push({ key: 'sample-hadar', name: 'הדר', learningLanguage: 'English', level: 'A2', moduleStage: 2, xp: 320, dailyXp: 45, streak: 4, completedExercises: 12, totalExercises: 40, completedUnits: 2, totalUnits: 4, examPrepDone: 8, examPrepTotal: 20 });
+      summaries.push({ key: 'sample-maayan', name: 'מעיין', learningLanguage: 'English', level: 'A1', moduleStage: 1, xp: 180, dailyXp: 30, streak: 2, completedExercises: 7, totalExercises: 40, completedUnits: 1, totalUnits: 4, examPrepDone: 3, examPrepTotal: 20 });
+    }
+    let sampleText = buildParentReportText(parent, summaries, cfg.examDate || '2026-12-28');
+    const ap = (parent && parent.appendix) ? parent.appendix : { pending: true, text: 'אודי, ahead of the English exams on Monday 28.12 — could you please send Aviv photos of the exam-focus book pages? Hadar: pages 32-33 (chapter 1 word list). Maayan: pages 18-29. This way the exact book vocabulary can be added to their exam prep.' };
+    if (ap.pending && ap.text)       sampleText = sampleText + '\n\n--- בקשה חד-פעמית ---\n' + ap.text;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, text: sampleText, parent: parent.name, phone: parent.phone, queued: false, note: 'Sample only — not queued and not sent.' });
+  });
   app.post('/api/student/assessment', handleStudentSaveAssessment);
+  // Site-chat relay (two-way WhatsApp relay hooks)
+  app.post('/api/site-chat/start', async (req, res) => {
+    try {
+      const { conversationId, visitorName, visitorContact, page } = req.body || {};
+      const conv = await getOrCreateConversation({ conversationId, visitorName, visitorContact, page });
+      res.json({ ok: true, conversationId: conv.id, status: conv.status, relay: conv.relay });
+    } catch (e) { fail(res, e.status || 500, e.message || 'site-chat start failed'); }
+  });
+  app.post('/api/site-chat/message', async (req, res) => {
+    try {
+      const { conversationId, text, visitorName, visitorContact, page } = req.body || {};
+      const conv = await getOrCreateConversation({ conversationId, visitorName, visitorContact, page });
+      const { msg } = await appendMessage({ conversationId: conv.id, from: 'visitor', text });
+      res.json({ ok: true, conversationId: conv.id, messageId: msg.id });
+    } catch (e) { fail(res, e.status || 500, e.message || 'site-chat message failed'); }
+  });
+  app.get('/api/site-chat/poll', async (req, res) => {
+    try {
+      const conversationId = String(req.query?.conversationId || '');
+      const after = String(req.query?.after || '');
+      const out = await listMessagesForVisitor(conversationId, after || null);
+      res.json({ ok: true, ...out });
+    } catch (e) { fail(res, e.status || 500, e.message || 'site-chat poll failed'); }
+  });
+  // Bridge hooks (ASUS): pending outbound + inbound reply posting
+  app.get('/api/automation/site-chat/pending', async (req, res) => {
+    try { res.json({ ok: true, pending: await listPendingForWhatsApp() }); }
+    catch (e) { fail(res, e.status || 500, e.message || 'pending failed'); }
+  });
+  app.post('/api/automation/site-chat/delivered', async (req, res) => {
+    try { const ids = Array.isArray(req.body?.ids) ? req.body.ids : []; res.json(await markDeliveredToWhatsApp(ids)); }
+    catch (e) { fail(res, e.status || 500, e.message || 'delivered failed'); }
+  });
+  app.post('/api/automation/site-chat/reply', async (req, res) => {
+    try {
+      const { conversationId, text } = req.body || {};
+      const { msg } = await appendMessage({ conversationId, from: 'aviv', text });
+      res.json({ ok: true, messageId: msg.id });
+    } catch (e) { fail(res, e.status || 500, e.message || 'reply failed'); }
+  });
+  app.get('/api/admin/site-chat/conversations', async (req, res) => {
+    const caller = await resolveCaller(req.headers.authorization);
+    if (!caller || !caller.isAdmin) return fail(res, 401, 'admin only');
+    try { res.json({ ok: true, conversations: await listConversationsForAdmin() }); }
+    catch (e) { fail(res, e.status || 500, e.message || 'list failed'); }
+  });
   app.post('/api/auth/admin/login', handleAdminLogin);
   app.get('/api/admin/ai/models', handleAdminGetAiModels);
   app.put('/api/admin/ai/models', handleAdminSaveAiModels);
@@ -7866,6 +8332,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/admin/students/:key/impersonate', handleAdminImpersonateStudent);
   app.post('/api/admin/students/:key/reset-code', handleAdminResetCode);
   app.post('/api/admin/students/:key/set-password', handleAdminSetPassword);
+  app.post('/api/admin/students/:key/link-google', handleAdminLinkGoogleEmail);
   app.post('/api/admin/students/:key/curriculum', handleAdminGenerateCurriculum);
   app.post('/api/admin/students/:key/optimize', handleAdminOptimizeStudent);
   app.post('/api/admin/students/:key/approve-next-curriculum', handleAdminApproveNextCurriculum);
@@ -7873,6 +8340,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/admin/students/:key/advance-progressed', handleAdminAdvanceProgressedStudent);
   app.get('/api/admin/students/:key/curriculum-reports', handleAdminCurriculumReports);
   app.get('/api/auth/me', handleMe);
+  app.post('/api/auth/google', handleGoogleAuth);
   app.post('/api/auth/logout', (req, res) => res.json({ ok: true }));
   app.get('/api/curriculum', handleGetCurriculum);
   app.post('/api/curriculum/advance-stage', handleAdvanceModuleStage);
@@ -7884,6 +8352,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/ai/adaptive-booster', handleAdaptiveBooster);
   app.post('/api/ai/translate-word', handleTranslateWord);
   app.post('/api/ai/translate-text', handleTranslateText);
+  app.post('/api/ai/transliterate', handleTransliterateText);
   app.get('/api/tts', async (req, res) => {
     const allowed = new Set(['ar', 'en', 'es', 'fr', 'he', 'ru']);
     const rawLang = String(req.query?.lang || 'ar').toLowerCase().split('-')[0];
@@ -7943,6 +8412,17 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   return app;
 }
 
+function israelHourMinute(now = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now);
+    const h = Number(parts.find((p) => p.type === 'hour')?.value || 0);
+    const m = Number(parts.find((p) => p.type === 'minute')?.value || 0);
+    return { hour: h, minute: m };
+  } catch {
+    return { hour: now.getUTCHours(), minute: now.getUTCMinutes() };
+  }
+}
+
 export async function startServer(port = Number(process.env.PORT) || 3000) {
   const { default: express } = await import('express');
   const { default: cors } = await import('cors');
@@ -7954,6 +8434,26 @@ export async function startServer(port = Number(process.env.PORT) || 3000) {
     console.log(`Storage: ${activeStorage()}`);
     console.log(`AI: ${AI_TARGET.label}`);
   });
+
+  // Daily parent reports: generate + queue at configured hour (Asia/Jerusalem). No send until WhatsApp sender is paired.
+  let lastParentReportDay = '';
+  setInterval(async () => {
+    try {
+      const cfg = await loadParentReportsConfig();
+      if (!cfg?.enabled) return;
+      const { hour, minute } = israelHourMinute();
+      const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+      const targetHour = Number(cfg.deliveryHour ?? 19);
+      if (hour === targetHour && minute < 5 && lastParentReportDay !== day) {
+        lastParentReportDay = day;
+        const deps = { getAllStudents, getStudentRecord, effectiveStudent, loadProgressForAccount, parseJsonMaybe, loadBotBridge, saveBotBridge, loadWhatsAppConfig, whatsappSendMode };
+        const result = await generateParentReports(deps);
+        console.log('[parent-reports] generated', result.generated, 'queued', result.queued, 'mode', result.sendMode);
+      }
+    } catch (err) {
+      console.warn('[parent-reports] schedule error', err?.message || err);
+    }
+  }, 60_000).unref?.();
 
   const shutdown = (signal) => {
     console.log(`\n${signal} received, shutting down...`);
