@@ -7292,14 +7292,15 @@ export async function streamGeminiTokens(systemPrompt, messages, options = {}, o
 
   // 1. AI pool FIRST (failover + context preservation across providers).
   //    Direct Google Gemini is only a fallback below.
-  const poolCandidates = await getAiCandidates();
+  const poolCandidates = await getAiCandidates(null, true);
   for (const candidate of poolCandidates) {
     try {
+      const t0 = Date.now();
       const requestHeaders = buildProviderHeaders(candidate.url, candidate.apiKey, candidate.headers || {});
       const response = await fetch(candidate.url, {
         method: 'POST',
         headers: requestHeaders,
-        signal: AbortSignal.timeout(40_000),
+        signal: AbortSignal.timeout(15_000),
         body: JSON.stringify({
           model: candidate.model,
           messages: [{ role: 'system', content: systemPrompt }, ...messages],
@@ -7346,12 +7347,12 @@ export async function streamGeminiTokens(systemPrompt, messages, options = {}, o
         }
       }
       if (emitted.trim()) {
-        recordAiProviderHealth(candidate.id, true);
+        recordAiProviderHealth(candidate.id, true, '', 0, Date.now() - t0);
         return { provider: `AI Pool · ${candidate.name}`, text: emitted };
       }
-      recordAiProviderHealth(candidate.id, false, 'Empty streaming reply');
+      recordAiProviderHealth(candidate.id, false, 'Empty streaming reply', 0, Date.now() - t0);
     } catch (err) {
-      recordAiProviderHealth(candidate.id, false, err?.message || 'Stream error');
+      recordAiProviderHealth(candidate.id, false, err?.message || 'Stream error', 0, Date.now() - t0);
     }
   }
 
