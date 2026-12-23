@@ -2,7 +2,7 @@ import serverless from 'serverless-http';
 import express from 'express';
 import cors from 'cors';
 import { createApp, runAutoProgressSweep } from './app.js';
-import { setCloudflareKvStore, setCloudflareD1 } from './storage.js';
+import { setCloudflareD1 } from './storage.js';
 
 let app = null;
 let serverlessHandler = null;
@@ -27,11 +27,6 @@ export default {
         if (typeof val === 'string' && !process.env[key]) {
           process.env[key] = val;
         }
-      }
-      if (env.GEFEN_KV) {
-        setCloudflareKvStore(env.GEFEN_KV);
-      } else if (env.KV) {
-        setCloudflareKvStore(env.KV);
       }
       if (env.DB) {
         setCloudflareD1(env.DB);

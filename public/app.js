@@ -4941,11 +4941,14 @@ function setStudentIdentity(account){
   };
   document.documentElement.lang=CURRENT_UI_LANGUAGE;
   document.documentElement.dir=CURRENT_UI_LANGUAGE==='he'?'rtl':'ltr';
+  // Dark theme is the persistent default for logged-in users.
+  try { saveA11yPrefs({colorMode:'dark'}); } catch(e){}
   document.title=`Lamdaa – ${name}`;
   const brand=$('#app-name'); if(brand) brand.textContent=`Lamdaa · ${name}`;
   applyStudentTheme(account);
   S.name=name;
   S.settings.level=account.level||S.settings.level||'A1';
+  if(account.learningLanguage){ S.activeLanguage=account.learningLanguage; if(S.settings) S.settings.learningLanguage=account.learningLanguage; }
   updateHeader();
   personalizeVisibleText(document.body);
   return genderChanged;
@@ -5085,6 +5088,11 @@ function openStudentLogin(message=''){
       </div>
       <button type="submit" class="btn primary wide auth-submit">כניסה</button>
     </form>
+    <div class="auth-divider"><span>כניסה עם Google</span></div>
+    <div style="margin:10px 0; text-align:center;">
+      <div id="g_id_signin" style="display:inline-block;"></div>
+      <button type="button" class="btn primary wide" id="google-signin-btn" data-act="google-signin" style="margin-top:6px;">🔐 כניסה עם Google</button>
+    </div>
     <div class="auth-divider"><span>אפשרויות נוספות</span></div>
     <div class="auth-secondary">
       <button type="button" class="btn ghost wide" data-act="password-setup-open" data-mode="create">🔑 יצירת סיסמה (פעם ראשונה — ללא קוד)</button>
@@ -5094,6 +5102,7 @@ function openStudentLogin(message=''){
     <p class="tiny muted auth-foot">ההתקדמות והרמה נשמרות בנפרד לכל תלמיד · אפשר ללחוץ Enter לאישור.</p>
   </div>`);
   setTimeout(()=>$('#student-password')?.focus(),0);
+  setTimeout(()=>mountGoogleButton(),300);
   refreshStudentRoster();
 }
 function openPasswordSetup(message='', mode, notice=''){
@@ -5308,6 +5317,50 @@ async function submitStudentLogin(){
     toast(`${CURRENT_LEARNER_GENDER==='male'?'ברוך הבא':'ברוכה הבאה'}, ${account.username} ✓`);
   }catch(e){
     openStudentLogin(e.status===401?'שם המשתמש או הסיסמה שגויים.':'לא הצלחתי להתחבר. יש לבדוק חיבור ולנסות שוב.');
+  }
+}
+
+const GOOGLE_CLIENT_ID='482534569015-nj05j9rs2sd65d852mskhd2igb2i2l4r.apps.googleusercontent.com';
+function ensureGisLoaded(){
+  if(window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    s.src='https://accounts.google.com/gsi/client';
+    s.async=true; s.defer=true;
+    s.onload=resolve; s.onerror=reject;
+    document.head.appendChild(s);
+  });
+}
+async function handleGoogleCredential(resp){
+  try{
+    const account=await window.apiSync.googleLogin(resp.credential);
+    await loadStudentAccount(account);
+    closeModal();
+    render();
+    updateHeader();
+    toast('ברוך הבא ✓');
+  }catch(e){ openStudentLogin(e?.message||'כניסת Google נכשלה.'); }
+}
+async function mountGoogleButton(){
+  try{
+    await ensureGisLoaded();
+    window.google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredential });
+    const el=document.getElementById('g_id_signin');
+    if(el){
+      el.innerHTML='';
+      window.google.accounts.id.renderButton(el,{ theme:'outline', size:'large', text:'signin_with', shape:'pill', width:320 });
+      const fallback=document.getElementById('google-signin-btn');
+      if(fallback) fallback.style.display='none';
+    }
+  }catch(e){ /* keep fallback button */ }
+}
+async function submitGoogleLogin(){
+  try{
+    await ensureGisLoaded();
+    window.google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredential });
+    window.google.accounts.id.prompt();
+  }catch(e){
+    openStudentLogin('לא הצלחתי לטעון את Google Sign-In.');
   }
 }
 
@@ -5604,7 +5657,7 @@ function maybeTriggerDiagnostic(){
   try{
     const u = window.apiSync?.user?.();
     if(!u || window.adminApi?.impersonatingStudent?.()) return;
-    if(sessionStorage.getItem('placementDismissed')==='1') return;
+    // No session dismissal: users without a result are routed to the test on practice entry.
     const root=parts()[0]||'home';
     const practiceRoots=new Set(['home','learn','unit','review','drill','cards','chat','speak','reading','alefbet']);
     if(!practiceRoots.has(root)) return;
@@ -6082,7 +6135,7 @@ function initCloudSync(){
         toast(CURRENT_UI_LANGUAGE==='es'?`🎉 ¡Tu siguiente etapa ya está abierta! Etapa ${st}${lvl}`:`🎉 השלב הבא נפתח אוטומטית! ברוכים הבאים לשלב ${st}${lvl}`);
       }
     }else if(event === 'saved'){
-      if(typeof updateSyncBadge === 'function') updateSyncBadge(window.apiSync.storage()==='netlify-blobs'?'saved':'server');
+      if(typeof updateSyncBadge === 'function') updateSyncBadge(window.apiSync.storage()==='cloudflare-d1'?'saved':'server');
       if(payload?.nextModuleUnlocked){
         window.apiSync.curriculum().then(assigned=>{
           if(payload.level) CURRENT_LEARNER_PROFILE.level=payload.level;
@@ -7729,7 +7782,19 @@ function renderCoreFoundationsSection({compact=false}={}){
   </section>`;
 }
 let CURRENT_MODULE_STAGE=1;
-let NEWS_Q='',NEWS_SRC='',NEWS_LANG='';
+let NEWS_Q='',NEWS_SRC='',NEWS_LANG='',NEWS_UI_LANG='';
+function newsUiLang(){ try { return localStorage.getItem('lamdaa_news_ui_lang') || (CURRENT_UI_LANGUAGE||'he'); } catch(e){ return CURRENT_UI_LANGUAGE||'he'; } }
+function applyNewsUiLang(lang){
+  const l = (lang==='en')?'en':'he';
+  NEWS_UI_LANG = l;
+  try { localStorage.setItem('lamdaa_news_ui_lang', l); } catch(e){}
+  CURRENT_UI_LANGUAGE = l;
+  document.documentElement.lang = l;
+  document.documentElement.dir = (l==='he')?'rtl':'ltr';
+  if (CURRENT_LEARNER_PROFILE) CURRENT_LEARNER_PROFILE.uiLanguage = l;
+  try { saveA11yPrefs({}); } catch(e){}
+}
+let NEWS_ARTICLES=[];
 let NEWS_ARTICLE=null;
 let ACTIVE_CONTINUATION_META=null;
 function courseSnapshot(){
@@ -8220,7 +8285,7 @@ function updateHeader(){
   if(syncInd){
     if(account){
       const storage=window.apiSync?.storage?.()||'local';
-      const isCloud=storage==='netlify-blobs'||storage==='supabase';
+      const isCloud=storage==='cloudflare-d1';
       syncInd.innerHTML=isCloud?'☁️ <span class="hide-mobile" style="color:var(--lime);font-size:.72rem;font-weight:900">ענן</span>':'💾 <span class="hide-mobile" style="color:var(--gold);font-size:.72rem;font-weight:900">שרת</span>';
       syncInd.title=isCloud?'מסונכרן בענן — ההתקדמות נשמרת בין מכשירים':'נשמר בשרת מקומי';
       syncInd.style.borderColor='';
@@ -8652,7 +8717,6 @@ function landingPage(){
       <div class="lp-brand-txt"><b>Lamdaa</b><span>LANGUAGE COACH</span></div>
     </div>
     <nav class="lp-nav-actions" aria-label="פעולות ראשיות">
-      <button type="button" class="topbar-action ghost" data-act="news-notif-open" aria-label="התראות חדשות" title="התראות חדשות" style="position:relative;flex:none;min-width:44px;min-height:44px" onclick="if(typeof openNewsNotifPanel==='function')openNewsNotifPanel();return false;">🔔 <span class="badge hide news-notif-badge">0</span></button>
       <button type="button" class="btn ghost sm" data-act="a11y-open" aria-label="פתח תפריט נגישות">♿ נגישות</button>
       <button type="button" class="btn ghost sm" data-act="student-login-open">כניסה</button>
       <button type="button" class="btn primary sm" data-act="student-signup-open">הרשמה חינם</button>
@@ -8743,6 +8807,141 @@ function landingPage(){
 </div>`;
 }
 
+
+  // Video manifest (loaded async)
+  window.LOMDA_VIDEOS = window.LOMDA_VIDEOS || [];
+  (function loadVidManifest(){
+    try {
+      fetch('/videos-manifest.json').then(r=>r.json()).then(j=>{
+        if (j && Array.isArray(j.videos)) window.LOMDA_VIDEOS = j.videos;
+        // re-render home if visible
+        try { if (location.hash==='' || location.hash==='#' || location.hash==='#/home') render(); } catch(e){}
+      }).catch(()=>{});
+    } catch(e){}
+  })();
+  function videoSlotHTML(){
+    try {
+      const list = (window.LOMDA_VIDEOS||[]).filter(v=>v && v.src);
+      const lang = jokeLang();
+      const pick = list.find(v=>String(v.language||'').toLowerCase()===lang) || list[0];
+      if (!pick) {
+        return '<div class="tiny muted" style="padding:10px;text-align:center;border:1px dashed #4338ca;border-radius:8px">🎬 אין עדיין וידאו — בקרוב!</div>';
+      }
+      const src = String(pick.src);
+      const poster = pick.poster ? ' poster="'+String(pick.poster).replace(/"/g,'&quot;')+'"' : '';
+      return '<div style="text-align:center">'+
+        '<div class="tiny muted" style="margin-bottom:6px">'+String(pick.title||'')+' · '+String(pick.language||'').toUpperCase()+' · '+String(pick.level||'')+'</div>'+
+        '<video controls preload="metadata" playsinline'+poster+' style="width:100%;max-height:320px;border-radius:8px;background:#000" src="'+src.replace(/"/g,'&quot;')+'"></video>'+
+        '</div>';
+    } catch(e){ return ''; }
+  }
+function jokeLang(){
+  try {
+    const Sref = (typeof S !== 'undefined' && S) ? S : (window.S || null);
+    const pref = (typeof CURRENT_LEARNER_PROFILE !== 'undefined' && CURRENT_LEARNER_PROFILE) ? CURRENT_LEARNER_PROFILE : (window.CURRENT_LEARNER_PROFILE || null);
+    const ll = String(
+      (Sref && (Sref.activeLanguage || (Sref.settings && Sref.settings.learningLanguage)))
+      || (pref && (pref.learningLanguage || pref.activeLanguage))
+      || 'English'
+    ).toLowerCase();
+    if (ll.includes('french') || ll === 'fr') return 'fr';
+    if (ll.includes('spanish') || ll === 'es') return 'es';
+    if (ll.includes('arabic') || ll === 'ar') return 'ar';
+    if (ll.includes('hebrew') || ll === 'he') return 'he';
+    if (ll.includes('russian') || ll === 'ru') return 'ru';
+  } catch(e){}
+  return 'en';
+}
+function jokeCardHTML(lang){
+  try {
+    if (!window.LOMDA_JOKES) return '';
+    const j=window.LOMDA_JOKES.pickJoke(lang||jokeLang());
+    const isRtl=['he','ar'].includes(j.lang);
+    return '<div class="card joke-card" dir="'+(isRtl?'rtl':'ltr')+'" style="margin-top:14px;background:linear-gradient(135deg,#1e1b4b,#312e81);border:1px solid #4338ca;color:#e0e7ff;padding:14px;border-radius:12px;text-align:'+(isRtl?'right':'left')+'">'+
+      '<div style="font-size:1.1rem;margin-bottom:6px">'+String(j.lang).toUpperCase()+'</div>'
+      +'<p style="font-weight:700;margin:6px 0;font-size:1.05rem">'+String(j.setup).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>'
+      +'<p style="opacity:.92;margin:4px 0;font-size:0.95rem">'+String(j.punch).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>'
+      +'</div>';
+  } catch(e){ return ''; }
+}
+
+function learningPathModel(){
+  const units = (typeof UNITS !== 'undefined' && Array.isArray(UNITS)) ? UNITS : [];
+  const doneCount = (u)=>{ try { return typeof unitDoneCount==='function' ? unitDoneCount(u) : 0; } catch(e){ return 0; } };
+  const total = (u)=> (u && Array.isArray(u.exercises)) ? u.exercises.length : 0;
+  const next = (typeof nextUnit==='function') ? nextUnit() : (units[0]||null);
+  const allDone = (typeof allUnitsCompleted==='function') ? allUnitsCompleted() : false;
+  let foundCurrent = false;
+  const items = units.map((u, idx)=>{
+    const t = total(u);
+    const d = doneCount(u);
+    const complete = t>0 ? d>=t : false;
+    const isCurrent = !complete && !foundCurrent && (next ? u.id===next.id : idx===0);
+    if(isCurrent) foundCurrent = true;
+    const locked = !complete && !isCurrent;
+    const accuracy = t>0 ? Math.round((d/t)*100) : 0;
+    const stars = complete ? (accuracy>=95?3:(accuracy>=75?2:1)) : 0;
+    return { id:u.id, title:u.title||u.name||('Unit '+(idx+1)), complete, isCurrent, locked, stars, done:d, total:t, idx };
+  });
+  // Retroactive unlock rule (client-side, no progress reset): if all units done, mark level complete and expose next stage as unlocked.
+  const levelComplete = allDone && units.length>0;
+  const moduleStage = Math.max(1, Number((window.S&&S.moduleStage)||CURRENT_MODULE_STAGE||1));
+  const nextStage = Math.min(3, moduleStage + (levelComplete ? 1 : 0));
+  return { items, levelComplete, moduleStage, nextStage, unlockedNext: levelComplete && moduleStage < 3 };
+}
+
+function renderLearningPath(){
+  const m = learningPathModel();
+  if(!m.items.length) return '';
+  const nodes = m.items.map((it, i)=>{
+    const cls = it.complete ? 'done' : (it.isCurrent ? 'current' : 'locked');
+    const icon = it.complete ? '✅' : (it.isCurrent ? '▶️' : '🔒');
+    const stars = it.complete ? '★'.repeat(it.stars) + '☆'.repeat(3-it.stars) : (it.isCurrent ? '☆☆☆' : '···');
+    const offset = (i % 4 === 0) ? 0 : (i % 4 === 1 ? 26 : (i % 4 === 2 ? 0 : -26));
+    return `<div class="lp-node ${cls}" style="margin-left:${Math.max(0, 60+offset)}px;margin-right:${Math.max(0, 60-offset)}px">
+      <div class="lp-node-dot" aria-hidden="true">${icon}</div>
+      <div class="lp-node-body">
+        <div class="lp-node-title">${esc(it.title)}</div>
+        <div class="lp-node-meta tiny muted">${it.complete ? ('הושלם · ' + stars) : (it.isCurrent ? ('נוכחי · ' + it.done + '/' + it.total) : 'נעול')}</div>
+      </div>
+    </div>`;
+  }).join('<div class="lp-connector"></div>');
+  const next = m.unlockedNext ? `<div class="card flat" style="margin-top:10px;padding:10px;border:1px solid rgba(140,255,180,.25)"><b>🎉 השלב הושלם!</b><div class="tiny muted" style="margin-top:4px">השלב הבא (שלב ${m.nextStage}) פתוח עכשיו.</div></div>` : '';
+  return `<section class="card lp-path-card" style="margin-top:14px;padding:14px">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div><div class="eyebrow">מסלול לימוד</div><h3 style="margin:4px 0 0">הדרך שלך</h3></div>
+      <div class="tag lime">שלב ${m.moduleStage}</div>
+    </div>
+    <div class="lp-path" style="margin-top:12px;display:flex;flex-direction:column;gap:6px">${nodes}</div>
+    ${next}
+  </section>`;
+}
+
+function renderJokeExercise(lang){
+  const L = (lang|| (typeof jokeLang==='function'?jokeLang():'en'));
+  const bank = (window.LOMDA_JOKES && typeof window.LOMDA_JOKES.pickJoke==='function') ? window.LOMDA_JOKES : null;
+  if(!bank) return '';
+  const j = bank.pickJoke(L);
+  // build distractors from two other jokes
+  const others = [];
+  for(let i=0;i<4;i++){ const x = bank.pickJoke(L); if(x && x.punch && x.punch!==j.punch) others.push(x.punch); }
+  const opts = [j.punch, ...others.slice(0,2)];
+  // shuffle
+  for(let i=opts.length-1;i>0;i--){ const k=Math.floor(Math.random()*(i+1)); const t=opts[i]; opts[i]=opts[k]; opts[k]=t; }
+  const char = (window.LOMDA_CHARACTERS && window.LOMDA_CHARACTERS.CHARACTERS) ? window.LOMDA_CHARACTERS.CHARACTERS.foxy : null;
+  const charName = char ? window.LOMDA_CHARACTERS.charName('foxy', L) : 'Foxy';
+  const charLine = char ? window.LOMDA_CHARACTERS.charLine('foxy', 'jokeIntro', L) : '';
+  return `<section class="card" style="margin-top:14px;padding:14px">
+    <div class="eyebrow">${char ? char.emoji : '🦊'} ${charName} · בדיחה · תרגול</div>
+    <h3 style="margin:4px 0 8px">השלם את סוף הבדיחה</h3>
+    <div class="tiny muted" style="margin-bottom:8px">${charLine} ${charName} מספר/ת בדיחה — בחר את הסוף המצחיק:</div>
+    <div style="padding:10px;background:rgba(124,92,255,.08);border-radius:10px;margin-bottom:10px;font-weight:700">${esc(j.setup)}</div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      ${opts.map((p,pi)=>`<button type="button" class="btn ghost joke-opt" data-punch="${escA(p)}" data-correct="${p===j.punch?'1':'0'}" style="text-align:right" onclick="var c=this.getAttribute('data-correct')==='1'; this.style.background=c?'rgba(34,197,94,.18)':'rgba(239,68,68,.18)'; var fb=this.closest('section').querySelector('.joke-feedback'); if(fb) fb.textContent = c?'✅ נכון!':'❌ לא — נסה שוב';">${esc(p)}</button>`).join('')}
+    </div>
+    <div class="joke-feedback tiny muted" style="margin-top:8px;min-height:18px"></div>
+  </section>`;
+}
 function pageHome(){
   const ds=wordStats();
   const goal=S.settings.goal||60;
@@ -8795,7 +8994,7 @@ function pageHome(){
       </div>
     </div>
     ${ds.due?`<button type="button" class="duo-due" data-go="#/review">🔁 <b>${ds.due}</b> ${ds.due===1?'מילה מחכה':'מילים מחכות'} לחזרה חכמה <span aria-hidden="true">→</span></button>`:''}
-    ${isHadarStudent()?renderHadarExamHomeCard():''}
+    ${isHadarStudent()?renderHadarExamHomeCard():''}${isMaayanStudent()?renderMaayanExamHomeCard():''}
     ${renderHomeLanguagesStrip()}
     <div class="duo-top">
       <div>
@@ -8848,6 +9047,7 @@ function pageHome(){
       <div class="duo-finish ${allDone?'done':''}">🏁 ${allDone?'כל היחידות הושלמו!':'סוף המסלול'}</div>
     </div>
 
+    ${renderLearningPath()}
     ${S.adaptive?.lastBooster?.exercises?.length?`<div class="card flat" style="margin-top:14px;border-color:rgba(192,132,252,.4);background:rgba(192,132,252,.08)">
       <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <div style="flex:1;min-width:200px">
@@ -8862,6 +9062,12 @@ function pageHome(){
 
     ${allDone && typeof canAdvanceContinuation==='function' && canAdvanceContinuation()?`<button class="btn primary wide" style="margin-top:14px" data-act="advance-continuation-module">🚀 פתח מודול המשך</button>`:''}
 
+    ${renderJokeExercise()}
+    <div class="card" style="margin-top:14px;padding:14px;border-radius:12px">
+      <b style="display:block;margin-bottom:6px">🎬 וידאו מצחיק</b>
+      ${videoSlotHTML()}
+      <div style="margin-top:10px">${jokeCardHTML()}</div>
+    </div>
     <div class="duo-footer">
       <button class="duo-q" data-go="#/review"><span>🔁</span><small>חזרה</small>${ds.due?`<b>${ds.due}</b>`:''}</button>
       <button class="duo-q" data-go="#/cards"><span>🃏</span><small>כרטיסיות</small></button>
@@ -9324,6 +9530,7 @@ function practiceHTML(u){
       </div>
       ${weak.length?`<div class="unit-done-words"><b>עוד כדאי לחזק:</b><div class="en unit-done-wordlist" dir="ltr">${weak.map(w=>esc(w)).join(' · ')}</div></div>`:`<div class="unit-done-words"><b>כל המילים של היחידה כבר בכיס.</b></div>`}
       <p class="tiny muted" style="margin-top:8px">המילים נכנסו למעגל החזרה החכמה — שם הן הופכות ליציבות לאורך זמן.</p>
+      ${jokeCardHTML()}
       <div class="row" style="justify-content:center;margin-top:12px">
         ${nextUnitObj?`<button class="btn primary" data-go="#/unit/${nextUnitObj.id}/explain">${nextUnitObj.icon} ליחידה ${nextUnitObj.n}</button>`:''}
         <button class="btn ${nextUnitObj?'ghost':'primary'}" data-go="#/review">🔁 חזרה חכמה</button>
@@ -9772,8 +9979,8 @@ function openSpeakingCorner(ex){
   })();
   const isArabic = /arab/i.test(mat.lang);
   const systemPrompt = isArabic
-    ? 'رد بالعامية الفلسطينية فقط. ممنوع الفصحى وممنوع الإنجليزي. جملة أو جملتين. اسأل سؤال بسيط بالعامية.'
-    : 'You are a friendly speaking coach for ' + mat.lang + '. Keep it short (1-2 turns). Give brief encouraging feedback and a natural model answer.';
+    ? 'رد بالعامية الفلسطينية فقط. ممنوع الفصحى وممنوع الإنجليزي. جملة أو جملتين. كن مرحاً ومناسباً للعمر: لطافة، مزاح خفيف، ملاحظة مضحكة عندما يناسب. تفاعل مع ما قاله الطالب فعلياً. اسأل سؤال بسيط بالعامية. تجنّب المديح المبتذل.'
+    : 'You are a playful, funny speaking coach for ' + mat.lang + '. Keep it short (1-2 turns). React to what the student said, add a light joke or witty comparison when natural, and give a natural model answer. Avoid banal praise.';
   const goal = mat.q ? ('Practice using: "' + mat.q + '" (answer: "' + mat.answer + '").') : 'Practice speaking about what you just learned.';
   const messages = [ { role: 'system', content: systemPrompt }, { role: 'user', content: 'I just finished an exercise. ' + goal + ' Ask me to say one sentence, then give feedback.' } ];
   const modalHtml = '<div class="page" style="max-width:520px;margin:auto"><h2>Speaking corner</h2><p class="small muted">Short speaking practice on what you just learned.</p><div id="sc-chat" style="max-height:240px;overflow:auto;border:1px solid #ddd;padding:8px;border-radius:8px;margin:8px 0"></div><textarea id="sc-input" rows="2" style="width:100%" placeholder="Type or speak..."></textarea><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn primary sm" id="sc-send">Send</button><button class="btn ghost sm" id="sc-extend">Extend</button><button class="btn ghost sm" id="sc-skip">Skip</button><button class="btn ghost sm" id="sc-mic">Mic</button></div><p class="tiny muted" id="sc-status"></p></div>';
@@ -11724,155 +11931,762 @@ function nextSpeak(){
 }
 
 /* ================= stats ================= */
+function cleanNewsTitle(raw){
+  let t = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!t) return t;
+  // strip common caption/credit/byline tails
+  t = t.replace(/\s+(?:Illustration|Photo|Photograph|Image|Credit|Picture|צילום|איור|קרדיט)\b[^.]*$/i, '').trim();
+  t = t.replace(/\s*[|–—-]\s*(?:Getty Images?|Reuters|AP|AFP|Shutterstock|Courtesy of|Photo by|Illustration by)[^.]*$/i, '').trim();
+  t = t.replace(/\s*\((?:Photo|Illustration|Credit|צילום|איור)[^)]*\)\s*$/i, '').trim();
+  // strip trailing source/publisher suffixes like " - Xinhua", " — Smithsonian Magazine"
+  t = t.replace(/\s*[-–—|]\s*[A-Z][A-Za-z][A-Za-z .'-]{2,40}\s*$/, '').trim();
+  t = t.replace(/\s+(Xinhua|Reuters|AP|AFP|Smithsonian Magazine|Psychology Today|Getty Images?)\s*$/i, '').trim();
+  if (t.length > 160) {
+    const cut = t.slice(0, 160);
+    const mm = cut.match(/^(.*?[.!?](?:\s|$))/);
+    let found = '';
+    if (mm && mm[1].trim().length > 40) found = mm[1].trim();
+    else {
+      const sp = cut.lastIndexOf(' ');
+      found = (sp > 60 ? cut.slice(0, sp) : cut).trim() + '…';
+    }
+    t = found || t;
+  }
+  return t;
+}
+
 function pageNews(){
+  if(!NEWS_UI_LANG) applyNewsUiLang(newsUiLang());
   setTimeout(mountNews, 0);
+  const isHe = NEWS_UI_LANG==='he';
   return `
-    <div class="page">
-      <div class="card">
-        <h3>📰 חדשות והיסטוריה</h3>
-        <p class="small muted">Feed (Aviv-only private items).</p>
-        <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0">
-          <input id="news-q" placeholder="search" value="${escA(NEWS_Q||'')}" style="flex:1;min-width:120px">
-          <button class="btn sm" data-act="news-search">Search</button>
-          <button class="btn sm ghost" data-act="news-interests">⚙ Interests</button>
+    <div class="page news-page">
+      <div class="news-masthead">
+        <div class="nk-news-meta" style="margin-bottom:8px">${isHe?'המהדורה האישית של אביב':'Aviv Personal Edition'}</div>
+        <h1 class="news-masthead-title">${isHe?'חדשות והיסטוריה':'News & History'}</h1>
+        <p class="news-masthead-sub">${isHe?'עיתון אישי — רק לאביב.':'A personal paper — for Aviv only.'}</p>
+        <div class="row">
+          <label class="small" style="display:flex;align-items:center;gap:6px;color:#c7d2e0">${isHe?'שפה:':'Language:'}
+            <select id="news-ui-lang" style="min-width:90px">
+              <option value="he" ${NEWS_UI_LANG==='he'?'selected':''}>עברית</option>
+              <option value="en" ${NEWS_UI_LANG==='en'?'selected':''}>English</option>
+              <option value="fr" ${NEWS_UI_LANG==='fr'?'selected':''}>Français</option>
+              <option value="es" ${NEWS_UI_LANG==='es'?'selected':''}>Español</option>
+              <option value="ar" ${NEWS_UI_LANG==='ar'?'selected':''}>العربية</option>
+            </select>
+          </label>
+          <input id="news-q" placeholder="${isHe?'חיפוש כותרות':'Search headlines'}" value="${escA(NEWS_Q||'')}" style="flex:1;min-width:120px">
+          <button class="btn sm primary" data-act="news-search">${isHe?'חיפוש':'Search'}</button>
+          <button class="btn sm ghost" data-act="news-interests">⚙ ${isHe?'העדפות':'Interests'}</button>
         </div>
-        <div id="news-list"><p class="small muted">Loading…</p></div>
-    <p class="tiny muted" style="margin-top:8px">Build: ${APP_BUILD} · SW: ${APP_SW}</p>
       </div>
+      <div id="news-list" class="news-grid"><p class="small muted">${isHe?'טוען…':'Loading…'}</p></div>
     </div>
   `;
 }
 async function mountNews(){
   const list=document.getElementById('news-list');
   if(!list) return;
+  const sel=document.getElementById('news-ui-lang');
+  if(sel) sel.addEventListener('change', ()=>{ applyNewsUiLang(sel.value); render(); });
   let articles=[];
-  try { const r=await window.apiSync.newsFeed({q:NEWS_Q||'',source:NEWS_SRC||'',lang:NEWS_LANG||''}); articles=r.articles||[]; } catch(e){ articles=[]; }
-  list.innerHTML = articles.map(a=>`
-    <div class="card" style="margin:8px 0;padding:10px">
-      <div style="font-weight:700">${esc(a.title)}</div>
-      <div class="tiny muted">${esc(a.source?.platform||'')} · ${esc(a.source?.group||'')} · ${(a.date||'').slice(0,10)} ${(a.matchedInterests||[]).length? '· matches: '+esc((a.matchedInterests||[]).join(', ')):''}</div>
-      <div class="small">${esc(a.summary||'')}</div>
-      <div class="row" style="gap:6px;margin-top:6px">
-        <button class="btn xs" data-act="news-open" data-id="${escA(a.id)}">Read</button>
-        <button class="btn xs ghost" data-act="news-bookmark" data-id="${escA(a.id)}">${(a.bookmarkedBy||[]).includes((window.apiSync.user()||{}).id)?'★':'☆'}</button>
-        <button class="btn xs ghost" data-act="news-markread" data-id="${escA(a.id)}">Mark read</button>
+  let err='';
+  try {
+    const r=await window.apiSync.newsFeed({q:NEWS_Q||'',source:NEWS_SRC||'',lang:NEWS_LANG||''});
+    articles=r.articles||[];
+    NEWS_ARTICLES=articles;
+  } catch(e){ err = (e&&e.message)?e.message:String(e||'error'); articles=[]; }
+  if(err && !articles.length){
+    list.innerHTML = `<div class="card flat" style="padding:12px"><p class="small muted">Could not load news: ${esc(err)}</p></div>`;
+    return;
+  }
+  const me = (window.apiSync && window.apiSync.user && window.apiSync.user()) || {};
+      list.innerHTML = articles.map(a=>{
+      const title = cleanNewsTitle(a.title || a.heTitle || '(no title)');
+      const summary = a.summary || a.heSummary || '';
+      const img = a.image ? `<div class="nk-news-img" data-act="news-open" data-id="${escA(a.id)}" style="cursor:pointer"><img src="${escA(a.image)}" alt="" loading="lazy" onerror="this.parentElement.style.display='none'" style="cursor:pointer"></div>` : '';
+      const srcName = (a.source && (a.source.name || a.source.group || a.source.platform)) || a.sourceId || '';
+      const srcUrl = (a.source && a.source.url) || (a.sources && a.sources[0] && a.sources[0].url) || '';
+      const dateLabel = a.dateLabel || (a.date ? String(a.date).slice(0,10) : '');
+      const why = (Array.isArray(a.matchedInterests) && a.matchedInterests.length) ? ` · ${esc(a.matchedInterests.join(', '))}` : '';
+      const cardDir = (a && ["he","ar","fa","ur","yi"].includes(String(a.originalLang||"").toLowerCase())) ? "rtl" : "ltr";
+    return `
+    <article class="nk-news-item nk-news-clickable" dir="${cardDir}" data-act="news-open" data-id="${escA(a.id)}" role="link" tabindex="0">
+      ${img}
+      <div class="nk-news-body">
+        <div class="nk-news-meta">${esc(srcName)}${dateLabel? ' · '+esc(dateLabel):''}</div>
+        <h2 class="nk-news-headline" dir="${cardDir}">${esc(title)}</h2>
+        ${summary?`<p class="nk-news-summary" dir="${cardDir}">${esc(summary)}</p>`:''}
+        <div class="nk-news-actions">
+          <button class="btn xs primary" data-act="news-open" data-id="${escA(a.id)}">${NEWS_UI_LANG==='he'?'קרא':'Read'}</button>
+          <button class="btn xs cyan" data-act="news-listen" data-id="${escA(a.id)}">🔊 ${NEWS_UI_LANG==='he'?'האזן':'Listen'}</button>
+          ${srcUrl?`<a class="btn xs ghost" href="${escA(srcUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${NEWS_UI_LANG==='he'?'מקור':'Source'}</a>`:''}
+        </div>
       </div>
-    </div>
-  `).join('') || '<p class="small muted">No articles yet.</p>';
+    </article>`;
+  }).join('') || `<div class="card flat" style="padding:14px"><p class="small muted">No articles right now.</p></div>`;
+  try {
+    list.querySelectorAll('.nk-news-clickable').forEach((card) => {
+      if (card.__nrBound) return;
+      card.__nrBound = true;
+      card.addEventListener('click', (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest('a[href],button,input,select,textarea,label')) return;
+        ev.preventDefault();
+        const id = card.getAttribute('data-id');
+        const a = (NEWS_ARTICLES || []).find((x) => String(x.id) === String(id));
+        if (!a) return;
+        if (typeof openNewsReader === 'function') openNewsReader(a);
+        if (window.apiSync && window.apiSync.newsMarkRead) window.apiSync.newsMarkRead(a.id).catch(() => {});
+      });
+      card.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          const id = card.getAttribute('data-id');
+          const a = (NEWS_ARTICLES || []).find((x) => String(x.id) === String(id));
+          if (a && typeof openNewsReader === 'function') openNewsReader(a);
+        }
+      });
+    });
+  } catch (e) {}
+  // In-place feed translation: translate card titles/excerpts when a non-English UI language is selected.
+  (async () => {
+    const lang = NEWS_UI_LANG;
+    if (!lang || lang === 'en') return;
+    const token = (function(){ try { return localStorage.getItem('auth_token')||''; } catch(e){ return ''; } })();
+    const headers = {'Content-Type':'application/json'};
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    const cacheKey = 'news-card-tr:' + lang;
+    let cache = {}; try { cache = JSON.parse(localStorage.getItem(cacheKey)||'{}'); } catch(e){}
+    for (const a of articles) {
+      const id = a.id;
+      if (cache[id]) continue;
+      const origTitle = cleanNewsTitle(a.title || a.heTitle || '');
+      const origSummary = a.summary || a.heSummary || '';
+      try {
+        const [trTitle, trSummary] = await Promise.all([
+          fetch('/api/ai/translate-text', {method:'POST', headers, body: JSON.stringify({text: origTitle, targetLang: lang, sourceLang: a.originalLang || 'en'})}).then(r=>r.json()).then(j=> (j&&j.translated)?String(j.translated):'').catch(()=>''),
+          origSummary ? fetch('/api/ai/translate-text', {method:'POST', headers, body: JSON.stringify({text: origSummary, targetLang: lang, sourceLang: a.originalLang || 'en'})}).then(r=>r.json()).then(j=> (j&&j.translated)?String(j.translated):'').catch(()=> '') : Promise.resolve(''),
+        ]);
+        if (trTitle || trSummary) { cache[id] = {title: trTitle || origTitle, summary: trSummary || origSummary}; try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){} }
+      } catch(e){}
+    }
+    // Update DOM in place.
+    for (const a of articles) {
+      const c = cache[a.id];
+      if (!c) continue;
+      const card = list.querySelector('[data-id="' + CSS.escape(a.id) + '"]');
+      if (!card) continue;
+      const h = card.querySelector('.nk-news-headline');
+      const p = card.querySelector('.nk-news-summary');
+      if (h && c.title) h.textContent = c.title;
+      if (p && c.summary) p.textContent = c.summary;
+    }
+  })();
 }
 
 async function openNewsReader(a){
-  const orig = (a.body||[]).join('\n') || a.summary || '';
-  const cacheKey = 'news-reader:'+a.id;
+  if (document.getElementById('nr-fullscreen')) return; // prevent double-open
+  const srcUrl = (a && (a.source?.url || a.sourceUrl || (a.sources&&a.sources[0]&&a.sources[0].url))) || '';
+  const orig = (a && Array.isArray(a.body) && a.body.length) ? a.body.join('\n') : (a?.summary || a?.title || '');
+  const origLang = (a && (a.originalLang || a.lang)) || 'en';
+  const title = cleanNewsTitle((a && (a.title || a.heTitle)) || '');
+  const img0 = (a && a.image) || '';
+  const byline = (a && (a.source?.name || a.source?.group || a.sourceId)) || '';
+  const dateLabel = (a && (a.dateLabel || (a.date ? String(a.date).slice(0,10) : ''))) || '';
+  const cacheKey = 'news-reader:v3:'+ (a && a.id ? a.id : 'x');
   let cache = {}; try { cache = JSON.parse(localStorage.getItem(cacheKey)||'{}'); } catch(e){}
-  const langs = [{code:'orig',label:'Original'},{code:'en',label:'English'},{code:'he',label:'Hebrew'},{code:'fr',label:'French'},{code:'es',label:'Spanish'},{code:'ar',label:'Arabic'},{code:'de',label:'German'},{code:'ru',label:'Russian'},{code:'it',label:'Italian'},{code:'pt',label:'Portuguese'},{code:'nl',label:'Dutch'},{code:'pl',label:'Polish'},{code:'tr',label:'Turkish'},{code:'ja',label:'Japanese'},{code:'ko',label:'Korean'},{code:'zh-CN',label:'Chinese (Simplified)'},{code:'hi',label:'Hindi'},{code:'bn',label:'Bengali'},{code:'th',label:'Thai'},{code:'vi',label:'Vietnamese'},{code:'id',label:'Indonesian'},{code:'ms',label:'Malay'},{code:'sv',label:'Swedish'},{code:'no',label:'Norwegian'},{code:'da',label:'Danish'},{code:'fi',label:'Finnish'},{code:'cs',label:'Czech'},{code:'ro',label:'Romanian'},{code:'hu',label:'Hungarian'},{code:'el',label:'Greek'},{code:'uk',label:'Ukrainian'},{code:'fa',label:'Persian'}];
-  let selected = cache.lang || 'orig';
-  let showOrig = cache.showOrig !== false;
+
+  const LANG_LABELS = {orig:'Original',en:'English',he:'Hebrew',fr:'French',es:'Spanish',ar:'Arabic (ammiya)',de:'German',ru:'Russian',it:'Italian',pt:'Portuguese',nl:'Dutch',pl:'Polish',tr:'Turkish',ja:'Japanese',ko:'Korean','zh-CN':'Chinese',hi:'Hindi',bn:'Bengali',th:'Thai',vi:'Vietnamese',id:'Indonesian',ms:'Malay',sv:'Swedish',no:'Norwegian',da:'Danish',fi:'Finnish',cs:'Czech',ro:'Romanian',hu:'Hungarian',el:'Greek',uk:'Ukrainian',fa:'Persian'};
+
+  let studentLangs = ['en','he','fr','es','ar'];
+  try {
+    const r = await window.apiSync.newsInterestsGet();
+    const src = (r && r.interests && typeof r.interests === 'object') ? r.interests : r;
+    if (src && Array.isArray(src.languages) && src.languages.length) studentLangs = src.languages;
+  } catch(e){}
+  // Always offer required article languages (Aviv): Hebrew, English, French, Spanish, Arabic.
+  for (const req of ['he','en','fr','es','ar']) { if (!studentLangs.includes(req)) studentLangs.push(req); }
+
+  const langOpts = [];
+  const seen = new Set();
+  function add(code){ if(!code || seen.has(code)) return; seen.add(code); langOpts.push(code); }
+  add('orig');
+  studentLangs.forEach(add);
+  if (!seen.has(origLang) && origLang !== 'orig') add(origLang);
+
+  // default: open in student's own language (Aviv = Hebrew) when available
+  const studentLang = String((window.CURRENT_LEARNER_PROFILE && window.CURRENT_LEARNER_PROFILE.learningLanguage) || '').toLowerCase();
+  const preferred = (studentLang.startsWith('hebrew') || (window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV') ? 'he' : (studentLang.startsWith('french') ? 'fr' : (studentLang.startsWith('spanish') ? 'es' : (studentLang.startsWith('arabic') ? 'ar' : 'en')));
+  let selected = cache.lang || preferred || 'orig';
+  if (!langOpts.includes(selected)) selected = 'orig';
   let showTrans = cache.showTrans !== false;
-  let tls = {enabled:true,scope:'nonlatin',position:'under',systems:['he','ar','ru','el']};
-  try { const loc=JSON.parse(localStorage.getItem('news.interests.local')||'null'); if(loc&&loc.transliteration) tls=Object.assign(tls,loc.transliteration); } catch(e){}
-  try { if(window.apiSync?.newsInterestsGet){ const r=await window.apiSync.newsInterestsGet(); if(r&&r.transliteration) tls=Object.assign(tls,r.transliteration); } } catch(e){}
-  let showTranslit = cache.showTranslit !== false && tls.enabled !== false;
-  const box = document.createElement('div');
-  box.innerHTML = '<button class="x" data-close>✕</button><h3>'+esc(a.title)+'</h3>'
-    + '<div class="small muted">'+esc((a.source?.platform||'')+' · '+(a.source?.group||''))+'</div>'
-    + '<div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap">'
-    + '<label class="small">Language: <select id="nr-lang">'+langs.map(l=>'<option value="'+l.code+'">'+l.label+'</option>').join('')+'</select></label>'
-    + '<label class="small"><input type="checkbox" id="nr-orig" checked> Original</label>'
-    + '<label class="small"><input type="checkbox" id="nr-trans" checked> Translation</label>'
-    + '<label class="small"><input type="checkbox" id="nr-translit" checked> Transliteration</label>'
-    + '</div>'
-    + '<div id="nr-body" style="white-space:pre-wrap;margin-top:8px"></div>'
-    + '<div class="row" style="gap:8px;margin-top:10px">'
-    + '<button class="btn sm" id="nr-play">🔊 Play</button>'
-    + '<button class="btn sm ghost" id="nr-stop">⏹ Stop</button>'
-    + '<a class="btn sm ghost" href="'+escA(a.source?.url||'#')+'" target="_blank" rel="noopener">Source</a>'
-    + '</div>';
-  openModal(box.innerHTML);
-  const modal = document.querySelector('.modal, .overlay, [role="dialog"]') || document.body;
+  let showHebTranslit = cache.showHebTranslit !== false;
+
+  // Build full-screen container
+  const fs = document.createElement('div');
+  fs.id = 'nr-fullscreen';
+  fs.setAttribute('dir', isRtlLang(origLang)?'rtl':'ltr');
+  fs.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#0b1220;color:#f4f7fc;overflow-y:auto;font-family:Georgia,"Times New Roman",serif;-webkit-overflow-scrolling:touch;text-align:' + (isRtlLang(origLang)?'right':'left') + ';';
+  fs.innerHTML = `
+    <style>
+      #nr-fullscreen .nr-close{position:fixed;top:12px;right:12px;z-index:10001;background:rgba(20,33,56,.9);color:#f4f7fc;border:1px solid #3e567a;border-radius:50%;width:40px;height:40px;font-size:1.1rem;cursor:pointer;display:grid;place-items:center;}
+      #nr-fullscreen .nr-article{max-width:720px;margin:0 auto;padding:20px 20px 60px;}
+      #nr-fullscreen .nr-imgwrap{margin:0 0 20px;border-radius:4px;overflow:hidden;background:#1a2b47;}
+      #nr-fullscreen .nr-imgwrap img{width:100%;height:auto;display:block;}
+      #nr-fullscreen .nr-title{font-family:Georgia,"Times New Roman",serif;font-size:2rem;line-height:1.2;font-weight:700;margin:0 0 10px;color:#f4f7fc;letter-spacing:-.01em;}
+      #nr-fullscreen .nr-byline{font-family:system-ui,-apple-system,sans-serif;font-size:.85rem;color:#98acc6;margin-bottom:18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+      #nr-fullscreen .nr-byline .sep{color:#3e567a;}
+      #nr-fullscreen .nr-controls{font-family:system-ui,-apple-system,sans-serif;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0 24px;padding:12px 0;border-top:1px solid #2b3e5c;border-bottom:1px solid #2b3e5c;}
+      #nr-fullscreen .nr-controls label{font-size:.85rem;color:#b8c7dc;}
+      #nr-fullscreen .nr-controls select{background:#142138;color:#f4f7fc;border:1px solid #3e567a;border-radius:8px;padding:6px 10px;font-family:inherit;font-size:.85rem;}
+      #nr-fullscreen .nr-controls input[type=checkbox]{accent-color:#6e85ff;}
+      #nr-fullscreen .nr-body{font-family:Georgia,"Times New Roman",serif;font-size:1.12rem;line-height:1.75;color:#e8edf5;}
+      #nr-fullscreen .nr-body p{margin:0 0 1.1em;}
+      #nr-fullscreen .nr-body h2,#nr-fullscreen .nr-body h3,#nr-fullscreen .nr-body h4{font-family:Georgia,serif;font-weight:700;margin:1.4em 0 .5em;color:#f4f7fc;}
+      #nr-fullscreen .nr-body figure{margin:1.4em 0;}
+      #nr-fullscreen .nr-body figure img{width:100%;height:auto;border-radius:4px;}
+      #nr-fullscreen .nr-body figcaption{font-family:system-ui,sans-serif;font-size:.8rem;color:#98acc6;margin-top:6px;font-style:italic;}
+      #nr-fullscreen .nr-body blockquote{border-left:3px solid #6e85ff;padding-left:16px;margin:1.2em 0;font-style:italic;color:#b8c7dc;}
+      #nr-fullscreen .nr-body strong{font-weight:700;color:#f4f7fc;}
+      #nr-fullscreen .nr-body em{font-style:italic;}
+      #nr-fullscreen .nr-listen{font-family:system-ui,sans-serif;display:flex;gap:8px;flex-wrap:wrap;margin-top:24px;padding-top:16px;border-top:1px solid #2b3e5c;}
+      #nr-fullscreen .nr-btn{background:#6e85ff;color:#fff;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:.9rem;font-weight:700;}
+      #nr-fullscreen .nr-btn.ghost{background:transparent;color:#f4f7fc;border:1px solid #3e567a;}
+      #nr-fullscreen .nr-translit{margin-top:16px;padding:14px;background:rgba(110,133,255,.08);border:1px solid rgba(110,133,255,.25);border-radius:12px;}
+    </style>
+    <button class="nr-close" id="nr-close" aria-label="Close">✕</button>
+    <article class="nr-article">
+      <div class="nr-imgwrap" id="nr-imgwrap"></div>
+      <h1 class="nr-title" id="nr-title"></h1>
+      <div class="nr-byline" id="nr-byline"></div>
+      <div class="nr-controls" id="nr-controls">
+        <label>${NEWS_UI_LANG==='he'?'שפת ממשק:':'UI:'} <select id="nr-ui-lang"><option value="he">עברית</option><option value="en">English</option></select></label>
+        <label>${NEWS_UI_LANG==='he'?'שפת המאמר:':'Article:'} <select id="nr-lang"></select></label>
+        <label><input type="checkbox" id="nr-trans"> ${NEWS_UI_LANG==='he'?'תרגום':'Translate'}</label>
+        <label><input type="checkbox" id="nr-hebtranslit" checked> תעתיק עברי</label>
+      </div>
+      <div class="nr-body" id="nr-body"></div>
+      <div class="nr-listen">
+        <button class="nr-btn" id="nr-play">🔊 Listen (full article)</button>
+        <button class="nr-btn ghost" id="nr-stop">⏹ Stop</button>
+        ${srcUrl ? '<a class="nr-btn ghost" href="'+srcUrl.replace(/"/g,'&quot;')+'" target="_blank" rel="noopener">Source</a>' : ''}
+      </div>
+    </article>
+  `;
+  document.body.appendChild(fs);
+  document.body.style.overflow = 'hidden';
+
+  const closeBtn = document.getElementById('nr-close');
   const langSel = document.getElementById('nr-lang');
-  const cbOrig = document.getElementById('nr-orig');
+  const uiLangSel = document.getElementById('nr-ui-lang');
   const cbTrans = document.getElementById('nr-trans');
-  const cbTranslit = document.getElementById('nr-translit');
+  const cbHeb = document.getElementById('nr-hebtranslit');
   const bodyEl = document.getElementById('nr-body');
-  if (langSel) langSel.value = selected;
-  if (cbOrig) cbOrig.checked = showOrig;
+  const imgWrap = document.getElementById('nr-imgwrap');
+  const titleEl = document.getElementById('nr-title');
+  const bylineEl = document.getElementById('nr-byline');
+
+  if (titleEl) titleEl.textContent = title;
+  if (bylineEl) {
+    const parts = [];
+    if (byline) parts.push('<span>'+String(byline).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>');
+    if (dateLabel) parts.push('<span>'+String(dateLabel).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>');
+    if (srcUrl) parts.push('<span>Source</span>');
+    bylineEl.innerHTML = parts.join('<span class="sep">·</span>');
+  }
+
+  // populate language select
+  if (langSel) {
+    langSel.innerHTML = langOpts.map(c => '<option value="'+c+'">'+ (LANG_LABELS[c]||c) +'</option>').join('');
+    langSel.value = selected;
+  }
+  if (uiLangSel) {
+    uiLangSel.value = NEWS_UI_LANG || 'he';
+    uiLangSel.addEventListener('change', () => { applyNewsUiLang(uiLangSel.value); try { fs.setAttribute('dir', NEWS_UI_LANG==='he'?'rtl':'ltr'); } catch(e){} });
+  }
   if (cbTrans) cbTrans.checked = showTrans;
-  if (cbTranslit) cbTranslit.checked = showTranslit;
+  if (cbHeb) cbHeb.checked = showHebTranslit;
 
-  function transliterate(text, toScript) {
-    // Simple phonetic transliteration Latin->Hebrew for short words; for Hebrew/Arabic->Latin use a basic map.
-    const heToLat = {'א':'a','ב':'b','ג':'g','ד':'d','ה':'h','ו':'v','ז':'z','ח':'ch','ט':'t','י':'y','כ':'k','ך':'k','ל':'l','מ':'m','ם':'m','נ':'n','ן':'n','ס':'s','ע':'a','פ':'p','ף':'f','צ':'ts','ץ':'ts','ק':'k','ר':'r','ש':'sh','ת':'t'};
-    const arToLat = {'ا':'a','ب':'b','ت':'t','ث':'th','ج':'j','ح':'h','خ':'kh','د':'d','ذ':'dh','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'w','ي':'y'};
-    const ruToLat = {'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'yo','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'shch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya','А':'A','Б':'B','В':'V','Г':'G','Д':'D','Е':'E','Ё':'Yo','Ж':'Zh','З':'Z','И':'I','Й':'Y','К':'K','Л':'L','М':'M','Н':'N','О':'O','П':'P','Р':'R','С':'S','Т':'T','У':'U','Ф':'F','Х':'Kh','Ц':'Ts','Ч':'Ch','Ш':'Sh','Щ':'Shch','Ъ':'','Ы':'Y','Ь':'','Э':'E','Ю':'Yu','Я':'Ya'};
-    const elToLat = {'α':'a','β':'b','γ':'g','δ':'d','ε':'e','ζ':'z','η':'i','θ':'th','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'x','ο':'o','π':'p','ρ':'r','σ':'s','τ':'t','υ':'y','φ':'ph','χ':'ch','ψ':'ps','ω':'o','Α':'A','Β':'B','Γ':'G','Δ':'D','Ε':'E','Ζ':'Z','Η':'I','Θ':'Th','Ι':'I','Κ':'K','Λ':'L','Μ':'M','Ν':'N','Ξ':'X','Ο':'O','Π':'P','Ρ':'R','Σ':'S','Τ':'T','Υ':'Y','Φ':'Ph','Χ':'Ch','Ψ':'Ps','Ω':'O'};
-    let out = '';
-    for (const ch of text) {
-      if (toScript === 'lat') {
-        if (heToLat[ch]) out += heToLat[ch];
-        else if (arToLat[ch]) out += arToLat[ch];
-        else if (ruToLat[ch]) out += ruToLat[ch];
-        else if (elToLat[ch]) out += elToLat[ch];
-        else out += ch;
-      } else {
-        out += ch;
+  function closeReader(){
+    try { fs.remove(); } catch(e){}
+    document.body.style.overflow = '';
+  }
+  if (closeBtn) closeBtn.addEventListener('click', closeReader);
+  // ESC to close
+  function onKey(e){ if(e.key==='Escape') closeReader(); }
+  document.addEventListener('keydown', onKey);
+
+  // image at top
+  let topImage = img0;
+  let fullArticle = null;
+  let fullLoading = false;
+  async function loadFullArticle(){
+    if (fullArticle || fullLoading) return fullArticle;
+    if (!srcUrl || !/^https?:\/\//i.test(srcUrl)) return null;
+    fullLoading = true;
+    try {
+      const token = localStorage.getItem('auth_token') || '';
+      const r = await fetch('/api/news/article?url=' + encodeURIComponent(srcUrl), { headers: token ? { 'Authorization': 'Bearer ' + token } : {} });
+      if (r.ok) {
+        const j = await r.json();
+        if (j && j.article) fullArticle = j.article;
       }
-    }
-    return out;
+    } catch(e){}
+    fullLoading = false;
+    return fullArticle;
   }
 
-  async function renderBody() {
-    selected = langSel ? langSel.value : selected;
-    showOrig = cbOrig ? cbOrig.checked : showOrig;
-    showTrans = cbTrans ? cbTrans.checked : showTrans;
-    showTranslit = cbTranslit ? cbTranslit.checked : showTranslit;
-    cache.lang = selected; cache.showOrig = showOrig; cache.showTrans = showTrans; cache.showTranslit = showTranslit;
-    try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){}
-    let html = '';
-    if (showOrig && selected === 'orig') {
-      html += '<div><b>Original:</b><br>'+esc(orig)+'</div>';
+  function renderTopImage(url){
+    if (!imgWrap) return;
+    const u = url || '';
+    if (!u) { imgWrap.innerHTML = ''; return; }
+    imgWrap.innerHTML = '<img src="'+String(u).replace(/"/g,'&quot;')+'" alt="" loading="lazy" onerror="this.parentElement.style.display=\'none\'">';
+  }
+  renderTopImage(topImage);
+
+  function normImgUrl(u){
+    try { const x = new URL(u, location.href); x.hash=''; ['w','h','width','height','fit','crop','auto','quality','q','dpr'].forEach(k=>x.searchParams.delete(k)); return x.origin + x.pathname; }
+    catch(e){ return String(u||'').split('?')[0].split('#')[0]; }
+  }
+  function dedupeLeadImage(html, leadUrl){
+    if (!html) return html;
+    // 1) exact/normalized URL match
+    if (leadUrl) {
+      const leadN = normImgUrl(leadUrl);
+      // try to find first figure/img whose normalized src matches
+      const figImgRe = /<figure>\s*<img[^>]*src=["']([^"']+)["'][^>]*>[\s\S]*?<\/figure>/i;
+      const mFig = html.match(figImgRe);
+      if (mFig && normImgUrl(mFig[1]) === leadN) return html.replace(mFig[0], '');
+      const imgRe = /<img[^>]*src=["']([^"']+)["'][^>]*>/i;
+      const mImg = html.match(imgRe);
+      if (mImg && normImgUrl(mImg[1]) === leadN) return html.replace(mImg[0], '');
     }
-    if (showOrig && selected !== 'orig') {
-      html += '<div><b>Original:</b><br>'+esc(orig)+'</div>';
+    // 2) fallback: if hero is shown, drop the FIRST image in the body (lead by position).
+    if (leadUrl) {
+      const figMatch = html.match(/<figure>\s*<img[^>]*>[\s\S]*?<\/figure>/i);
+      if (figMatch) return html.replace(figMatch[0], '');
+      const pImgMatch = html.match(/<p>\s*<img[^>]*>\s*<\/p>/i);
+      if (pImgMatch) return html.replace(pImgMatch[0], '');
+      const imgMatch = html.match(/<img[^>]*>/i);
+      if (imgMatch) return html.replace(imgMatch[0], '');
     }
-    let translated = '';
-    if (selected !== 'orig' && showTrans) {
-      if (cache['t_'+selected]) translated = cache['t_'+selected];
-      else {
+    return html;
+  }
+
+  let hebTranslitCache = cache.hebTranslit || '';
+  let hebTranslitFor = cache.hebTranslitFor || ''; // text key to avoid stale partial cache
+  function authTokenForApi(){
+    try {
+      const imp = JSON.parse(sessionStorage.getItem('admin_impersonation_session') || 'null');
+      if (imp && imp.token) return String(imp.token);
+    } catch(e){}
+    try { return localStorage.getItem('auth_token') || ''; } catch(e){ return ''; }
+  }
+  async function fetchHebTranslit(text, lang){
+    const key = String(lang||'') + '|' + String(text||'').slice(0,120) + '|' + String(text||'').length;
+    if (hebTranslitCache && hebTranslitFor === key) return { text: hebTranslitCache, error: '' };
+    const full = String(text||'').trim();
+    if (!full) return { text: '', error: 'empty' };
+    // chunk to cover full article (server allows 5000)
+    const chunkSize = 3500;
+    const chunks = [];
+    for (let i=0; i<full.length; i+=chunkSize) chunks.push(full.slice(i, i+chunkSize));
+    const out = [];
+    let err = '';
+    const token = authTokenForApi();
+    for (const chunk of chunks) {
+      try {
+        const r = await fetch('/api/ai/transliterate', { method:'POST', headers:{'Content-Type':'application/json', ...(token ? { 'Authorization': 'Bearer ' + token } : {}) }, body: JSON.stringify({ text: chunk, sourceLang: lang }) });
+        const j = await r.json().catch(()=>null);
+        if (r.ok && j && j.transliterated) out.push(j.transliterated);
+        else {
+          err = (j && (j.error || j.message)) || ('http-' + r.status);
+          out.push('');
+        }
+      } catch(e){ err = e && e.message ? e.message : 'network'; out.push(''); }
+    }
+    const joined = out.filter(Boolean).join('\n');
+    try { window.__nrTranslitMeta = { srcLen: full.length, chunks: chunks.length, outLens: out.map(x=>String(x||'').length), joinedLen: joined.length, err }; } catch(e){}
+    if (joined) { hebTranslitCache = joined; hebTranslitFor = key; cache.hebTranslit = hebTranslitCache; cache.hebTranslitFor = hebTranslitFor; try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){} }
+    return { text: joined, error: err };
+  }
+
+  function isRtlLang(code){ return ['he','ar','fa','ur','yi'].includes(String(code||'').toLowerCase()); }
+  function jokeLang(){
+    try {
+      const ll=String((window.S && (window.S.activeLanguage || (window.S.settings && window.S.settings.learningLanguage))) || (window.CURRENT_LEARNER_PROFILE && (window.CURRENT_LEARNER_PROFILE.learningLanguage || window.CURRENT_LEARNER_PROFILE.activeLanguage)) || 'English').toLowerCase();
+      if (ll.startsWith('french')) return 'fr';
+      if (ll.startsWith('spanish')) return 'es';
+      if (ll.startsWith('arabic')) return 'ar';
+      if (ll.startsWith('hebrew')) return 'he';
+      if (ll.startsWith('russian')) return 'ru';
+    } catch(e){}
+    return 'en';
+  }
+  function jokeCardHTML(lang){
+    try {
+      if (!window.LOMDA_JOKES) return '';
+      const j=window.LOMDA_JOKES.pickJoke(lang||jokeLang());
+      const isRtl=['he','ar'].includes(j.lang);
+      return '<div class="card joke-card" dir="'+(isRtl?'rtl':'ltr')+'" style="margin-top:14px;background:linear-gradient(135deg,#1e1b4b,#312e81);border:1px solid #4338ca;color:#e0e7ff;padding:14px;border-radius:12px;text-align:'+(isRtl?'right':'left')+'">'+
+        '<div style="font-size:1.1rem;margin-bottom:6px">😄 '+String(j.lang).toUpperCase()+'</div>'+
+        '<p style="font-weight:700;margin:6px 0;font-size:1.05rem">'+String(j.setup).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>'+
+        '<p style="opacity:.92;margin:4px 0;font-size:0.95rem">'+String(j.punch).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>'+
+        '</div>';
+    } catch(e){ return ''; }
+  }
+
+  async function fetchTranslation(text, target, sourceLang){
+    const src = sourceLang || 'auto';
+    const key = 't_'+target;
+    if (cache[key] && typeof cache[key]==='string') return cache[key];
+    const full = String(text||'').trim();
+    if (!full) return '';
+    const token = (function(){ try { const imp = JSON.parse(sessionStorage.getItem('admin_impersonation_session')||'null'); if (imp && imp.token) return String(imp.token); } catch(e){} try { return localStorage.getItem('auth_token')||''; } catch(e){ return ''; } })();
+    const headers = {'Content-Type':'application/json'};
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    const chunkSize = 2500;
+    const chunks = [];
+    for (let i=0; i<full.length; i+=chunkSize) chunks.push(full.slice(i, i+chunkSize));
+    const out = [];
+    for (const chunk of chunks) {
+      let t = '';
+      let lastErr = '';
+      for (let attempt = 0; attempt < 2 && !t; attempt++) {
         try {
-          const rr = await fetch('/api/ai/translate-text', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:orig.slice(0,4000),targetLang:selected,sourceLang:'auto'})});
-          const jj = await rr.json();
-          translated = jj.translated || '';
-          cache['t_'+selected] = translated;
-          try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){}
-        } catch(e) { translated = ''; }
+          const r = await fetch('/api/ai/translate-text', { method:'POST', headers, body: JSON.stringify({ text: chunk, targetLang: target, sourceLang: src }) });
+          const j = await r.json().catch(()=>null);
+          t = (j && j.translated) ? String(j.translated) : '';
+          if (!t) lastErr = (j && j.error) || ('http-' + r.status);
+        } catch(e){ lastErr = (e && e.message) || 'network'; }
       }
-      html += '<div style="margin-top:8px"><b>Translation ('+selected+'):</b><br>'+esc(translated)+'</div>';
+      if (!t) throw new Error(lastErr || 'translate-failed');
+      out.push(t);
     }
-    if (showTranslit) {
-      const src = (selected !== 'orig' && translated) ? translated : orig;
-      const tl = translitToLatin(src);
-      if (tl && tl !== src) html += '<div style="margin-top:8px" dir="ltr"><b>Transliteration:</b><br>'+esc(tl)+'</div>';
-    }
-    if (bodyEl) bodyEl.innerHTML = html || '<span class="muted">Nothing to show.</span>';
+    const joined = out.join('\n\n').trim();
+    if (joined) { cache[key]=joined; try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){} }
+    return joined;
   }
 
-  if (langSel) langSel.addEventListener('change', renderBody);
-  if (cbOrig) cbOrig.addEventListener('change', renderBody);
-  if (cbTrans) cbTrans.addEventListener('change', renderBody);
-  if (cbTranslit) cbTranslit.addEventListener('change', renderBody);
+
+  // --- word-tap translation bubble ---
+  const WORD_TR_CACHE = new Map(); // key: lang+"|"+word -> translation
+  let nrWordBubble = null;
+  let nrWordActive = null;
+  function nrCloseWordBubble(){
+    if (nrWordBubble) { nrWordBubble.remove(); nrWordBubble = null; }
+    if (nrWordActive) { nrWordActive.classList.remove('nr-word-active'); nrWordActive = null; }
+  }
+  function nrShowWordBubble(target, word, sourceLang){
+    nrCloseWordBubble();
+    nrWordActive = target;
+    target.classList.add('nr-word-active');
+    const b = document.createElement('div');
+    b.id = 'nr-word-bubble';
+    b.innerHTML = '<button type="button" class="nr-wb-close" aria-label="Close">×</button>'
+      + '<div class="nr-wb-word"></div><div class="nr-wb-tr">...</div>';
+    b.querySelector('.nr-wb-word').textContent = word;
+    const closeBtn = b.querySelector('.nr-wb-close');
+    closeBtn.addEventListener('click', (ev)=>{ ev.stopPropagation(); nrCloseWordBubble(); });
+    b.addEventListener('click', (ev)=>ev.stopPropagation());
+    document.body.appendChild(b);
+    nrWordBubble = b;
+    const r = target.getBoundingClientRect();
+    const bw = Math.min(280, window.innerWidth * 0.86);
+    b.style.width = bw + 'px';
+    const spaceBelow = window.innerHeight - r.bottom;
+    const spaceAbove = r.top;
+    let top = r.bottom + 8;
+    if (spaceBelow < 140 && spaceAbove > spaceBelow) top = r.top - 8;
+    let left = r.left + (r.width/2) - (bw/2);
+    left = Math.max(8, Math.min(left, window.innerWidth - bw - 8));
+    b.style.left = left + 'px';
+    b.style.top = top + 'px';
+    requestAnimationFrame(()=>{
+      if (!nrWordBubble) return;
+      const bh = nrWordBubble.offsetHeight || 80;
+      if (spaceBelow < 140 && spaceAbove > spaceBelow) {
+        nrWordBubble.style.top = Math.max(8, r.top - bh - 8) + 'px';
+      } else if (r.bottom + 8 + bh > window.innerHeight - 8) {
+        nrWordBubble.style.top = Math.max(8, window.innerHeight - bh - 8) + 'px';
+      }
+    });
+
+    const clean = String(word||'').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'').trim();
+    const key = (sourceLang||'en').toLowerCase() + '|' + clean.toLowerCase();
+    const renderTr = (txt) => { const el = nrWordBubble && nrWordBubble.querySelector('.nr-wb-tr'); if (el) el.textContent = txt || '—'; };
+    if (!clean) { renderTr('—'); return; }
+    if (WORD_TR_CACHE.has(key)) { renderTr(WORD_TR_CACHE.get(key)); return; }
+    const token = (function(){ try { const imp = JSON.parse(sessionStorage.getItem('admin_impersonation_session')||'null'); if (imp && imp.token) return String(imp.token); } catch(e){} try { return localStorage.getItem('auth_token')||''; } catch(e){ return ''; } })();
+    const headers = {'Content-Type':'application/json'};
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    fetch('/api/ai/translate-text', { method:'POST', headers, body: JSON.stringify({ text: clean, targetLang:'he', sourceLang: sourceLang||'auto' }) })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error('http '+r.status)))
+      .then(j => {
+        let tr = (j && (j.translated || j.text || j.result)) || '';
+        tr = String(tr).trim();
+        if (tr.length > 80) tr = tr.slice(0, 80).trim();
+        if (!tr) tr = '—';
+        WORD_TR_CACHE.set(key, tr);
+        renderTr(tr);
+      })
+      .catch(()=>{ renderTr('תרגום לא זמין'); });
+  }
+  function nrEnableWordTap(root, sourceLang){
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node){
+        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        const p = node.parentElement;
+        if (!p) return NodeFilter.FILTER_REJECT;
+        if (p.closest('.nr-translit, .nr-word, script, style, button, select, input, textarea')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const text = node.nodeValue;
+      if (!text) continue;
+      const re = /([\p{L}\p{N}][\p{L}\p{N}'’\-]*)/gu;
+      let parts;
+      try { parts = [...text.matchAll(re)]; } catch(e) { parts = []; }
+      if (!parts.length) continue;
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      for (const m of parts) {
+        const start = m.index;
+        const end = start + m[0].length;
+        if (start > last) frag.appendChild(document.createTextNode(text.slice(last, start)));
+        const span = document.createElement('span');
+        span.className = 'nr-word';
+        span.textContent = m[0];
+        span.setAttribute('data-word', m[0]);
+        frag.appendChild(span);
+        last = end;
+      }
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      if (node.parentNode) node.parentNode.replaceChild(frag, node);
+    }
+    if (!root.__nrWordTapBound) {
+      root.__nrWordTapBound = true;
+      root.addEventListener('click', (ev) => {
+        const w = ev.target.closest('.nr-word');
+        if (!w || !root.contains(w)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const word = w.getAttribute('data-word') || w.textContent || '';
+        const lang = root.getAttribute('data-word-lang') || sourceLang || 'en';
+        if (nrWordActive === w && nrWordBubble) { nrCloseWordBubble(); return; }
+        nrShowWordBubble(w, word, lang);
+      });
+    }
+    root.setAttribute('data-word-lang', sourceLang || 'en');
+  }
+  document.addEventListener('click', (ev) => {
+    if (!nrWordBubble) return;
+    if (ev.target.closest('#nr-word-bubble') || ev.target.closest('.nr-word')) return;
+    nrCloseWordBubble();
+  }, true);
+  document.addEventListener('scroll', () => { nrCloseWordBubble(); }, true);
+
+  async function renderBody(){
+    selected = langSel ? langSel.value : selected;
+    showTrans = cbTrans ? cbTrans.checked : showTrans;
+    showHebTranslit = cbHeb ? cbHeb.checked : showHebTranslit;
+    cache.lang = selected; cache.showTrans = showTrans; cache.showHebTranslit = showHebTranslit;
+    try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){}
+
+    const full = await loadFullArticle();
+    if (full && full.images && full.images.length && !topImage) renderTopImage(full.images[0]);
+    if (full && full.title && titleEl && !titleEl.textContent) { titleEl.textContent = full.title; }
+    if (full && full.images && full.images.length && !topImage) topImage = full.images[0];
+
+    const storedOrFullHtml0 = (a.bodyHtml || '').trim() || (full && full.bodyHtml) || '';
+    const leadUrl = topImage || (full && full.images && full.images[0]) || '';
+    const storedOrFullHtml = dedupeLeadImage(storedOrFullHtml0, leadUrl);
+    // Derive plain text from the same source as the displayed body so transliteration
+    // covers the whole article, not just the feed summary/caption.
+    let plainText = '';
+    if (storedOrFullHtml) plainText = String(storedOrFullHtml).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+    if (!plainText && full && Array.isArray(full.textBlocks) && full.textBlocks.length) plainText = full.textBlocks.join('\n\n');
+    if (!plainText && Array.isArray(a.body) && a.body.length) plainText = a.body.join('\n\n');
+    if (!plainText) plainText = orig;
+    if (!plainText) plainText = orig;
+    const origTitle = cleanNewsTitle((full && full.title) ? full.title : title);
+    if (titleEl && !titleEl.textContent) titleEl.textContent = origTitle;
+
+    const isTrans = selected !== 'orig' && showTrans;
+    let transFailed = false;
+    const rtl = isRtlLang(selected === 'orig' ? origLang : selected);
+
+    // loading state for translation
+    if (isTrans && bodyEl) bodyEl.innerHTML = '<div class="nr-body" dir="auto"><p class="tiny muted" style="font-family:system-ui,sans-serif;">Translating article…</p></div>';
+
+    let bodyHtmlToRender = storedOrFullHtml;
+    let textForListen = plainText;
+    let displayTitle = origTitle;
+
+    if (isTrans) {
+      try {
+        const titleKey = 'tt_'+selected;
+        if (cache[titleKey]) displayTitle = cache[titleKey];
+        else {
+          const tt = await fetchTranslation(origTitle, selected, origLang);
+          if (tt) { displayTitle = tt; cache[titleKey]=tt; try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){} }
+        }
+        const bodyKey = 'tb_'+selected;
+        if (cache[bodyKey]) textForListen = cache[bodyKey];
+        else {
+          const tb = await fetchTranslation(plainText, selected, origLang);
+          if (!tb) throw new Error('body-translation-empty');
+          textForListen = tb; cache[bodyKey]=tb; try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){}
+        }
+        if (!String(textForListen||'').trim()) textForListen = plainText;
+        // Sanity: a translation that is far shorter than the source is probably broken.
+        if (plainText.length > 80 && String(textForListen||'').trim().length < Math.max(40, Math.floor(plainText.length * 0.25))) {
+          throw new Error('translated-body-too-short');
+        }
+        // render translated as paragraphs
+        const paras = String(textForListen).split(/\n{2,}/).map(b => '<p dir="auto">' + String(b).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>').join('');
+        bodyHtmlToRender = '<div class="nr-body" dir="auto">' + (paras || ('<p>'+String(textForListen).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>')) + '</div>';
+      } catch(e) {
+        transFailed = true;
+        try {
+          let origHtml = '';
+          if (storedOrFullHtml) origHtml = '<div class="nr-body" dir="auto">' + storedOrFullHtml + '</div>';
+          else {
+            const paras0 = (a.body || []).map(b => '<p dir="auto">' + String(b).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>').join('');
+            origHtml = '<div class="nr-body" dir="auto">' + (paras0 || ('<p>' + String(orig).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>')) + '</div>';
+          }
+          if (bodyEl) bodyEl.innerHTML = origHtml + '<p class="tiny muted" style="margin-top:8px;font-family:system-ui,sans-serif;">Translation unavailable: ' + String(e && e.message || 'unknown').replace(/</g,'&lt;') + '. Showing original.</p>';
+          bodyHtmlToRender = origHtml;
+          textForListen = plainText;
+        } catch(e2) {
+          if (bodyEl) bodyEl.innerHTML = '<div class="nr-body" dir="auto"><p>' + String(plainText||orig||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p></div>';
+          textForListen = plainText;
+        }
+      }
+    }
+
+    // apply title
+    if (titleEl) { titleEl.textContent = displayTitle; titleEl.setAttribute('dir', rtl ? 'rtl' : 'ltr'); }
+    try { fs.setAttribute('dir', rtl?'rtl':'ltr'); fs.style.textAlign = rtl?'right':'left'; const art = fs.querySelector('article'); if(art){ art.setAttribute('dir', rtl?'rtl':'ltr'); } const ctl = document.getElementById('nr-controls'); if(ctl){ ctl.setAttribute('dir', rtl?'rtl':'ltr'); ctl.style.textAlign = rtl?'right':'left'; } } catch(e){}
+    // apply body
+    if (bodyEl) {
+      if (isTrans && !transFailed) {
+        bodyEl.innerHTML = bodyHtmlToRender;
+      } else if (isTrans && transFailed) {
+        // already shows error message
+      } else {
+        const fallbackExcerpt = (a.summary || a.heSummary || '').trim();
+        if (storedOrFullHtml) bodyEl.innerHTML = '<div class="nr-body" dir="auto">' + storedOrFullHtml + '</div>';
+        else {
+          const paras = (a.body||[]).map(b => '<p dir="auto">' + String(b).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>').join('');
+          const excerptHtml = fallbackExcerpt ? '<p dir="auto">' + String(fallbackExcerpt).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>' : '';
+          bodyEl.innerHTML = '<div class="nr-body" dir="auto">' + (paras || excerptHtml || ('<p>'+String(orig).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>')) + '</div>';
+          if (srcUrl) bodyEl.innerHTML += '<div style="margin-top:14px;text-align:center"><a class="nr-btn" style="display:inline-block;text-decoration:none" href="' + String(srcUrl).replace(/"/g,'&quot;') + '" target="_blank" rel="noopener">📖 ' + (NEWS_UI_LANG==='he'?'קרא את המאמר המלא באתר המקור':'Read the full article on the source site') + '</a></div>';
+        }
+      }
+      bodyEl.setAttribute('dir', rtl ? 'rtl' : 'ltr');
+      // hide broken images gracefully
+      try { bodyEl.querySelectorAll('img').forEach(im => { im.onerror = function(){ if(this.parentElement) this.parentElement.style.display='none'; }; if(!im.getAttribute('onerror')) im.setAttribute('onerror', "this.parentElement.style.display='none'"); }); } catch(e){}
+    }
+
+    // transliteration: for Arabic, switch body to Hebrew-letter transliteration (and back via toggle).
+    if (showHebTranslit) {
+      const sourceLang = selected === 'orig' ? origLang : selected;
+      const srcText = isTrans ? textForListen : plainText;
+      const _tr = await fetchHebTranslit(srcText, sourceLang);
+      const tl = _tr.text;
+      const tlErr = _tr.error;
+      const isArabic = String(sourceLang||'').toLowerCase() === 'ar';
+      if (tl) {
+        if (isArabic && bodyEl) {
+          // Replace Arabic body with Hebrew-letter transliteration (spoken Palestinian).
+          bodyEl.innerHTML = '<div class="nr-body" dir="rtl">' + String(tl).split(/\n{2,}/).map(p => '<p dir="rtl">' + String(p).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>').join('') + '</div>';
+          const note = document.createElement('div');
+          note.className = 'tiny muted';
+          note.style.cssText = 'margin-top:10px;font-family:system-ui,sans-serif;direction:rtl;text-align:right;';
+          note.textContent = 'מציג תעתיק עברי של ערבית מדוברת פלסטינית. בטל/י את "תעתיק עברי" כדי לחזור לכתב ערבי.';
+          bodyEl.appendChild(note);
+        } else {
+          const div = document.createElement('div');
+          div.className = 'nr-translit';
+          div.setAttribute('dir','rtl');
+          div.innerHTML = '<b>תעתיק עברי (הגייה):</b><div style="margin-top:4px;white-space:pre-wrap;line-height:1.8">' + String(tl).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
+          if (bodyEl) bodyEl.appendChild(div);
+        }
+      } else {
+        const div = document.createElement('div');
+        div.style.marginTop='16px';
+        div.className='tiny muted';
+        div.textContent = 'תעתיק עברי לא זמין כרגע.' + (tlErr ? ' (' + tlErr + ')' : '');
+        if (bodyEl) bodyEl.appendChild(div);
+      }
+    }
+
+    try { const tapLang = (selected === 'orig' ? (origLang||'en') : (selected||origLang||'en')); nrEnableWordTap(bodyEl, tapLang); } catch(e){}
+    window.__nrFullText = isTrans ? textForListen : plainText;
+    window.__nrFullArticle = full;
+  }
+
+  if (langSel) langSel.addEventListener('change', () => { hebTranslitCache=''; hebTranslitFor=''; cache.hebTranslit=''; cache.hebTranslitFor=''; renderBody(); });
+  if (cbTrans) cbTrans.addEventListener('change', () => { hebTranslitCache=''; hebTranslitFor=''; cache.hebTranslit=''; cache.hebTranslitFor=''; renderBody(); });
+  if (cbHeb) cbHeb.addEventListener('change', () => { hebTranslitCache=''; hebTranslitFor=''; cache.hebTranslit=''; cache.hebTranslitFor=''; renderBody(); });
+
   const playBtn = document.getElementById('nr-play');
   const stopBtn = document.getElementById('nr-stop');
-  if (playBtn) playBtn.addEventListener('click', () => {
-    const txt = (bodyEl ? (bodyEl.innerText || bodyEl.textContent || '') : orig).trim();
-    const locale = (langSel && langSel.value && langSel.value !== 'orig') ? langSel.value : 'en';
+  if (playBtn) playBtn.addEventListener('click', async () => {
+    const full = await loadFullArticle();
+    const plainText = window.__nrFullText || ((full && Array.isArray(full.textBlocks) && full.textBlocks.length) ? full.textBlocks.join(' ') : orig);
+    const chosen = langSel ? langSel.value : selected;
+    let txt = '';
+    let locale = origLang;
+    const hebOn = cbHeb ? cbHeb.checked : showHebTranslit;
+    if (hebOn) {
+      const srcText = (chosen !== 'orig' && showTrans) ? (cache['t_'+chosen] || plainText) : plainText;
+      const sourceLang = chosen !== 'orig' ? chosen : origLang;
+      const _tr2 = await fetchHebTranslit(srcText, sourceLang);
+      const tl = _tr2.text;
+      if (tl) { txt = tl; locale = 'he'; }
+      else {
+        if (chosen !== 'orig' && showTrans) {
+          const tkey = 't_'+chosen;
+          if (cache[tkey]) { txt = cache[tkey]; locale = chosen; }
+          else {
+            const t = await fetchTranslation(plainText, chosen, origLang);
+            txt = t || plainText;
+            locale = t ? chosen : origLang;
+          }
+        } else {
+          txt = plainText;
+          locale = chosen !== 'orig' ? chosen : origLang;
+        }
+      }
+    } else {
+      if (chosen !== 'orig' && showTrans) {
+        const tkey = 't_'+chosen;
+        if (cache[tkey]) { txt = cache[tkey]; locale = chosen; }
+        else {
+          const t = await fetchTranslation(plainText, chosen, origLang);
+          txt = t || plainText;
+          locale = t ? chosen : origLang;
+        }
+      } else {
+        txt = plainText;
+        locale = chosen !== 'orig' ? chosen : origLang;
+      }
+    }
     if (!txt) return;
     if (typeof stopSpeaking === 'function') stopSpeaking();
     if (typeof speak === 'function') speak(txt, undefined, { locale });
   });
   if (stopBtn) stopBtn.addEventListener('click', () => { if (typeof stopSpeaking === 'function') stopSpeaking(); });
+
   renderBody();
 }
+
 const NEWS_LANGS = [{code:'en',label:'English'},{code:'he',label:'Hebrew'},{code:'fr',label:'French'},{code:'es',label:'Spanish'},{code:'ar',label:'Arabic'},{code:'de',label:'German'},{code:'ru',label:'Russian'},{code:'it',label:'Italian'},{code:'pt',label:'Portuguese'},{code:'nl',label:'Dutch'},{code:'pl',label:'Polish'},{code:'tr',label:'Turkish'},{code:'ja',label:'Japanese'},{code:'ko',label:'Korean'},{code:'zh-CN',label:'Chinese (Simplified)'},{code:'hi',label:'Hindi'},{code:'bn',label:'Bengali'},{code:'th',label:'Thai'},{code:'vi',label:'Vietnamese'},{code:'id',label:'Indonesian'},{code:'ms',label:'Malay'},{code:'sv',label:'Swedish'},{code:'no',label:'Norwegian'},{code:'da',label:'Danish'},{code:'fi',label:'Finnish'},{code:'cs',label:'Czech'},{code:'ro',label:'Romanian'},{code:'hu',label:'Hungarian'},{code:'el',label:'Greek'},{code:'uk',label:'Ukrainian'},{code:'fa',label:'Persian'}];
 function translitToLatin(text){
   const heToLat = {'א':'a','ב':'b','ג':'g','ד':'d','ה':'h','ו':'v','ז':'z','ח':'ch','ט':'t','י':'y','כ':'k','ך':'k','ל':'l','מ':'m','ם':'m','נ':'n','ן':'n','ס':'s','ע':'a','פ':'p','ף':'f','צ':'ts','ץ':'ts','ק':'k','ר':'r','ש':'sh','ת':'t'};
@@ -11885,14 +12699,14 @@ function translitToLatin(text){
   }
   return out;
 }
-const NEWS_TOPICS = ['history','archaeology','science','politics','culture','languages','education','technology','environment','middle-east','world-affairs','animals','nature','space','health','economics'];
-const NEWS_SOURCES = ['nasa','bbc-world','guardian-science','smithsonian-history','lemonde','haaretz-headlines','haaretz','arxiv-physics','arxiv-cs','arxiv-eess','x-twitter'];
+const NEWS_TOPICS = ['animals','nature','history','technology','science','biology','psychology','longevity','pop-science','archaeology'];
+const NEWS_SOURCES = ['sciencedaily','livescience','smithsonian','natgeo','newscientist','bbc-science','physorg-life','archaeology-mag','haaretz-coil','haaretz-com','haaretz-headlines','haaretz','x-twitter'];
 const TRANSLIT_SYSTEMS = [{id:'he',label:'Hebrew',ex:'שלום'},{id:'ar',label:'Arabic',ex:'مرحبا'},{id:'ru',label:'Russian (Cyrillic)',ex:'Привет'},{id:'el',label:'Greek',ex:'Γεια'}];
 function newsTranslitPreview(sysId){ const s=TRANSLIT_SYSTEMS.find(x=>x.id===sysId); if(!s) return ''; try { const tl=translitToLatin(s.ex); return tl&&tl!==s.ex?tl:s.ex; } catch(e){ return s.ex; } }
 async function openNewsInterests(){
   let cur = { topics:[], keywords:[], languages:['en','he','fr'], preferredSources:[], blockedSources:[], transliteration:{enabled:true,scope:'nonlatin',position:'under',systems:['he','ar','ru','el']} };
   try { const loc=JSON.parse(localStorage.getItem('news.interests.local')||'null'); if(loc) cur=Object.assign(cur,loc); } catch(e){}
-  try { if(window.apiSync?.newsInterestsGet) { const r=await window.apiSync.newsInterestsGet(); if(r) cur=Object.assign(cur,r); } } catch(e){}
+  try { if(window.apiSync?.newsInterestsGet) { const r=await window.apiSync.newsInterestsGet(); if(r){ const src = (r.interests && typeof r.interests==='object') ? r.interests : r; cur=Object.assign(cur,src); } } } catch(e){}
   const t = cur.transliteration||{};
   const chip=(cls,val,label,checked)=>'<button type="button" class="chip '+(checked?'active':'')+'" data-'+cls+'="'+escA(val)+'" style="min-height:36px">'+esc(label)+'</button>';
   const box=document.createElement('div');
@@ -11916,6 +12730,10 @@ async function openNewsInterests(){
     + '<div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm" id="ni-save">Save</button><button class="btn sm ghost" data-act="ni-reset">Reset defaults</button><button class="btn sm ghost" data-close>Cancel</button></div>'
     + '<div id="ni-status" class="tiny muted" style="margin-top:6px"></div>';
   openModal(box.innerHTML);
+  // bind chip toggles on the live DOM (modal content is now in document)
+  document.querySelectorAll('[data-topic],[data-lang],[data-pref],[data-block]').forEach(b=>{
+    b.addEventListener('click', (e)=>{ e.preventDefault(); b.classList.toggle('active'); updateCounts(); });
+  });
   function countSelected(sel){ return document.querySelectorAll(sel+'.active, '+sel+' input:checked').length; }
   function updateCounts(){
     const tc = document.querySelectorAll('#ni-topics .active, #ni-topics input:checked').length;
@@ -11927,10 +12745,7 @@ async function openNewsInterests(){
     const sys = (Array.from(document.querySelectorAll('[data-tlsys]:checked')).map(c=>c.dataset.tlsys))[0] || 'he';
     const p=document.getElementById('ni-tl-preview'); if(p) p.textContent = newsTranslitPreview(sys);
   }
-  // chip toggles
-  box.querySelectorAll('[data-topic],[data-lang],[data-pref],[data-block]').forEach(b=>{
-    b.addEventListener('click', (e)=>{ e.preventDefault(); b.classList.toggle('active'); updateCounts(); });
-  });
+  // chip toggles (bound after modal opens; see below)
   document.querySelectorAll('[data-tlsys]').forEach(c=>c.addEventListener('change', updatePreview));
   // select all/clear
   const wire=(allSel,clearSel,containerSel)=>{
@@ -12736,6 +13551,22 @@ export default {
   },
 };`;
 
+function renderAdminServer(){
+  const isHe = true;
+  return `
+    <div class="card" style="margin-top:12px">
+      <h3 style="margin:0 0 8px">🖥️ סטטוס שרת</h3>
+      <p class="small muted">Build: ${APP_BUILD} · SW: ${APP_SW}</p>
+      <p class="small muted">עדכון אפליקציה: <button class="btn sm ghost" data-act="update-app">עדכן</button></p>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3 style="margin:0 0 8px">📰 רענון חדשות</h3>
+      <p class="small muted">משוך כתבות חדשות מהמקורות (כולל Google News ו-Haaretz).</p>
+      <button class="btn sm primary" data-act="admin-news-refresh">🔄 רענן חדשות</button>
+    </div>
+  `;
+}
+
 function renderAdminAiModels(){
   if(ADMIN_AI_BUSY&&!ADMIN_AI_MODELS) return '<p class="small muted">טוען הגדרות AI…</p>';
   if(!ADMIN_AI_MODELS) return `<p class="small muted">${esc(ADMIN_AI_ERROR||'הגדרות המודלים עדיין לא נטענו.')}</p>`;
@@ -13350,7 +14181,6 @@ function pageAdmin(){
       <div class="row" style="margin-inline-start:auto; gap:6px; flex-wrap:wrap">
         <button class="btn sm ghost" data-go="#/home">🏠 תצוגת תלמיד</button>
         <button class="btn sm ghost" data-go="#/news">📰 חדשות</button>
-        <button class="btn sm ghost" data-act="news-notif-open">🔔 התראות</button>
         <button class="btn sm ghost" data-act="admin-refresh">🔄 רענון</button>
         <button class="btn sm danger" data-act="admin-logout">יציאה</button>
       </div>
@@ -13363,9 +14193,10 @@ function pageAdmin(){
       <button class="${ADMIN_TAB==='lesson-plan'?'active':''}" data-act="admin-tab" data-tab="lesson-plan">📚 מערכי שיעור</button>
       <button class="${ADMIN_TAB==='whatsapp'?'active':''}" data-act="admin-tab" data-tab="whatsapp">📱 דוחות להורים וואטסאפ${waAlertCount?` (${waAlertCount})`:''}</button>
       <button class="${ADMIN_TAB==='ai'?'active':''}" data-act="admin-tab" data-tab="ai">🤖 הגדרות מודלי AI</button>
+      <button class="${ADMIN_TAB==='server'?'active':''}" data-act="admin-tab" data-tab="server">🖥️ שרת וחדשות</button>
     </div>
 
-    ${ADMIN_TAB==='ai'?renderAdminAiModels():ADMIN_TAB==='whatsapp'?renderAdminWhatsApp():ADMIN_TAB==='lesson-plan'?(window.LAMDA_ADMIN_LESSON_PLAN?.renderAdminLessonPlan(allStudents)||'<div class="card"><p class="small muted">טוען מערך שיעור…</p></div>'):`
+    ${ADMIN_TAB==='ai'?renderAdminAiModels():ADMIN_TAB==='whatsapp'?renderAdminWhatsApp():ADMIN_TAB==='lesson-plan'?(window.LAMDA_ADMIN_LESSON_PLAN?.renderAdminLessonPlan(allStudents)||'<div class="card"><p class="small muted">טוען מערך שיעור…</p></div>'):ADMIN_TAB==='server'?renderAdminServer():`
       ${ADMIN_LOADING&&!ADMIN_STUDENTS?'<div class="card"><p class="small muted">טוען נתוני התקדמות תלמידים…</p></div>':`
         <div class="admin-summary-grid">
           <div class="admin-summary-item"><b>${avgProgress}%</b><span>התקדמות ממוצעת</span></div>
@@ -14249,7 +15080,7 @@ function renderSyncPanel(){
   const enabled=cloudReady();
   const account=window.apiSync&&window.apiSync.user?window.apiSync.user():null;
   const storage=window.apiSync?.storage?.()||'local';
-  const isCloud=storage==='netlify-blobs'||storage==='supabase';
+  const isCloud=storage==='cloudflare-d1';
   const badge=enabled
     ?isCloud
       ?'<span class="tag lime" id="sync-badge">✅ מסונכרן בענן</span>'
@@ -14436,7 +15267,7 @@ function closeModal(){
   const wasDiagnostic = DIAGNOSTIC_OPEN && ONBOARDING_STATE && ONBOARDING_STATE.diagnosticOnly && ONBOARDING_STATE.step !== 4;
   if(o){ o.hidden=true; o.innerHTML=''; o.style.display=''; }
   document.body.style.overflow='';
-  if(wasDiagnostic){ try{ sessionStorage.setItem('placementDismissed','1'); }catch(e){} }
+  // keep routing available; result recorded via markAssessmentDone
   DIAGNOSTIC_OPEN=false;
 }
 
@@ -14485,7 +15316,9 @@ function updateNav(){
   $$('.top-nav-tab').forEach(b=>b.classList.toggle('active',b.dataset.nav===activeNav));
   $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.nav===activeNav));
   const isLearner=Boolean(window.apiSync?.user?.());
-  const isAvivOrAdmin = (typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || String(window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV' || String(window.apiSync?.user?.()?.username||'').toUpperCase()==='AVIV';
+  const _nu = window.apiSync?.user?.() || {};
+  const _isAviv = (_nu.username==='אביב' || String(_nu.key||'').toUpperCase()==='AVIV' || String(_nu.id||'').toUpperCase()==='AVIV' || String(_nu.username||'').toUpperCase()==='AVIV');
+  const isAvivOrAdmin = (typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || _isAviv;
   $$('[data-nav="admin"]').forEach(button=>button.classList.toggle('hide',isLearner && !isAvivOrAdmin));
   $$('[data-aviv-only="1"]').forEach(button=>button.classList.toggle('hide',!isAvivOrAdmin));
   const showAlefBet=CURRENT_LEARNER_PROFILE.learningLanguage==='Hebrew';
@@ -14567,7 +15400,9 @@ function urlBase64ToUint8Array(base64String){
 function updatePushBanner(){
   const banner=document.getElementById('push-enable-banner');
   if(!banner) return;
-  const isAvivOrAdmin = (typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || String(window.apiSync?.user?.()?.id||'').toUpperCase()==='AVIV' || String(window.apiSync?.user?.()?.username||'').toUpperCase()==='AVIV';
+  const _nu = window.apiSync?.user?.() || {};
+  const _isAviv = (_nu.username==='אביב' || String(_nu.key||'').toUpperCase()==='AVIV' || String(_nu.id||'').toUpperCase()==='AVIV' || String(_nu.username||'').toUpperCase()==='AVIV');
+  const isAvivOrAdmin = (typeof window.adminApi?.isEnabled === 'function' && window.adminApi.isEnabled()) || _isAviv;
   const perm=notificationPermission();
   const dismissed=localStorage.getItem('pushBannerDismissed')==='1';
   const show = isAvivOrAdmin && perm==='default' && !dismissed;
@@ -14670,6 +15505,142 @@ function personalizedCoursePendingHTML(){
     </div>
   </section>`;
 }
+/* ================= Maayan exam prep module ================= */
+function isMaayanStudent(){
+  try{
+    return S.name==='מעיין' || (CURRENT_LEARNER_PROFILE && CURRENT_LEARNER_PROFILE.id==='MAAYAN') || (window.apiSync && window.apiSync.user && (String(window.apiSync.user().username||'').toUpperCase()==='MAAYAN' || String(window.apiSync.user().id||'').toUpperCase()==='MAAYAN'));
+  }catch(e){ return false; }
+}
+function renderMaayanExamHomeCard(){
+  return `<div class="card flat" style="margin:14px 0;border-color:rgba(236,72,153,.5);background:linear-gradient(135deg,rgba(236,72,153,.12),rgba(245,158,11,.08))">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <b class="small">📝 הכנה למבחן באנגלית — 28.12.2026</b>
+        <div class="tiny muted" style="margin-top:3px">הכנה ממוקדת לכיתה ה׳: Pronouns, to be, There is/are + אוצר מילים. ${MAAYAN_PREP_TOTAL()} תרגילים + מבחן דמה.</div>
+      </div>
+      <button type="button" class="btn primary" data-go="#/maayan-exam">▶ התחל הכנה</button>
+    </div>
+  </div>`;
+}
+function MAAYAN_PREP_TOTAL(){ try{ return (window.MAAYAN_EXAM_PREP && window.MAAYAN_EXAM_PREP.totalExercises) || 0; }catch(e){return 0;} }
+let MAAYAN_PREP = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false };
+function maayanPrepReset(){ MAAYAN_PREP = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false }; }
+function pageMaayanExamPrep(){
+  if(!isMaayanStudent()){
+    return `<div class="page"><div class="card"><h3>המודול הזה זמין רק למעיין</h3><p class="small muted">This page is for Maayan only.</p><button class="btn ghost" data-go="#/home">לבית</button></div></div>`;
+  }
+  const data = window.MAAYAN_EXAM_PREP;
+  if(!data){ return `<div class="page"><div class="card"><h3>המודול לא נטען</h3><p class="small muted">רענן את הדף.</p><button class="btn ghost" data-go="#/home">לבית</button></div></div>`; }
+  const st = MAAYAN_PREP;
+  if(!st.sectionId){
+    const secs = data.sections.map(s=>`
+      <div class="card" style="margin:8px 0;padding:12px">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <b>${s.titleHe}</b>
+            <div class="tiny muted">${s.descHe} · ${s.exercises.length} תרגילים</div>
+          </div>
+          <button class="btn xs primary" data-act="maayan-section" data-sec="${s.id}">▶ התחל</button>
+        </div>
+      </div>`).join('');
+    const vocabTable = data.words.map(w=>`<tr><td dir="ltr" style="font-weight:700">${w.en}</td><td>${w.he}</td><td>${w.posHe}</td><td dir="ltr" class="tiny">${w.ex}</td></tr>`).join('');
+    const summary = (data.studySummary.points||[]).map(p=>`<li>${p}</li>`).join('');
+    return `<div class="page">
+      <div class="page-head"><button class="back" data-go="#/home">→</button><div><h1 class="page-title">📝 הכנה למבחן באנגלית — 28.12</h1><div class="tiny muted">מעיין · כיתה ה׳ · ${data.totalExercises} תרגילים + ${data.mockCount} שאלות מבחן דמה</div></div></div>
+      <div class="card flat" style="margin-bottom:12px">
+        <b>סיכום: ${data.studySummary.titleHe}</b>
+        <ul style="margin:6px 0 0 0;padding-inline-start:20px;line-height:1.7">${summary}</ul>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <b>אוצר מילים לתרגול (כיתה ה׳)</b>
+        <div style="overflow:auto;margin-top:8px">
+          <table style="width:100%;border-collapse:collapse;font-size:.9rem">
+            <thead><tr><th style="text-align:left;padding:4px">English</th><th style="text-align:right;padding:4px">עברית</th><th style="text-align:right;padding:4px">חלק דיבר</th><th style="text-align:left;padding:4px">Example</th></tr></thead>
+            <tbody>${vocabTable}</tbody>
+          </table>
+        </div>
+        <p class="tiny muted" style="margin-top:8px">הערה: ההודעה מבית הספר ביקשה אוצר מילים מעמודים 18-29 בספר. אין לנו את הספר, לכן המודול בנוי על אוצר מילים בסיסי מתאים לכיתה ה׳ סביב נושאי הדקדוק. אם תשלח/י צילום של העמודים, נוסיף את הרשימה המדויקת.</p>
+      </div>
+      <h3 style="margin:12px 0 6px">בחר נושא לתרגול</h3>
+      ${secs}
+    </div>`;
+  }
+  const sec = data.sections.find(s=>s.id===st.sectionId);
+  if(!sec){ maayanPrepReset(); return pageMaayanExamPrep(); }
+  const ex = sec.exercises[st.idx];
+  const isMock = !!sec.isMock;
+  if(st.finished){
+    const score = st.total? Math.round((st.correct/st.total)*100) : 0;
+    return `<div class="page">
+      <div class="page-head"><button class="back" data-go="#/maayan-exam" data-act="maayan-back">→</button><div><h1 class="page-title">${sec.titleHe}</h1></div></div>
+      <div class="card result-hero" style="text-align:center">
+        <div style="font-size:2.4rem">${score>=80?'🏆':score>=60?'🎯':'🌱'}</div>
+        <div class="result-score">${score}</div>
+        <h2>${score>=80?'מצוין!':score>=60?'עבודה טובה':'בסיס טוב – ממשיכים'}</h2>
+        <p class="muted small">${st.correct} מתוך ${st.total} נכונות.</p>
+        <div class="row" style="justify-content:center;margin-top:14px;gap:8px">
+          <button class="btn primary" data-act="maayan-retry">🔁 נסה שוב</button>
+          <button class="btn ghost" data-go="#/maayan-exam" data-act="maayan-back">📋 חזרה לרשימה</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  const progress = `${st.idx+1} מתוך ${sec.exercises.length}`;
+  return `<div class="page">
+    <div class="page-head"><button class="back" data-go="#/maayan-exam" data-act="maayan-back">→</button><div><h1 class="page-title" style="font-size:1.1rem">${sec.titleHe}</h1><div class="tiny muted">${progress}${isMock?' · מבחן דמה':''}</div></div>
+      ${isMock?`<span class="tag lime" style="margin-inline-start:auto">${st.correct} נכונות</span>`:''}</div>
+    <div id="maayan-ex-host"></div>
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+      <button class="btn sm ghost" data-act="maayan-prev" ${st.idx===0?'disabled':''}>← הקודם</button>
+      <button class="btn sm primary" data-act="maayan-next">הבא →</button>
+      ${isMock?'':`<button class="btn sm ghost" data-act="maayan-back">סיום</button>`}
+    </div>
+  </div>`;
+}
+function mountMaayanExamPrep(){
+  const st = MAAYAN_PREP;
+  const data = window.MAAYAN_EXAM_PREP;
+  if(!data || st.sectionId===null || st.finished) return;
+  const sec = data.sections.find(s=>s.id===st.sectionId);
+  if(!sec) return;
+  const host = document.getElementById('maayan-ex-host');
+  if(!host) return;
+  const ex = sec.exercises[st.idx];
+  if(!ex) return;
+  const isMock = !!sec.isMock;
+  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length };
+  mountExercise(host, ex, ctx);
+}
+document.addEventListener('click', function(e){
+  const t = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  if(!t) return;
+  const act = t.getAttribute('data-act');
+  if(act==='maayan-section'){
+    const sec = t.getAttribute('data-sec');
+    MAAYAN_PREP.sectionId = sec;
+    MAAYAN_PREP.idx = 0;
+    MAAYAN_PREP.correct = 0;
+    MAAYAN_PREP.total = 0;
+    MAAYAN_PREP.finished = false;
+    const d = window.MAAYAN_EXAM_PREP;
+    const s = d.sections.find(x=>x.id===sec);
+    MAAYAN_PREP.total = s ? s.exercises.length : 0;
+    MAAYAN_PREP.mock = !!(s && s.isMock);
+    render();
+  }
+  if(act==='maayan-back'){ maayanPrepReset(); render(); }
+  if(act==='maayan-retry'){ MAAYAN_PREP.idx=0; MAAYAN_PREP.correct=0; MAAYAN_PREP.finished=false; render(); }
+  if(act==='maayan-prev'){ if(MAAYAN_PREP.idx>0){ MAAYAN_PREP.idx--; render(); } }
+  if(act==='maayan-next'){
+    const d = window.MAAYAN_EXAM_PREP;
+    const sec = d.sections.find(s=>s.id===MAAYAN_PREP.sectionId);
+    if(!sec) return;
+    try{ if(window.QS && window.QS.answered){ if(window.QS.correct === true) MAAYAN_PREP.correct++; } }catch(e){}
+    if(MAAYAN_PREP.idx < sec.exercises.length-1){ MAAYAN_PREP.idx++; render(); }
+    else { MAAYAN_PREP.finished = true; render(); }
+  }
+}, true);
+
 /* ================= Hadar exam prep module ================= */
 function isHadarStudent(){
   try{
@@ -14870,6 +15841,7 @@ function render(){
     else if(root==='stats') html=pageStats();
     else if(root==='news') html=pageNews();
     else if(root==='hadar-exam') html=pageHadarExamPrep();
+    else if(root==='maayan-exam') html=pageMaayanExamPrep();
     else if(root==='admin') html=pageAdmin();
     else if(root==='exam') html=pageExam();
     else if(root==='import'){ handleImportRoute(p.slice(1).join('/')); return; }
@@ -14898,7 +15870,8 @@ function render(){
     if(root==='drill') mountDrill();
     if(root==='speak') {} // rendered directly
     if(root==='exam') mountExam();
-    if(root==='hadar-exam') mountHadarExamPrep();
+         if(root==='hadar-exam') mountHadarExamPrep();
+     if(root==='maayan-exam') mountMaayanExamPrep();
     if(root==='chat' && typeof mountChat==='function') mountChat();
     if(root==='admin'&&window.adminApi?.isEnabled()&&!ADMIN_STUDENTS) loadAdminDashboard();
     if(root==='admin'&&!window.adminApi?.isEnabled()){ setTimeout(()=>$('#admin-username')?.focus(),0); }
@@ -15188,9 +16161,16 @@ async function handleGlobalClick(e){
   if(lpAddPrompt){ window.LAMDA_ADMIN_LESSON_PLAN?.handleQuickPromptChip(lpAddPrompt.dataset.lpAddPrompt); return; }
   const lpAct=e.target.closest('[data-lp-act]');
   if(lpAct && window.LAMDA_ADMIN_LESSON_PLAN?.handleAction(lpAct, ADMIN_STUDENTS||[], adminLessonPlanHelpers())) return;
-  const act=e.target.closest('[data-act]');
+  let act=e.target.closest('[data-act]');
+  if(!act){
+    const card=e.target.closest('.nk-news-clickable[data-id]');
+    if(card && !e.target.closest('a[href],button,input,select,textarea,label')) {
+      act = card;
+      if(!act.dataset.act) act.dataset.act = 'news-open';
+    }
+  }
   if(!act) return;
-  const a=act.dataset.act;
+  const a=act.dataset.act || (act.classList.contains('nk-news-clickable') ? 'news-open' : '');
   switch(a){
     case 'card-flip': flipCurrentCard(); break;
     case 'card-rate': rateCurrentCard(act.dataset.grade); break;
@@ -15268,6 +16248,7 @@ async function handleGlobalClick(e){
       break;
     }
     case 'student-login': submitStudentLogin(); break;
+    case 'google-signin': submitGoogleLogin(); break;
     case 'nav-back': goBack(); break;
     case 'student-login-open': openStudentLogin(); break;
     case 'student-signup-open': openStudentSignup(); break;
@@ -15327,7 +16308,7 @@ async function handleGlobalClick(e){
     case 'onboarding-next-quiz': handleOnboardingNextQuiz(); break;
     case 'onboarding-submit-registration': handleOnboardingSubmitRegistration(); break;
     case 'diagnostic-start-quiz': ONBOARDING_STATE.step=3; ONBOARDING_STATE.quizIndex=0; renderOnboardingModal(); break;
-    case 'diagnostic-dismiss': try{ sessionStorage.setItem('placementDismissed','1'); }catch(e){} DIAGNOSTIC_OPEN=false; closeModal(); break;
+    case 'diagnostic-dismiss': DIAGNOSTIC_OPEN=false; closeModal(); break;
     case 'password-setup-open': openPasswordSetup('', act.dataset.mode||'create'); break;
     case 'password-mode-switch': openPasswordSetup('', act.dataset.mode||'create'); break;
     case 'student-request-reset': submitForgotPasswordRequest(); break;
@@ -15364,16 +16345,19 @@ async function handleGlobalClick(e){
     case 'admin-advance-adapted': adminAdvanceStudentAdapted(act.dataset.key, act); break;
     case 'admin-advance-progressed-all': advanceAllProgressedStudents(act); break;
     case 'admin-refresh': ADMIN_STUDENTS=null; ADMIN_AI_MODELS=null; ADMIN_AI_ERROR=''; ADMIN_WA_DATA=null; ADMIN_WA_ERROR=''; render(); loadAdminDashboard(); break;
+    case 'admin-news-refresh': (async()=>{ try { const r = await window.apiSync.newsRefresh(); alert('News refresh: ' + (r && r.added != null ? r.added + ' added, ' + r.total + ' total' : 'done')); } catch(e){ alert('Refresh failed: ' + (e && e.message || e)); } })(); break;
     case 'open-parent-phones-modal': openParentPhonesModal(); break;
     case 'save-parent-phones-modal': saveStudentParentPhonesFrom('modal-parent', true); break;
     case 'save-student-parent-phones': saveStudentParentPhonesFrom('set-parent', false); break;
     case 'retake-diagnostic': { closeModal(); const __lang=CURRENT_LEARNER_PROFILE?.learningLanguage||'English'; DIAGNOSTIC_OPEN=true; openDiagnosticPlacement(__lang); break; }
     case 'diagnostic-finish': { await handleDiagnosticSubmit(); break; }
     case 'news-search': { NEWS_Q = document.getElementById('news-q')?.value||''; render(); break; }
+    case 'news-ui-lang': { applyNewsUiLang(document.getElementById('news-ui-lang')?.value||'he'); render(); break; }
     case 'news-bookmark': { if(window.apiSync?.newsBookmark) await window.apiSync.newsBookmark(act.dataset.id); render(); break; }
     case 'news-markread': { if(window.apiSync?.newsMarkRead) await window.apiSync.newsMarkRead(act.dataset.id); render(); break; }
     case 'news-interests': { openNewsInterests(); break; }
-    case 'news-open': { try{ const r=await window.apiSync.newsFeed({}); const a=(r.articles||[]).find(x=>x.id===act.dataset.id); if(a){ openNewsReader(a); if(window.apiSync?.newsMarkRead) window.apiSync.newsMarkRead(a.id); } }catch(e){ toast('Cannot open article'); } break; }
+    case 'news-open': { try{ let a=(NEWS_ARTICLES||[]).find(x=>String(x.id)===String(act.dataset.id)); if(!a){ try{ const r=await window.apiSync.newsFeed({}); a=(r.articles||[]).find(x=>String(x.id)===String(act.dataset.id)); }catch(e){} } if(a){ openNewsReader(a); if(window.apiSync?.newsMarkRead) window.apiSync.newsMarkRead(a.id).catch(()=>{}); } else { toast('Article not found. Refresh the feed.'); } }catch(e){ toast('Cannot open article'); console.error('[news-open]',e); } break; }
+    case 'news-listen': { try{ let a=(NEWS_ARTICLES||[]).find(x=>String(x.id)===String(act.dataset.id)); if(!a){ try{ const r=await window.apiSync.newsFeed({}); a=(r.articles||[]).find(x=>String(x.id)===String(act.dataset.id)); }catch(e){} } if(a){ let text=''; try { const rr=await fetch('/api/news/article?url='+encodeURIComponent(a.source?.url||a.sourceUrl||''),{headers:{Authorization:'Bearer '+(localStorage.getItem('auth_token')||'')}}); if(rr.ok){const j=await rr.json(); if(j&&j.article&&Array.isArray(j.article.textBlocks)&&j.article.textBlocks.length) text=j.article.textBlocks.join(' '); } }catch(e){} if(!text) text = a.spokenText || ((a.body&&a.body.length?a.body.join(' '):a.summary)||a.title||''); if(window.speakText) window.speakText(text, a.originalLang||'en'); else toast('Audio not available'); } else { toast('Article not found. Refresh the feed.'); } }catch(e){ toast('Cannot play audio'); console.error('[news-listen]',e); } break; }
     case 'dismiss-parent-prompt':
       try{ sessionStorage.setItem('lamda_parent_prompt_dismissed','1'); }catch{}
       closeModal();

@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { createApp, runAutoProgressSweep } from '../../server/app.js';
-import { setCloudflareKvStore, setCloudflareD1 } from '../../server/storage.js';
+import { setCloudflareD1 } from '../../server/storage.js';
 import { callApp } from './_express-adapter.js';
 
 let app = null;
@@ -31,13 +31,11 @@ export async function onRequest(context) {
         process.env[key] = val;
       }
     }
-    if (env.GEFEN_KV) {
-      setCloudflareKvStore(env.GEFEN_KV);
-    } else if (env.KV) {
-      setCloudflareKvStore(env.KV);
-    }
     if (env.DB) {
       setCloudflareD1(env.DB);
+    }
+    if (env.AI) {
+      globalThis.__CF_AI = env.AI;
     }
   }
 

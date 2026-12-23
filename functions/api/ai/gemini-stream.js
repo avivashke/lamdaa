@@ -1,5 +1,5 @@
 import { resolveGeminiStreamRequest, streamGeminiTokens } from '../../../server/app.js';
-import { setCloudflareKvStore, setCloudflareD1 } from '../../../server/storage.js';
+import { setCloudflareD1 } from '../../../server/storage.js';
 
 function syncEnv(env) {
   if (!env) return;
@@ -13,8 +13,6 @@ function syncEnv(env) {
       process.env[key] = val;
     }
   }
-  if (env.GEFEN_KV) setCloudflareKvStore(env.GEFEN_KV);
-  else if (env.KV) setCloudflareKvStore(env.KV);
   if (env.DB) setCloudflareD1(env.DB);
 }
 
