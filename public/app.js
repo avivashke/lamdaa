@@ -14133,6 +14133,7 @@ function pageAdmin(){
         </form>
         <div class="auth-divider"><span>או</span></div>
         <div class="auth-secondary">
+          <button type="button" class="btn ghost wide" id="admin-google-signin-btn" data-act="admin-google-signin">🔐 כניסה עם Google</button>
           <button type="button" class="btn ghost wide" data-go="#/home">חזרה לאפליקציה</button>
         </div>
         <p class="tiny muted auth-foot">חשבון האדמין מוגדר כסוד בשרת ואינו אחד מחשבונות התלמידים · אפשר ללחוץ Enter לכניסה.</p>
@@ -14147,6 +14148,7 @@ function pageAdmin(){
 
   const allStudents=ADMIN_STUDENTS||[];
   const adminName=window.adminApi.user()?.displayName||'אביב';
+  const adminGoogleLink = window._adminGoogleLinkCache || null;
   const activeTodayCount=allStudents.filter(s=>s.activeToday).length;
   const readyCount=allStudents.filter(s=>s.readyForContinuation).length;
   const avgProgress=allStudents.length
@@ -14176,6 +14178,12 @@ function pageAdmin(){
     <div class="page-head">
       <div>
         <h1 class="page-title">🛡️ דשבורד התקדמות · ${esc(adminName)}</h1>
+        <div class="card flat" style="margin-bottom:12px;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="small">Google account:</span>
+          <span id="admin-google-link-status" class="small muted">loading…</span>
+          <button class="btn xs primary" data-act="admin-google-connect" id="admin-google-connect-btn">🔐 Connect Google</button>
+          <button class="btn xs ghost" data-act="admin-google-disconnect" id="admin-google-disconnect-btn" style="display:none">Unlink</button>
+        </div>
         <p class="page-sub">מעקב מלא אחרי התקדמות התלמידים, יחידות, דיוק, דוחות וואטסאפ ומודולי המשך.</p>
       </div>
       <div class="row" style="margin-inline-start:auto; gap:6px; flex-wrap:wrap">
@@ -14759,6 +14767,90 @@ async function submitAdminLogin(){
     render();
   }
 }
+async function loadAdminGoogleLinkStatus(){
+  try {
+    const r = await window.apiSync.adminGetGoogleLink();
+    const statusEl = document.getElementById('admin-google-link-status');
+    const connectBtn = document.getElementById('admin-google-connect-btn');
+    const disconnectBtn = document.getElementById('admin-google-disconnect-btn');
+    if(statusEl) statusEl.textContent = r.linked ? ('Linked: ' + (r.email||'Google account')) : 'Not linked';
+    if(connectBtn) connectBtn.style.display = r.linked ? 'none' : '';
+    if(disconnectBtn) disconnectBtn.style.display = r.linked ? '' : 'none';
+  } catch(e) {}
+}
+async function submitAdminGoogleConnect(){
+  try {
+    await ensureGoogle();
+    window.google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: async (resp) => {
+      try {
+        const token = resp && resp.credential;
+        if(!token) throw new Error('Missing Google credential');
+        const r = await window.apiSync.adminLinkGoogle(token);
+        toast(r.message || 'Google account linked.');
+        await loadAdminGoogleLinkStatus();
+      } catch(e){ toast(e?.message || 'Linking failed.'); }
+    }});
+    window.google.accounts.id.prompt();
+  } catch(e){ toast('Could not load Google Sign-In.'); }
+}
+async function submitAdminGoogleDisconnect(){
+  try {
+    const r = await window.apiSync.adminUnlinkGoogle();
+    toast(r.message || 'Google account unlinked.');
+    await loadAdminGoogleLinkStatus();
+  } catch(e){ toast(e?.message || 'Unlinking failed.'); }
+}
+async function loadStudentGoogleLinkStatus(){
+  try {
+    const r = await window.apiSync.getGoogleLink();
+    const statusEl = document.getElementById('student-google-link-status');
+    const connectBtn = document.getElementById('student-google-connect-btn');
+    const disconnectBtn = document.getElementById('student-google-disconnect-btn');
+    if(statusEl) statusEl.textContent = r.linked ? ('Linked: ' + (r.email||'Google account')) : 'Not linked';
+    if(connectBtn) connectBtn.style.display = r.linked ? 'none' : '';
+    if(disconnectBtn) disconnectBtn.style.display = r.linked ? '' : 'none';
+  } catch(e) {}
+}
+async function submitStudentGoogleConnect(){
+  try {
+    await ensureGoogle();
+    window.google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: async (resp) => {
+      try {
+        const token = resp && resp.credential;
+        if(!token) throw new Error('Missing Google credential');
+        const r = await window.apiSync.linkGoogle(token);
+        toast(r.message || 'Google account linked.');
+        await loadStudentGoogleLinkStatus();
+      } catch(e){ toast(e?.message || 'Linking failed.'); }
+    }});
+    window.google.accounts.id.prompt();
+  } catch(e){ toast('Could not load Google Sign-In.'); }
+}
+async function submitStudentGoogleDisconnect(){
+  try {
+    const r = await window.apiSync.unlinkGoogle();
+    toast(r.message || 'Google account unlinked.');
+    await loadStudentGoogleLinkStatus();
+  } catch(e){ toast(e?.message || 'Unlinking failed.'); }
+}
+async function submitAdminGoogleLogin(){
+  try{
+    await ensureGoogle();
+    window.google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: async (resp) => {
+      try{
+        const token = resp && resp.credential;
+        if(!token) throw new Error('Missing Google credential');
+        const result = await window.apiSync.googleLoginAdmin(token);
+        // store under admin keys so adminApi picks it up
+        try { localStorage.setItem('admin_token', result.token || ''); localStorage.setItem('admin_user', JSON.stringify(result.user||null)); } catch(e){}
+        ADMIN_ERROR=''; ADMIN_STUDENTS=null; ADMIN_RESET_CODES={};
+        render();
+        loadAdminDashboard();
+      } catch(e){ ADMIN_ERROR = e?.message || 'כניסת Google נכשלה.'; render(); }
+    }});
+    window.google.accounts.id.prompt();
+  } catch(e){ ADMIN_ERROR='לא הצלחתי לטעון את Google Sign-In.'; render(); }
+}
 async function issueStudentResetCode(key){
   try{
     const result=await window.adminApi.issueResetCode(key);
@@ -15106,6 +15198,14 @@ function openSettings(){
     ${renderSyncPanel()}
 
     <div class="divider"></div>
+    <h3 style="font-size:1rem">🔐 Google Sign-In</h3>
+    <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
+      <span class="small muted" id="student-google-link-status">checking…</span>
+      <button class="btn xs primary" data-act="student-google-connect" id="student-google-connect-btn">Connect Google</button>
+      <button class="btn xs ghost" data-act="student-google-disconnect" id="student-google-disconnect-btn" style="display:none">Unlink</button>
+    </div>
+
+    <div class="divider"></div>
     <h3 style="font-size:1rem">🎙️ קול ושמע לשיחה</h3>
     <div class="row" style="justify-content:space-between;align-items:center;margin-top:6px">
       <span class="small muted">קול פעיל: <b>${esc(activeVoice?.name?.replace(/Microsoft |Google /g,'')||'בחירה אוטומטית')}</b></span>
@@ -15170,6 +15270,7 @@ function openSettings(){
     <div class="row" style="margin-top:12px"><button type="button" class="btn sm ghost" data-act="a11y-statement">♿ הצהרת נגישות</button><button type="button" class="btn sm ghost" data-act="export">⬇️ ייצוא גיבוי</button><button type="button" class="btn sm ghost" data-act="import-file">⬆️ ייבוא</button></div>
     <p class="tiny muted" style="margin-top:6px">☁️ ההתקדמות שלך נשמרת אוטומטית בענן וזמינה מכל מכשיר עם הכניסה לחשבון.</p>
     <div class="row" style="margin-top:10px"><button type="button" class="btn sm danger" data-act="reset-all">🔄 איפוס כל ההתקדמות</button></div>`);
+  setTimeout(()=>{ if(window.apiSync?.user?.()) loadStudentGoogleLinkStatus(); }, 100);
 }
 function readSettings(){
   S.settings.goal=clamp(Number($('#set-goal').value)||60,10,300);
@@ -15842,7 +15943,7 @@ function render(){
     else if(root==='news') html=pageNews();
     else if(root==='hadar-exam') html=pageHadarExamPrep();
     else if(root==='maayan-exam') html=pageMaayanExamPrep();
-    else if(root==='admin') html=pageAdmin();
+    else if(root==='admin') { html=pageAdmin(); setTimeout(()=>{ if(window.adminApi?.isEnabled()) loadAdminGoogleLinkStatus(); }, 100); }
     else if(root==='exam') html=pageExam();
     else if(root==='import'){ handleImportRoute(p.slice(1).join('/')); return; }
     else html=pageHome();
@@ -16582,6 +16683,11 @@ function handleGlobalSubmit(e){
   if(act==='student-login') submitStudentLogin();
   else if(act==='password-setup') submitPasswordSetup();
   else if(act==='admin-login') submitAdminLogin();
+  else if(act==='admin-google-signin') submitAdminGoogleLogin();
+  else if(act==='admin-google-connect') submitAdminGoogleConnect();
+  else if(act==='admin-google-disconnect') submitAdminGoogleDisconnect();
+  else if(act==='student-google-connect') submitStudentGoogleConnect();
+  else if(act==='student-google-disconnect') submitStudentGoogleDisconnect();
   else if(act==='save-settings') readSettings();
 }
 function handleGlobalKeydown(e){

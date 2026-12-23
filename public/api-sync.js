@@ -205,6 +205,29 @@
     setSession(result.token, result.user);
     return result.user;
   }
+  async function googleLogin(credential) {
+    const result = await apiRequest('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+    storageMode = result.storage || storageMode;
+    setSession(result.token, result.user);
+    return result.user;
+  }
+  async function googleLoginAdmin(credential) {
+    const result = await apiRequest('/auth/admin/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+    setSession(result.token, result.user);
+    return result.user;
+  }
+  function getGoogleLink() { return apiRequest('/student/google-link'); }
+  function linkGoogle(credential) { return apiRequest('/student/link-google', { method:'POST', body: JSON.stringify({ credential }) }); }
+  function unlinkGoogle() { return apiRequest('/student/unlink-google', { method:'POST', body: JSON.stringify({}) }); }
+  function adminGetGoogleLink() { return apiRequest('/admin/google-link'); }
+  function adminLinkGoogle(credential) { return apiRequest('/admin/link-google', { method:'POST', body: JSON.stringify({ credential }) }); }
+  function adminUnlinkGoogle() { return apiRequest('/admin/unlink-google', { method:'POST', body: JSON.stringify({}) }); }
 
 
   function newsFeed(params={}) {
@@ -222,6 +245,7 @@
   function newsInterestsSet(interests){ return apiRequest('/news/interests',{method:'POST',body:JSON.stringify({interests})}); }
   function newsSourcesGet(){ return apiRequest('/news/sources'); }
   function newsSourcesSet(sources){ return apiRequest('/news/sources',{method:'POST',body:JSON.stringify({sources})}); }
+  function newsRefresh(){ return apiRequest('/news/refresh',{method:'POST'}); }
   async function saveAssessment(payload) {
     return await apiRequest('/student/assessment', {
       method: 'POST',
@@ -545,6 +569,10 @@
     token: () => authToken,
     user,
     login,
+    googleLogin,
+    googleLoginAdmin,
+    getGoogleLink, linkGoogle, unlinkGoogle,
+    adminGetGoogleLink, adminLinkGoogle, adminUnlinkGoogle,
     newsFeed,
     newsNotifications,
     newsMarkRead,

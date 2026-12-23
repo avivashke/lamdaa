@@ -1884,14 +1884,31 @@ async function verifyGoogleIdToken(idToken) {
 export async function handleGoogleAuth(req, res) {
   try {
     requireAuthSecret();
-    const { credential } = req.body || {};
+    const { credential, mode } = req.body || {};
     if (!credential) return fail(res, 400, 'Missing Google credential');
     const g = await verifyGoogleIdToken(credential);
 
-    // 1) admin by configured emails
+    // Student-first: allows the same Google email to be linked to both teacher and student.
+    const students = await getAllStudents();
+    for (const base of students) {
+      const account = await getStudentRecord(base.key);
+      const storedSub = String(account?.googleSub || '').trim();
+      const email = String(account?.email || account?.googleEmail || '').toLowerCase().trim();
+      if ((storedSub && storedSub === g.sub) || (email && email === g.email)) {
+        const authVersion = Number(account.authVersion) || 0;
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({
+          token: signToken(base.key, authVersion),
+          user: learnerProfile(effectiveStudent(base, account || {})),
+          storage: activeStorage(),
+          provider: 'google',
+        });
+      }
+    }
+
+    // Admin by configured emails (fallback when no student link exists)
     const adminEmails = String(process.env.ADMIN_GOOGLE_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
-    const allAdminEmails = new Set(adminEmails);
-    if (allAdminEmails.has(g.email)) {
+    if (adminEmails.includes(g.email)) {
       const linkedKey = adminLinkedStudentKey();
       let linkedStudent = null;
       if (linkedKey) {
@@ -1906,29 +1923,122 @@ export async function handleGoogleAuth(req, res) {
       });
     }
 
-    // 2) student by email stored on account
-    const students = await getAllStudents();
-    for (const base of students) {
-      const account = await getStudentRecord(base.key);
-      const email = String(account?.email || account?.googleEmail || '').toLowerCase().trim();
-      if (email && email === g.email) {
-        const authVersion = Number(account.authVersion) || 0;
-        res.setHeader('Cache-Control', 'no-store');
-        return res.json({
-          token: signToken(base.key, authVersion),
-          user: learnerProfile(effectiveStudent(base, account || {})),
-          storage: activeStorage(),
-          provider: 'google',
-        });
-      }
-    }
-
-    // 3) no match - no silent merge/create
-    return fail(res, 404, 'No Lomda account is linked to this Google email (' + g.email + '). Sign in with password first. An admin can link this email to your account.');
+    return fail(res, 404, 'No Lomda account is linked to this Google email (' + g.email + '). Sign in with password first, then link Google in settings.');
   } catch (e) {
     return fail(res, e.status || 500, e.message || 'Google sign-in failed');
   }
 }
+async function findStudentByGoogleSub(sub, excludeKey) {
+  if (!sub) return null;
+  const students = await getAllStudents();
+  for (const base of students) {
+    if (excludeKey && base.key === excludeKey) continue;
+    const account = await getStudentRecord(base.key);
+    if (String(account?.googleSub || '').trim() === sub) return base;
+  }
+  return null;
+}
+async function adminGoogleLink() {
+  const cfg = await getAppSetting('admin-google-link').catch(() => null);
+  return cfg && typeof cfg === 'object' ? cfg : null;
+}
+async function saveAdminGoogleLink(link) { await setAppSetting('admin-google-link', link); }
+
+// Teacher Google sign-in (admin login page)
+export async function handleGoogleAuthAdmin(req, res) {
+  try {
+    requireAuthSecret();
+    const { credential } = req.body || {};
+    if (!credential) return fail(res, 400, 'Missing Google credential');
+    const g = await verifyGoogleIdToken(credential);
+    const adminEmails = String(process.env.ADMIN_GOOGLE_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
+    const link = await adminGoogleLink();
+    const linkedByEmail = adminEmails.includes(g.email);
+    const linkedByRecord = link && ((link.googleSub && link.googleSub === g.sub) || (link.googleEmail && link.googleEmail === g.email));
+    if (!linkedByEmail && !linkedByRecord) {
+      return fail(res, 404, 'No Lomda teacher account is linked to this Google email (' + g.email + '). Sign in with password first, then link Google in admin settings.');
+    }
+    const linkedKey = adminLinkedStudentKey();
+    let linkedStudent = null;
+    if (linkedKey) {
+      const base = await findStudentByKey(linkedKey);
+      if (base) { const account = await getStudentRecord(base.key); linkedStudent = learnerProfile(effectiveStudent(base, account || {})); }
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      token: signAdminToken(),
+      user: { username: process.env.ADMIN_USERNAME || 'admin', displayName: process.env.ADMIN_DISPLAY_NAME?.trim() || 'אביב', gender: 'male', role: 'admin', isAdmin: true, email: g.email, ...(linkedStudent ? { linkedStudentKey: linkedKey, student: linkedStudent } : {}) },
+      provider: 'google',
+    });
+  } catch (e) { return fail(res, e.status || 500, e.message || 'Google sign-in failed'); }
+}
+
+export async function handleStudentLinkGoogle(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || caller.isAdmin) return fail(res, 401, 'student login required');
+  const { credential } = req.body || {};
+  if (!credential) return fail(res, 400, 'Missing Google credential');
+  try {
+    requireAuthSecret();
+    const g = await verifyGoogleIdToken(credential);
+    const existing = await findStudentByGoogleSub(g.sub, caller.id);
+    if (existing) return fail(res, 409, 'This Google account is already linked to another Lomda student account (' + existing.username + '). Unlink it there first.');
+    const record = await getStudentRecord(caller.id) || {};
+    await setStudentRecord(caller.id, { ...record, googleSub: g.sub, googleEmail: g.email, email: record.email || g.email });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, email: g.email, linked: true });
+  } catch (e) { fail(res, e.status || 500, e.message || 'Linking Google account failed'); }
+}
+export async function handleStudentUnlinkGoogle(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || caller.isAdmin) return fail(res, 401, 'student login required');
+  try {
+    requireAuthSecret();
+    const record = await getStudentRecord(caller.id) || {};
+    const { googleSub, googleEmail, ...rest } = record;
+    await setStudentRecord(caller.id, rest);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, linked: false });
+  } catch (e) { fail(res, e.status || 500, e.message || 'Unlinking failed'); }
+}
+export async function handleStudentGetGoogleLink(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || caller.isAdmin) return fail(res, 401, 'student login required');
+  const record = await getStudentRecord(caller.id);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, linked: !!(record?.googleSub || record?.googleEmail), email: record?.googleEmail || record?.email || '' });
+}
+export async function handleAdminLinkGoogle(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.isAdmin) return fail(res, 401, 'admin login required');
+  const { credential } = req.body || {};
+  if (!credential) return fail(res, 400, 'Missing Google credential');
+  try {
+    requireAuthSecret();
+    const g = await verifyGoogleIdToken(credential);
+    const link = await adminGoogleLink();
+    if (link && link.googleSub && link.googleSub !== g.sub) {
+      return fail(res, 409, 'A different Google account is already linked to this teacher account. Unlink it first.');
+    }
+    await saveAdminGoogleLink({ googleSub: g.sub, googleEmail: g.email, linkedAt: new Date().toISOString() });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, email: g.email, linked: true });
+  } catch (e) { fail(res, e.status || 500, e.message || 'Linking Google account failed'); }
+}
+export async function handleAdminUnlinkGoogle(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.isAdmin) return fail(res, 401, 'admin login required');
+  try { requireAuthSecret(); await setAppSetting('admin-google-link', null); res.setHeader('Cache-Control', 'no-store'); res.json({ ok: true, linked: false }); }
+  catch (e) { fail(res, e.status || 500, e.message || 'Unlinking failed'); }
+}
+export async function handleAdminGetGoogleLink(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.isAdmin) return fail(res, 401, 'admin login required');
+  const link = await adminGoogleLink();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, linked: !!(link && (link.googleSub || link.googleEmail)), email: link?.googleEmail || '' });
+}
+
 export async function handleLogin(req, res) {
   const { username, password } = req.body || {};
   const student = await findStudentByUsername(username);
@@ -8332,6 +8442,13 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.get('/api/admin/students/:key/curriculum-reports', handleAdminCurriculumReports);
   app.get('/api/auth/me', handleMe);
   app.post('/api/auth/google', handleGoogleAuth);
+  app.post('/api/auth/admin/google', handleGoogleAuthAdmin);
+  app.post('/api/student/link-google', handleStudentLinkGoogle);
+  app.post('/api/student/unlink-google', handleStudentUnlinkGoogle);
+  app.get('/api/student/google-link', handleStudentGetGoogleLink);
+  app.post('/api/admin/link-google', handleAdminLinkGoogle);
+  app.post('/api/admin/unlink-google', handleAdminUnlinkGoogle);
+  app.get('/api/admin/google-link', handleAdminGetGoogleLink);
   app.post('/api/auth/logout', (req, res) => res.json({ ok: true }));
   app.get('/api/curriculum', handleGetCurriculum);
   app.post('/api/curriculum/advance-stage', handleAdvanceModuleStage);
