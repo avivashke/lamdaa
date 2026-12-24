@@ -5312,6 +5312,7 @@ async function submitStudentLogin(){
     rememberKnownStudent(username);
     await loadStudentAccount(account);
     closeModal();
+    try { trackUsage("session_start", { username: account.username }); } catch(e){}
     render();
     updateHeader();
     toast(`${CURRENT_LEARNER_GENDER==='male'?'ברוך הבא':'ברוכה הבאה'}, ${account.username} ✓`);
@@ -5337,6 +5338,7 @@ async function handleGoogleCredential(resp){
     await loadStudentAccount(account);
     closeModal();
     render();
+    try { trackUsage("session_start", { mode: "google" }); } catch(e){}
     updateHeader();
     toast('ברוך הבא ✓');
   }catch(e){ openStudentLogin(e?.message||'כניסת Google נכשלה.'); }
@@ -6031,6 +6033,7 @@ async function handleDiagnosticSubmit(){
       S.settings.level = res.user.level || S.settings.level;
       if (res.moduleStage && res.moduleStage > (S.moduleStage||1)) S.moduleStage = res.moduleStage;
     }
+    try { trackUsage("placement_test", { language: lang }); } catch(e){}
     markAssessmentDone(lang, { level: scores.level });
     DIAGNOSTIC_OPEN=false;
     closeModal();
@@ -8854,6 +8857,7 @@ function jokeLang(){
 }
 function jokeCardHTML(lang){
   try {
+    try { trackUsage('joke_viewed', {}); } catch(e){}
     if (!window.LOMDA_JOKES) return '';
     const j=window.LOMDA_JOKES.pickJoke(lang||jokeLang());
     const isRtl=['he','ar'].includes(j.lang);
@@ -12378,6 +12382,7 @@ async function openNewsReader(a){
     if (nrWordActive) { nrWordActive.classList.remove('nr-word-active'); nrWordActive = null; }
   }
   function nrShowWordBubble(target, word, sourceLang){
+    try { trackUsage("translation_tap", { word: String(word||"").slice(0,60) }); } catch(e){}
     nrCloseWordBubble();
     nrWordActive = target;
     target.classList.add('nr-word-active');
@@ -13551,6 +13556,74 @@ export default {
   },
 };`;
 
+let ADMIN_USAGE=null;
+let ADMIN_USAGE_LOADING=false;
+let ADMIN_USAGE_ERROR='';
+async function loadAdminUsage(){
+  if (ADMIN_USAGE_LOADING) return;
+  ADMIN_USAGE_LOADING=true; ADMIN_USAGE_ERROR=''; render();
+  try { ADMIN_USAGE = await window.adminApi.usageSummary(); }
+  catch(e){ ADMIN_USAGE_ERROR = e?.message || 'שגיאה'; ADMIN_USAGE=null; }
+  finally { ADMIN_USAGE_LOADING=false; render(); }
+}
+function renderAdminUsage(){
+  if (ADMIN_USAGE_LOADING) return '<div class="card"><p class="small muted">טוען נתוני שימוש…</p></div>';
+  if (ADMIN_USAGE_ERROR) return '<div class="card"><p class="small muted">'+esc(ADMIN_USAGE_ERROR)+'</p><button class="btn sm" data-act="admin-usage-reload">🔄 נסה שוב</button></div>';
+  const d = ADMIN_USAGE || {};
+  const users = Array.isArray(d.users) ? d.users : [];
+  const totals = d.totals || {};
+  const weekly = d.weekly || {};
+  const last7 = Array.isArray(d.last7) ? d.last7 : [];
+  const lastSend = d.lastSend || null;
+  const roleLabel = (r) => r==='teacher' ? 'מורה' : 'תלמיד/ה';
+  return `
+    <div class="card section">
+      <div class="section-head" style="flex-wrap:wrap;gap:8px">
+        <h2>📈 נתוני שימוש (Usage)</h2>
+        <div class="row" style="margin-inline-start:auto;gap:6px">
+          <button class="btn sm ghost" data-act="admin-usage-reload">🔄 רענון</button>
+          <button class="btn sm primary" data-act="admin-usage-send">📤 שלח אגרגטים יומיים ל-collector</button>
+        </div>
+      </div>
+      <div class="admin-summary-grid" style="margin:10px 0">
+        <div class="admin-summary-item"><b>${users.length}</b><span>משתמשים</span></div>
+        <div class="admin-summary-item"><b>${totals.sessions||0}</b><span>כניסות</span></div>
+        <div class="admin-summary-item"><b>${totals.exercises||0}</b><span>תרגילים</span></div>
+        <div class="admin-summary-item"><b>${totals.xp||0}</b><span>XP</span></div>
+        <div class="admin-summary-item"><b>${totals.articlesRead||0}</b><span>כתבות שנקראו</span></div>
+        <div class="admin-summary-item"><b>${totals.chatCount||0}</b><span>הודעות צ'אט</span></div>
+        <div class="admin-summary-item"><b>${totals.botCount||0}</b><span>הודעות בוט</span></div>
+      </div>
+      <div class="card flat" style="margin:10px 0;padding:10px">
+        <b>סיכום שבועי (7 ימים אחרונים):</b>
+        <span class="tiny muted" style="margin-inline-start:8px">משתמשים פעילים: ${weekly.activeUsers||0} · כניסות: ${weekly.sessions||0} · תרגילים: ${weekly.exercises||0} · XP: ${weekly.xp||0} · כתבות: ${weekly.articles||0} · צ'אט: ${weekly.chat||0} · בוט: ${weekly.bot||0}</span>
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-progress-table">
+          <thead><tr>
+            <th>שם</th><th>תפקיד</th><th>פעילות אחרונה</th><th>כניסות</th><th>תרגילים</th><th>XP</th><th>כתבות</th><th>צ'אט</th><th>בוט</th>
+          </tr></thead>
+          <tbody>
+            ${users.map(u=>`<tr>
+              <td><b>${esc(u.name||u.userId)}</b></td>
+              <td>${esc(roleLabel(u.role))}</td>
+              <td class="tiny muted">${esc(formatRelativeTimeHe(u.lastActive))}</td>
+              <td>${Number(u.sessions)||0}</td>
+              <td>${Number(u.exercises)||0}</td>
+              <td>${Number(u.xp)||0}</td>
+              <td>${Number(u.articlesRead)||0}</td>
+              <td>${Number(u.chatCount)||0}</td>
+              <td>${Number(u.botCount)||0}</td>
+            </tr>`).join('') || '<tr><td colspan="9" class="small muted">אין נתונים עדיין</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+      ${last7.length?('<div class="card flat" style="margin-top:10px;padding:10px"><b>פעילות יומית (7 ימים):</b><div class="tiny muted" style="margin-top:6px">'+last7.map(d=>`${d.date}: ${(d.activeUsers||[]).length} משתמשים, ${d.sessions||0} כניסות, ${d.exercises||0} תרגילים`).join(' · ')+'</div></div>'):''}
+      ${lastSend?('<div class="tiny muted" style="margin-top:8px">שליחה אחרונה ל-collector: '+esc(JSON.stringify(lastSend))+'</div>'):''}
+      ${!d.collectorConfigured?'<div class="tiny muted" style="margin-top:4px">⚠️ ANALYTICS_COLLECTOR_URL לא מוגדר — נתוני אגרגטים נשמרים ב-Lomda בלבד.</div>':''}
+    </div>
+  `;
+}
 function renderAdminServer(){
   const isHe = true;
   return `
@@ -14202,9 +14275,10 @@ function pageAdmin(){
       <button class="${ADMIN_TAB==='whatsapp'?'active':''}" data-act="admin-tab" data-tab="whatsapp">📱 דוחות להורים וואטסאפ${waAlertCount?` (${waAlertCount})`:''}</button>
       <button class="${ADMIN_TAB==='ai'?'active':''}" data-act="admin-tab" data-tab="ai">🤖 הגדרות מודלי AI</button>
       <button class="${ADMIN_TAB==='server'?'active':''}" data-act="admin-tab" data-tab="server">🖥️ שרת וחדשות</button>
+      <button class="${ADMIN_TAB==='usage'?'active':''}" data-act="admin-tab" data-tab="usage">📈 נתוני שימוש</button>
     </div>
 
-    ${ADMIN_TAB==='ai'?renderAdminAiModels():ADMIN_TAB==='whatsapp'?renderAdminWhatsApp():ADMIN_TAB==='lesson-plan'?(window.LAMDA_ADMIN_LESSON_PLAN?.renderAdminLessonPlan(allStudents)||'<div class="card"><p class="small muted">טוען מערך שיעור…</p></div>'):ADMIN_TAB==='server'?renderAdminServer():`
+    ${ADMIN_TAB==='ai'?renderAdminAiModels():ADMIN_TAB==='whatsapp'?renderAdminWhatsApp():ADMIN_TAB==='lesson-plan'?(window.LAMDA_ADMIN_LESSON_PLAN?.renderAdminLessonPlan(allStudents)||'<div class="card"><p class="small muted">טוען מערך שיעור…</p></div>'):ADMIN_TAB==='usage'?renderAdminUsage():ADMIN_TAB==='usage'?renderAdminUsage():ADMIN_TAB==='usage'?renderAdminUsage():ADMIN_TAB==='server'?renderAdminServer():`
       ${ADMIN_LOADING&&!ADMIN_STUDENTS?'<div class="card"><p class="small muted">טוען נתוני התקדמות תלמידים…</p></div>':`
         <div class="admin-summary-grid">
           <div class="admin-summary-item"><b>${avgProgress}%</b><span>התקדמות ממוצעת</span></div>
@@ -14759,6 +14833,7 @@ async function submitAdminLogin(){
   if(!username||!password){ ADMIN_ERROR='יש להזין שם משתמש וסיסמה.'; render(); return; }
   try{
     await window.adminApi.login(username,password);
+    try { trackUsage('session_start', { role: 'teacher', mode: 'password' }); } catch(e){}
     ADMIN_ERROR=''; ADMIN_STUDENTS=null; ADMIN_RESET_CODES={};
     render();
     loadAdminDashboard();
@@ -14844,6 +14919,7 @@ async function submitAdminGoogleLogin(){
         // store under admin keys so adminApi picks it up
         try { localStorage.setItem('admin_token', result.token || ''); localStorage.setItem('admin_user', JSON.stringify(result.user||null)); } catch(e){}
         ADMIN_ERROR=''; ADMIN_STUDENTS=null; ADMIN_RESET_CODES={};
+        try { trackUsage('session_start', { role: 'teacher', mode: 'google' }); } catch(e){}
         render();
         loadAdminDashboard();
       } catch(e){ ADMIN_ERROR = e?.message || 'כניסת Google נכשלה.'; render(); }
@@ -15916,6 +15992,26 @@ document.addEventListener('click', function(e){
     }
   }
 }, true);
+function trackUsage(event, meta){
+  try {
+    let token = '';
+    try { token = localStorage.getItem('auth_token')||''; } catch(e){}
+    let adminToken = '';
+    try { adminToken = localStorage.getItem('admin_token')||''; } catch(e){}
+    if (adminToken) {
+      fetch('/api/usage/event', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken}, body: JSON.stringify({event, meta: meta||{}}) }).catch(()=>{});
+      return;
+    }
+    if (!token) return;
+    if (typeof window.apiSync !== 'undefined' && typeof window.apiSync.usageTrack === 'function') {
+      window.apiSync.usageTrack(event, meta||{}).catch(()=>{});
+    } else {
+      fetch('/api/usage/event', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body: JSON.stringify({event, meta: meta||{}}) }).catch(()=>{});
+    }
+  } catch(e) {}
+}
+window.trackUsage = trackUsage;
+
 function render(){
   clearInterval(examTimer);
   cleanupCardsTimers();
@@ -16434,7 +16530,9 @@ async function handleGlobalClick(e){
       break;
     }
     case 'speak-type-check': speakTypeCheck(); break;
-    case 'admin-tab': ADMIN_LESSON_KEY=''; ADMIN_TAB=act.dataset.tab||'progress'; render(); break;
+    case 'admin-tab': ADMIN_LESSON_KEY=''; ADMIN_TAB=act.dataset.tab||'progress'; if(ADMIN_TAB==='usage' && !ADMIN_USAGE) loadAdminUsage(); render(); break;
+    case 'admin-usage-reload': loadAdminUsage(); break;
+    case 'admin-usage-send': { try { const r=await window.adminApi.usageSend(); toast(r&&r.sent?'נשלח בהצלחה':'לא נשלח: '+(r&&r.error||'')); if(r&&r.lastSend) ADMIN_USAGE=(ADMIN_USAGE||{}); loadAdminUsage(); } catch(e){ toast(e?.message||'שגיאה'); } break; }
     case 'admin-filter': ADMIN_FILTER=act.dataset.filter||'all'; render(); break;
     case 'admin-sort': ADMIN_SORT=act.dataset.sort||'progress'; render(); break;
     case 'admin-scroll-student': {

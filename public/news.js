@@ -150,6 +150,7 @@
         </tbody></table>
       </div>` : '';
     const sourcesHtml = (a.sources || []).map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name || s.url)}</a>`).join(' · ');
+    const whyShown = (a.matchedInterests && a.matchedInterests.length) ? `<div class="nk-meta" style="margin-top:4px">למה הוצג: ${esc((a.matchedInterests||[]).join(', '))}${a.sourceId ? ' · מקור: ' + esc(a.sourceId) : ''}${a.paywall ? ' · ' + esc(a.paywall) : ''}</div>` : (a.sourceId ? `<div class="nk-meta" style="margin-top:4px">מקור: ${esc(a.sourceId)}${a.paywall ? ' · ' + esc(a.paywall) : ''}</div>` : '');
     const readMark = a.readAt ? '✓ נקראה' : '';
     const ex = v.exercise || null;
     let exerciseHtml = '';
@@ -177,6 +178,7 @@
           ${glossaryHtml}
           ${exerciseHtml}
           <div class="nk-sources"><span class="nk-source-label">מקורות:</span> ${sourcesHtml}</div>
+          ${whyShown}
           <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
             <button class="nk-btn ghost" data-tts="${esc((v.body || []).join(' '))}" data-lang="${esc(v.audioLang || 'fr')}" data-article="${esc(a.id)}">🔊 השמעה</button>
             ${a.readAt ? '' : `<button class="nk-btn" data-markread="${esc(a.id)}">סמן כנקראה</button>`}

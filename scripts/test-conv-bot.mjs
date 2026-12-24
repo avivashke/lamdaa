@@ -47,7 +47,7 @@ const L = globalThis.ConvBotLogic;
 // shouldShowBubble
 {
   assert.equal(L.shouldShowBubble({ id: 'AVIV' }, { hostname: 'example.com' }), true);
-  assert.equal(L.shouldShowBubble({ id: 'OTHER' }, { hostname: 'example.com' }), true);
+  assert.equal(L.shouldShowBubble({ id: 'OTHER' }, { hostname: 'example.com' }), false);
   assert.equal(L.shouldShowBubble({ id: 'OTHER' }, { hostname: 'localhost' }), true);
   assert.equal(L.shouldShowBubble(null, { hostname: 'example.com' }), false);
   assert.equal(L.shouldShowBubble(undefined, { hostname: 'example.com' }), false);

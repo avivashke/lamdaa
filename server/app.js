@@ -11,6 +11,8 @@ import {
   getAppSetting,
   getProgressRecord,
   getStudentRecord,
+  getUsageSummary,
+  recordUsageEvent,
   setAppSetting,
   setStudentRecord,
 } from './storage.js';
@@ -4809,6 +4811,7 @@ export async function handleNewsRead(req, res) {
     a.readBy = a.readBy || {};
     a.readBy[caller.id] = new Date().toISOString();
     await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles);
+    await trackUsage(caller.id, caller.isAdmin ? 'teacher' : 'student', caller.student?.displayName || caller.student?.username || caller.id, 'article_read', { articleId: a.id, articleTitle: String(a.title || '').slice(0, 120) });
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true });
   } catch (e) {
@@ -6576,6 +6579,124 @@ export async function handleAdminGenerateCurriculum(req, res) {
   }
 }
 
+
+async function trackUsage(userId, role, name, event, meta) {
+  try {
+    await recordUsageEvent({ ts: new Date().toISOString(), userId, role, name, event, meta: meta || null });
+  } catch (e) {
+    console.warn('[usage] track failed:', e && e.message ? e.message : e);
+  }
+}
+
+function analyticsCollectorConfig() {
+  const url = String(process.env.ANALYTICS_COLLECTOR_URL || process.env.AVIV_ANALYTICS_URL || '').trim();
+  const key = String(process.env.ANALYTICS_COLLECTOR_KEY || process.env.AVIV_ANALYTICS_KEY || '').trim();
+  return { url, key };
+}
+
+export async function sendDailyUsageToCollector(dateStr) {
+  const { url, key } = analyticsCollectorConfig();
+  const summary = await getUsageSummary();
+  const date = dateStr || new Date().toISOString().slice(0, 10);
+  const day = summary.daily.find((d) => d.date === date) || { date, activeUsers: [], sessions: 0, exercises: 0, xp: 0, articles: 0, chat: 0, bot: 0 };
+  const payload = {
+    site: 'lomda',
+    date,
+    totals: {
+      ...summary.totals,
+      activeUsersToday: (day.activeUsers || []).length,
+      sessionsToday: day.sessions || 0,
+      exercisesToday: day.exercises || 0,
+      xpToday: day.xp || 0,
+      articlesToday: day.articles || 0,
+      chatToday: day.chat || 0,
+      botToday: day.bot || 0,
+    },
+    weekly: summary.weekly,
+    users: summary.users.map((u) => ({
+      userId: u.userId,
+      name: u.name,
+      role: u.role,
+      lastActive: u.lastActive,
+      sessions: u.sessions || 0,
+      exercises: u.exercises || 0,
+      xp: u.xp || 0,
+      articlesRead: u.articlesRead || 0,
+      chatCount: u.chatCount || 0,
+      botCount: u.botCount || 0,
+    })),
+    generatedAt: new Date().toISOString(),
+  };
+  let sent = false;
+  let status = 0;
+  let error = null;
+  if (url) {
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (key) headers.Authorization = 'Bearer ' + key;
+      const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+      status = r.status;
+      sent = r.ok;
+      if (!r.ok) error = 'HTTP ' + r.status;
+    } catch (e) {
+      error = e && e.message ? e.message : String(e);
+    }
+  } else {
+    error = 'ANALYTICS_COLLECTOR_URL not configured';
+  }
+  await setAppSetting('usage.lastCollectorSend.v1', { date, sent, status, error, at: new Date().toISOString(), urlConfigured: Boolean(url) });
+  return { ok: sent, sent, status, error, urlConfigured: Boolean(url), payload };
+}
+
+export async function handleUsageTrack(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  const admin = !caller && adminTokenIsValid(req.headers.authorization);
+  if (!caller && !admin) return fail(res, 401, 'נדרשת התחברות');
+  try {
+    const event = String(req.body?.event || '').trim().slice(0, 60);
+    const allowed = new Set(['session_start','lesson_opened','lesson_completed','exercise_done','xp_gained','article_read','chat_message','bot_message','placement_test','joke_viewed','translation_tap','feature_used']);
+    if (!allowed.has(event)) return fail(res, 400, 'אירוע לא נתמך');
+    const meta = req.body?.meta && typeof req.body.meta === 'object' ? req.body.meta : {};
+    // Only keep safe meta fields (no message content).
+    const safeMeta = {};
+    for (const k of ['lessonId','lessonTitle','unitId','score','xp','amount','articleId','articleTitle','feature','source','mode']) {
+      if (meta[k] !== undefined && meta[k] !== null) safeMeta[k] = String(meta[k]).slice(0, 120);
+    }
+    const userId = caller ? caller.id : 'ADMIN';
+    const role = caller ? (caller.isAdmin ? 'teacher' : 'student') : 'teacher';
+    const name = caller ? (caller.student?.displayName || caller.student?.username || caller.id) : (process.env.ADMIN_DISPLAY_NAME || 'אביב');
+    await trackUsage(userId, role, name, event, safeMeta);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  } catch (e) {
+    fail(res, e.status || 500, 'usage track failed: ' + (e && e.message ? e.message : e));
+  }
+}
+
+export async function handleAdminUsageSummary(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
+  try {
+    const summary = await getUsageSummary();
+    const lastSend = (await getAppSetting('usage.lastCollectorSend.v1')) || null;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, ...summary, lastSend, collectorConfigured: Boolean(analyticsCollectorConfig().url) });
+  } catch (e) {
+    fail(res, e.status || 500, 'usage summary failed: ' + (e && e.message ? e.message : e));
+  }
+}
+
+export async function handleAdminUsageSend(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
+  try {
+    const date = String(req.body?.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+    const result = await sendDailyUsageToCollector(date);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(result);
+  } catch (e) {
+    fail(res, e.status || 500, 'usage send failed: ' + (e && e.message ? e.message : e));
+  }
+}
+
 export async function handleAdminStudents(req, res) {
   if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
   res.setHeader('Cache-Control', 'no-store');
@@ -7071,6 +7192,7 @@ function localChatReply(messages) {
 export async function handleAiChat(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller) return fail(res, 401, 'יש להתחבר לחשבון תלמיד כדי להשתמש במאמנת');
+  trackUsage(caller.id, caller.isAdmin ? "teacher" : "student", caller.student?.displayName || caller.student?.username || caller.id, "chat_message", {}).catch(()=>{});
   const { messages, temperature, max_tokens } = req.body || {};
   if (!Array.isArray(messages) || !messages.length) return fail(res, 400, 'חסרים הודעות (messages)');
   if (messages.length > 32 || messages.some((message) => (
@@ -7446,6 +7568,7 @@ export async function handleGeminiStream(req, res) {
 
 export async function handleGeminiChat(req, res) {
   const resolved = await resolveGeminiStreamRequest(req.headers.authorization, req.body || {});
+  try { const _c = await resolveCaller(req.headers.authorization); if (_c) trackUsage(_c.id, _c.isAdmin ? 'teacher' : 'student', _c.student?.displayName || _c.student?.username || _c.id, 'bot_message', { source: 'gemini' }).catch(()=>{}); } catch(e){}
   if (resolved.error) return fail(res, resolved.error.status, resolved.error.message);
   const fullMessages = [{ role: 'system', content: resolved.systemPrompt }, ...resolved.messages];
   const local = localChatReply(resolved.messages || []);
@@ -8537,6 +8660,9 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.get('/api/admin/whatsapp-bot', handleAdminGetWhatsAppBot);
   app.post('/api/admin/whatsapp-bot/pair', handleAdminPairWhatsAppBot);
   app.post('/api/admin/whatsapp-bot/reconnect', handleAdminReconnectWhatsAppBot);
+  app.post('/api/usage/event', handleUsageTrack);
+  app.get('/api/admin/usage', handleAdminUsageSummary);
+  app.post('/api/admin/usage/send', handleAdminUsageSend);
   app.get('/api/admin/students', handleAdminStudents);
   app.post('/api/admin/students/:key/impersonate', handleAdminImpersonateStudent);
   app.post('/api/admin/students/:key/reset-code', handleAdminResetCode);

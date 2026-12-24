@@ -34,7 +34,7 @@ function loadEnvFile() {
 loadEnvFile();
 
 const API_BASE = String(process.env.LAMDA_API_BASE || 'https://lamdaa.org').replace(/\/+$/, '');
-const SECRET = String(process.env.LAMDA_AUTOSEND_SECRET || '');
+const SECRET = String(process.env.WHATSAPP_AUTOSEND_SECRET || process.env.LAMDA_AUTOSEND_SECRET || '');
 const POLL_MINUTES = Number(process.env.LAMDA_POLL_MINUTES) || 5;
 const SEND_DELAY_MS = Number(process.env.LAMDA_SEND_DELAY_MS) || 2500;
 const REPORT_TIMEZONE = 'Asia/Jerusalem';
@@ -395,7 +395,7 @@ async function syncNow() {
               }
               await sock.sendMessage(resolved.jid, { text: r.message });
               log(`  ✔ תזכורת תרגול → ${r.username} → ${phone}`);
-              await apiPost('/api/automation/practice-reminder-sent', { key: r.key, phone, delivered: 1, lastActive: r.lastActive });
+              await apiPost('/api/automation/practice-reminder-sent', { key: r.key, phone, delivered: 1, lastActive: r.lastActive, challenge: r.challenge || null });
             } catch (error) {
               log(`  ✖ ${r.username} → ${phone}: ${error.message}`);
               await apiPost('/api/automation/practice-reminder-sent', { key: r.key, phone, delivered: 0, lastActive: r.lastActive }).catch(() => {});
@@ -513,6 +513,35 @@ async function connect() {
 
   pairRequestedFor = '';
   sock.ev.on('creds.update', saveCreds);
+
+  // האזנה להודעות נכנסות — בדיקת תשובות למini challenge בתזכורות תרגול.
+  sock.ev.on('messages.upsert', async (upsert) => {
+    try {
+      const msgs = upsert?.messages || [];
+      for (const m of msgs) {
+        if (!m?.message || m.key?.fromMe) continue;
+        const jid = m.key?.remoteJid || '';
+        if (!jid.endsWith('@s.whatsapp.net')) continue;
+        const phone = normalizePhone(jid.split('@')[0].split(':')[0]);
+        if (!phone) continue;
+        const text = String(m.message?.conversation || m.message?.extendedTextMessage?.text || '').trim();
+        if (!text) continue;
+        const stopWords = ['stop','הסר','להפסיק','הפסק','אל תשלחו','לא רוצה','ביטול'];
+        const isStop = stopWords.some((k) => text.toLowerCase().includes(k));
+        if (isStop) {
+          await apiPost('/api/automation/practice-reminder-opt-out', { phone });
+          try { await sock.sendMessage(jid, { text: 'הוסרת מרשימת התזכורות. אפשר לחזור בכל עת.' }); } catch {}
+          continue;
+        }
+        // only handle short numeric replies (1/2/3)
+        if (!/^[1-3]$/.test(text)) continue;
+        const res = await apiPost('/api/automation/practice-reminder-reply', { phone, reply: text });
+        if (res.ok && res.json?.feedback) {
+          try { await sock.sendMessage(jid, { text: res.json.feedback }); } catch {}
+        }
+      }
+    } catch (e) { log('שגיאה בטיפול בהודעה נכנסת:', e.message); }
+  });
 
   sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect, qr } = update;

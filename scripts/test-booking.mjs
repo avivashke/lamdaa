@@ -622,6 +622,13 @@ try {
   assert.ok(remSent.data.pendingReport.digest.includes('נשלחה תזכורת 3'));
   assert.equal(remSent.data.reminderBatches.find((b) => b.id === batch.id).items.find((i) => i.token === dShir).sentAt !== null, true);
   pass('marking the approved reminder as sent shows the reminder time in the report & digest');
+  // Gap check (Monday dry-run): approveReminders includes no-phone recipients (generic wa.me link).
+  // It also does not dedupe parent+student duplicates. Monday queue must pre-filter.
+  assert.ok(batch.items.some((i) => i.token === dSela && !i.phone), 'gap: no-phone invite is included by approveReminders (must pre-filter for Monday)');
+  assert.ok(batch.items.find((i) => i.token === dSela).waLink.startsWith('https://wa.me/?text='), 'gap: no-phone yields generic wa.me link');
+  // Dedupe gap: same-student parent+student would both be included if both pending (no built-in dedupe).
+  // Proven by dry-run script: .freebuff/dry-run-monday-reminders.mjs (local/mock only).
+  pass('reminder gap documented: no-phone included and no parent+student dedupe; Monday queue pre-filters');
 
   /* ------------ 11. replies report, inbound WhatsApp & decisions ---------- */
   const rep0 = (await req('GET', '/api/admin/lesson-booking', { token: admin })).data.repliesReport;

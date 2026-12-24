@@ -155,14 +155,18 @@
     const id = 'avclip' + (++ID);
     const size = Number(opts.size) || 44;
     const label = esc(opts.label || 'אווטאר');
+    const circle = Boolean(opts.circle);
+    const clipRx = circle ? 60 : 32;
+    const ringRx = circle ? 58 : 30;
     const speakAttr = (opts.speakIndex !== undefined && opts.speakIndex !== null)
       ? ` data-speak-index="${Number(opts.speakIndex)}"` : '';
+    const circleCls = circle ? ' lama-avatar-circle' : '';
     const extraCls = opts.cls ? ' ' + opts.cls : '';
-    return `<span class="lama-avatar${extraCls}" style="--av-size:${size}px"${speakAttr} role="img" aria-label="${label}">` +
+    return `<span class="lama-avatar${circleCls}${extraCls}" style="--av-size:${size}px"${speakAttr} role="img" aria-label="${label}">` +
       `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +
-      `<defs><clipPath id="${id}"><rect x="1" y="1" width="118" height="118" rx="32"/></clipPath></defs>` +
+      `<defs><clipPath id="${id}"><rect x="1" y="1" width="118" height="118" rx="${clipRx}"/></clipPath></defs>` +
       `<g clip-path="url(#${id})">` +
-      `<rect x="1" y="1" width="118" height="118" rx="32" fill="${bg.a}"/>` +
+      `<rect x="1" y="1" width="118" height="118" rx="${clipRx}" fill="${bg.a}"/>` +
       `<circle cx="94" cy="24" r="30" fill="${bg.b}" opacity=".7"/>` +
       `<circle cx="20" cy="100" r="28" fill="${bg.b}" opacity=".55"/>` +
       `<circle cx="20" cy="22" r="2.4" fill="${bg.ring}" opacity=".45"/>` +
@@ -190,15 +194,18 @@
       `<ellipse cx="40" cy="70" rx="6" ry="3.2" fill="#ff7f9c" opacity=".42"/>` +
       `<ellipse cx="80" cy="70" rx="6" ry="3.2" fill="#ff7f9c" opacity=".42"/>` +
       `<path class="mouth-idle" d="M53.5 75C56 80.5 64 80.5 66.5 75" fill="none" stroke="#9c5050" stroke-width="2.2" stroke-linecap="round"/>` +
-      `<ellipse class="mouth-open" cx="60" cy="76.8" rx="4.2" ry="3.4" fill="#7d3b3b"/>` +
-      `<ellipse class="mouth-tongue" cx="60" cy="78.6" rx="2.4" ry="1.3" fill="#ff8fa3"/>` +
+      `<g class="av-mouth-open">` +
+      `<ellipse class="mouth-open" cx="60" cy="76.8" rx="4.6" ry="3.6" fill="#7d3b3b"/>` +
+      `<ellipse class="mouth-teeth" cx="60" cy="75.1" rx="3.2" ry="1.05" fill="#fff"/>` +
+      `<ellipse class="mouth-tongue" cx="60" cy="78.9" rx="2.5" ry="1.3" fill="#ff8fa3"/>` +
+      `</g>` +
       accessory(c.accessory, hair) +
       `<g class="av-waves" fill="none" stroke="${bg.ring}" stroke-width="3" stroke-linecap="round">` +
       `<path class="av-wave w1" d="M101 34C106 40 106 48 101 54"/>` +
       `<path class="av-wave w2" d="M108 28C116 40 116 56 108 68"/>` +
       `<path class="av-wave w3" d="M115 22C126 40 126 60 115 78"/>` +
       `</g>` +
-      `<rect class="av-ring" x="2.5" y="2.5" width="115" height="115" rx="30" fill="none" stroke="${bg.ring}" stroke-width="3"/>` +
+      `<rect class="av-ring" x="2.5" y="2.5" width="115" height="115" rx="${ringRx}" fill="none" stroke="${bg.ring}" stroke-width="3"/>` +
       `</g></svg></span>`;
   }
 
@@ -255,6 +262,61 @@
       </div>`;
   }
 
+  const LIP_TIMERS = new WeakMap();
+
+  function setMouth(el, open, wide) {
+    if (!el) return;
+    el.style.setProperty('--av-mouth-open', Number(open).toFixed(2));
+    el.style.setProperty('--av-mouth-wide', Number(wide).toFixed(2));
+  }
+
+  function stopLipSync(el) {
+    if (!el) return;
+    const timer = LIP_TIMERS.get(el);
+    if (timer) { clearInterval(timer); LIP_TIMERS.delete(el); }
+    el.classList.remove('is-speaking', 'is-lip-sync', 'is-thinking');
+    el.style.removeProperty('--av-mouth-open');
+    el.style.removeProperty('--av-mouth-wide');
+  }
+
+  /* Lip-sync: mouth opens and closes in step with the spoken text.
+     The caller starts it when speech starts and stops it when speech ends. */
+  function startLipSync(el, text) {
+    if (!el) return () => {};
+    stopLipSync(el);
+    const chars = Array.from(String(text || '').replace(/\s+/g, ' '));
+    if (!chars.length) return () => {};
+    el.classList.add('is-speaking', 'is-lip-sync');
+    let i = 0;
+    let pauseTicks = 0;
+    const tick = () => {
+      if (pauseTicks > 0) {
+        pauseTicks--;
+        setMouth(el, 0.05, 0.72);
+        return;
+      }
+      const ch = chars[i % chars.length];
+      i++;
+      if (/\s/.test(ch)) {
+        setMouth(el, 0.12 + Math.random() * 0.12, 0.78);
+      } else if (/[.,!?;:…]/.test(ch)) {
+        setMouth(el, 0.05, 0.7);
+        pauseTicks = 1;
+      } else if (/[aeàâäéèêëiouyîïôöùûüœæ]/i.test(ch)) {
+        const rounded = /[ouyôöùûüœ]/i.test(ch);
+        setMouth(el, 0.62 + Math.random() * 0.38, rounded ? 0.72 + Math.random() * 0.16 : 0.96 + Math.random() * 0.28);
+      } else if (/[mnbp]/i.test(ch)) {
+        setMouth(el, 0.08 + Math.random() * 0.1, 0.86);
+      } else {
+        setMouth(el, 0.24 + Math.random() * 0.24, 0.82 + Math.random() * 0.24);
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 82);
+    LIP_TIMERS.set(el, timer);
+    return () => stopLipSync(el);
+  }
+
   global.LamdaAvatar = {
     DEFAULT: DEFAULT_AVATAR,
     normalize,
@@ -263,5 +325,8 @@
     teacherHTML,
     designerHTML,
     randomConfig,
+    setMouth,
+    startLipSync,
+    stopLipSync,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -19,6 +19,7 @@
   let abortCtrl = null;
   let vibe = '';
   let callMode = false;
+  let callMuted = false;
   let railOpen = false;
   let lastSuggestions = [];
   let collectedWords = [];
@@ -205,6 +206,15 @@
     if (callOpen) callOpen.addEventListener('click', openCallScreen);
     if (callEnd) callEnd.addEventListener('click', closeCallScreen);
     if (pickerOpen) pickerOpen.addEventListener('click', openAvatarPicker);
+    const muteBtn = document.getElementById('conv-call-mute');
+    if (muteBtn) {
+      muteBtn.addEventListener('click', () => {
+        callMuted = !callMuted;
+        muteBtn.textContent = callMuted ? '🔇' : '🔊';
+        muteBtn.classList.toggle('active', callMuted);
+        if (callMuted) stopSpeech();
+      });
+    }
 
     document.addEventListener('selectionchange', () => {
       const sel = (global.getSelection && global.getSelection().toString()) || '';
@@ -264,8 +274,8 @@
         ? (t.meta && t.meta.correction ? '<span class="conv-indicator warn" title="Correction available">!</span>' : '<span class="conv-indicator ok" title="Good">✓</span>')
         : '';
       const replayBtn = `<button type="button" class="conv-act" data-replay="${esc(t.text)}">🔊</button>`;
-      const translateBtn = t.meta && t.meta.translation ? `<button type="button" class="conv-act" data-translate="${idx}">🌐</button>` : '';
-      const transHtml = (t.meta && t.meta.translation) ? `<div class="conv-translation" id="conv-trans-${idx}" hidden>${esc(t.meta.translation)}</div>` : '';
+      const translateBtn = `<button type="button" class="conv-act" data-translate="${idx}" title="Translate">🌐</button>`;
+      const transHtml = `<div class="conv-translation" id="conv-trans-${idx}" hidden>${esc((t.meta && t.meta.translation) || '')}</div>`;
       parts.push(`<div class="conv-msg ${cls}">${indicator}<div class="conv-bubble">${esc(t.text)}</div><div class="conv-actions">${replayBtn}${translateBtn}</div>${transHtml}</div>`);
     });
     if (state === L.STATES.THINKING) {
@@ -278,10 +288,27 @@
       b.addEventListener('click', () => speakText(b.getAttribute('data-replay')));
     });
     el.querySelectorAll('[data-translate]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const idx = b.getAttribute('data-translate');
+      b.addEventListener('click', async () => {
+        const idx = Number(b.getAttribute('data-translate'));
         const node = document.getElementById(`conv-trans-${idx}`);
-        if (node) node.hidden = !node.hidden;
+        if (!node) return;
+        if (node.dataset.loaded !== '1' && !node.textContent.trim()) {
+          node.textContent = 'Translating…';
+          node.hidden = false;
+          try {
+            const t = turns[idx];
+            const txt = t ? t.text : '';
+            const tr = await translateToHebrew(txt);
+            if (t && t.meta) t.meta.translation = tr;
+            node.textContent = tr;
+            node.dataset.loaded = '1';
+          } catch (e) {
+            node.textContent = 'Translation unavailable.';
+            node.dataset.loaded = '1';
+          }
+        } else {
+          node.hidden = !node.hidden;
+        }
       });
     });
   }
@@ -346,16 +373,17 @@
     const corrections = turns.filter((t) => t.role === 'user' && t.meta && t.meta.correctionData).map((t) => t.meta.correctionData);
     // also include current correctionData
     const all = correctionData ? [correctionData, ...corrections] : corrections;
-    // de-dupe by heard+corrected
+    // de-dupe by heard+target/corrected
     const seen = new Set();
-    const uniq = all.filter((c) => { if (!c) return false; const k = (c.heard || '') + '|' + (c.corrected || ''); if (seen.has(k)) return false; seen.add(k); return true; });
+    const uniq = all.filter((c) => { if (!c) return false; const k = (c.heard || '') + '|' + (c.target || c.corrected || ''); if (seen.has(k)) return false; seen.add(k); return true; });
     if (!uniq.length) {
       body.innerHTML = '<div class="conv-rail-empty">No corrections yet. Great job! 🌟</div>';
       return;
     }
     body.innerHTML = uniq.map((c) => {
-      const translit = c.translit || L.transliterateEnToHe(c.corrected);
-      const diff = L.diffWords(c.heard || '', c.corrected || '');
+      const rightText = c.target || c.corrected || '';
+      const translit = c.translit || L.transliterateEnToHe(rightText);
+      const diff = L.diffWords(c.heard || '', rightText);
       const diffHtml = diff.map((d) => {
         if (d.type === 'same') return `<span class="corr-same">${esc(d.text)}</span>`;
         if (d.type === 'add') return `<span class="corr-add">${esc(d.text)}</span>`;
@@ -363,7 +391,7 @@
       }).join(' ');
       return `<div class="corr-card">
         <div class="corr-row"><span class="corr-wrong">${esc(c.heard)}</span></div>
-        <div class="corr-row"><span class="corr-arrow">→</span> <span class="corr-right">${diffHtml || esc(c.corrected)}</span></div>
+        <div class="corr-row"><span class="corr-arrow">→</span> <span class="corr-right">${diffHtml || esc(rightText)}</span></div>
         ${c.why ? `<div class="corr-why">${esc(c.why)}</div>` : ''}
         <div class="corr-row small"><span class="corr-label">Hebrew:</span> <span dir="rtl">${esc(translit)}</span></div>
         ${c.pronunciation ? `<div class="corr-row small"><span class="corr-label">Say:</span> ${esc(c.pronunciation)}</div>` : ''}
@@ -443,6 +471,7 @@
   function speakText(text, rate) {
     const t = String(text || '').trim();
     if (!t) return;
+    if (callMuted && callMode) { setState(L.STATES.IDLE); return; }
     stopSpeech();
     setState(L.STATES.SPEAKING);
     const avatarEl = document.getElementById(callMode ? 'conv-call-avatar' : 'conv-avatar');
@@ -613,6 +642,32 @@
     }
   }
 
+  async function translateToHebrew(text) {
+    const token = (global.apiSync && global.apiSync.token) ? global.apiSync.token() : '';
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        messages: [
+          { role: 'system', content: 'Translate the user text to Hebrew. Return ONLY one valid JSON object: {"translation":"..."}. Keep it concise.' },
+          { role: 'user', content: String(text || '').slice(0, 1000) },
+        ],
+        temperature: 0.2,
+        max_tokens: 200,
+      }),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const content = data?.choices?.[0]?.message?.content || '';
+    const a = content.indexOf('{'), b = content.lastIndexOf('}');
+    if (a >= 0 && b > a) {
+      try { const o = JSON.parse(content.slice(a, b + 1)); if (o && o.translation) return String(o.translation); } catch (e) {}
+    }
+    return content.trim() || String(text || '');
+  }
+
   async function sendText(textOverride) {
     const input = document.getElementById('conv-input');
     const text = String(textOverride !== undefined ? textOverride : (input ? input.value : '')).trim();
@@ -695,7 +750,7 @@
   function handleReadAloudResult(heard) {
     mode = 'chat';
     const target = readAloudTarget || '';
-    correctionData = { heard, corrected: heard, why: '', translit: '', pronunciation: '', target };
+    correctionData = { heard, corrected: target, why: '', translit: '', pronunciation: '', target };
     renderCorrection();
     const ctx = pageCtx || getPageContext();
     const profile = getUserProfile();
@@ -707,7 +762,7 @@
         const c = parsed.corrections[0];
         correctionData = {
           heard,
-          corrected: c.right || heard,
+          corrected: c.right || target || heard,
           why: c.why || '',
           translit: c.translit || '',
           pronunciation: c.pronunciation || '',
@@ -801,7 +856,12 @@
     setTimeout(() => {
       const mute = document.getElementById('conv-call-mute');
       const end = document.getElementById('conv-call-end');
-      if (mute) mute.addEventListener('click', () => { /* mute placeholder */ });
+      if (mute) mute.addEventListener('click', () => {
+        callMuted = !callMuted;
+        mute.textContent = callMuted ? '🔇' : '🔊';
+        mute.classList.toggle('active', callMuted);
+        if (callMuted) stopSpeech();
+      });
       if (end) end.addEventListener('click', closeCallScreen);
     }, 100);
   }

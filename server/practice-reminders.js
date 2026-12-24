@@ -1,7 +1,6 @@
 // ---------------------------------------------------------------------
 // Lamdaa — automatic WhatsApp practice reminders after 3 days inactive.
 // Pure logic (no I/O): eligibility, dedupe/cooldown, message building.
-// Storage + sending happen in server/app.js.
 // ---------------------------------------------------------------------
 
 function normalizePhone(raw) {
@@ -16,8 +15,8 @@ function normalizePhone(raw) {
 
 export const PRACTICE_INACTIVITY_DAYS = 3;
 export const PRACTICE_REMINDER_COOLDOWN_DAYS = 7;
-export const PRACTICE_REMINDER_DAYTIME_START = 10; // Israel hour (inclusive)
-export const PRACTICE_REMINDER_DAYTIME_END = 19;   // Israel hour (exclusive)
+export const PRACTICE_REMINDER_DAYTIME_START = 10;
+export const PRACTICE_REMINDER_DAYTIME_END = 19;
 export const PRACTICE_REMINDER_MAX_RETRIES = 2;
 export const PRACTICE_REMINDER_STATE_KEY = 'practice-reminders';
 
@@ -47,159 +46,113 @@ export function maskPhone(phone) {
   const p = normalizePhone(phone);
   if (!p) return '';
   if (p.length <= 4) return '****';
-  return `${p.slice(0, 3)}****${p.slice(-2)}`;
+  return p.slice(0, 3) + '****' + p.slice(-2);
 }
 
-// Content pools by CEFR level.
 const CONTENT = {
-  A1: {
-    questions: [
-      'How do you say "good morning" in English?',
-      'What is your favourite colour in English?',
-      'Can you name three animals in English?',
-    ],
-    exercises: [
-      'Write one sentence about your day using "I like".',
-      'Say out loud: "My name is ___ and I am from ___."',
-      'Translate to English: "אני אוהב/ת ללמוד אנגלית".',
-    ],
-    words: [
-      { en: 'brave', he: 'אמיץ', translit: 'breiv', example: 'You are brave when you speak English!' },
-      { en: 'curious', he: 'סקרן', translit: 'kyoor-yus', example: 'A curious student asks many questions.' },
-      { en: 'practice', he: 'תרגול', translit: 'prak-tis', example: 'Practice a little every day.' },
-    ],
-    facts: [
-      'English is spoken by over 1.5 billion people worldwide.',
-      'The word "hello" became popular because of the telephone.',
-      'English has words from more than 100 different languages.',
-    ],
-  },
-  A2: {
-    questions: [
-      'What did you do yesterday? Answer in one English sentence.',
-      'Name two hobbies you enjoy, in English.',
-      'How would you order food in English at a restaurant?',
-    ],
-    exercises: [
-      'Write 2-3 sentences about your weekend using past tense.',
-      'Describe your room in English using 5 adjectives.',
-      'Translate: "אתמול הלכתי לפארק עם חבר".',
-    ],
-    words: [
-      { en: 'challenge', he: 'אתגר', translit: 'chal-inj', example: 'Learning English is a fun challenge.' },
-      { en: 'improve', he: 'לשפר', translit: 'im-proov', example: 'You improve with every practice.' },
-      { en: 'confident', he: 'בטוח בעצמו', translit: 'kon-fi-dent', example: 'Be confident when you speak.' },
-    ],
-    facts: [
-      'The shortest complete sentence in English is "I am."',
-      'English is the official language of the sky (aviation).',
-      'There are about 170,000 words currently in use in English.',
-    ],
-  },
-  B1: {
-    questions: [
-      'What is one thing you would like to improve in your English this week?',
-      'Describe your favourite movie in 2-3 English sentences.',
-      'What advice would you give to a friend who is nervous about speaking English?',
-    ],
-    exercises: [
-      'Write a short paragraph (4-5 sentences) about a place you visited.',
-      'Use "although" in a sentence about something difficult.',
-      'Translate: "למרות הקושי, המשכתי לתרגל כל יום".',
-    ],
-    words: [
-      { en: 'persevere', he: 'להתמד', translit: 'per-suh-veer', example: 'Persevere and you will succeed.' },
-      { en: 'opportunity', he: 'הזדמנות', translit: 'op-er-too-ni-tee', example: 'Every conversation is an opportunity.' },
-      { en: 'remarkable', he: '�remarkable', translit: 'ri-mar-ku-bul', example: 'Your progress is remarkable.' },
-    ],
-    facts: [
-      'English spelling was standardised only in the 18th century.',
-      'The most common letter in English is "e".',
-      'Shakespeare invented over 1,700 words still used today.',
-    ],
-  },
-  B2: {
-    questions: [
-      'What is a topic you could talk about for 2 minutes in English?',
-      'How does learning English help you in real life?',
-      'What is one English idiom you know and what does it mean?',
-    ],
-    exercises: [
-      'Write 5 sentences comparing two things you know well.',
-      'Explain a simple idea as if teaching a younger student.',
-      'Translate and improve: "אני לומד אנגלית כי זה עוזר לי בעתיד".',
-    ],
-    words: [
-      { en: 'fluent', he: 'fluent', translit: 'floo-ent', example: 'You are becoming more fluent every day.' },
-      { en: 'nuance', he: 'ניואנס', translit: 'noo-ahns', example: 'Notice the nuance in native speech.' },
-      { en: 'resilient', he: 'устойчивый', translit: 'ri-zil-yent', example: 'Be resilient when you make mistakes.' },
-    ],
-    facts: [
-      'English has no official academy to govern it.',
-      'The word "set" has the most meanings in English (over 400).',
-      'English is a Germanic language with heavy French and Latin influence.',
-    ],
-  },
+  A1: { words: [{ en: 'brave', he: 'אמיץ', translit: 'breiv', example: 'You are brave when you speak English!' }], facts: ['English is spoken by over 1.5 billion people worldwide.'] },
+  A2: { words: [{ en: 'challenge', he: 'אתגר', translit: 'chal-inj', example: 'Learning English is a fun challenge.' }], facts: ['The shortest complete sentence in English is "I am."'] },
+  B1: { words: [{ en: 'persevere', he: 'להתמד', translit: 'per-suh-veer', example: 'Persevere and you will succeed.' }], facts: ['English spelling was standardised only in the 18th century.'] },
+  B2: { words: [{ en: 'fluent', he: 'fluent', translit: 'floo-ent', example: 'You are becoming more fluent every day.' }], facts: ['English has no official academy to govern it.'] },
 };
+
+function levelKey(level) {
+  const l = String(level || 'A1').toUpperCase();
+  return CONTENT[l] ? l : 'A1';
+}
+
+export function buildPracticeChallenge(student, opts = {}) {
+  const level = levelKey(student?.level);
+  const bank = {
+    A1: { q: 'Pick the right word: "Good ___" (morning greeting)', options: ['morning', 'table', 'run'], correct: 1, explain: '"Good morning" is how we greet in the morning.' },
+    A2: { q: 'Pick the right past form: "Yesterday I ___ to the park."', options: ['go', 'went', 'going'], correct: 2, explain: '"Went" is the past form of "go".' },
+    B1: { q: 'Choose the best word: "Although it was hard, I ___ to practice."', options: ['continued', 'continue', 'continuing'], correct: 1, explain: '"Continued" fits after "Although it was hard".' },
+    B2: { q: 'Choose the best word: "Every mistake is an ___ to learn."', options: ['opportunity', 'opposite', 'operation'], correct: 1, explain: '"Opportunity" means a good chance to do something.' },
+  };
+  const b = bank[level] || bank.A1;
+  return { level, question: b.q, options: b.options, correct: b.correct, explain: b.explain };
+}
+
+export function buildPracticeChallengeFeedback(reply, challenge, opts = {}) {
+  const res = checkPracticeChallengeReply(reply, challenge);
+  const link = opts.link || 'https://lamdaa.org/#/chat';
+  if (!res.answered) {
+    return { answered: false, text: 'Thanks for replying! To answer the mini challenge, reply with 1, 2, or 3.\nPractice now: ' + link };
+  }
+  const correctText = res.correctText || '';
+  const explain = res.explain || '';
+  if (res.ok) {
+    return { answered: true, ok: true, text: 'Great job! ✅ ' + (explain || 'Correct.') + '\nKeep the streak going: ' + link };
+  }
+  return { answered: true, ok: false, text: 'Nice try! The correct answer is ' + res.correct + ') ' + correctText + '. ' + (explain || '') + '\nKeep practicing: ' + link };
+}
+
+export function checkPracticeChallengeReply(replyText, challenge) {
+  const t = String(replyText || '').trim();
+  const m = t.match(/[1-3]/);
+  if (!m) return { answered: false };
+  const num = Number(m[0]);
+  const correct = Number(challenge?.correct || 1);
+  const ok = num === correct;
+  const correctText = (challenge?.options || [])[correct - 1] || '';
+  return { answered: true, ok, num, correct, correctText, explain: challenge?.explain || '' };
+}
 
 export function buildPracticeReminderMessage(student, nextLesson, opts = {}) {
   const name = (student?.displayName || student?.username || 'there').toString().slice(0, 40);
-  const level = String(student?.level || 'A1').toUpperCase();
+  const level = levelKey(student?.level);
   const pool = CONTENT[level] || CONTENT.A1;
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  const q = pick(pool.questions);
-  const ex = pick(pool.exercises);
   const w = pick(pool.words);
   const fact = pick(pool.facts);
-  const hook = nextLesson ? `Your next lesson is ${nextLesson}. ` : '';
-  const link = opts.link || 'https://lamdaa.org/';
+  const hook = nextLesson ? 'Your next lesson is ' + nextLesson + '. ' : '';
+  const link = opts.link || 'https://lamdaa.org/#/chat';
+  const ch = opts.challenge || buildPracticeChallenge(student);
+  const optionsText = ch.options.map((o, i) => (i + 1) + ') ' + o).join('\n');
   return [
-    `Hi ${name}! 👋`,
-    `It's been a few days since your last English practice. ${hook}Come back and keep your progress going!`,
+    'Hi ' + name + '! I miss you in Lamdaa.',
+    'It has been a few days since your last practice. ' + hook + 'A small challenge is waiting for you.',
     '',
-    `Quick question: ${q}`,
+    'Mini challenge (' + level + '): ' + ch.question,
+    optionsText,
+    'Reply with 1, 2, or 3.',
     '',
-    `Mini exercise: ${ex}`,
+    'New word: ' + w.en + ' - ' + w.he + ' (' + w.translit + '). Example: "' + w.example + '"',
     '',
-    `New word: ${w.en} — ${w.he} (${w.translit}). Example: "${w.example}"`,
+    'Did you know? ' + fact,
     '',
-    `Did you know? ${fact}`,
-    '',
-    `Practise now: ${link}`,
+    'Practice now: ' + link,
     '',
     'Reply STOP to opt out.',
   ].join('\n');
 }
 
-export function computeEligibility({ student, phone, lastActive, state, now, opts = {} }) {
-  const s = (state?.students && state.students[student.key]) || {};
+export function computeEligibility({ student, phone, lastActive, state, now, opts }) {
+  const st = state || { students: {}, optOuts: [] };
+  const students = st.students || {};
+  const s = students[student?.key] || {};
   const phoneNorm = normalizePhone(phone);
-  if (s.optOut) return { eligible: false, reason: 'opted-out' };
-  if (Array.isArray(state?.optOuts) && state.optOuts.includes(phoneNorm)) return { eligible: false, reason: 'opted-out' };
+  const optOuts = (st.optOuts || []).map(normalizePhone).filter(Boolean);
+  if (s.optOut || optOuts.includes(phoneNorm)) return { eligible: false, reason: 'opted-out' };
   if (!phoneNorm) return { eligible: false, reason: 'no-valid-phone' };
   if (!student?.activated && !lastActive) return { eligible: false, reason: 'not-activated' };
-
   const nowMs = Number(now) || Date.now();
   const lastMs = lastActive ? Date.parse(lastActive) : 0;
   const inactivityMs = PRACTICE_INACTIVITY_DAYS * 24 * 60 * 60 * 1000;
   if (lastMs && (nowMs - lastMs) < inactivityMs) return { eligible: false, reason: 'recently-practiced' };
-
   if (s.lastSentAt) {
     const sentMs = Date.parse(s.lastSentAt);
     if (sentMs && (nowMs - sentMs) < PRACTICE_REMINDER_COOLDOWN_DAYS * 24 * 60 * 60 * 1000) {
       return { eligible: false, reason: 'cooldown' };
     }
   }
-
   const episodeKey = lastActive || 'never';
   if (s.lastEpisode === episodeKey && s.lastResult === 'sent') {
     return { eligible: false, reason: 'already-reminded-this-episode' };
   }
-
   if (!opts.force && !isDaytimeIsrael(nowMs)) {
     return { eligible: false, reason: 'outside-daytime-hours' };
   }
-
   return { eligible: true, reason: 'eligible' };
 }
 
@@ -214,7 +167,8 @@ export function collectDuePracticeReminders({ items, state, now, opts = {} }) {
       skipped.push({ key: student.key, username: student.username, reason: res.reason, phone: maskPhone(it.phone) });
       continue;
     }
-    const msg = buildPracticeReminderMessage(student, it.nextLesson, opts);
+    const ch = buildPracticeChallenge(student);
+    const msg = buildPracticeReminderMessage(student, it.nextLesson, { ...opts, challenge: ch });
     due.push({
       key: student.key,
       username: student.username,
@@ -222,6 +176,7 @@ export function collectDuePracticeReminders({ items, state, now, opts = {} }) {
       level: student.level || '',
       phone: normalizePhone(it.phone),
       message: msg,
+      challenge: ch,
       lastActive: it.lastActive || null,
     });
   }
@@ -246,11 +201,6 @@ export function applyOptOut(state, phone) {
   const st = state || { students: {}, optOuts: [] };
   const phoneNorm = normalizePhone(phone);
   const optOuts = Array.from(new Set([...(st.optOuts || []), phoneNorm])).filter(Boolean);
-  // also mark any student whose phone matches
-  const students = { ...(st.students || {}) };
-  for (const k of Object.keys(students)) {
-    // we don't have phone->key map here; caller can mark by key separately
-  }
   return { ...st, optOuts };
 }
 

@@ -18,4 +18,8 @@
     "ADMIN_DISPLAY_NAME": "אביב",
     "NODE_ENV": "production"
   }
+  ,
+  "ai": {
+    "binding": "AI"
+  }
 }

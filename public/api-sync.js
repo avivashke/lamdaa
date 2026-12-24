@@ -584,6 +584,7 @@
     newsInterestsSet,
     newsSourcesGet,
     newsSourcesSet,
+    usageTrack: (event, meta) => apiRequest("/usage/event", { method:"POST", body: JSON.stringify({ event, meta: meta||{} }) }),
     saveAssessment,
     signup,
     activate,
@@ -654,6 +655,8 @@
     approveNextCurriculum: adminApproveNextCurriculum,
     advanceModuleStage: adminAdvanceModuleStage,
     curriculumReports: adminCurriculumReports,
+    usageSummary: () => adminRequest("/admin/usage"),
+    usageSend: (date) => adminRequest("/admin/usage/send", { method:"POST", body: JSON.stringify(date ? { date } : {}) }),
   };
   window.apiSync.config = config;
   window.apiSync.getParentPhones = () => apiRequest('/student/parent-phones');
