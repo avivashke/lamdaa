@@ -5254,6 +5254,24 @@ function buildExerciseDirectiveBlock(student) {
     const exs = Array.isArray(d.familyVocab.questionExamples) ? d.familyVocab.questionExamples.join(' / ') : '';
     familyBlock = ` Family vocabulary: ${words}. Rules: ${rules}. Question contexts: ${exs}.`;
   }
+  let inOnAtBlock = '';
+  if (d.inOnAt && typeof d.inOnAt === 'object') {
+    const t = d.inOnAt.time || {};
+    const p = d.inOnAt.place || {};
+    const timeRules = [
+      `at: ${(Array.isArray(t.at) ? t.at : ['clock time','night','the weekend']).join(', ')}`,
+      `on: ${(Array.isArray(t.on) ? t.on : ['days','dates']).join(', ')}`,
+      `in: ${(Array.isArray(t.in) ? t.in : ['months','years','seasons','parts of day']).join(', ')}`,
+      `traps: ${(Array.isArray(t.traps) ? t.traps : []).join(', ')}`,
+    ].join(' | ');
+    const placeRules = [
+      `at: ${(Array.isArray(p.at) ? p.at : ['point']).join(', ')}`,
+      `on: ${(Array.isArray(p.on) ? p.on : ['surface']).join(', ')}`,
+      `in: ${(Array.isArray(p.in) ? p.in : ['enclosed space/area']).join(', ')}`,
+      `traps: ${(Array.isArray(p.traps) ? p.traps : []).join(', ')}`,
+    ].join(' | ');
+    inOnAtBlock = ` in/on/at prepositions — TIME: ${timeRules}. PLACE: ${placeRules}. Drill in both fill-in and question contexts (e.g. "Is the book on the table?", "Do you wake up at 7?").`;
+  }
 
   // Determine active forms based on level staging.
   const baseForms = Array.isArray(d.baseForms) ? d.baseForms.slice() : ['is', 'are', 'do', 'does', 'can', 'did', 'was', 'were', 'will', 'going to'];
@@ -5271,7 +5289,7 @@ function buildExerciseDirectiveBlock(student) {
     ? 'At this stage use ONLY the base forms listed. Do NOT use modal questions (would/could/should), past-perfect questions (Had...?), or future-continuous questions (Will you be...?) yet — those unlock at higher levels.'
     : 'Advanced forms are now unlocked for this level; include them as appropriate.';
 
-  return `\n\nEXERCISE DIRECTIVE (MANDATORY — overrides generic practice): This learner has a standing per-student focus on ASKING QUESTIONS. Every exercise you generate MUST be a question-formation exercise. Drill question formation with these auxiliary forms: ${formsText}. Cover singular, plural and third person with correct subject–auxiliary agreement (${agreement}). Topics: ${topics}. Tenses: ${tenses} (past, present, future). Persons: ${persons}. Exercise formats to use: topic+tense question cards, question chains, spot-the-mistake, student-as-teacher. ${advancedNote} Do not generate non-question exercises (no statements, no fill-in-the-blank statements, no reading comprehension) unless they embed a question. Keep level ${student?.level || 'A1'} difficulty.${daysBlock}${familyBlock} Weave days-of-the-week and family vocabulary into the question-formation and in/on/at exercises (e.g. on + day, today/yesterday/tomorrow, last/next, his/her possessives).`;
+  return `\n\nEXERCISE DIRECTIVE (MANDATORY — overrides generic practice): This learner has a standing per-student focus on ASKING QUESTIONS. Every exercise you generate MUST be a question-formation exercise. Drill question formation with these auxiliary forms: ${formsText}. Cover singular, plural and third person with correct subject–auxiliary agreement (${agreement}). Topics: ${topics}. Tenses: ${tenses} (past, present, future). Persons: ${persons}. Exercise formats to use: topic+tense question cards, question chains, spot-the-mistake, student-as-teacher. ${advancedNote} Do not generate non-question exercises (no statements, no fill-in-the-blank statements, no reading comprehension) unless they embed a question. Keep level ${student?.level || 'A1'} difficulty.${daysBlock}${familyBlock}${inOnAtBlock} Weave days-of-the-week and family vocabulary into the question-formation and in/on/at exercises (e.g. on + day, today/yesterday/tomorrow, last/next, his/her possessives).`;
 }
 
 function curriculumText(value, field, maxLength, minLength = 1) {
