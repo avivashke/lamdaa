@@ -19,7 +19,7 @@
   }
 
   let impersonationSession = readImpersonationSession();
-  let authToken = impersonationSession?.token || localStorage.getItem(TOKEN_KEY) || '';
+  let authToken = impersonationSession?.token || localStorage.getItem(ADMIN_TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || '';
   let syncEnabled = Boolean(authToken);
   let storageMode = 'local';
   let syncTimer = null;
@@ -309,11 +309,15 @@
     });
     localStorage.setItem(ADMIN_TOKEN_KEY, result.token);
     localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(result.user));
-    // Merged session: the admin token also carries the linked student identity.
-    // Set the student session so the same login can practice as that student.
+    // The admin token is a valid session for all API calls (news, etc.).
+    authToken = result.token;
     if (result.user?.linkedStudentKey && result.user?.student) {
-      authToken = result.token;
       authUser = { ...result.user.student, isAdmin: true, mergedAdminSession: true };
+      localStorage.setItem(STORAGE_KEYS.TOKEN, authToken);
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(authUser));
+      emit('login', authUser);
+    } else {
+      authUser = { ...result.user, isAdmin: true };
       localStorage.setItem(STORAGE_KEYS.TOKEN, authToken);
       localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(authUser));
       emit('login', authUser);

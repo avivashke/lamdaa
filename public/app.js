@@ -13283,7 +13283,7 @@ function renderAdminLessonPlan(student){
       </div>
     </div>
     ${customPlanHTML}
-    ${studioHTML||`${rows}<div class="section-head"><h2>💬 פעילויות שיחה ותרגול דיבור</h2></div><div class="grid two">${activityCards}</div>`}
+    ${student.key === 'MIA_SHIRAN' ? '' : (studioHTML||`${rows}<div class="section-head"><h2>💬 פעילויות שיחה ותרגול דיבור</h2></div><div class="grid two">${activityCards}</div>`)}
   </div>`;
 }
 let ADMIN_TAB='progress';
@@ -14284,7 +14284,7 @@ function pageAdmin(){
     </div>
 
     ${ADMIN_TAB==='ai'?renderAdminAiModels():ADMIN_TAB==='whatsapp'?renderAdminWhatsApp():ADMIN_TAB==='lesson-plan'?(window.LAMDA_ADMIN_LESSON_PLAN?.renderAdminLessonPlan(allStudents)||'<div class="card"><p class="small muted">טוען מערך שיעור…</p></div>'):ADMIN_TAB==='usage'?renderAdminUsage():ADMIN_TAB==='usage'?renderAdminUsage():ADMIN_TAB==='usage'?renderAdminUsage():ADMIN_TAB==='server'?renderAdminServer():`
-      ${ADMIN_LOADING&&!ADMIN_STUDENTS?'<div class="card"><p class="small muted">טוען נתוני התקדמות תלמידים…</p></div>':`
+      ${(!ADMIN_STUDENTS && window.adminApi?.isEnabled())?'<div class="card"><p class="small muted">טוען נתוני התקדמות תלמידים…</p></div>':`
         <div class="admin-summary-grid">
           <div class="admin-summary-item"><b>${avgProgress}%</b><span>התקדמות ממוצעת</span></div>
           <div class="admin-summary-item"><b>${activeTodayCount} / ${allStudents.length}</b><span>פעילים היום</span></div>
@@ -17681,3 +17681,24 @@ document.addEventListener('click', function(e){
   if(b){ e.preventDefault(); stopSpeaking(); }
 });
 setInterval(updateGlobalAudioStop, 400);
+
+/* Floating chat button */
+(function ensureFloatingChatButton(){
+  if (document.getElementById('floating-chat-btn')) return;
+  const btn = document.createElement('button');
+  btn.id = 'floating-chat-btn';
+  btn.type = 'button';
+  btn.setAttribute('aria-label', 'צ\'אט עם המאמנת');
+  btn.textContent = '💬';
+  btn.style.cssText = 'position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));right:calc(20px + env(safe-area-inset-right,0px));z-index:90;width:56px;height:56px;border-radius:50%;border:none;background:#2563eb;color:#fff;font-size:24px;box-shadow:0 4px 12px rgba(0,0,0,.25);cursor:pointer;display:none;';
+  btn.addEventListener('click', () => { location.hash = '#/chat'; });
+  document.body.appendChild(btn);
+  function syncFloatingChatVisibility(){
+    const hash = location.hash || '';
+    const onChat = hash.startsWith('#/chat');
+    btn.style.display = onChat ? 'none' : 'block';
+  }
+  window.addEventListener('hashchange', syncFloatingChatVisibility);
+  setInterval(syncFloatingChatVisibility, 300);
+  syncFloatingChatVisibility();
+})();
