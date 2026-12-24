@@ -4949,14 +4949,21 @@ async function refreshNewsFromEnabledSources() {
     const notifs = (await getAppSetting(NewsFeed.NEWS_NOTIFY_KEY)) || [];
     const enabled = Array.isArray(sources) ? sources.filter((s2) => s2 && s2.status !== 'disabled' && s2.feedUrl) : [];
     let added = 0;
+    const refreshStart = Date.now();
+    const REFRESH_BUDGET_MS = 25000;
     for (const src of enabled) {
+      if (Date.now() - refreshStart > REFRESH_BUDGET_MS) break;
       let urls = [];
       if (src.feedUrl === '__GOOGLE_NEWS_TOPICS__') urls = NewsFeed.buildGoogleNewsTopicUrls(interests);
       else urls = [src.feedUrl];
       for (const url of urls) {
         try {
-          const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LamdaCoach/1.0; +https://lamdaa.org)', 'Accept': 'application/rss+xml, application/xml, text/xml, */*' } });
-          if (!r.ok) continue;
+          const ctrl = new AbortController();
+          const to = setTimeout(() => ctrl.abort(), 8000);
+          let r;
+          try { r = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LamdaCoach/1.0; +https://lamdaa.org)', 'Accept': 'application/rss+xml, application/xml, text/xml, */*' } }); }
+          finally { clearTimeout(to); }
+          if (!r || !r.ok) continue;
           const xml = await r.text();
           const items = NewsFeed.parseFeedXml(xml);
           for (const it of items) {
