@@ -597,7 +597,14 @@
     if (!store[key] || typeof store[key] !== 'object') {
       store[key] = { checkedQuestions: {}, selectedModules: {}, stages: {}, notes: '', updatedAt: null };
     }
-    return { store, data: store[key] };
+    const data = store[key];
+    // Seed Mia Shin's full 60-minute lesson plan into her notes on first open.
+    if (key === 'MIA_SHIRAN' && (!data.notes || !String(data.notes).trim()) && global.MIA_SHIN_LESSON_PLAN) {
+      data.notes = global.MIA_SHIN_LESSON_PLAN;
+      data.updatedAt = new Date().toISOString();
+      saveStore(store);
+    }
+    return { store, data: data };
   }
 
   function updateStudentStore(key, mutator) {
