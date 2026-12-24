@@ -157,6 +157,48 @@
 5. מתי את מתעוררת? → When do you wake up?
 
 ---
+## נושא 3א — חפצים במרחב (Describing objects in a room) (25–33 דק׳)
+
+**שאלות שיחה (18):**
+1. What is on the table?
+2. What is in the bag?
+3. Where is the book?
+4. Is the chair near the window?
+5. Are the shoes under the bed?
+6. What color is the wall?
+7. How many chairs are in the room?
+8. Is the lamp on or off?
+9. Where are the keys?
+10. What is next to the bed?
+11. Is the window open?
+12. Are there pictures on the wall?
+13. Where is your phone?
+14. What is behind the door?
+15. Is the room big or small?
+16. Where do you put your bag?
+17. What is on the floor?
+18. Are the books on the shelf?
+
+**הסבר דקדוק (עברית):**  
+- **there is / there are:** יש (חפץ אחד / רבים). There is a book. There are three chairs.  
+- **מיקום:** in (בתוך), on (על), under (מתחת), next to / beside (ליד), behind (מאחורי), in front of (מול), between (בין).  
+- **adjective + noun:** תואר לפני שם עצם (a big blue bag, not a blue big bag).  
+- **how many + plural noun:** How many chairs are there?  
+- **יוצאים מן הכלל:**  
+  - There is ליחיד, There are לרבים (לא There is three chairs).  
+  - "there" isn't a real place — it's just a filler; the real subject comes after the verb.  
+  - in the room (לא at room); on the table (לא in table).  
+  - next to = beside (אותו דבר).  
+  - How many? (ספירה) מול How much? (כמות לא ספירה).
+
+**תרגום עב→אנגלית (5):**
+1. יש ספר על השולחן. → There is a book on the table.
+2. יש שלוש כיסאות בחדר. → There are three chairs in the room.
+3. המפתחות מתחת למיטה. → The keys are under the bed.
+4. החלון פתוח. → The window is open.
+5. התיק ליד המיטה. → The bag is next to the bed.
+
+---
 
 ## נושא 4 — עבר פשוט (Past Simple) (33–43 דק׳)
 

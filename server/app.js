@@ -5019,6 +5019,27 @@ export async function handleNewsArticle(req, res) {
   if (!caller) return fail(res, 401, 'login required');
   const url = String(req.query?.url || '').trim();
   if (!/^https?:\/\//i.test(url)) return fail(res, 400, 'url required');
+  // Google News articles cannot be resolved to a publisher URL server-side
+  // (the redirect is performed in-browser by Google's JS). Mark them as
+  // genuinely excerpt-only so the client shows the snippet + a source link.
+  if (/news\.google\.com/i.test(url)) {
+    let title = '';
+    let excerpt = '';
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36', 'Accept': 'text/html' }, redirect: 'follow' });
+      if (r.ok) {
+        const html = await r.text();
+        const tm = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        if (tm) title = cleanHtmlText(tm[1]);
+        const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
+        if (ogTitle) title = cleanHtmlText(ogTitle[1]);
+        const ogDesc = html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
+        if (ogDesc) excerpt = cleanHtmlText(ogDesc[1]);
+      }
+    } catch (e) {}
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, article: { title, bodyHtml: '', textBlocks: [], images: [], excerpt, url, excerptOnly: true } });
+  }
   try {
     const r = await fetch(url, {
       redirect: 'follow',

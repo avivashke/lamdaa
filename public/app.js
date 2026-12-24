@@ -12585,7 +12585,8 @@ async function openNewsReader(a){
         // already shows error message
       } else {
         const fallbackExcerpt = (a.summary || a.heSummary || '').trim();
-        if (storedOrFullHtml) bodyEl.innerHTML = '<div class="nr-body" dir="auto">' + storedOrFullHtml + '</div>';
+        const excerptOnlyMark = (full && full.excerptOnly) ? '<p class="tiny muted" style="margin-top:8px;font-family:system-ui,sans-serif;">תקציר בלבד — לקריאה מלאה במקור</p>' : '';
+        if (storedOrFullHtml) bodyEl.innerHTML = '<div class="nr-body" dir="auto">' + storedOrFullHtml + '</div>' + excerptOnlyMark;
         else {
           const paras = (a.body||[]).map(b => '<p dir="auto">' + String(b).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>').join('');
           const excerptHtml = fallbackExcerpt ? '<p dir="auto">' + String(fallbackExcerpt).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>' : '';
@@ -14700,7 +14701,7 @@ async function optimizeAdminStudent(key, button){
     const prov=res?.provider?.name?` (${res.provider.name})`:'';
     toast(`✨ נבנה אימון מיטוב פדגוגי אישי עבור ${res.username||key}${prov} ✓`);
     ADMIN_STUDENTS=null;
-    loadAdminStudents();
+    await loadAdminDashboard();
   }catch(err){
     toast(`שגיאה במיטוב הפדגוגי: ${err.message}`);
   }finally{

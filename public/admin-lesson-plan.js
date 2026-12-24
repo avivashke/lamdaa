@@ -598,8 +598,8 @@
       store[key] = { checkedQuestions: {}, selectedModules: {}, stages: {}, notes: '', updatedAt: null };
     }
     const data = store[key];
-    // Seed Mia Shin's full 60-minute lesson plan into her notes on first open.
-    if (key === 'MIA_SHIRAN' && (!data.notes || !String(data.notes).trim()) && global.MIA_SHIN_LESSON_PLAN) {
+    // Seed Mia Shin's full 60-minute lesson plan (incl. חפצים במרחב) into her notes.
+    if (key === 'MIA_SHIRAN' && global.MIA_SHIN_LESSON_PLAN && (!data.notes || !String(data.notes).includes('חפצים במרחב'))) {
       data.notes = global.MIA_SHIN_LESSON_PLAN;
       data.updatedAt = new Date().toISOString();
       saveStore(store);
