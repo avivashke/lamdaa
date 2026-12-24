@@ -181,7 +181,7 @@
 
 **הסבר דקדוק (עברית):**  
 - **there is / there are:** יש (חפץ אחד / רבים). There is a book. There are three chairs.  
-- **מיקום:** in (בתוך), on (על), under (מתחת), next to / beside (ליד), behind (מאחורי), in front of (מול), between (בין).  
+- **מיקום:** in (בתוך), on (על), under (מתחת), above (מעל), next to / beside (ליד), behind (מאחורי), in front of (מול), between (בין), right / left (ימין / שמאל), these / those (אלה / ones).  
 - **adjective + noun:** תואר לפני שם עצם (a big blue bag, not a blue big bag).  
 - **how many + plural noun:** How many chairs are there?  
 - **יוצאים מן הכלל:**  

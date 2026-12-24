@@ -4765,26 +4765,9 @@ export async function handleNewsFeed(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller) return fail(res, 401, 'נדרשת התחברות');
   try {
-    if (NewsFeed.isAvivOrAdmin(caller)) {
-      const arts = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
-      const isGn = (a) => {
-        const sid = String(a.sourceId || '').toLowerCase();
-        const grp = String(a.source?.group || '').toLowerCase();
-        const srcs = Array.isArray(a.sources) ? a.sources.map((s) => String(s?.group || s?.id || '').toLowerCase()) : [];
-        return sid.includes('google') || grp.includes('google') || srcs.some((s) => s.includes('google'));
-      };
-      const isHz = (a) => {
-        const sid = String(a.sourceId || '').toLowerCase();
-        const grp = String(a.source?.group || '').toLowerCase();
-        const srcs = Array.isArray(a.sources) ? a.sources.map((s) => String(s?.group || s?.id || '').toLowerCase()) : [];
-        return sid.includes('haaretz') || grp.includes('haaretz') || srcs.some((s) => s.includes('haaretz'));
-      };
-      const hasGN = arts.some(isGn);
-      const hasHz = arts.some(isHz);
-      const last = await getAppSetting('news.lastRefresh');
-      const stale = !last || (Date.now() - new Date(last).getTime()) > 30 * 60 * 1000;
-      if (!hasGN || !hasHz || stale) { await refreshNewsFromEnabledSources(); }
-    }
+    // Never block the feed response on RSS refresh (it can time out on Workers).
+    // Refresh runs via POST /api/news/refresh or a background job.
+
     const articles = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
     const visible = NewsFeed.filterVisible(articles, caller);
     const q = String(req.query?.q || '').toLowerCase();
