@@ -5239,6 +5239,22 @@ function buildExerciseDirectiveBlock(student) {
   const persons = Array.isArray(d.persons) && d.persons.length ? d.persons.join(', ') : 'singular, plural, third person';
   const agreement = Array.isArray(d.agreement) && d.agreement.length ? d.agreement.join('; ') : 'Does + base verb; Did + base verb; Is for singular / Are for plural';
 
+  // Third emphasis: days of the week + family vocabulary.
+  let daysBlock = '';
+  if (d.daysOfWeek && typeof d.daysOfWeek === 'object') {
+    const days = Array.isArray(d.daysOfWeek.required) ? d.daysOfWeek.required.join(', ') : 'Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday';
+    const rules = Array.isArray(d.daysOfWeek.rules) ? d.daysOfWeek.rules.join('; ') : 'capitalise day names; use "on" with days';
+    const exs = Array.isArray(d.daysOfWeek.questionExamples) ? d.daysOfWeek.questionExamples.join(' / ') : '';
+    daysBlock = ` Days of the week: ${days}. Rules: ${rules}. Question contexts: ${exs}.`;
+  }
+  let familyBlock = '';
+  if (d.familyVocab && typeof d.familyVocab === 'object') {
+    const words = Array.isArray(d.familyVocab.required) ? d.familyVocab.required.join(', ') : 'father, mother, uncle, aunt, grandfather, grandmother, cousins, brother, sister, parents, grandparents';
+    const rules = Array.isArray(d.familyVocab.rules) ? d.familyVocab.rules.join('; ') : 'use possessives correctly; drill his/her distinction';
+    const exs = Array.isArray(d.familyVocab.questionExamples) ? d.familyVocab.questionExamples.join(' / ') : '';
+    familyBlock = ` Family vocabulary: ${words}. Rules: ${rules}. Question contexts: ${exs}.`;
+  }
+
   // Determine active forms based on level staging.
   const baseForms = Array.isArray(d.baseForms) ? d.baseForms.slice() : ['is', 'are', 'do', 'does', 'can', 'did', 'was', 'were', 'will', 'going to'];
   const forms = baseForms.slice();
@@ -5255,7 +5271,7 @@ function buildExerciseDirectiveBlock(student) {
     ? 'At this stage use ONLY the base forms listed. Do NOT use modal questions (would/could/should), past-perfect questions (Had...?), or future-continuous questions (Will you be...?) yet — those unlock at higher levels.'
     : 'Advanced forms are now unlocked for this level; include them as appropriate.';
 
-  return `\n\nEXERCISE DIRECTIVE (MANDATORY — overrides generic practice): This learner has a standing per-student focus on ASKING QUESTIONS. Every exercise you generate MUST be a question-formation exercise. Drill question formation with these auxiliary forms: ${formsText}. Cover singular, plural and third person with correct subject–auxiliary agreement (${agreement}). Topics: ${topics}. Tenses: ${tenses} (past, present, future). Persons: ${persons}. Exercise formats to use: topic+tense question cards, question chains, spot-the-mistake, student-as-teacher. ${advancedNote} Do not generate non-question exercises (no statements, no fill-in-the-blank statements, no reading comprehension) unless they embed a question. Keep level ${student?.level || 'A1'} difficulty.`;
+  return `\n\nEXERCISE DIRECTIVE (MANDATORY — overrides generic practice): This learner has a standing per-student focus on ASKING QUESTIONS. Every exercise you generate MUST be a question-formation exercise. Drill question formation with these auxiliary forms: ${formsText}. Cover singular, plural and third person with correct subject–auxiliary agreement (${agreement}). Topics: ${topics}. Tenses: ${tenses} (past, present, future). Persons: ${persons}. Exercise formats to use: topic+tense question cards, question chains, spot-the-mistake, student-as-teacher. ${advancedNote} Do not generate non-question exercises (no statements, no fill-in-the-blank statements, no reading comprehension) unless they embed a question. Keep level ${student?.level || 'A1'} difficulty.${daysBlock}${familyBlock} Weave days-of-the-week and family vocabulary into the question-formation and in/on/at exercises (e.g. on + day, today/yesterday/tomorrow, last/next, his/her possessives).`;
 }
 
 function curriculumText(value, field, maxLength, minLength = 1) {
