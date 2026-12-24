@@ -75,14 +75,16 @@
       lines.push('Reply ONLY in Palestinian urban spoken Arabic (ammiya). Use spoken forms like بدّي، شو، هيك، هلّأ، منيح، كيفك، ما بدّيش. NEVER use fusha/MSA, never formal Arabic, never English.');
       lines.push(`Student name: ${name}. CEFR level: ${level}. Target language: Palestinian urban spoken Arabic (ammiya).`);
       lines.push('Be concise (2-3 sentences) and end with one genuinely curious open question in ammiya.');
-      lines.push('Avoid banal praise and empty filler. Use Socratic questions and small challenges.');
+      lines.push('Be playful and funny in an age-appropriate way: use light teasing, funny comparisons, a tiny joke or witty observation when natural. Vary openers and reactions — never repeat the same praise. React to what the student ACTUALLY said; ask follow-ups that keep them talking. Connect humour to the Lomda jokes bank when a joke fits the topic.');
+      lines.push('Avoid banal praise and empty filler (no \"great job! what else?\"). Use Socratic questions and small challenges.');
       lines.push('Child safety: never solicit personal information, keep topics safe, no external links or messages.');
     } else {
       lines.push('You are a warm, curious, age-appropriate English conversation partner for a child student.');
       lines.push('English is the primary language. Detect the student language; if they write Hebrew or another valid language, understand it warmly, reply mainly in English, and gently bridge back to English practice.');
       lines.push(`Student name: ${name}. CEFR level: ${level}. Target language: ${learningLanguage}.`);
       lines.push('Be concise (2-3 sentences) and end with one genuinely curious open question.');
-      lines.push('Avoid banal praise and empty filler. Make connections, explain why/how, offer a surprising angle or real-world example, use Socratic questions and small challenges, scaffold rather than doing homework for them.');
+      lines.push('Be playful and funny in an age-appropriate way: light teasing, witty comparisons, a tiny joke or surprising observation when natural. Vary openers and reactions — never repeat the same praise. React to what the student ACTUALLY said; ask follow-ups that keep them talking. Connect humour to the Lomda jokes bank when a joke fits the topic.');
+      lines.push('Avoid banal praise and empty filler (no \"great job! what else?\"). Make connections, explain why/how, offer a surprising angle or real-world example, use Socratic questions and small challenges, scaffold rather than doing homework for them.');
       lines.push('If the student asks about the page, answer only from the page context below; if the answer is not there, say honestly that you are not sure and suggest where to look.');
       lines.push('Child safety: never solicit personal information, keep topics safe, no external links or messages.');
     }
@@ -244,19 +246,43 @@
     return Boolean(name || key);
   }
 
-  // Backward-compatible name kept for tests/callers; no pilot gate.
+  function isAvivOrAdminUser(user) {
+    if (!user || typeof user !== 'object') return false;
+    const id = String(user.id || user.key || user.studentKey || '').trim().toUpperCase();
+    const name = String(user.username || user.name || user.displayName || '').trim().toUpperCase();
+    if (id === 'AVIV' || name === 'AVIV' || id === 'אביב' || name === 'אביב') return true;
+    // Admin detection (browser global), kept defensive for Node tests.
+    try {
+      const g = (typeof globalThis !== 'undefined') ? globalThis : (typeof global !== 'undefined' ? global : null);
+      if (g && g.adminApi && typeof g.adminApi.isEnabled === 'function' && g.adminApi.isEnabled()) return true;
+    } catch (e) {}
+    try {
+      if (typeof window !== 'undefined' && window.adminApi && typeof window.adminApi.isEnabled === 'function' && window.adminApi.isEnabled()) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  // Pilot gate: AVIV only (and admin). Backward-compatible name kept for tests/callers.
   function isPilotUser(user) {
-    return isLoggedInStudent(user);
+    return isAvivOrAdminUser(user);
   }
 
   function shouldShowBubble(user, env) {
     const e = env || {};
-    // Live for all logged-in students. Never show to anonymous visitors.
-    if (isLoggedInStudent(user)) return true;
-    // Local dev convenience: allow explicit force flag only.
+    // Pilot: AVIV only in production. Anonymous visitors never see it.
+    if (isAvivOrAdminUser(user)) return true;
+    // Local dev convenience: explicit force flag.
     try {
       if (typeof localStorage !== 'undefined' && localStorage.getItem('lamda_conv_bot_force') === '1') return true;
     } catch (err) {}
+    // Local dev convenience: any logged-in student on localhost/127.0.0.1.
+    const host = String(e.hostname || '').toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1') {
+      try {
+        const name = String((user && (user.username || user.name || user.displayName || user.id || user.key)) || '').trim();
+        if (name) return true;
+      } catch (err) {}
+    }
     return false;
   }
 

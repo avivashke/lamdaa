@@ -8,5 +8,53 @@
     "id": "26dfc1816bc74453",
     "password": "effdcdaab0b1d568d13f1a645950f703:eb40770ac37ba59d24a81b429883dfaee590b86526aa486317524859b59663a73f1bd402bde9c49201918d0f63cb06093828043a95f0e2a14c9e5c8e158a4e16",
     "created": "2026-11-15T07:58:56.521Z"
+  },
+  "student:GEFEN": {
+    "activated": true,
+    "authVersion": 1,
+    "activationHash": "",
+    "resetHash": "",
+    "resetExpires": "",
+    "passwordHash": "cf02c793006d5cbaeb17ceae2fad833b:4f2916ebf6b6a6ac6ea0d28c97cbd91d472e2fc65f956b77447a0f7c66e8865f0187efae309a421a5a0c87e92e211dd8fab089ca17781fb6d5a05ed3b4609b7d"
+  },
+  "auth:GEFEN": {
+    "passwordHash": "cf02c793006d5cbaeb17ceae2fad833b:4f2916ebf6b6a6ac6ea0d28c97cbd91d472e2fc65f956b77447a0f7c66e8865f0187efae309a421a5a0c87e92e211dd8fab089ca17781fb6d5a05ed3b4609b7d",
+    "activated": true,
+    "authVersion": 1,
+    "passwordUpdatedAt": "2026-12-21T07:19:20.501Z",
+    "updatedAt": "2026-12-21T07:19:20.501Z"
+  },
+  "student:MIA_SHIRAN": {
+    "passwordHash": "391fa4a8d3234470b7551ee81fead0fe:3d526a607c85602e6e85944594699b0eab891d25deba28f3a6b2b925b461f316807f9b15fc6024fd1d38928f2ce279224ed51628c56ce3b0bd098dcb75c04d58",
+    "activated": true,
+    "authVersion": 1,
+    "activationHash": "",
+    "resetHash": "",
+    "resetExpires": "",
+    "createdAt": "2026-12-21T07:19:20.590Z"
+  },
+  "auth:MIA_SHIRAN": {
+    "passwordHash": "391fa4a8d3234470b7551ee81fead0fe:3d526a607c85602e6e85944594699b0eab891d25deba28f3a6b2b925b461f316807f9b15fc6024fd1d38928f2ce279224ed51628c56ce3b0bd098dcb75c04d58",
+    "activated": true,
+    "authVersion": 1,
+    "passwordUpdatedAt": "2026-12-21T07:19:20.593Z",
+    "updatedAt": "2026-12-21T07:19:20.593Z"
+  },
+  "student:SHAKED": {
+    "passwordHash": "f83cc8ec6bec91d94cbb2b06093d827e:afe7017e90703cef70fc91efea4dfff2171006d3906e7226df1676a2b79253f90fe46d8cf978fe3db266b4c3ccf3cb2655cc3be73792e670dd84c3f6ee1a9a48",
+    "activated": true,
+    "authVersion": 1,
+    "activationHash": "",
+    "resetHash": "",
+    "resetExpires": "",
+    "appliedPasswordResetId": "resetShakedPassword20261214V1",
+    "createdAt": "2026-12-21T07:19:20.645Z"
+  },
+  "auth:SHAKED": {
+    "passwordHash": "f83cc8ec6bec91d94cbb2b06093d827e:afe7017e90703cef70fc91efea4dfff2171006d3906e7226df1676a2b79253f90fe46d8cf978fe3db266b4c3ccf3cb2655cc3be73792e670dd84c3f6ee1a9a48",
+    "activated": true,
+    "authVersion": 1,
+    "passwordUpdatedAt": "2026-12-21T07:19:20.648Z",
+    "updatedAt": "2026-12-21T07:19:20.648Z"
   }
 }

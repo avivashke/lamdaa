@@ -19,7 +19,7 @@
   function getSession(moduleId) {
     const id = String(moduleId || 'global');
     if (!SESSIONS.has(id)) {
-      SESSIONS.set(id, { open: false, busy: false, messages: [], ctx: null });
+      SESSIONS.set(id, { open: false, busy: false, messages: [], ctx: null, autoSpeak: true });
     }
     return SESSIONS.get(id);
   }
@@ -102,9 +102,9 @@
     const isEs = (ctx.uiLanguage || '') === 'es';
     if (lang === 'Palestinian Arabic') {
       return [
+        'يلا نحكي شوي بالعامية؟ اسألني سؤال 😂',
         'مرحبا! خلّينا نحكي شوي عن الدرس',
-        'كيف بقول "כמה זה עולה?" במדוברת עירונית?',
-        'בוא נתרגל שיחה קצרה בבית קפה ביפו',
+        'كيف بقول "כמה זה עולה?" במדוברת עירונית؟',
       ];
     }
     if (lang === 'Spanish') {
@@ -177,21 +177,69 @@
     return 'en-US';
   }
 
-  function setNestedAvatarSpeaking(active) {
-    if (typeof document === 'undefined') return;
-    document.querySelectorAll('.gemini-nested-card .lama-avatar').forEach((el) => {
-      el.classList.toggle('is-speaking', !!active);
-    });
+  let SPEECH_SAFETY_TIMER = null;
+
+  function stopNestedSpeaking(moduleId) {
+    if (SPEECH_SAFETY_TIMER) { clearTimeout(SPEECH_SAFETY_TIMER); SPEECH_SAFETY_TIMER = null; }
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll('.gemini-nested-card.is-talking').forEach((card) => {
+        card.classList.remove('is-talking');
+        const live = card.querySelector('[data-gemini-live]');
+        if (live) live.textContent = card.dataset.idleText || 'מוכן לשיחה';
+      });
+      document.querySelectorAll('.gemini-nested-card .lama-avatar').forEach((el) => {
+        if (global.LamdaAvatar?.stopLipSync) global.LamdaAvatar.stopLipSync(el);
+        else el.classList.remove('is-speaking', 'is-lip-sync');
+      });
+    }
+    if (moduleId) {
+      const s = getSession(moduleId);
+      s._speakingText = null;
+    } else {
+      SESSIONS.forEach((s) => { s._speakingText = null; });
+    }
   }
 
-  function speakGeminiText(text, lang) {
+  function startNestedSpeaking(moduleId, text) {
+    stopNestedSpeaking();
+    const session = getSession(moduleId);
+    session._speakingText = text;
+    if (typeof document === 'undefined') return;
+    const card = document.querySelector(`[data-gemini-module="${CSS.escape(moduleId)}"]`);
+    if (!card) return;
+    card.classList.add('is-talking');
+    const live = card.querySelector('[data-gemini-live]');
+    if (live) live.textContent = card.dataset.talkingText || 'מדבר עכשיו…';
+    const face = card.querySelector('[data-gemini-face-avatar] .lama-avatar') || card.querySelector('.lama-avatar');
+    if (face) {
+      if (global.LamdaAvatar?.startLipSync) global.LamdaAvatar.startLipSync(face, text);
+      else face.classList.add('is-speaking');
+    }
+    const safetyMs = Math.max(6000, String(text || '').length * 190);
+    SPEECH_SAFETY_TIMER = setTimeout(() => { stopNestedSpeaking(moduleId); }, safetyMs);
+  }
+
+  function stopGeminiSpeech(moduleId) {
+    try {
+      if (typeof global.stopSpeaking === 'function') global.stopSpeaking();
+      else if (global.speechSynthesis) global.speechSynthesis.cancel();
+    } catch {}
+    stopNestedSpeaking(moduleId);
+  }
+
+  function speakGeminiText(text, lang, moduleId) {
+    if (!moduleId) moduleId = 'chat-direct-gemini';
     const clean = extractSpeakableLine(text);
     if (!clean) return;
     const locale = speechLocaleFor(lang);
-    setNestedAvatarSpeaking(true);
+    startNestedSpeaking(moduleId, clean);
+    const finish = () => {
+      const s = getSession(moduleId);
+      if (s._speakingText === clean) stopNestedSpeaking(moduleId);
+    };
     try {
       if (typeof global.speak === 'function') {
-        global.speak(clean, undefined, { locale, onDone: () => setNestedAvatarSpeaking(false) });
+        global.speak(clean, undefined, { locale, onDone: finish });
         return;
       }
     } catch {}
@@ -200,11 +248,11 @@
         global.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(clean);
         u.lang = locale;
-        u.onend = () => setNestedAvatarSpeaking(false);
-        u.onerror = () => setNestedAvatarSpeaking(false);
+        u.onend = finish;
+        u.onerror = finish;
         global.speechSynthesis.speak(u);
       }
-    } catch { setNestedAvatarSpeaking(false); }
+    } catch { finish(); }
   }
 
   let ACTIVE_REC = null;
@@ -356,8 +404,13 @@
     const prompts = quickPromptsForContext(ctx);
     const recActive = !!session.recording;
     const autoSpeak = !!session.autoSpeak;
+    const latestBot = [...session.messages].reverse().find((m) => m.role === 'assistant');
+    const lastReadyBot = [...session.messages].reverse().find((m) => m.role === 'assistant' && !m.streaming && m.text);
+    const captionText = latestBot ? latestBot.text : '';
+    const idleStatus = isEs ? 'Listo para charlar' : 'מוכן לשיחה';
+    const talkingStatus = isEs ? 'Hablando ahora…' : 'מדבר עכשיו…';
 
-    return `<section class="gemini-nested-card ${session.open ? 'is-open' : ''}" data-gemini-module="${esc(ctx.moduleId)}" aria-label="${isEs ? 'Charla libre con Gemini' : 'שיחה חופשית עם ג׳מיני'}">
+    return `<section class="gemini-nested-card ${session.open ? 'is-open' : ''}${session._speakingText ? ' is-talking' : ''}" data-gemini-module="${esc(ctx.moduleId)}" data-idle-text="${esc(idleStatus)}" data-talking-text="${esc(talkingStatus)}" aria-label="${isEs ? 'Charla libre con Gemini' : 'שיחה חופשית עם ג׳מיני'}">
       <div class="gemini-nested-head">
         <button type="button" class="gemini-nested-toggle" data-gemini-act="toggle" data-gemini-id="${esc(ctx.moduleId)}" aria-expanded="${session.open}">
           <span class="gemini-nested-avatar">${global.LamdaAvatar ? global.LamdaAvatar.teacherHTML(null, { size: 36 }) : '<span class="gemini-spark" aria-hidden="true">✦</span>'}</span>
@@ -370,12 +423,28 @@
         </button>
       </div>
       ${session.open ? `<div class="gemini-nested-body">
+        <div class="gemini-face-stage">
+          <div class="gemini-face-avatar" data-gemini-face-avatar="${esc(ctx.moduleId)}">
+            <span class="gemini-face-halo" aria-hidden="true"></span>
+            ${global.LamdaAvatar ? global.LamdaAvatar.teacherHTML(null, { size: 132, circle: true, cls: 'gemini-face-svg', label: isEs ? 'Profesor Gemini' : 'המורה ג׳מיני' }) : '<span class="gemini-spark" aria-hidden="true">✦</span>'}
+            <span class="gemini-face-ring" aria-hidden="true"></span>
+          </div>
+          <div class="gemini-face-status">
+            <span class="gemini-face-live-dot" aria-hidden="true"></span>
+            <span data-gemini-live="${esc(ctx.moduleId)}">${esc(idleStatus)}</span>
+            <span class="gemini-face-tag">✦ ${isEs ? 'Gemini en vivo' : 'ג׳מיני מדבר'}</span>
+          </div>
+          <div class="gemini-face-caption" data-gemini-caption="${esc(ctx.moduleId)}" aria-live="polite">${captionText ? esc(captionText).replace(/\n/g, '<br>') : `<span class="muted">${isEs ? 'Escribe o pulsa una sugerencia para empezar a hablar con mi cara.' : 'כתוב הודעה או בחר הצעה — ואני אדבר איתך פנים מול פנים.'}</span>`}</div>
+          <div class="gemini-face-actions" role="group" aria-label="${isEs ? 'Controles de la conversación' : 'פעולות השיחה'}">
+            <button type="button" class="btn sm primary" data-gemini-act="speak-latest" data-gemini-id="${esc(ctx.moduleId)}" ${lastReadyBot ? '' : 'disabled'}>🔊 ${isEs ? 'Escuchar respuesta' : 'השמע את התשובה'}</button>
+            <button type="button" class="btn sm ghost" data-gemini-act="stop-speak" data-gemini-id="${esc(ctx.moduleId)}">⏹ ${isEs ? 'Detener' : 'עצור'}</button>
+            <button type="button" class="btn sm ${recActive ? 'danger' : 'ghost'}" data-gemini-act="mic" data-gemini-id="${esc(ctx.moduleId)}" ${session.busy ? 'disabled' : ''}>${recActive ? (isEs ? '⏹ Grabando…' : '⏹ מקליט…') : (isEs ? '🎤 Hablar' : '🎤 דבר אליי')}</button>
+            <button type="button" class="btn sm ${autoSpeak ? 'primary' : 'ghost'}" data-gemini-act="autospeak" data-gemini-id="${esc(ctx.moduleId)}" aria-pressed="${autoSpeak}" title="${isEs ? 'Lectura automática de las respuestas de Gemini' : 'הקראה אוטומטית של תשובות ג׳מיני'}">${autoSpeak ? (isEs ? '🔊 Voz activa' : '🔊 קול פעיל') : (isEs ? '🔇 Voz apagada' : '🔇 קול כבוי')}</button>
+            ${session.messages.length ? `<button type="button" class="btn sm ghost" data-gemini-act="clear" data-gemini-id="${esc(ctx.moduleId)}">${isEs ? '🗑️ Nueva conversación' : '🗑️ שיחה חדשה'}</button>` : ''}
+          </div>
+        </div>
         <div class="gemini-nested-bar">
           <span class="tiny muted">${isEs ? `✦ Conversación libre en ${esc(lang)} · adaptada a tu nivel ${esc(ctx.level || 'A1')} · puedes escribir o grabar` : isAr ? '🗣️ מדוברת פלסטינית עירונית · מותאם לרמתך · אפשר לכתוב או להקליט במיקרופון' : `✦ שיחה חופשית בסטרימינג ב-${esc(lang)} · מותאם לרמה ${esc(ctx.level || 'A1')} · אפשר לכתוב או להקליט`}</span>
-          <div class="row" style="gap:6px">
-            <button type="button" class="btn xs ${autoSpeak ? 'primary' : 'ghost'}" data-gemini-act="autospeak" data-gemini-id="${esc(ctx.moduleId)}" aria-pressed="${autoSpeak}" title="${isEs ? 'Lectura automática de las respuestas de Gemini' : 'הקראה אוטומטית של תשובות ג׳מיני'}">${autoSpeak ? (isEs ? '🔊 Lectura automática: activa' : '🔊 הקראה אוטומטית: פעיל') : (isEs ? '🔇 Lectura automática' : '🔇 הקראה אוטומטית')}</button>
-            ${session.messages.length ? `<button type="button" class="btn xs ghost" data-gemini-act="clear" data-gemini-id="${esc(ctx.moduleId)}">${isEs ? '🗑️ Nueva conversación' : '🗑️ שיחה חדשה'}</button>` : ''}
-          </div>
         </div>
 
         <div class="gemini-nested-msgs" data-gemini-msgs="${esc(ctx.moduleId)}" aria-live="polite">
@@ -410,7 +479,10 @@
     const el = document.querySelector(`[data-gemini-module="${CSS.escape(moduleId)}"]`);
     const session = getSession(moduleId);
     if (!el || !session.ctx) return;
+    const wasTalking = el.classList.contains('is-talking');
+    const talkingText = session._speakingText;
     el.outerHTML = renderNestedWidget(session.ctx);
+    if (wasTalking && talkingText) startNestedSpeaking(moduleId, talkingText);
     const box = document.querySelector(`[data-gemini-msgs="${CSS.escape(moduleId)}"]`);
     if (box) box.scrollTop = box.scrollHeight;
   }
@@ -423,6 +495,8 @@
       bubble.innerHTML = `${esc(text).replace(/\n/g, '<br>')}<span class="gemini-cursor" aria-hidden="true">▍</span>`;
       container.scrollTop = container.scrollHeight;
     }
+    const cap = document.querySelector(`[data-gemini-caption="${CSS.escape(moduleId)}"]`);
+    if (cap) cap.innerHTML = text ? esc(text).replace(/\n/g, '<br>') : '<span class="gemini-cursor" aria-hidden="true">▍</span>';
   }
 
   async function progressiveLocalStream(text, onChunk) {
@@ -439,6 +513,9 @@
     const session = getSession(moduleId);
     const clean = String(text || '').trim();
     if (!clean || session.busy || !session.ctx) return;
+
+    try { if (typeof global.stopSpeaking === 'function') global.stopSpeaking(); } catch {}
+    stopNestedSpeaking(moduleId);
 
     session.open = true;
     session.messages.push({ role: 'user', text: clean });
@@ -483,7 +560,7 @@
       session.busy = false;
       refreshWidget(moduleId);
       if (session.autoSpeak && botMsg.text) {
-        speakGeminiText(botMsg.text, session.ctx?.learningLanguage || 'English');
+        speakGeminiText(botMsg.text, session.ctx?.learningLanguage || 'English', moduleId);
       }
       const inp = document.querySelector(`[data-gemini-input="${CSS.escape(moduleId)}"]`);
       if (inp) inp.focus();
@@ -501,6 +578,7 @@
 
       if (act === 'toggle') {
         session.open = !session.open;
+        if (!session.open && session._speakingText) stopGeminiSpeech(id);
         refreshWidget(id);
         if (session.open) {
           setTimeout(() => {
@@ -509,6 +587,7 @@
           }, 40);
         }
       } else if (act === 'clear') {
+        stopGeminiSpeech(id);
         session.messages = [];
         refreshWidget(id);
       } else if (act === 'quick') {
@@ -517,11 +596,17 @@
         toggleMic(id);
       } else if (act === 'autospeak') {
         session.autoSpeak = !session.autoSpeak;
+        if (!session.autoSpeak && session._speakingText) stopGeminiSpeech(id);
         refreshWidget(id);
       } else if (act === 'speak') {
         const idx = Number(btn.dataset.msgIdx);
         const msg = Number.isFinite(idx) ? session.messages[idx] : null;
-        if (msg?.text) speakGeminiText(msg.text, session.ctx?.learningLanguage || 'English');
+        if (msg?.text) speakGeminiText(msg.text, session.ctx?.learningLanguage || 'English', id);
+      } else if (act === 'speak-latest') {
+        const last = [...session.messages].reverse().find((m) => m.role === 'assistant' && !m.streaming && m.text);
+        if (last?.text) speakGeminiText(last.text, session.ctx?.learningLanguage || 'English', id);
+      } else if (act === 'stop-speak') {
+        stopGeminiSpeech(id);
       }
     });
 

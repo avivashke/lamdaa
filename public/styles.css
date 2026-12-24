@@ -2399,6 +2399,12 @@ html[data-color-mode="light"] .btn.ghost{
 html[data-color-mode="light"] .btn.ghost:hover:not(:disabled){
   background:#eef2ff;color:#3730a3;border-color:#a5b4fc;
 }
+html[data-color-mode="light"] .btn.cyan{
+  background:linear-gradient(135deg,#0891b2,#0e7490);color:#ffffff;border-color:#0e7490;
+}
+html[data-color-mode="light"] .btn.cyan:hover:not(:disabled){
+  background:linear-gradient(135deg,#06b6d4,#0891b2);
+}
 html[data-color-mode="light"] .chip,
 html[data-color-mode="light"] .seg button{
   background:#f1f5f9;color:#334155;border-color:#cbd5e1;
@@ -3947,3 +3953,39 @@ html[data-color-mode="light"] .lp-reading-story{background:#ffffff}
   cursor: pointer;
 }
 .global-audio-stop[hidden] { display: none; }
+
+/* ============ news — Le Monde editorial (dark) ============ */
+.news-page { max-width: 1080px; margin: 0 auto; }
+.news-masthead { padding: 18px 8px 14px; border-bottom: 2px solid #ffffff; margin-bottom: 18px; }
+.news-masthead-title { font-family: 'Source Serif 4','Georgia',serif; font-size: 2.2rem; font-weight: 700; margin: 0 0 2px; color: #f5f1e8; letter-spacing: -.01em; }
+.news-masthead-sub { margin: 0 0 12px; color: #a8b3c4; font-size: .85rem; }
+.news-masthead .row { gap: 10px; flex-wrap: wrap; align-items: center; }
+.news-masthead select, .news-masthead input { background: #101a2e; color: #f5f1e8; border: 1px solid #2b3e5c; border-radius: 6px; padding: 6px 8px; font-size: .9rem; }
+.news-masthead .btn { border-radius: 6px; }
+.news-grid { display: grid; grid-template-columns: 1fr; gap: 0; }
+@media (min-width: 760px) { .news-grid { grid-template-columns: 2fr 1fr; gap: 24px; } }
+.nk-news-item { padding: 16px 0; border-bottom: 1px solid #2b3e5c; }
+.nk-news-item:first-child { border-top: 1px solid #2b3e5c; }
+.nk-news-img { width: 100%; max-height: 280px; overflow: hidden; background: #142138; margin-bottom: 10px; }
+.nk-news-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nk-news-meta { font-size: .72rem; color: #a8b3c4; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+.nk-news-headline { font-family: 'Source Serif 4','Georgia',serif; font-size: 1.5rem; line-height: 1.2; margin: 0 0 8px; color: #f5f1e8; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.nk-news-item:first-child .nk-news-headline { font-size: 1.9rem; -webkit-line-clamp: 3; }
+.nk-news-clickable { cursor: pointer; }
+.nk-news-clickable:hover .nk-news-headline { text-decoration: underline; text-decoration-color: rgba(127,179,255,.45); }
+.nk-news-summary { font-size: .95rem; line-height: 1.6; color: #c7d2e0; margin: 0 0 10px; }
+.nk-news-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.nk-news-actions .btn { border-radius: 4px; font-size: .8rem; }
+.nk-news-actions .btn.primary { background: #1f3b73; color: #f5f1e8; border: 1px solid #3b5fa3; }
+.nk-news-actions .btn.cyan { background: transparent; color: #7fb3ff; border: 1px solid #3b5fa3; }
+.nk-news-actions .btn.ghost { background: transparent; color: #a8b3c4; border: 1px solid #2b3e5c; }
+
+/* ============ reader word-tap translation bubble ============ */
+#nr-fullscreen .nr-word { cursor: pointer; border-radius: 3px; transition: background .12s; }
+#nr-fullscreen .nr-word:hover { background: rgba(127,179,255,.18); }
+#nr-fullscreen .nr-word.nr-word-active { background: rgba(127,179,255,.28); outline: 1px solid rgba(127,179,255,.45); }
+#nr-word-bubble { position: fixed; z-index: 9999; max-width: min(280px, 86vw); background: #142138; color: #f5f1e8; border: 1px solid #3b5fa3; border-radius: 10px; padding: 10px 12px; box-shadow: 0 10px 28px rgba(0,0,0,.45); font-family: system-ui, -apple-system, sans-serif; direction: rtl; text-align: right; }
+#nr-word-bubble .nr-wb-word { font-size: .78rem; color: #a8b3c4; margin-bottom: 4px; direction: ltr; text-align: left; }
+#nr-word-bubble .nr-wb-tr { font-size: 1rem; line-height: 1.5; color: #f5f1e8; white-space: pre-wrap; }
+#nr-word-bubble .nr-wb-close { position: absolute; top: 4px; left: 6px; background: none; border: none; color: #a8b3c4; font-size: 1rem; cursor: pointer; padding: 4px; line-height: 1; }
+#nr-word-bubble .nr-wb-close:hover { color: #fff; }

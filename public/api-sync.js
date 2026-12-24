@@ -19,7 +19,7 @@
   }
 
   let impersonationSession = readImpersonationSession();
-  let authToken = impersonationSession?.token || localStorage.getItem(TOKEN_KEY) || '';
+  let authToken = impersonationSession?.token || localStorage.getItem(ADMIN_TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || '';
   let syncEnabled = Boolean(authToken);
   let storageMode = 'local';
   let syncTimer = null;
@@ -205,6 +205,29 @@
     setSession(result.token, result.user);
     return result.user;
   }
+  async function googleLogin(credential) {
+    const result = await apiRequest('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+    storageMode = result.storage || storageMode;
+    setSession(result.token, result.user);
+    return result.user;
+  }
+  async function googleLoginAdmin(credential) {
+    const result = await apiRequest('/auth/admin/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+    setSession(result.token, result.user);
+    return result.user;
+  }
+  function getGoogleLink() { return apiRequest('/student/google-link'); }
+  function linkGoogle(credential) { return apiRequest('/student/link-google', { method:'POST', body: JSON.stringify({ credential }) }); }
+  function unlinkGoogle() { return apiRequest('/student/unlink-google', { method:'POST', body: JSON.stringify({}) }); }
+  function adminGetGoogleLink() { return apiRequest('/admin/google-link'); }
+  function adminLinkGoogle(credential) { return apiRequest('/admin/link-google', { method:'POST', body: JSON.stringify({ credential }) }); }
+  function adminUnlinkGoogle() { return apiRequest('/admin/unlink-google', { method:'POST', body: JSON.stringify({}) }); }
 
 
   function newsFeed(params={}) {
@@ -222,6 +245,7 @@
   function newsInterestsSet(interests){ return apiRequest('/news/interests',{method:'POST',body:JSON.stringify({interests})}); }
   function newsSourcesGet(){ return apiRequest('/news/sources'); }
   function newsSourcesSet(sources){ return apiRequest('/news/sources',{method:'POST',body:JSON.stringify({sources})}); }
+  function newsRefresh(){ return apiRequest('/news/refresh',{method:'POST'}); }
   async function saveAssessment(payload) {
     return await apiRequest('/student/assessment', {
       method: 'POST',
@@ -285,11 +309,15 @@
     });
     localStorage.setItem(ADMIN_TOKEN_KEY, result.token);
     localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(result.user));
-    // Merged session: the admin token also carries the linked student identity.
-    // Set the student session so the same login can practice as that student.
+    // The admin token is a valid session for all API calls (news, etc.).
+    authToken = result.token;
     if (result.user?.linkedStudentKey && result.user?.student) {
-      authToken = result.token;
       authUser = { ...result.user.student, isAdmin: true, mergedAdminSession: true };
+      localStorage.setItem(STORAGE_KEYS.TOKEN, authToken);
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(authUser));
+      emit('login', authUser);
+    } else {
+      authUser = { ...result.user, isAdmin: true };
       localStorage.setItem(STORAGE_KEYS.TOKEN, authToken);
       localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(authUser));
       emit('login', authUser);
@@ -545,6 +573,10 @@
     token: () => authToken,
     user,
     login,
+    googleLogin,
+    googleLoginAdmin,
+    getGoogleLink, linkGoogle, unlinkGoogle,
+    adminGetGoogleLink, adminLinkGoogle, adminUnlinkGoogle,
     newsFeed,
     newsNotifications,
     newsMarkRead,
@@ -556,6 +588,7 @@
     newsInterestsSet,
     newsSourcesGet,
     newsSourcesSet,
+    usageTrack: (event, meta) => apiRequest("/usage/event", { method:"POST", body: JSON.stringify({ event, meta: meta||{} }) }),
     saveAssessment,
     signup,
     activate,
@@ -626,6 +659,8 @@
     approveNextCurriculum: adminApproveNextCurriculum,
     advanceModuleStage: adminAdvanceModuleStage,
     curriculumReports: adminCurriculumReports,
+    usageSummary: () => adminRequest("/admin/usage"),
+    usageSend: (date) => adminRequest("/admin/usage/send", { method:"POST", body: JSON.stringify(date ? { date } : {}) }),
   };
   window.apiSync.config = config;
   window.apiSync.getParentPhones = () => apiRequest('/student/parent-phones');

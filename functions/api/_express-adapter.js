@@ -83,6 +83,17 @@ export async function callApp(app, request, env, context) {
 
   let settle;
   const done = new Promise((resolve) => { settle = resolve; });
+  // Safety: if the handler never calls res.end (e.g. unhandled async rejection),
+  // settle with a 500 so Cloudflare doesn't return a raw 1101/502.
+  const safetyTimer = setTimeout(() => {
+    if (!res.finished) {
+      console.error('[api] handler did not finish in time');
+      settle(new Response(JSON.stringify({ error: 'Internal error (timeout)' }), {
+        status: 500,
+        headers: { 'content-type': 'application/json' },
+      }));
+    }
+  }, 25000);
 
   const chunks = [];
   const outHeaders = new Map();
@@ -147,6 +158,7 @@ export async function callApp(app, request, env, context) {
       }
       for (const cookie of cookies) responseHeaders.append('set-cookie', String(cookie));
       const body = chunks.length ? Buffer.concat(chunks) : null;
+      clearTimeout(safetyTimer);
       settle(new Response(method === 'HEAD' || res.statusCode === 204 || res.statusCode === 304 ? null : body, {
         status: res.statusCode,
         headers: responseHeaders,
@@ -171,6 +183,7 @@ export async function callApp(app, request, env, context) {
     flushHeaders() {},
     setTimeout() {},
     destroy(error) {
+      clearTimeout(safetyTimer);
       settle(new Response(JSON.stringify({ error: error?.message || 'Request failed' }), {
         status: 500,
         headers: { 'content-type': 'application/json' },
@@ -186,15 +199,15 @@ export async function callApp(app, request, env, context) {
   };
 
   try {
-    app(req, res);
+    await Promise.resolve(app(req, res));
   } catch (error) {
     console.error('[api] unhandled error', error);
+    if (res.finished) return done;
     return new Response(JSON.stringify({ error: 'Internal error' }), {
       status: 500,
       headers: { 'content-type': 'application/json' },
     });
   }
 
-  if (!context) return done;
   return done;
 }

@@ -2,17 +2,29 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { STUDENTS, studentByUsername } from './students.js';
+import { PARENT_REPORTS_DEFAULT_CONFIG, loadParentReportsConfig, saveParentReportsConfig, buildStudentSummary, buildParentReportText, generateParentReports } from './parent-reports.js';
+import { getOrCreateConversation, appendMessage, listPendingForWhatsApp, markDeliveredToWhatsApp, listMessagesForVisitor, listConversationsForAdmin } from './site-chat-relay.js';
 import {
   activeStorage,
+  compareAndSetAppSetting,
   compareAndSetProgressRecord,
   getAppSetting,
   getProgressRecord,
   getStudentRecord,
+  getUsageSummary,
+  recordUsageEvent,
   setAppSetting,
   setStudentRecord,
 } from './storage.js';
 import * as PracticeReminders from './practice-reminders.js';
 import * as NewsFeed from './news-feed.js';
+import * as _Booking from './booking.js';
+import * as _Gcal from './gcal.js';
+const { LESSON_BOOKING_KEY, DEFAULT_PUBLIC_BASE, DAY_NAMES_HE, DEFAULT_HOURS, DEFAULT_HOLDS, DEFAULT_PRIORITY_BLOCKS, createEmptyState, ilParts, israelDateStr, israelMinutes, ilLocalToUtcMs, israelTimeLabel, israelDateLabel, weekdayOfDate, addDaysStr, isValidDateStr, isHHMM, toMin, fromMin, normalizePhone, israelDayLabel, shortDateLabel, validateHours, validateConfigPatch, validateHolds, validatePriorityBlocks, buildSlots, findSlot, priorityActive, bookingsOfStudent, bookingOfStudent, reservationsForSlot, activeHoldersForSlot, slotInfo, slotReservedForStudent, hashCode, inviteRequiresCode, inviteCodeMatches, normalizeAccessCode, makeInvite, buildBookingNoticeText, studentDisplayName, buildInviteMessage, buildConfirmationMessage, buildSummaryMessage, buildInviteView, confirmHold, bookSlot, cancelBooking, adminCancelBooking, openWeek, startNewWeek, adminBook, replyIntentLabel, parseReplyIntent, ingestWhatsAppReply, recordManualReply, resolveDecision, buildRepliesReport, buildRepliesDigest, buildRepliesFeed, reservationForStudentText, recordInviteView, markInviteSent, buildPendingReport, buildDailyPendingDigest, ensureDailyReport, buildReminderMessage, approveReminders, markReminderSent, REVIEW_REQUEST_LINE, fmtWhenIL } = _Booking;
+const { gcalCalendarId, gcalConfigured, gcalTestMode, gcalEventBody, gcalCreateEvent, gcalUpdateEvent, gcalDeleteEvent } = _Gcal;
+const BOOKING_CODE_MAX_FAILS = 5;
+const BOOKING_CODE_LOCK_MS = 10 * 60 * 1000;
+const bookingCodeFails = new Map();
 
 // Support both ESM (local dev) and CJS (Netlify Functions)
 const isESM = typeof import.meta !== 'undefined' && import.meta.url;
@@ -156,6 +168,7 @@ export const FREE_TIER_PROVIDER_TEMPLATES = [
 
 const AI_PROVIDER_HEALTH = new Map();
 const AI_PROVIDER_COOLDOWN_MS = 60_000;
+const AI_LATENCY_WINDOW = 20; // keep last N latencies per provider
 
 function cooldownForFailure(errorMessage, statusCode) {
   const msg = String(errorMessage || '').toLowerCase();
@@ -167,9 +180,14 @@ function cooldownForFailure(errorMessage, statusCode) {
   return AI_PROVIDER_COOLDOWN_MS;
 }
 
-function recordAiProviderHealth(id, ok, errorMessage = '', statusCode = 0) {
+function recordAiProviderHealth(id, ok, errorMessage = '', statusCode = 0, latencyMs = null) {
   if (!id) return;
-  const prev = AI_PROVIDER_HEALTH.get(id) || { successCount: 0, failCount: 0, cooledUntil: 0, lastError: '', lastSuccessAt: null };
+  const prev = AI_PROVIDER_HEALTH.get(id) || { successCount: 0, failCount: 0, cooledUntil: 0, lastError: '', lastSuccessAt: null, latencies: [] };
+  const latencies = Array.isArray(prev.latencies) ? prev.latencies.slice() : [];
+  if (ok && Number.isFinite(latencyMs) && latencyMs > 0) {
+    latencies.push(latencyMs);
+    if (latencies.length > AI_LATENCY_WINDOW) latencies.shift();
+  }
   if (ok) {
     AI_PROVIDER_HEALTH.set(id, {
       ...prev,
@@ -177,6 +195,7 @@ function recordAiProviderHealth(id, ok, errorMessage = '', statusCode = 0) {
       cooledUntil: 0,
       lastError: '',
       lastSuccessAt: new Date().toISOString(),
+      latencies,
     });
   } else {
     const failCount = prev.failCount + 1;
@@ -188,12 +207,23 @@ function recordAiProviderHealth(id, ok, errorMessage = '', statusCode = 0) {
       failCount,
       cooledUntil: Date.now() + cooldown,
       lastError: String(errorMessage || '').slice(0, 160),
+      latencies,
     });
   }
 }
 
 export function resetAiProviderHealth() {
   AI_PROVIDER_HEALTH.clear();
+}
+
+export function getAiLatencyStats() {
+  const out = {};
+  for (const [id, h] of AI_PROVIDER_HEALTH.entries()) {
+    const ls = Array.isArray(h.latencies) ? h.latencies.slice().sort((a, b) => a - b) : [];
+    const p = (q) => ls.length ? ls[Math.min(ls.length - 1, Math.floor(ls.length * q))] : null;
+    out[id] = { count: ls.length, p50: p(0.5), p90: p(0.9), last: ls.length ? ls[ls.length - 1] : null };
+  }
+  return out;
 }
 
 export function resolveAiTarget(env = process.env) {
@@ -386,7 +416,15 @@ function getPoolHealthSnapshot() {
   return out;
 }
 
-export async function getAiCandidates(preferredId = null) {
+function medianLatency(id) {
+  const h = AI_PROVIDER_HEALTH.get(id);
+  if (!h || !Array.isArray(h.latencies) || !h.latencies.length) return null;
+  const sorted = h.latencies.slice().sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+
+export async function getAiCandidates(preferredId = null, chatMode = false) {
   const candidates = [];
   const seenKey = new Set();
   const pushUnique = (candidate) => {
@@ -462,18 +500,69 @@ export async function getAiCandidates(preferredId = null) {
     if (h && h.cooledUntil > now) cooled.push(candidate);
     else healthy.push(candidate);
   }
+  if (chatMode) {
+    // Latency-aware: fastest healthy provider first.
+    healthy.sort((a, b) => {
+      const la = medianLatency(a.id);
+      const lb = medianLatency(b.id);
+      if (la === null && lb === null) return 0;
+      if (la === null) return 1;
+      if (lb === null) return -1;
+      return la - lb;
+    });
+  }
   return [...healthy, ...cooled];
 }
 
 export async function executeAiCompletion(messages, options = {}, req = null) {
-  const candidates = await getAiCandidates(options.preferredProviderId);
+  const chatMode = Boolean(options.chat);
+  const candidates = await getAiCandidates(options.preferredProviderId, chatMode);
   if (!candidates.length) {
     throw settingError('לא הוגדר אף מקור AI זמין בשרת', 503);
   }
 
   const temperature = Number.isFinite(options.temperature) ? Math.min(1, Math.max(0, options.temperature)) : 0.72;
   const max_tokens = Number.isFinite(options.max_tokens) ? Math.min(6000, Math.max(10, options.max_tokens)) : 900;
+  const timeout = chatMode ? 7_000 : (options.timeout || 35_000);
   let lastError = null;
+
+  // Hedged request for chat: fire at top 2 providers in parallel, use first success.
+  if (chatMode && candidates.length >= 2) {
+    const hedged = candidates.slice(0, 2);
+    const results = await Promise.allSettled(hedged.map(async (candidate) => {
+      const t0 = Date.now();
+      const requestHeaders = buildProviderHeaders(candidate.url, candidate.apiKey, candidate.headers, req?.headers?.origin || '');
+      const requestBody = JSON.stringify({ model: candidate.model, messages, temperature, max_tokens });
+      const response = await fetch(candidate.url, { method: 'POST', headers: requestHeaders, signal: AbortSignal.timeout(timeout), body: requestBody });
+      const latency = Date.now() - t0;
+      if (!response.ok) {
+        const errorText = await response.text().catch(() => '');
+        const msg = `HTTP ${response.status}: ${errorText.slice(0, 100)}`;
+        recordAiProviderHealth(candidate.id, false, msg, response.status, latency);
+        throw new Error(msg);
+      }
+      const text = await response.text();
+      let payload = null;
+      try { payload = text ? JSON.parse(text) : null; } catch { payload = null; }
+      if (!payload || !Array.isArray(payload.choices) || !payload.choices.length) {
+        recordAiProviderHealth(candidate.id, false, 'Invalid AI response structure', 502, latency);
+        throw new Error('Invalid AI response structure');
+      }
+      const firstChoice = payload.choices[0];
+      if (firstChoice?.message && !firstChoice.message.content && firstChoice.message.reasoning) {
+        firstChoice.message.content = firstChoice.message.reasoning;
+      }
+      recordAiProviderHealth(candidate.id, true, '', 0, latency);
+      payload._provider = { id: candidate.id, name: candidate.name, model: candidate.model };
+      return payload;
+    }));
+    for (const r of results) {
+      if (r.status === 'fulfilled') return r.value;
+      lastError = r.reason;
+      console.warn(`[AI hedge] provider failed: ${r.reason?.message}`);
+    }
+    // Fall through to sequential for remaining candidates
+  }
 
   for (const candidate of candidates) {
     try {
@@ -491,18 +580,20 @@ export async function executeAiCompletion(messages, options = {}, req = null) {
         max_tokens,
       });
 
+      const t0 = Date.now();
       const response = await fetch(candidate.url, {
         method: 'POST',
         headers: requestHeaders,
-        signal: AbortSignal.timeout(options.timeout || 35_000),
+        signal: AbortSignal.timeout(timeout),
         body: requestBody,
       });
+      const latency = Date.now() - t0;
 
       if (!response.ok) {
         const errorText = await response.text().catch(() => '');
         const msg = `HTTP ${response.status}: ${errorText.slice(0, 100)}`;
         console.warn(`[AI failover] Provider "${candidate.name}" returned ${msg}`);
-        recordAiProviderHealth(candidate.id, false, msg, response.status);
+        recordAiProviderHealth(candidate.id, false, msg, response.status, latency);
         lastError = new Error(msg);
         continue;
       }
@@ -517,7 +608,7 @@ export async function executeAiCompletion(messages, options = {}, req = null) {
 
       if (!payload || !Array.isArray(payload.choices) || !payload.choices.length) {
         console.warn(`[AI failover] Provider "${candidate.name}" returned invalid payload: ${text.slice(0, 100)}`);
-        recordAiProviderHealth(candidate.id, false, 'Invalid AI response structure', 502);
+        recordAiProviderHealth(candidate.id, false, 'Invalid AI response structure', 502, latency);
         lastError = new Error('Invalid AI response structure');
         continue;
       }
@@ -527,12 +618,13 @@ export async function executeAiCompletion(messages, options = {}, req = null) {
         firstChoice.message.content = firstChoice.message.reasoning;
       }
 
-      recordAiProviderHealth(candidate.id, true);
+      recordAiProviderHealth(candidate.id, true, '', 0, latency);
       payload._provider = { id: candidate.id, name: candidate.name, model: candidate.model };
       return payload;
     } catch (err) {
+      const latency = Date.now() - t0;
       console.warn(`[AI failover] Provider "${candidate.name}" failed: ${err.message}. Trying next candidate...`);
-      recordAiProviderHealth(candidate.id, false, err.message, err.status || 0);
+      recordAiProviderHealth(candidate.id, false, err.message, err.status || 0, latency);
       lastError = err;
     }
   }
@@ -1855,6 +1947,178 @@ export async function ensureAllPreseededStudentAccounts() {
   for (const key of Object.keys(ONE_TIME_PASSWORD_RESETS)) {
     await ensureOneTimePasswordReset(key).catch(() => {});
   }
+}
+
+
+
+const GOOGLE_CLIENT_ID = '482534569015-nj05j9rs2sd65d852mskhd2igb2i2l4r.apps.googleusercontent.com';
+async function verifyGoogleIdToken(idToken) {
+  const res = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(idToken||'')));
+  if (!res.ok) throw Object.assign(new Error('Google token verification failed'), { status: 401 });
+  const data = await res.json();
+  if (String(data.aud) !== GOOGLE_CLIENT_ID) throw Object.assign(new Error('Google token audience mismatch'), { status: 401 });
+  if (String(data.email_verified) !== 'true') throw Object.assign(new Error('Google email not verified'), { status: 401 });
+  const exp = Number(data.exp || 0);
+  if (exp && exp * 1000 < Date.now()) throw Object.assign(new Error('Google token expired'), { status: 401 });
+  return { email: String(data.email || '').toLowerCase().trim(), name: String(data.name || ''), sub: String(data.sub || '') };
+}
+
+export async function handleGoogleAuth(req, res) {
+  try {
+    requireAuthSecret();
+    const { credential, mode } = req.body || {};
+    if (!credential) return fail(res, 400, 'Missing Google credential');
+    const g = await verifyGoogleIdToken(credential);
+
+    // Student-first: allows the same Google email to be linked to both teacher and student.
+    const students = await getAllStudents();
+    for (const base of students) {
+      const account = await getStudentRecord(base.key);
+      const storedSub = String(account?.googleSub || '').trim();
+      const email = String(account?.email || account?.googleEmail || '').toLowerCase().trim();
+      if ((storedSub && storedSub === g.sub) || (email && email === g.email)) {
+        const authVersion = Number(account.authVersion) || 0;
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({
+          token: signToken(base.key, authVersion),
+          user: learnerProfile(effectiveStudent(base, account || {})),
+          storage: activeStorage(),
+          provider: 'google',
+        });
+      }
+    }
+
+    // Admin by configured emails (fallback when no student link exists)
+    const adminEmails = String(process.env.ADMIN_GOOGLE_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
+    if (adminEmails.includes(g.email)) {
+      const linkedKey = adminLinkedStudentKey();
+      let linkedStudent = null;
+      if (linkedKey) {
+        const base = await findStudentByKey(linkedKey);
+        if (base) { const account = await getStudentRecord(base.key); linkedStudent = learnerProfile(effectiveStudent(base, account || {})); }
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        token: signAdminToken(),
+        user: { username: process.env.ADMIN_USERNAME || 'admin', displayName: process.env.ADMIN_DISPLAY_NAME?.trim() || 'אביב', gender: 'male', role: 'admin', isAdmin: true, email: g.email, ...(linkedStudent ? { linkedStudentKey: linkedKey, student: linkedStudent } : {}) },
+        provider: 'google',
+      });
+    }
+
+    return fail(res, 404, 'No Lomda account is linked to this Google email (' + g.email + '). Sign in with password first, then link Google in settings.');
+  } catch (e) {
+    return fail(res, e.status || 500, e.message || 'Google sign-in failed');
+  }
+}
+async function findStudentByGoogleSub(sub, excludeKey) {
+  if (!sub) return null;
+  const students = await getAllStudents();
+  for (const base of students) {
+    if (excludeKey && base.key === excludeKey) continue;
+    const account = await getStudentRecord(base.key);
+    if (String(account?.googleSub || '').trim() === sub) return base;
+  }
+  return null;
+}
+async function adminGoogleLink() {
+  const cfg = await getAppSetting('admin-google-link').catch(() => null);
+  return cfg && typeof cfg === 'object' ? cfg : null;
+}
+async function saveAdminGoogleLink(link) { await setAppSetting('admin-google-link', link); }
+
+// Teacher Google sign-in (admin login page)
+export async function handleGoogleAuthAdmin(req, res) {
+  try {
+    requireAuthSecret();
+    const { credential } = req.body || {};
+    if (!credential) return fail(res, 400, 'Missing Google credential');
+    const g = await verifyGoogleIdToken(credential);
+    const adminEmails = String(process.env.ADMIN_GOOGLE_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
+    const link = await adminGoogleLink();
+    const linkedByEmail = adminEmails.includes(g.email);
+    const linkedByRecord = link && ((link.googleSub && link.googleSub === g.sub) || (link.googleEmail && link.googleEmail === g.email));
+    if (!linkedByEmail && !linkedByRecord) {
+      return fail(res, 404, 'No Lomda teacher account is linked to this Google email (' + g.email + '). Sign in with password first, then link Google in admin settings.');
+    }
+    const linkedKey = adminLinkedStudentKey();
+    let linkedStudent = null;
+    if (linkedKey) {
+      const base = await findStudentByKey(linkedKey);
+      if (base) { const account = await getStudentRecord(base.key); linkedStudent = learnerProfile(effectiveStudent(base, account || {})); }
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      token: signAdminToken(),
+      user: { username: process.env.ADMIN_USERNAME || 'admin', displayName: process.env.ADMIN_DISPLAY_NAME?.trim() || 'אביב', gender: 'male', role: 'admin', isAdmin: true, email: g.email, ...(linkedStudent ? { linkedStudentKey: linkedKey, student: linkedStudent } : {}) },
+      provider: 'google',
+    });
+  } catch (e) { return fail(res, e.status || 500, e.message || 'Google sign-in failed'); }
+}
+
+export async function handleStudentLinkGoogle(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || caller.isAdmin) return fail(res, 401, 'student login required');
+  const { credential } = req.body || {};
+  if (!credential) return fail(res, 400, 'Missing Google credential');
+  try {
+    requireAuthSecret();
+    const g = await verifyGoogleIdToken(credential);
+    const existing = await findStudentByGoogleSub(g.sub, caller.id);
+    if (existing) return fail(res, 409, 'This Google account is already linked to another Lomda student account (' + existing.username + '). Unlink it there first.');
+    const record = await getStudentRecord(caller.id) || {};
+    await setStudentRecord(caller.id, { ...record, googleSub: g.sub, googleEmail: g.email, email: record.email || g.email });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, email: g.email, linked: true });
+  } catch (e) { fail(res, e.status || 500, e.message || 'Linking Google account failed'); }
+}
+export async function handleStudentUnlinkGoogle(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || caller.isAdmin) return fail(res, 401, 'student login required');
+  try {
+    requireAuthSecret();
+    const record = await getStudentRecord(caller.id) || {};
+    const { googleSub, googleEmail, ...rest } = record;
+    await setStudentRecord(caller.id, rest);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, linked: false });
+  } catch (e) { fail(res, e.status || 500, e.message || 'Unlinking failed'); }
+}
+export async function handleStudentGetGoogleLink(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || caller.isAdmin) return fail(res, 401, 'student login required');
+  const record = await getStudentRecord(caller.id);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, linked: !!(record?.googleSub || record?.googleEmail), email: record?.googleEmail || record?.email || '' });
+}
+export async function handleAdminLinkGoogle(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.isAdmin) return fail(res, 401, 'admin login required');
+  const { credential } = req.body || {};
+  if (!credential) return fail(res, 400, 'Missing Google credential');
+  try {
+    requireAuthSecret();
+    const g = await verifyGoogleIdToken(credential);
+    const link = await adminGoogleLink();
+    if (link && link.googleSub && link.googleSub !== g.sub) {
+      return fail(res, 409, 'A different Google account is already linked to this teacher account. Unlink it first.');
+    }
+    await saveAdminGoogleLink({ googleSub: g.sub, googleEmail: g.email, linkedAt: new Date().toISOString() });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, email: g.email, linked: true });
+  } catch (e) { fail(res, e.status || 500, e.message || 'Linking Google account failed'); }
+}
+export async function handleAdminUnlinkGoogle(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.isAdmin) return fail(res, 401, 'admin login required');
+  try { requireAuthSecret(); await setAppSetting('admin-google-link', null); res.setHeader('Cache-Control', 'no-store'); res.json({ ok: true, linked: false }); }
+  catch (e) { fail(res, e.status || 500, e.message || 'Unlinking failed'); }
+}
+export async function handleAdminGetGoogleLink(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.isAdmin) return fail(res, 401, 'admin login required');
+  const link = await adminGoogleLink();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, linked: !!(link && (link.googleSub || link.googleEmail)), email: link?.googleEmail || '' });
 }
 
 export async function handleLogin(req, res) {
@@ -3434,12 +3698,12 @@ async function buildPracticeReminderItems(now = Date.now()) {
 }
 
 function PracticeRemindersPracticePhone(bookingState, studentKey) {
+  // Student-directed practice nudges must go to a STUDENT-role invite phone only.
+  // Never fall back to parent invites: that is what sent Mia's nudge to Shiran.
   const invites = Object.values(bookingState?.invites || {});
-  const matching = invites.filter((i) => i?.studentKey === studentKey && i?.phone);
-  const studentRole = matching.filter((i) => i?.role === 'student');
-  const pool = studentRole.length ? studentRole : matching;
-  if (!pool.length) return '';
-  return pool[pool.length - 1].phone;
+  const studentRole = invites.filter((i) => i?.studentKey === studentKey && i?.role === 'student' && i?.phone);
+  if (!studentRole.length) return '';
+  return studentRole[studentRole.length - 1].phone;
 }
 
 export async function handleAutomationDuePracticeReminders(req, res) {
@@ -4501,6 +4765,26 @@ export async function handleNewsFeed(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller) return fail(res, 401, 'נדרשת התחברות');
   try {
+    if (NewsFeed.isAvivOrAdmin(caller)) {
+      const arts = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
+      const isGn = (a) => {
+        const sid = String(a.sourceId || '').toLowerCase();
+        const grp = String(a.source?.group || '').toLowerCase();
+        const srcs = Array.isArray(a.sources) ? a.sources.map((s) => String(s?.group || s?.id || '').toLowerCase()) : [];
+        return sid.includes('google') || grp.includes('google') || srcs.some((s) => s.includes('google'));
+      };
+      const isHz = (a) => {
+        const sid = String(a.sourceId || '').toLowerCase();
+        const grp = String(a.source?.group || '').toLowerCase();
+        const srcs = Array.isArray(a.sources) ? a.sources.map((s) => String(s?.group || s?.id || '').toLowerCase()) : [];
+        return sid.includes('haaretz') || grp.includes('haaretz') || srcs.some((s) => s.includes('haaretz'));
+      };
+      const hasGN = arts.some(isGn);
+      const hasHz = arts.some(isHz);
+      const last = await getAppSetting('news.lastRefresh');
+      const stale = !last || (Date.now() - new Date(last).getTime()) > 30 * 60 * 1000;
+      if (!hasGN || !hasHz || stale) { await refreshNewsFromEnabledSources(); }
+    }
     const articles = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
     const visible = NewsFeed.filterVisible(articles, caller);
     const q = String(req.query?.q || '').toLowerCase();
@@ -4527,6 +4811,7 @@ export async function handleNewsRead(req, res) {
     a.readBy = a.readBy || {};
     a.readBy[caller.id] = new Date().toISOString();
     await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles);
+    await trackUsage(caller.id, caller.isAdmin ? 'teacher' : 'student', caller.student?.displayName || caller.student?.username || caller.id, 'article_read', { articleId: a.id, articleTitle: String(a.title || '').slice(0, 120) });
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true });
   } catch (e) {
@@ -4632,7 +4917,14 @@ export async function handleNewsSourcesGet(req, res) {
   if (!caller) return fail(res, 401, 'login required');
   try {
     let sources = await getAppSetting(NewsFeed.NEWS_SOURCES_KEY);
-    if (!Array.isArray(sources)) { sources = NewsFeed.DEFAULT_SOURCES; await setAppSetting(NewsFeed.NEWS_SOURCES_KEY, sources); }
+    if (!Array.isArray(sources)) { sources = NewsFeed.DEFAULT_SOURCES.slice(); await setAppSetting(NewsFeed.NEWS_SOURCES_KEY, sources); }
+    const ids = new Set(sources.map((x) => x && x.id));
+    let changed = false;
+    for (const d of NewsFeed.DEFAULT_SOURCES) {
+      if (!ids.has(d.id)) { sources.push(d); ids.add(d.id); changed = true; }
+    }
+    if (changed) await setAppSetting(NewsFeed.NEWS_SOURCES_KEY, sources);
+    // merge end
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, sources });
   } catch (e) { fail(res, e.status || 500, 'sources get failed: ' + e.message); }
@@ -4647,6 +4939,230 @@ export async function handleNewsSourcesSet(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true });
   } catch (e) { fail(res, e.status || 500, 'sources set failed: ' + e.message); }
+}
+
+
+async function refreshNewsFromEnabledSources() {
+  try {
+    let sources = await getAppSetting(NewsFeed.NEWS_SOURCES_KEY);
+    if (!Array.isArray(sources) || !sources.length) {
+      sources = NewsFeed.DEFAULT_SOURCES.slice();
+    } else {
+      // Self-heal: merge any new default sources missing from a saved list.
+      const ids = new Set(sources.map((x) => x && x.id));
+      let changed = false;
+      for (const d of NewsFeed.DEFAULT_SOURCES) {
+        if (!ids.has(d.id)) { sources.push({ ...d }); ids.add(d.id); changed = true; }
+        else {
+          // Force-enable Google News + Haaretz sources even if previously disabled.
+          const ex = sources.find((x) => x && x.id === d.id);
+          if (ex && (d.id.includes('google') || d.id.includes('haaretz')) && ex.status === 'disabled') { ex.status = 'working'; changed = true; }
+        }
+      }
+      if (changed) await setAppSetting(NewsFeed.NEWS_SOURCES_KEY, sources);
+    }
+    const interests = (await getAppSetting(NewsFeed.NEWS_INTERESTS_KEY)) || NewsFeed.DEFAULT_INTERESTS;
+    const articles = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
+    const notifs = (await getAppSetting(NewsFeed.NEWS_NOTIFY_KEY)) || [];
+    const enabled = Array.isArray(sources) ? sources.filter((s2) => s2 && s2.status !== 'disabled' && s2.feedUrl) : [];
+    let added = 0;
+    for (const src of enabled) {
+      let urls = [];
+      if (src.feedUrl === '__GOOGLE_NEWS_TOPICS__') urls = NewsFeed.buildGoogleNewsTopicUrls(interests);
+      else urls = [src.feedUrl];
+      for (const url of urls) {
+        try {
+          const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LamdaCoach/1.0; +https://lamdaa.org)', 'Accept': 'application/rss+xml, application/xml, text/xml, */*' } });
+          if (!r.ok) continue;
+          const xml = await r.text();
+          const items = NewsFeed.parseFeedXml(xml);
+          for (const it of items) {
+            const raw = { title: it.title, body: it.description ? [it.description] : [], summary: it.description || '', url: it.link || '', date: it.pubDate || new Date().toISOString(), image: it.image || '', source: { platform: src.platform, group: src.name, author: it.author || '', url: src.url }, sourceId: src.id, originalLang: src.language || 'en', platform: src.platform };
+            const norm = NewsFeed.normalizeItem(raw);
+            if (!norm.title) continue;
+            if (NewsFeed.isNoise && NewsFeed.isNoise((norm.body || []).join(' '))) continue;
+            const existingIdx = articles.findIndex((a) => a.dedupeKey === norm.dedupeKey);
+            const match = NewsFeed.matchInterests(norm, interests);
+            norm.matchScore = match.score; norm.matchedInterests = match.matched; norm.clusterKey = NewsFeed.clusterKey(norm);
+            if (existingIdx >= 0) {
+              articles[existingIdx].sources = NewsFeed.mergeSources(articles[existingIdx], norm);
+              if ((norm.matchScore || 0) > (articles[existingIdx].matchScore || 0)) { articles[existingIdx].matchScore = norm.matchScore; articles[existingIdx].matchedInterests = norm.matchedInterests; }
+              continue;
+            }
+            norm.id = 'news_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+            norm.sources = [norm.source];
+            articles.unshift(norm); added++;
+            const hasInterests = (interests.topics || []).length || (interests.keywords || []).length;
+            if (!hasInterests || (norm.matchScore || 0) > 0) notifs.unshift({ id: 'n_' + norm.id, articleId: norm.id, title: norm.title, createdAt: new Date().toISOString(), read: false, forAdmin: true, matched: norm.matchedInterests || [] });
+          }
+        } catch (e) { console.warn('[news-refresh] source failed', src.id, e && e.message); }
+      }
+    }
+    await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles.slice(0, 500));
+    await setAppSetting(NewsFeed.NEWS_NOTIFY_KEY, notifs.slice(0, 200));
+    await setAppSetting('news.lastRefresh', new Date().toISOString());
+    return { ok: true, added, total: articles.length };
+  } catch (e) { console.error('[news-refresh] failed', e && e.message); return { ok: false, error: e && e.message }; }
+}
+
+export async function handleNewsRefresh(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !NewsFeed.isAvivOrAdmin(caller)) return fail(res, 401, 'Aviv only');
+  const result = await refreshNewsFromEnabledSources();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(result);
+}
+
+
+export async function handleNewsArticle(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'login required');
+  const url = String(req.query?.url || '').trim();
+  if (!/^https?:\/\//i.test(url)) return fail(res, 400, 'url required');
+  // Google News articles cannot be resolved to a publisher URL server-side
+  // (the redirect is performed in-browser by Google's JS). Mark them as
+  // genuinely excerpt-only so the client shows the snippet + a source link.
+  if (/news\.google\.com/i.test(url)) {
+    let title = '';
+    let excerpt = '';
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36', 'Accept': 'text/html' }, redirect: 'follow' });
+      if (r.ok) {
+        const html = await r.text();
+        const tm = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        if (tm) title = cleanHtmlText(tm[1]);
+        const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
+        if (ogTitle) title = cleanHtmlText(ogTitle[1]);
+        const ogDesc = html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
+        if (ogDesc) excerpt = cleanHtmlText(ogDesc[1]);
+      }
+    } catch (e) {}
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, article: { title, bodyHtml: '', textBlocks: [], images: [], excerpt, url, excerptOnly: true } });
+  }
+  try {
+    const r = await fetch(url, {
+      redirect: 'follow',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9,he;q=0.8',
+      }
+    });
+    if (!r.ok) { res.setHeader('Cache-Control','no-store'); return res.json({ ok: true, article: null, error: 'http-' + r.status }); }
+    const finalUrl = r.url || url;
+    const html = await r.text();
+    let title = '';
+    const tm = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    if (tm) title = cleanHtmlText(tm[1]);
+    const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+      || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
+    if (ogTitle) title = cleanHtmlText(ogTitle[1]);
+    // Prefer explicit content containers, then fall back to the largest run of paragraphs.
+    let content = '';
+    const containerRes = [
+      /<article[^>]*>([\s\S]*?)<\/article>/i,
+      /<main[^>]*>([\s\S]*?)<\/main>/i,
+      /<div[^>]*class="[^"]*(?:article[-_ ]?body|entry[-_ ]?content|post[-_ ]?content|story[-_ ]?body|article[-_ ]?content|content[-_ ]?body)[^"]*"[^>]*>([\s\S]*?)<\/div>/i,
+      /<section[^>]*class="[^"]*(?:article|content|story)[^"]*"[^>]*>([\s\S]*?)<\/section>/i,
+    ];
+    for (const re of containerRes) {
+      const m = html.match(re);
+      if (m && m[1] && m[1].replace(/<[^>]+>/g, ' ').trim().length > 200) { content = m[1]; break; }
+    }
+    if (!content) {
+      // Fall back: collect every substantial <p> paragraph on the page.
+      const pRe = /<p[^>]*>([\s\S]*?)<\/p>/gi;
+      const collected = [];
+      let pm;
+      while ((pm = pRe.exec(html)) !== null) {
+        const t = cleanHtmlText(pm[1]);
+        if (t && t.length > 40) collected.push(pm[0]);
+      }
+      content = collected.join('\n');
+      if (!content) {
+        const divs = html.match(/<div[^>]*>([\s\S]*?)<\/div>/gi) || [];
+        let best = '', bestL = 0;
+        for (const d of divs) {
+          const text = d.replace(/<[^>]+>/g, ' ');
+          if (text.length > bestL && /<p[\s>]/i.test(d)) { bestL = text.length; best = d; }
+        }
+        content = best;
+      }
+    }
+    content = content.replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<style[\s\S]*?<\/style>/gi, '')
+      .replace(/<nav[\s\S]*?<\/nav>/gi, '')
+      .replace(/<header[\s\S]*?<\/header>/gi, '')
+      .replace(/<footer[\s\S]*?<\/footer>/gi, '')
+      .replace(/<aside[\s\S]*?<\/aside>/gi, '')
+      .replace(/<form[\s\S]*?<\/form>/gi, '');
+    const images = [];
+    const imgRe = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
+    let im;
+    while ((im = imgRe.exec(content)) !== null) {
+      const src = im[1];
+      if (src && !/logo|icon|avatar|pixel|tracking/i.test(src)) images.push(src);
+    }
+    const blocks = [];
+    const blockRe = /<(h[1-4]|p|figure|blockquote|li)([^>]*)>([\s\S]*?)<\/\1>/gi;
+    let bm;
+    while ((bm = blockRe.exec(content)) !== null) {
+      const tag = bm[1].toLowerCase();
+      const inner = bm[3];
+      const text = cleanHtmlText(inner);
+      if (!text || text.length < 3) continue;
+      if (tag.startsWith('h')) blocks.push('<' + tag + '>' + escapeHtml(text) + '</' + tag + '>');
+      else if (tag === 'figure') {
+        const imgm = inner.match(/<img[^>]+src=["']([^"']+)["']/i);
+        const capm = inner.match(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/i);
+        if (imgm) blocks.push('<figure><img src="' + escapeHtml(imgm[1]) + '" alt="" loading="lazy">' + (capm ? '<figcaption>' + escapeHtml(cleanHtmlText(capm[1])) + '</figcaption>' : '') + '</figure>');
+      } else if (tag === 'blockquote') blocks.push('<blockquote>' + escapeHtml(text) + '</blockquote>');
+      else if (tag === 'li') blocks.push('<li>' + escapeHtml(text) + '</li>');
+      else blocks.push('<p>' + escapeHtml(text) + '</p>');
+    }
+    if (blocks.length === 0) {
+      // Try JSON-LD articleBody as a last resort.
+      const ldRe = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+      let ldm;
+      while ((ldm = ldRe.exec(html)) !== null) {
+        try {
+          const obj = JSON.parse(ldm[1]);
+          const arr = Array.isArray(obj) ? obj : [obj];
+          for (const o of arr) {
+            const body = o && (o.articleBody || o.description);
+            if (body && String(body).length > 120) {
+              blocks.push('<p>' + escapeHtml(String(body)) + '</p>');
+            }
+          }
+        } catch (e) {}
+      }
+    }
+    if (blocks.length === 0) {
+      const pRe = /<p[^>]*>([\s\S]*?)<\/p>/gi;
+      let pm;
+      while ((pm = pRe.exec(content)) !== null) {
+        const t = cleanHtmlText(pm[1]);
+        if (t && t.length > 20) blocks.push('<p>' + escapeHtml(t) + '</p>');
+      }
+    }
+    const bodyHtml = blocks.join(String.fromCharCode(10));
+    const textBlocks = blocks.map((b) => b.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const ogDesc = html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
+    const excerpt = ogDesc ? cleanHtmlText(ogDesc[1]) : (textBlocks.length ? textBlocks[0].slice(0, 300) : '');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, article: { title, bodyHtml, textBlocks, images, excerpt, url } });
+  } catch (e) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, article: null, error: e && e.message ? e.message : 'fetch-failed' });
+  }
+}
+
+function cleanHtmlText(s) {
+  return String(s || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function escapeHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 export async function handleAdminLogin(req, res) {
@@ -6084,6 +6600,124 @@ export async function handleAdminGenerateCurriculum(req, res) {
   }
 }
 
+
+async function trackUsage(userId, role, name, event, meta) {
+  try {
+    await recordUsageEvent({ ts: new Date().toISOString(), userId, role, name, event, meta: meta || null });
+  } catch (e) {
+    console.warn('[usage] track failed:', e && e.message ? e.message : e);
+  }
+}
+
+function analyticsCollectorConfig() {
+  const url = String(process.env.ANALYTICS_COLLECTOR_URL || process.env.AVIV_ANALYTICS_URL || '').trim();
+  const key = String(process.env.ANALYTICS_COLLECTOR_KEY || process.env.AVIV_ANALYTICS_KEY || '').trim();
+  return { url, key };
+}
+
+export async function sendDailyUsageToCollector(dateStr) {
+  const { url, key } = analyticsCollectorConfig();
+  const summary = await getUsageSummary();
+  const date = dateStr || new Date().toISOString().slice(0, 10);
+  const day = summary.daily.find((d) => d.date === date) || { date, activeUsers: [], sessions: 0, exercises: 0, xp: 0, articles: 0, chat: 0, bot: 0 };
+  const payload = {
+    site: 'lomda',
+    date,
+    totals: {
+      ...summary.totals,
+      activeUsersToday: (day.activeUsers || []).length,
+      sessionsToday: day.sessions || 0,
+      exercisesToday: day.exercises || 0,
+      xpToday: day.xp || 0,
+      articlesToday: day.articles || 0,
+      chatToday: day.chat || 0,
+      botToday: day.bot || 0,
+    },
+    weekly: summary.weekly,
+    users: summary.users.map((u) => ({
+      userId: u.userId,
+      name: u.name,
+      role: u.role,
+      lastActive: u.lastActive,
+      sessions: u.sessions || 0,
+      exercises: u.exercises || 0,
+      xp: u.xp || 0,
+      articlesRead: u.articlesRead || 0,
+      chatCount: u.chatCount || 0,
+      botCount: u.botCount || 0,
+    })),
+    generatedAt: new Date().toISOString(),
+  };
+  let sent = false;
+  let status = 0;
+  let error = null;
+  if (url) {
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (key) headers.Authorization = 'Bearer ' + key;
+      const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+      status = r.status;
+      sent = r.ok;
+      if (!r.ok) error = 'HTTP ' + r.status;
+    } catch (e) {
+      error = e && e.message ? e.message : String(e);
+    }
+  } else {
+    error = 'ANALYTICS_COLLECTOR_URL not configured';
+  }
+  await setAppSetting('usage.lastCollectorSend.v1', { date, sent, status, error, at: new Date().toISOString(), urlConfigured: Boolean(url) });
+  return { ok: sent, sent, status, error, urlConfigured: Boolean(url), payload };
+}
+
+export async function handleUsageTrack(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  const admin = !caller && adminTokenIsValid(req.headers.authorization);
+  if (!caller && !admin) return fail(res, 401, 'נדרשת התחברות');
+  try {
+    const event = String(req.body?.event || '').trim().slice(0, 60);
+    const allowed = new Set(['session_start','lesson_opened','lesson_completed','exercise_done','xp_gained','article_read','chat_message','bot_message','placement_test','joke_viewed','translation_tap','feature_used']);
+    if (!allowed.has(event)) return fail(res, 400, 'אירוע לא נתמך');
+    const meta = req.body?.meta && typeof req.body.meta === 'object' ? req.body.meta : {};
+    // Only keep safe meta fields (no message content).
+    const safeMeta = {};
+    for (const k of ['lessonId','lessonTitle','unitId','score','xp','amount','articleId','articleTitle','feature','source','mode']) {
+      if (meta[k] !== undefined && meta[k] !== null) safeMeta[k] = String(meta[k]).slice(0, 120);
+    }
+    const userId = caller ? caller.id : 'ADMIN';
+    const role = caller ? (caller.isAdmin ? 'teacher' : 'student') : 'teacher';
+    const name = caller ? (caller.student?.displayName || caller.student?.username || caller.id) : (process.env.ADMIN_DISPLAY_NAME || 'אביב');
+    await trackUsage(userId, role, name, event, safeMeta);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  } catch (e) {
+    fail(res, e.status || 500, 'usage track failed: ' + (e && e.message ? e.message : e));
+  }
+}
+
+export async function handleAdminUsageSummary(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
+  try {
+    const summary = await getUsageSummary();
+    const lastSend = (await getAppSetting('usage.lastCollectorSend.v1')) || null;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, ...summary, lastSend, collectorConfigured: Boolean(analyticsCollectorConfig().url) });
+  } catch (e) {
+    fail(res, e.status || 500, 'usage summary failed: ' + (e && e.message ? e.message : e));
+  }
+}
+
+export async function handleAdminUsageSend(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
+  try {
+    const date = String(req.body?.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+    const result = await sendDailyUsageToCollector(date);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(result);
+  } catch (e) {
+    fail(res, e.status || 500, 'usage send failed: ' + (e && e.message ? e.message : e));
+  }
+}
+
 export async function handleAdminStudents(req, res) {
   if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
   res.setHeader('Cache-Control', 'no-store');
@@ -6404,6 +7038,23 @@ export async function handleAdminSetPassword(req, res) {
   }
 }
 
+export async function handleAdminLinkGoogleEmail(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, 'נדרשת כניסת אדמין');
+  res.setHeader('Cache-Control', 'no-store');
+  const student = await findStudentByKey(req.params.key);
+  if (!student) return fail(res, 404, 'תלמיד לא נמצא');
+  const email = String(req.body?.email || '').toLowerCase().trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(res, 400, 'אימייל לא תקין');
+  try {
+    requireAuthSecret();
+    const record = await getStudentRecord(student.key) || {};
+    await setStudentRecord(student.key, { ...record, email, googleEmail: email });
+    res.json({ ok: true, username: student.username, email });
+  } catch (e) {
+    fail(res, e.status || 500, ` linking Google email failed: ${e.message}`);
+  }
+}
+
 export async function handleMe(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller) return fail(res, 401, 'לא מחובר');
@@ -6542,9 +7193,27 @@ export async function handleSaveProgress(req, res) {
   }
 }
 
+function localChatReply(messages) {
+  // Local short-circuit for greetings, thanks, simple prompts — no AI call.
+  const last = messages.filter((m) => m.role === 'user').slice(-1)[0];
+  const text = String(last?.content || '').trim().toLowerCase();
+  if (!text) return null;
+  if (/^(hi|hello|hey|shalom|שלום|היי|בוקר טוב|good morning|good evening)\b/.test(text)) {
+    return 'Hey! 👋 Ready to practice? Pick a topic or just start talking — I\'m here.';
+  }
+  if (/^(thanks|thank you|תודה|תודה רבה|thanks a lot)\b/.test(text)) {
+    return 'You\'re welcome! 😊 Want to keep going or try something new?';
+  }
+  if (/^(bye|goodbye|להתראות|ביי)\b/.test(text)) {
+    return 'Bye! 👋 Great practice today. Come back soon!';
+  }
+  return null;
+}
+
 export async function handleAiChat(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller) return fail(res, 401, 'יש להתחבר לחשבון תלמיד כדי להשתמש במאמנת');
+  trackUsage(caller.id, caller.isAdmin ? "teacher" : "student", caller.student?.displayName || caller.student?.username || caller.id, "chat_message", {}).catch(()=>{});
   const { messages, temperature, max_tokens } = req.body || {};
   if (!Array.isArray(messages) || !messages.length) return fail(res, 400, 'חסרים הודעות (messages)');
   if (messages.length > 32 || messages.some((message) => (
@@ -6554,11 +7223,16 @@ export async function handleAiChat(req, res) {
     || message.content.length > 6000
   ))) return fail(res, 400, 'הודעות השיחה אינן תקינות');
 
+  const local = localChatReply(messages);
+  if (local) {
+    res.json({ choices: [{ message: { role: 'assistant', content: local } }], _provider: { id: 'local', name: 'Local bank' } });
+    return;
+  }
   try {
     const payload = await executeAiCompletion(messages, {
       temperature,
       max_tokens,
-      timeout: 20_000,
+      chat: true,
     }, req);
     // Strip leaked reasoning and keep a short user-facing reply.
     try {
@@ -6717,7 +7391,8 @@ ${dialectRules}
 
 SAFETY & TEACHING STYLE:
 - Be encouraging, patient, age-appropriate, and genuinely responsive to what ${learnerName} actually writes.
-- Never overwhelm with long lectures; keep the conversation flowing naturally like a real streaming chat.`;
+- Never overwhelm with long lectures; keep the conversation flowing naturally like a real streaming chat.
+- HUMOUR (required, not optional): be a playful, funny speaking partner — not a polite robot. Use light teasing, witty comparisons, a tiny joke or surprising observation when natural. Vary openers and reactions; never repeat the same praise. React to what ${learnerName} ACTUALLY said; ask follow-ups that keep them talking. Connect humour to the Lomda jokes bank when a joke fits the topic. Avoid banal praise and empty filler (no "Great job! What else?"). Use Socratic questions and small challenges. Adapt to CEFR ${level}: simpler wordplay at A1-A2, richer banter at B1+.`;
 }
 
 export async function resolveGeminiStreamRequest(authHeader, body = {}) {
@@ -6758,7 +7433,73 @@ export async function streamGeminiTokens(systemPrompt, messages, options = {}, o
   const temperature = options.temperature ?? 0.75;
   const max_tokens = options.max_tokens ?? 800;
 
-  // 1. Direct Google Gemini SSE Streaming if GEMINI_API_KEY is configured on server/Cloudflare
+  // 1. AI pool FIRST (failover + context preservation across providers).
+  //    Quality-first ordering for the floating bot conversation (not latency-sorted).
+  const poolCandidates = await getAiCandidates();
+  for (const candidate of poolCandidates) {
+    try {
+      const t0 = Date.now();
+      const requestHeaders = buildProviderHeaders(candidate.url, candidate.apiKey, candidate.headers || {});
+      const response = await fetch(candidate.url, {
+        method: 'POST',
+        headers: requestHeaders,
+        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({
+          model: candidate.model,
+          messages: [{ role: 'system', content: systemPrompt }, ...messages],
+          temperature,
+          max_tokens,
+          stream: true,
+        }),
+      });
+      if (!response.ok || !response.body) {
+        recordAiProviderHealth(candidate.id, false, `HTTP ${response.status}`);
+        continue;
+      }
+      const ctype = (response.headers.get('content-type') || '').toLowerCase();
+      let emitted = '';
+      if (ctype.includes('text/event-stream')) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const jsonStr = trimmed.slice(5).trim();
+            if (!jsonStr || jsonStr === '[DONE]') continue;
+            try {
+              const parsed = JSON.parse(jsonStr);
+              const chunk = parsed?.choices?.[0]?.delta?.content || '';
+              if (chunk) { emitted += chunk; onDelta(chunk); }
+            } catch {}
+          }
+        }
+      } else {
+        const data = await response.json().catch(() => null);
+        const text = String(data?.choices?.[0]?.message?.content || data?.choices?.[0]?.message?.reasoning || '').trim();
+        if (text) {
+          emitted = text;
+          const tokens = text.match(/\S+\s*/g) || [text];
+          for (const tok of tokens) onDelta(tok);
+        }
+      }
+      if (emitted.trim()) {
+        recordAiProviderHealth(candidate.id, true, '', 0, Date.now() - t0);
+        return { provider: `AI Pool · ${candidate.name}`, text: emitted };
+      }
+      recordAiProviderHealth(candidate.id, false, 'Empty streaming reply', 0, Date.now() - t0);
+    } catch (err) {
+      recordAiProviderHealth(candidate.id, false, err?.message || 'Stream error', 0, Date.now() - t0);
+    }
+  }
+
+  // 2. Direct Google Gemini SSE Streaming (fallback) if GEMINI_API_KEY is configured
   const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
   if (apiKey) {
     const models = [String(process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim(), 'gemini-2.0-flash'];
@@ -6816,76 +7557,6 @@ export async function streamGeminiTokens(systemPrompt, messages, options = {}, o
     }
   }
 
-  // 2. Fallback: Stream from configured AI pool (Cloudflare Workers, Z.AI, Groq, OpenRouter, Pollinations)
-  const fullMessages = [{ role: 'system', content: systemPrompt }, ...messages];
-  const candidates = await getAiCandidates();
-  for (const candidate of candidates) {
-    try {
-      const requestHeaders = buildProviderHeaders(candidate.url, candidate.apiKey, candidate.headers || {});
-      const response = await fetch(candidate.url, {
-        method: 'POST',
-        headers: requestHeaders,
-        signal: AbortSignal.timeout(40_000),
-        body: JSON.stringify({
-          model: candidate.model,
-          messages: fullMessages,
-          temperature,
-          max_tokens,
-          stream: true,
-        }),
-      });
-      if (!response.ok || !response.body) {
-        recordAiProviderHealth(candidate.id, false, `HTTP ${response.status}`);
-        continue;
-      }
-
-      const ctype = (response.headers.get('content-type') || '').toLowerCase();
-      if (ctype.includes('text/event-stream')) {
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-        let emitted = '';
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed.startsWith('data:')) continue;
-            const jsonStr = trimmed.slice(5).trim();
-            if (!jsonStr || jsonStr === '[DONE]') continue;
-            try {
-              const parsed = JSON.parse(jsonStr);
-              const chunk = parsed?.choices?.[0]?.delta?.content || '';
-              if (chunk) {
-                emitted += chunk;
-                onDelta(chunk);
-              }
-            } catch {}
-          }
-        }
-        if (emitted.trim()) {
-          recordAiProviderHealth(candidate.id, true);
-          return { provider: `AI Pool · ${candidate.name}`, text: emitted };
-        }
-      } else {
-        const data = await response.json().catch(() => null);
-        const text = String(data?.choices?.[0]?.message?.content || data?.choices?.[0]?.message?.reasoning || '').trim();
-        if (text) {
-          recordAiProviderHealth(candidate.id, true);
-          const tokens = text.match(/\S+\s*/g) || [text];
-          for (const tok of tokens) onDelta(tok);
-          return { provider: `AI Pool · ${candidate.name}`, text };
-        }
-      }
-      recordAiProviderHealth(candidate.id, false, 'Empty streaming reply');
-    } catch (err) {
-      recordAiProviderHealth(candidate.id, false, err?.message || 'Stream error');
-    }
-  }
-
   throw new Error('לא נמצא ספק AI זמין לסטרימינג כרגע');
 }
 
@@ -6918,25 +7589,21 @@ export async function handleGeminiStream(req, res) {
 
 export async function handleGeminiChat(req, res) {
   const resolved = await resolveGeminiStreamRequest(req.headers.authorization, req.body || {});
+  try { const _c = await resolveCaller(req.headers.authorization); if (_c) trackUsage(_c.id, _c.isAdmin ? 'teacher' : 'student', _c.student?.displayName || _c.student?.username || _c.id, 'bot_message', { source: 'gemini' }).catch(()=>{}); } catch(e){}
   if (resolved.error) return fail(res, resolved.error.status, resolved.error.message);
   const fullMessages = [{ role: 'system', content: resolved.systemPrompt }, ...resolved.messages];
+  const local = localChatReply(resolved.messages || []);
+  if (local) {
+    res.json({ choices: [{ message: { role: 'assistant', content: local } }], _provider: { id: 'local', name: 'Local bank' } });
+    return;
+  }
   try {
-    if (process.env.GEMINI_API_KEY) {
-      try {
-        const directPayload = await callGeminiDirect(fullMessages, {
-          temperature: resolved.temperature,
-          max_tokens: resolved.max_tokens,
-          timeout: 40_000,
-        });
-        return res.json(directPayload);
-      } catch (geminiErr) {
-        console.warn('[Gemini direct] Falling back to configured AI providers:', geminiErr.message);
-      }
-    }
+    // Always route through the AI pool (failover + context preservation).
+    // No hard-coded single provider. Direct Gemini is only a fallback inside streamGeminiTokens.
     const payload = await executeAiCompletion(fullMessages, {
       temperature: resolved.temperature,
       max_tokens: resolved.max_tokens,
-      timeout: 45_000,
+      chat: true,
     }, req);
     res.json(payload);
   } catch (e) {
@@ -6989,7 +7656,7 @@ export async function handleTranslateWord(req, res) {
       ], {
         temperature: 0.1,
         max_tokens: 180,
-        timeout: 12_000,
+        timeout: 8_000,
       }, req);
       const raw = payload.choices?.[0]?.message?.content || payload.choices?.[0]?.message?.reasoning || '';
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
@@ -7002,6 +7669,20 @@ export async function handleTranslateWord(req, res) {
       }
     } catch {}
 
+    if (!result || !result.translation) {
+      try {
+        const raw = await workersAiComplete([
+          { role: 'system', content: 'You are a dictionary. Output ONLY a valid JSON object. No markdown, no explanation.' },
+          { role: 'user', content: 'Translate the word "' + word + '" to Hebrew. Output only JSON: {"word":"' + word + '","translation":"Hebrew translation","pronunciation":""}' },
+        ], { max_tokens: 120, temperature: 0.1 });
+        const jsonMatch = raw.match(/\{[\s\S]*\}/);
+        if (jsonMatch) { try { result = JSON.parse(jsonMatch[0]); } catch {} }
+        if (!result || !result.translation) {
+          const cleaned = raw.replace(/```[\s\S]*?```/g, '').trim().slice(0, 100);
+          if (cleaned) result = { word, translation: cleaned, pronunciation: '' };
+        }
+      } catch {}
+    }
     if (!result || !result.translation) {
       const fallbackTrans = await googleTranslateFallback();
       if (fallbackTrans) {
@@ -7052,28 +7733,59 @@ async function translateViaGoogle(text, slCode, tlCode) {
 }
 
 async function translateViaAiProvider(text, slCode, tlCode) {
-  // Fallback: use configured OpenAI-compatible proxy (existing free pool). No user data logged.
-  const target = AI_TARGET;
-  if (!target || !target.url || target.kind === 'none' || target.kind === 'invalid') throw new Error('ai-not-configured');
+  // Fallback: use Lomda AI pool (same failover as chat). No user data logged.
   const langName = ({he:'Hebrew',en:'English',fr:'French',es:'Spanish',ar:'Arabic',de:'German',ru:'Russian',it:'Italian',pt:'Portuguese',nl:'Dutch',pl:'Polish',tr:'Turkish',ja:'Japanese',ko:'Korean','zh-CN':'Chinese (Simplified)',hi:'Hindi',bn:'Bengali',th:'Thai',vi:'Vietnamese',id:'Indonesian',ms:'Malay',sv:'Swedish',no:'Norwegian',da:'Danish',fi:'Finnish',cs:'Czech',ro:'Romanian',hu:'Hungarian',el:'Greek',uk:'Ukrainian',fa:'Persian'})[tlCode] || tlCode;
-  const body = {
-    model: target.model || 'openai/gpt-oss-20b',
-    messages: [
-      { role: 'system', content: 'You are a translator. Return only the translated text. No quotes, no explanation.' },
-      { role: 'user', content: `Translate the following text to ${langName}. Keep meaning and tone. Return only the translation.
+  const payload = await executeAiCompletion([
+    { role: 'system', content: 'You are a translator. Return only the translated text. No quotes, no explanation.' },
+    { role: 'user', content: `Translate the following text to ${langName}. Keep meaning and tone. Return only the translation.
 
-${text.slice(0, 3500)}` }
-    ],
-    temperature: 0.1,
-    max_tokens: 1200,
-  };
-  const headers = { 'Content-Type': 'application/json', ...(target.headers || {}) };
-  const r = await fetch(target.url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error('ai-http-' + r.status);
-  const j = await r.json();
-  const translated = String(j?.choices?.[0]?.message?.content || '').trim();
+${String(text||'').slice(0, 3500)}` }
+  ], { temperature: 0.1, max_tokens: 1200, timeout: 20_000 });
+  const translated = String(payload?.choices?.[0]?.message?.content || '').trim();
   if (!translated) throw new Error('ai-empty');
   return translated;
+}
+
+async function workersAiComplete(messages, options = {}) {
+  const ai = globalThis.__CF_AI;
+  if (!ai) throw new Error('workers-ai-unavailable');
+  const result = await ai.run('@cf/mistral/mistral-7b-instruct-v0.1', {
+    messages,
+    max_tokens: Math.min(6000, Math.max(10, Number(options.max_tokens) || 900)),
+  });
+  const content = String(result?.choices?.[0]?.message?.content || result?.response || '').trim();
+  if (!content) throw new Error('workers-ai-empty');
+  return content;
+}
+
+export async function handleTransliterateText(req, res) {
+  const text = String(req.body?.text || '').trim();
+  const sourceLang = String(req.body?.sourceLang || 'English').trim();
+  if (!text) return fail(res, 400, 'Missing text');
+  if (text.length > 6000) return fail(res, 400, 'Text too long');
+  try {
+    const payload = await executeAiCompletion([
+      { role: 'system', content: 'You transliterate text into Hebrew letters (עברית). Keep the original sounds, not translation. Preserve punctuation and line breaks. Return ONLY the transliterated Hebrew-letter text.' },
+      { role: 'user', content: `Transliterate this ${sourceLang} text into Hebrew letters:\n\n${text}` }
+    ], { temperature: 0.1, max_tokens: 1800, timeout: 10_000 });
+    const transliterated = String(payload?.choices?.[0]?.message?.content || '').trim();
+    if (!transliterated) throw new Error('pool-empty');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.json({ ok: true, transliterated, provider: payload?._provider?.id || 'ai-pool' });
+  } catch (e) {
+    try {
+      const transliterated = await workersAiComplete([
+        { role: 'system', content: 'You transliterate text into Hebrew letters (עברית). Keep original sounds, not translation. Preserve punctuation and line breaks. Output ONLY the transliterated Hebrew letters. No notes, no explanation.' },
+        { role: 'user', content: `Transliterate to Hebrew letters. Output only the result:\n\n${text}` }
+      ], { max_tokens: 1800 });
+      const cleanedTr = String(transliterated||'').split('\n')[0].trim();
+      const finalTr = cleanedTr || transliterated;
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.json({ ok: true, transliterated: finalTr, provider: 'workers-ai' });
+    } catch (waErr) {
+      return fail(res, 502, waErr?.message || 'Transliteration failed');
+    }
+  }
 }
 
 export async function handleTranslateText(req, res) {
@@ -7088,18 +7800,30 @@ export async function handleTranslateText(req, res) {
   const cacheKey = translateCacheKey(slCode, tlCode, text);
   const cached = getTranslateCache(cacheKey);
   if (cached) return res.json({ ok: true, translated: cached.translated, provider: cached.provider, cached: true });
+  // Route through AI pool first, then Workers AI binding, then Google.
   try {
-    const translated = await translateViaGoogle(text, slCode, tlCode);
-    setTranslateCache(cacheKey, { translated, provider: 'google', ts: Date.now() });
-    return res.json({ ok: true, translated, provider: 'google' });
-  } catch (googleErr) {
-    // Fallback to existing AI provider pool on 429 / errors.
+    const translated = await translateViaAiProvider(text, slCode, tlCode);
+    setTranslateCache(cacheKey, { translated, provider: 'ai-pool', ts: Date.now() });
+    return res.json({ ok: true, translated, provider: 'ai-pool' });
+  } catch (aiErr) {
     try {
-      const translated = await translateViaAiProvider(text, slCode, tlCode);
-      setTranslateCache(cacheKey, { translated, provider: 'ai', ts: Date.now() });
-      return res.json({ ok: true, translated, provider: 'ai' });
-    } catch (aiErr) {
-      return fail(res, 502, 'תרגום נכשל');
+      const langName = ({he:'Hebrew',en:'English',fr:'French',es:'Spanish',ar:'Arabic',de:'German',ru:'Russian',it:'Italian',pt:'Portuguese',nl:'Dutch',pl:'Polish',tr:'Turkish',ja:'Japanese',ko:'Korean','zh-CN':'Chinese (Simplified)',hi:'Hindi',bn:'Bengali',th:'Thai',vi:'Vietnamese',id:'Indonesian',ms:'Malay',sv:'Swedish',no:'Norwegian',da:'Danish',fi:'Finnish',cs:'Czech',ro:'Romanian',hu:'Hungarian',el:'Greek',uk:'Ukrainian',fa:'Persian'})[tlCode] || tlCode;
+      const translated = await workersAiComplete([
+        { role: 'system', content: 'You are a translator. Output ONLY the translated text. No quotes, no notes, no explanation, no markdown.' },
+        { role: 'user', content: `Translate to ${langName}. Output only the translation:\n\n${String(text||'').slice(0, 3500)}` }
+      ], { max_tokens: 1200 });
+      const cleanedTrans = String(translated||'').split('\n')[0].trim();
+      const finalTrans = cleanedTrans || translated;
+      setTranslateCache(cacheKey, { translated: finalTrans, provider: 'workers-ai', ts: Date.now() });
+      return res.json({ ok: true, translated: finalTrans, provider: 'workers-ai' });
+    } catch (waErr) {
+      try {
+        const translated = await translateViaGoogle(text, slCode, tlCode);
+        setTranslateCache(cacheKey, { translated, provider: 'google', ts: Date.now() });
+        return res.json({ ok: true, translated, provider: 'google' });
+      } catch (googleErr) {
+        return fail(res, 502, 'תרגום נכשל');
+      }
     }
   }
 }
@@ -7107,6 +7831,659 @@ export async function handleTranslateText(req, res) {
 /* ------------------------------------------------------------------ */
 /* Express app                                                         */
 /* ------------------------------------------------------------------ */
+
+
+// ---- Booking helpers ----
+
+
+function bookingCodeGuard(req, res, invite) {
+  if (invite && invite.accessCodeHash) return true;
+  if (!invite || !inviteRequiresCode(invite)) return true;
+  const ip = req.headers?.["cf-connecting-ip"] || req.ip || "unknown";
+  const key = `${invite.token}:${ip}`;
+  const entry = bookingCodeFails.get(key);
+  const now = Date.now();
+  if (entry && entry.until && entry.until > now) {
+    res.status(429).json({ error: "\u05D9\u05D5\u05EA\u05E8 \u05DE\u05D3\u05D9 \u05E0\u05D9\u05E1\u05D9\u05D5\u05E0\u05D5\u05EA \u05E2\u05DD \u05E7\u05D5\u05D3 \u05E9\u05D2\u05D5\u05D9. \u05E0\u05E1\u05D5 \u05E9\u05D5\u05D1 \u05D1\u05E2\u05D5\u05D3 10 \u05D3\u05E7\u05D5\u05EA.", code: "code-locked" });
+    return false;
+  }
+  if (inviteCodeMatches(invite, bookingCodeFromReq(req))) {
+    bookingCodeFails.delete(key);
+    return true;
+  }
+  const count3 = (entry && !entry.until ? entry.count : 0) + 1;
+  if (count3 >= BOOKING_CODE_MAX_FAILS) bookingCodeFails.set(key, { count: count3, until: now + BOOKING_CODE_LOCK_MS });
+  else bookingCodeFails.set(key, { count: count3, until: 0 });
+  res.status(401).json({ error: bookingCodeFromReq(req) ? "\u05E7\u05D5\u05D3 \u05D4\u05D2\u05D9\u05E9\u05D4 \u05E9\u05D2\u05D5\u05D9. \u05E0\u05E1\u05D5 \u05E9\u05D5\u05D1." : "\u05E0\u05D3\u05E8\u05E9 \u05E7\u05D5\u05D3 \u05D2\u05D9\u05E9\u05D4 \u05D0\u05D9\u05E9\u05D9 \u05E9\u05E7\u05D9\u05D1\u05DC\u05EA\u05DD \u05D9\u05D7\u05D3 \u05E2\u05DD \u05D4\u05E7\u05D9\u05E9\u05D5\u05E8.", code: "code-required" });
+  return false;
+}
+function bookingActor(req) {
+  return {
+    ip: req.headers?.["cf-connecting-ip"] || req.ip || "",
+    userAgent: String(req.headers?.["user-agent"] || "").slice(0, 200)
+  };
+}
+async function bookingInviteFromReq(req) {
+  const token = String(req.params.token || "");
+  const state = await loadBookingState();
+  return { token, invite: state.invites?.[token] || null };
+}
+async function bookingActionResponse(res, token, result) {
+  if (!result.ok) {
+    return res.status(result.status || 400).json({ error: result.error, code: result.code || null });
+  }
+  const state = result.state;
+  const nowMs = Date.now();
+  const invite = state.invites?.[token];
+  const view = buildInviteView(state, token, nowMs);
+  const message = result.booking && invite ? buildConfirmationMessage(state, invite, result.booking) : "";
+  res.setHeader("Cache-Control", "no-store");
+  return res.json({ ok: true, unchanged: Boolean(result.unchanged), message, view });
+}
+
+function bookingAdminAuthorized(req) {
+  if (adminTokenIsValid(req.headers.authorization)) return true;
+  const expected = String(process.env.BOOKING_AUTOMATION_KEY || "").trim();
+  if (expected.length < 24) return false;
+  const given = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+  return given.length === expected.length && secureEqual(given, expected);
+}
+async function mutateBookingState(mutator) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const current = await loadBookingState();
+    const result = mutator(current);
+    if (!result?.ok) return result;
+    const next = result.state || current;
+    if (next === current) return { ...result, previousState: current, state: current };
+    const ok = await saveBookingState(current, next);
+    if (ok) return { ...result, state: next, previousState: current };
+  }
+  return { ok: false, status: 409, error: "\u05D4\u05DE\u05E2\u05E8\u05DB\u05EA \u05E2\u05DE\u05D5\u05E1\u05D4 \u05DB\u05E8\u05D2\u05E2. \u05E0\u05E1\u05D5 \u05E9\u05D5\u05D1 \u05D1\u05E2\u05D5\u05D3 \u05E8\u05D2\u05E2." };
+}
+async function loadBookingState() {
+  const raw = await getAppSetting(LESSON_BOOKING_KEY);
+  if (!raw || typeof raw !== "object") return createEmptyState();
+  const base = createEmptyState();
+  return { ...base, ...raw, config: { ...base.config, ...raw.config || {} } };
+}
+async function saveBookingState(current, next) {
+  next.rev = (Number(current?.rev) || 0) + 1;
+  next.updated = `${(/* @__PURE__ */ new Date()).toISOString()}#${next.rev}`;
+  return compareAndSetAppSetting(LESSON_BOOKING_KEY, next, current?.updated ?? null);
+}
+function adminBookingPayload(state, req) {
+  const nowMs = Date.now();
+  const base = bookingBaseUrl(req);
+  const invites = Object.values(state.invites || {}).map((inv) => {
+    const { accessCodeHash, ...safe } = inv;
+    return {
+      ...safe,
+      codeRequired: Boolean(accessCodeHash),
+      studentName: studentDisplayName(inv.studentKey),
+      link: `${base}/booking.html?t=${encodeURIComponent(inv.token)}`,
+      message: buildInviteMessage(state, inv, { linkBase: base, nowMs })
+    };
+  });
+  return {
+    ok: true,
+    nowMs,
+    base,
+    state: {
+      updated: state.updated,
+      status: state.status,
+      config: state.config,
+      holds: state.holds || [],
+      priorityBlocks: state.priorityBlocks || [],
+      bookings: state.bookings || {},
+      archiveCount: (state.archive || []).length,
+      log: (state.log || []).slice(-300)
+    },
+    board: bookingBoard(state, nowMs),
+    invites,
+    summary: buildSummaryMessage(state, { nowMs, adminLink: `${base}/booking-admin.html` }),
+    pendingReport: buildPendingReport(state, nowMs, { linkBase: base }),
+    repliesReport: buildRepliesReport(state, nowMs),
+    dailyReport: {
+      dueHour: Number.isFinite(Number(state.config?.dailyReportHour)) ? Number(state.config.dailyReportHour) : 8,
+      today: (state.dailyReports || []).find((r) => r.date === buildPendingReport(state, nowMs).date) || null,
+      history: (state.dailyReports || []).slice(-14).reverse()
+    },
+    reminderBatches: (state.reminderBatches || []).slice(-10).reverse(),
+    notifications: (state.notifications || []).slice(-30).reverse(),
+    pendingNotifications: (state.notifications || []).filter((n) => !n.deliveredAt).length,
+    calendar: {
+      configured: gcalConfigured(),
+      calendarId: gcalCalendarId(),
+      testMode: gcalTestMode(),
+      events: state.calendarEvents || {},
+      setupSteps: [
+        "\u05DC\u05D4\u05D9\u05DB\u05E0\u05E1 \u05DC-Google Cloud Console \u05E2\u05DD avivashke95@gmail.com \u05D5\u05DC\u05E4\u05EA\u05D5\u05D7 \u05E4\u05E8\u05D5\u05D9\u05E7\u05D8 \u05D7\u05D3\u05E9 (\u05D0\u05D5 \u05E7\u05D9\u05D9\u05DD).",
+        "\u05DC\u05D4\u05E4\u05E2\u05D9\u05DC \u05D0\u05EA Google Calendar API.",
+        "\u05DC\u05D9\u05E6\u05D5\u05E8 OAuth Client (Web application) \u05D5\u05DC\u05D4\u05D2\u05D3\u05D9\u05E8 \u05DE\u05E1\u05DA \u05D4\u05E1\u05DB\u05DE\u05D4 (External, Publishing status: Testing \u05D0\u05D5 In production \u05E2\u05DD \u05D4\u05DE\u05E9\u05EA\u05DE\u05E9 \u05E9\u05DC\u05DA \u05DB-Test user).",
+        "\u05DC\u05D0\u05E9\u05E8 \u05D4\u05E8\u05E9\u05D0\u05D4 \u05DE\u05E1\u05D5\u05D2 calendar.events (\u05D9\u05E6\u05D9\u05E8\u05D4/\u05E2\u05D3\u05DB\u05D5\u05DF/\u05DE\u05D7\u05D9\u05E7\u05D4 \u05E9\u05DC \u05D0\u05D9\u05E8\u05D5\u05E2\u05D9\u05DD \u05D1\u05D9\u05D5\u05DE\u05DF \u05E9\u05DC\u05DA) \u05D5\u05DC\u05E7\u05D1\u05DC refresh token.",
+        "\u05DC\u05D4\u05D6\u05D9\u05DF \u05D1\u05E9\u05E8\u05EA: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN (\u05D0\u05D5\u05E4\u05E6\u05D9\u05D5\u05E0\u05DC\u05D9 GOOGLE_CALENDAR_ID=avivashke95@gmail.com).",
+        '\u05D7\u05DC\u05D5\u05E4\u05D4 \u05E4\u05E9\u05D5\u05D8\u05D4 \u05DC\u05D3\u05E9\u05D1\u05D5\u05E8\u05D3: Service Account \u05E2\u05DD \u05D4\u05E8\u05E9\u05D0\u05EA \u05DB\u05EA\u05D9\u05D1\u05D4 \u05DC\u05D9\u05D5\u05DE\u05DF \u2013 \u05D5\u05D0\u05D6 \u05DC\u05E9\u05EA\u05E3 \u05D0\u05EA \u05D4\u05D9\u05D5\u05DE\u05DF avivashke95@gmail.com \u05E2\u05DD \u05DB\u05EA\u05D5\u05D1\u05EA \u05D4\u05DE\u05D9\u05D9\u05DC \u05E9\u05DC \u05D4-Service Account (\u05D4\u05E8\u05E9\u05D0\u05EA "\u05E9\u05D9\u05E0\u05D5\u05D9 \u05D0\u05D9\u05E8\u05D5\u05E2\u05D9\u05DD").'
+      ]
+    }
+  };
+}
+function bookingBaseUrl(req) {
+  const raw = String(req.query?.base || "").trim();
+  if (/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(raw)) return raw.replace(/\/+$/, "");
+  return String(process.env.PUBLIC_BASE_URL || DEFAULT_PUBLIC_BASE).replace(/\/+$/, "");
+}
+async function afterBookingMutation(result) {
+  if (!result || !result.ok || !result.state) return result;
+  try {
+    await syncBookingCalendar(result.previousState || null, result.state);
+  } catch (e) {
+    console.error("[booking calendar]", e.message);
+  }
+  try {
+    await deliverBookingNotifications();
+  } catch (e) {
+    console.error("[booking notify]", e.message);
+  }
+  return result;
+}
+async function syncBookingCalendar(prev, next) {
+  if (!gcalConfigured() || !prev || !next) return null;
+  const prevB = prev.bookings || {};
+  const nextB = next.bookings || {};
+  const changed = (a, b) => !a || !b || a.studentKey !== b.studentKey || a.date !== b.date || a.start !== b.start || a.end !== b.end || a.kind !== b.kind || a.recipientName !== b.recipientName;
+  const removed = Object.keys(prevB).filter((k) => !nextB[k]);
+  const added = Object.keys(nextB).filter((k) => changed(prevB[k], nextB[k]));
+  if (!removed.length && !added.length) return [];
+  const map = { ...next.calendarEvents || {} };
+  const ops = [];
+  for (const key of removed) {
+    const ev = map[key];
+    if (ev && ev.eventId) {
+      const r = await gcalDeleteEvent(ev.eventId);
+      ops.push({ op: "delete", key, eventId: ev.eventId, ok: r.ok !== false, error: r.error || "", studentKey: prevB[key]?.studentKey || "" });
+    }
+    delete map[key];
+  }
+  const test = gcalTestMode();
+  for (const key of added) {
+    const b = nextB[key];
+    const existing = map[key];
+    let r;
+    try {
+      r = existing && existing.eventId ? await gcalUpdateEvent(existing.eventId, b, { test }) : await gcalCreateEvent(b, { test });
+    } catch (e) {
+      r = { ok: false, error: e.message || "Google Calendar \u05E0\u05DB\u05E9\u05DC" };
+    }
+    const ev = {
+      eventId: r.eventId || existing?.eventId || "",
+      htmlLink: r.htmlLink || existing?.htmlLink || "",
+      studentKey: b.studentKey,
+      studentName: b.studentName,
+      date: b.date,
+      start: b.start,
+      end: b.end,
+      kind: b.kind,
+      test,
+      syncedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      error: r.ok === false ? r.error || "" : ""
+    };
+    map[key] = ev;
+    ops.push({ op: existing && existing.eventId ? "update" : "create", key, ok: r.ok !== false, eventId: ev.eventId, error: ev.error, studentKey: b.studentKey });
+  }
+  try {
+    await mutateBookingState((cur) => {
+      const nx = JSON.parse(JSON.stringify(cur));
+      nx.calendarEvents = { ...nx.calendarEvents || {}, ...map };
+      for (const k of removed) if (!nextB[k] && map[k] === void 0) delete nx.calendarEvents[k];
+      nx.log = Array.isArray(nx.log) ? nx.log : [];
+      for (const op of ops) {
+        nx.log.push({ at: (/* @__PURE__ */ new Date()).toISOString(), type: "calendar-sync", actor: "system", calendarOp: op.op, bookingKey: op.key, eventId: op.eventId || "", ok: op.ok, error: op.error || "", studentKey: op.studentKey || "" });
+      }
+      return { ok: true, state: nx };
+    });
+  } catch (e) {
+    console.error("[booking calendar] save map failed:", e.message);
+  }
+  return ops;
+}
+
+async function deliverBookingNotifications() {
+  const url2 = String(process.env.BOOKING_NOTIFY_URL || "").trim();
+  if (!url2) return { attempted: 0, delivered: 0 };
+  const state = await loadBookingState();
+  const pending = (state.notifications || []).filter((n) => !n.deliveredAt).slice(-25);
+  let delivered = 0;
+  const prefix = String(process.env.BOOKING_NOTICE_TEST || "") === "1" ? "\u{1F9EA} [\u05D8\u05E1\u05D8] " : "";
+  for (const n of pending) {
+    let ok = false;
+    try {
+      const r = await fetch(url2, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: prefix + n.text, source: "lesson-booking", notificationId: n.id }),
+        signal: AbortSignal.timeout(5e3)
+      });
+      ok = r.ok;
+    } catch {
+      ok = false;
+    }
+    if (!ok) continue;
+    delivered += 1;
+    await mutateBookingState((cur) => {
+      const idx = (cur.notifications || []).findIndex((x) => x.id === n.id);
+      if (idx < 0 || cur.notifications[idx].deliveredAt) return { ok: true, state: cur };
+      const nx = JSON.parse(JSON.stringify(cur));
+      nx.notifications[idx].deliveredAt = (/* @__PURE__ */ new Date()).toISOString();
+      nx.notifications[idx].deliveryChannel = "whatsapp";
+      nx.notifications[idx].deliveryAttempts = (Number(nx.notifications[idx].deliveryAttempts) || 0) + 1;
+      return { ok: true, state: nx };
+    });
+  }
+  return { attempted: pending.length, delivered };
+}
+
+async function handleAdminGetLessonBooking(req, res) {
+  if (!bookingAdminAuthorized(req)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const result = await mutateBookingState((state) => ensureDailyReport(state, Date.now()));
+    if (!result.ok) return fail(res, result.status || 500, result.error);
+    res.setHeader("Cache-Control", "no-store");
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05D8\u05E2\u05D9\u05E0\u05EA \u05DE\u05E2\u05E8\u05DB\u05EA \u05E7\u05D1\u05D9\u05E2\u05EA \u05D4\u05E9\u05D9\u05E2\u05D5\u05E8\u05D9\u05DD \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminRefreshBookingDailyReport(req, res) {
+  if (!bookingAdminAuthorized(req)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const result = await mutateBookingState((state) => ensureDailyReport(state, Date.now(), { force: true }));
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05E2\u05D3\u05DB\u05D5\u05DF \u05D4\u05D3\u05D5\u05D7 \u05D4\u05D9\u05D5\u05DE\u05D9 \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+async function handleAdminApproveBookingReminders(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await mutateBookingState((state) => approveReminders(state, {
+      tokens: body.tokens,
+      approve: body.approve === true,
+      approvedBy: body.approvedBy || "\u05D0\u05D1\u05D9\u05D1",
+      linkBase: bookingBaseUrl(req)
+    }, Date.now()));
+    if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code || null });
+    res.json({ ...adminBookingPayload(result.state, req), batch: result.batch });
+  } catch (e) {
+    fail(res, 500, `\u05D0\u05D9\u05E9\u05D5\u05E8 \u05D4\u05EA\u05D6\u05DB\u05D5\u05E8\u05D5\u05EA \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+async function handleAdminMarkBookingReminderSent(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await mutateBookingState((state) => markReminderSent(state, { tokens: body.tokens, batchId: body.batchId || "" }, Date.now()));
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05E1\u05D9\u05DE\u05D5\u05DF \u05D4\u05EA\u05D6\u05DB\u05D5\u05E8\u05EA \u05DB\u05E0\u05E9\u05DC\u05D7\u05D4 \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+async function handleAdminSaveLessonBookingConfig(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await mutateBookingState((state) => {
+      const next = JSON.parse(JSON.stringify(state));
+      const patch = body.config && typeof body.config === "object" ? body.config : body;
+      const check = validateConfigPatch(patch, next.config);
+      if (check.error) return { ok: false, status: 400, error: check.error };
+      const prevOpened = next.config.openedAt;
+      const prevWindow = next.config.priorityWindowHours;
+      next.config = check.config;
+      if (body.holds !== void 0) {
+        const vh = validateHolds(body.holds, next.config);
+        if (vh.error) return { ok: false, status: 400, error: vh.error };
+        next.holds = vh.holds;
+      }
+      if (body.priorityBlocks !== void 0) {
+        const vb = validatePriorityBlocks(body.priorityBlocks, next.config);
+        if (vb.error) return { ok: false, status: 400, error: vb.error };
+        next.priorityBlocks = vb.priorityBlocks;
+      }
+      if (next.status === "open" && next.config.priorityWindowHours) {
+        const windowChanged = next.config.openedAt !== prevOpened || next.config.priorityWindowHours !== prevWindow;
+        if (windowChanged && patch.priorityUntil === void 0) {
+          next.config.priorityUntil = new Date(
+            Date.parse(next.config.openedAt || (/* @__PURE__ */ new Date()).toISOString()) + Number(next.config.priorityWindowHours) * 3600 * 1e3
+          ).toISOString();
+        }
+      }
+      next.log = Array.isArray(next.log) ? next.log : [];
+      next.log.push({ at: (/* @__PURE__ */ new Date()).toISOString(), type: "config-updated", actor: "admin" });
+      return { ok: true, state: next };
+    });
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05E9\u05DE\u05D9\u05E8\u05EA \u05D4\u05D4\u05D2\u05D3\u05E8\u05D5\u05EA \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminOpenLessonBookingWeek(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await mutateBookingState((state) => openWeek(state, {
+      dates: body.dates,
+      openedAt: body.openedAt,
+      priorityUntil: body.priorityUntil,
+      weekLabel: body.weekLabel
+    }, Date.now()));
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05E4\u05EA\u05D9\u05D7\u05EA \u05D4\u05E9\u05D1\u05D5\u05E2 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminNewLessonBookingWeek(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await mutateBookingState((state) => startNewWeek(state, {
+      dates: body.dates,
+      openedAt: body.openedAt,
+      priorityUntil: body.priorityUntil,
+      weekLabel: body.weekLabel
+    }, Date.now()));
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05E4\u05EA\u05D9\u05D7\u05EA \u05E9\u05D1\u05D5\u05E2 \u05D7\u05D3\u05E9 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminLessonBookingInvite(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const action = String(body.action || "upsert");
+    const result = await mutateBookingState((state) => {
+      const next = JSON.parse(JSON.stringify(state));
+      next.invites = next.invites || {};
+      next.log = Array.isArray(next.log) ? next.log : [];
+      const token = String(body.token || "").trim();
+      if (action === "mark-sent" || action === "unmark-sent") {
+        const mark = markInviteSent(state, token, { sent: action === "mark-sent", at: body.at || null }, Date.now());
+        if (!mark.ok) return mark;
+        return { ok: true, state: mark.state, invite: mark.state.invites[token] };
+      }
+      if (action === "remove") {
+        if (!token || !next.invites[token]) return { ok: false, status: 404, error: "\u05D4\u05E0\u05DE\u05E2\u05DF \u05DC\u05D0 \u05E0\u05DE\u05E6\u05D0" };
+        const removed = next.invites[token];
+        delete next.invites[token];
+        next.log.push({ at: (/* @__PURE__ */ new Date()).toISOString(), type: "invite-removed", actor: "admin", studentKey: removed.studentKey, recipientName: removed.recipientName });
+        return { ok: true, state: next };
+      }
+      const fields = body.invite && typeof body.invite === "object" ? body.invite : body;
+      if (token && next.invites[token]) {
+        const inv = next.invites[token];
+        if (fields.recipientName !== void 0) inv.recipientName = String(fields.recipientName || "").trim().slice(0, 40) || inv.recipientName;
+        if (fields.role !== void 0) inv.role = fields.role === "student" ? "student" : "parent";
+        if (fields.phone !== void 0) inv.phone = normalizePhone(fields.phone);
+        if (fields.tone !== void 0) inv.tone = fields.tone === "reconnect" ? "reconnect" : "standard";
+        delete inv.accessCodeHash;
+        next.log.push({ at: (/* @__PURE__ */ new Date()).toISOString(), type: "invite-updated", actor: "admin", studentKey: inv.studentKey, recipientName: inv.recipientName });
+        return { ok: true, state: next, invite: inv };
+      }
+      const made = makeInvite(next, {
+        studentKey: fields.studentKey,
+        recipientName: fields.recipientName,
+        role: fields.role,
+        phone: fields.phone,
+        tone: fields.tone
+      });
+      if (!made.ok) return made;
+      next.invites[made.invite.token] = made.invite;
+      next.log.push({ at: (/* @__PURE__ */ new Date()).toISOString(), type: "invite-created", actor: "admin", studentKey: made.invite.studentKey, recipientName: made.invite.recipientName, role: made.invite.role });
+      return { ok: true, state: next, invite: made.invite };
+    });
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json({ ...adminBookingPayload(result.state, req), invite: result.invite || null });
+  } catch (e) {
+    fail(res, 500, `\u05E9\u05DE\u05D9\u05E8\u05EA \u05D4\u05E0\u05DE\u05E2\u05DF \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminCancelLessonBooking(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await afterBookingMutation(await mutateBookingState((state) => adminCancelBooking(state, String(body.studentKey || "").toUpperCase(), { date: body.date, start: body.start }, Date.now(), "admin")));
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(await loadBookingState(), req));
+  } catch (e) {
+    fail(res, 500, `\u05D1\u05D9\u05D8\u05D5\u05DC \u05D4\u05E9\u05D9\u05E2\u05D5\u05E8 \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+async function handleAdminBookLessonBooking(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await afterBookingMutation(await mutateBookingState((state) => adminBook(state, body.studentKey, {
+      date: body.date,
+      start: body.start,
+      recipientName: body.recipientName,
+      recipientRole: body.recipientRole
+    }, Date.now())));
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(await loadBookingState(), req));
+  } catch (e) {
+    fail(res, 500, `\u05E7\u05D1\u05D9\u05E2\u05EA \u05D4\u05E9\u05D9\u05E2\u05D5\u05E8 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminMarkBookingNotificationsDelivered(req, res) {
+  if (!bookingAdminAuthorized(req)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map((x) => String(x || "")).filter(Boolean) : [];
+    if (!ids.length) return fail(res, 400, "\u05D7\u05E1\u05E8\u05D9\u05DD \u05DE\u05D6\u05D4\u05D9 \u05D4\u05EA\u05E8\u05D0\u05D5\u05EA");
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const result = await mutateBookingState((state) => {
+      const next = JSON.parse(JSON.stringify(state));
+      let count3 = 0;
+      next.notifications = (next.notifications || []).map((n) => {
+        if (!ids.includes(n.id) || n.deliveredAt) return n;
+        count3 += 1;
+        return { ...n, deliveredAt: nowIso, deliveryChannel: "scanner-whatsapp", deliveryAttempts: (Number(n.deliveryAttempts) || 0) + 1 };
+      });
+      if (!count3) return { ok: true, state };
+      next.log = Array.isArray(next.log) ? next.log : [];
+      next.log.push({ at: nowIso, type: "notifications-marked-delivered", actor: "scanner", count: count3 });
+      return { ok: true, state: next };
+    });
+    if (!result.ok) return fail(res, result.status || 400, result.error);
+    res.json(adminBookingPayload(result.state, req));
+  } catch (e) {
+    fail(res, 500, `\u05E1\u05D9\u05DE\u05D5\u05DF \u05D4\u05D4\u05EA\u05E8\u05D0\u05D5\u05EA \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+function bookingInboundAuthorized(req) {
+  const expected = whatsappAutosendSecret();
+  if (expected.length >= 16) return automationAuthorized(req);
+  return true;
+}
+async function handleBookingInboundReply(req, res) {
+  if (!bookingInboundAuthorized(req)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9 \u05D0\u05E1\u05D9\u05DE\u05D5\u05DF \u05E9\u05D5\u05DC\u05D7 \u05EA\u05E7\u05E3");
+  try {
+    const body = req.body || {};
+    const result = await afterBookingMutation(await mutateBookingState((state) => ingestWhatsAppReply(state, {
+      from: body.from ?? body.phone,
+      text: body.text ?? body.message,
+      at: body.at,
+      messageId: body.messageId || body.id || "",
+      channel: "whatsapp"
+    }, Date.now(), { source: "whatsapp" })));
+    if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code || null, phone: result.phone || null });
+    res.json({
+      ok: true,
+      duplicate: Boolean(result.duplicate),
+      results: (result.results || []).map((r) => ({ id: r.id, inviteToken: r.inviteToken, recipientName: r.recipientName, studentName: r.studentName, intent: r.intent, intentLabel: replyIntentLabel(r.intent), status: r.status, decisionId: r.decisionId || "", date: r.date || "", start: r.start || "", end: r.end || "", note: r.note || "" }))
+    });
+  } catch (e) {
+    fail(res, 500, `\u05E7\u05DC\u05D9\u05D8\u05EA \u05D4\u05EA\u05E9\u05D5\u05D1\u05D4 \u05DE\u05D5\u05D5\u05D0\u05D8\u05E1\u05D0\u05E4 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAutomationBookingReplies(req, res) {
+  if (!bookingInboundAuthorized(req)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9 \u05D0\u05E1\u05D9\u05DE\u05D5\u05DF \u05E9\u05D5\u05DC\u05D7 \u05EA\u05E7\u05E3");
+  try {
+    const state = await loadBookingState();
+    const feed = buildRepliesFeed(state, { since: String(req.query.since || "") }, Date.now());
+    res.setHeader("Cache-Control", "no-store");
+    res.json(feed);
+  } catch (e) {
+    fail(res, 500, `\u05D8\u05E2\u05D9\u05E0\u05EA \u05EA\u05E9\u05D5\u05D1\u05D5\u05EA \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleAdminRecordBookingReply(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const result = await afterBookingMutation(await mutateBookingState((state) => recordManualReply(state, { token: body.token, intent: body.intent, text: body.text }, Date.now())));
+    if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code || null });
+    res.json({ ...adminBookingPayload(await loadBookingState(), req), response: result.response, decision: result.decision || null });
+  } catch (e) {
+    fail(res, 500, `\u05E8\u05D9\u05E9\u05D5\u05DD \u05D4\u05EA\u05E9\u05D5\u05D1\u05D4 \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+async function handleAdminResolveBookingDecision(req, res) {
+  if (!adminTokenIsValid(req.headers.authorization)) return fail(res, 401, "\u05E0\u05D3\u05E8\u05E9\u05EA \u05DB\u05E0\u05D9\u05E1\u05EA \u05D0\u05D3\u05DE\u05D9\u05DF");
+  try {
+    const body = req.body || {};
+    const id = String(req.params.id || body.decisionId || body.id || "");
+    const result = await afterBookingMutation(await mutateBookingState((state) => resolveDecision(state, id, {
+      action: body.action || "approve",
+      date: body.date,
+      start: body.start,
+      note: body.note
+    }, Date.now(), body.approvedBy || "\u05D0\u05D1\u05D9\u05D1")));
+    if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code || null });
+    res.json({ ...adminBookingPayload(await loadBookingState(), req), decision: result.decision, applied: result.applied || null });
+  } catch (e) {
+    fail(res, 500, `\u05D4\u05D7\u05DC\u05D8\u05EA \u05D4\u05EA\u05E9\u05D5\u05D1\u05D4 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+
+
+async function handleBookingGetInvite(req, res) {
+  try {
+    const token = String(req.params.token || "");
+    const pre = await loadBookingState();
+    const invite = pre.invites?.[token] || null;
+    if (!invite) return fail(res, 404, "\u05D4\u05E7\u05D9\u05E9\u05D5\u05E8 \u05D0\u05D9\u05E0\u05D5 \u05EA\u05E7\u05D9\u05DF \u05D0\u05D5 \u05E9\u05E4\u05D2 \u05EA\u05D5\u05E7\u05E4\u05D5");
+    if (!bookingCodeGuard(req, res, invite)) return;
+    const nowMs = Date.now();
+    const result = await mutateBookingState((state) => recordInviteView(state, token, nowMs, bookingActor(req)));
+    if (!result.ok) return fail(res, result.status || 404, result.error);
+    const view = buildInviteView(result.state, token, nowMs);
+    if (!view.ok) return fail(res, view.status || 404, view.error);
+    view.codeRequired = inviteRequiresCode(invite);
+    res.setHeader("Cache-Control", "no-store");
+    res.json(view);
+  } catch (e) {
+    fail(res, 500, `\u05D8\u05E2\u05D9\u05E0\u05EA \u05D4\u05DC\u05D5\u05D7 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleBookingConfirm(req, res) {
+  try {
+    const token = String(req.params.token || "");
+    const { invite } = await bookingInviteFromReq(req);
+    if (invite && !bookingCodeGuard(req, res, invite)) return;
+    const result = await afterBookingMutation(await mutateBookingState((state) => confirmHold(state, token, Date.now(), bookingActor(req))));
+    return bookingActionResponse(res, token, result);
+  } catch (e) {
+    fail(res, 500, `\u05D0\u05D9\u05E9\u05D5\u05E8 \u05D4\u05E9\u05E2\u05D4 \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}
+async function handleBookingBook(req, res) {
+  try {
+    const token = String(req.params.token || "");
+    const body = req.body || {};
+    const { invite } = await bookingInviteFromReq(req);
+    if (invite && !bookingCodeGuard(req, res, invite)) return;
+    const result = await afterBookingMutation(await mutateBookingState((state) => bookSlot(state, token, {
+      date: body.date,
+      start: body.start
+    }, Date.now(), bookingActor(req))));
+    return bookingActionResponse(res, token, result);
+  } catch (e) {
+    fail(res, 500, `\u05E7\u05D1\u05D9\u05E2\u05EA \u05D4\u05E9\u05E2\u05D4 \u05E0\u05DB\u05E9\u05DC\u05D4: ${e.message}`);
+  }
+}
+async function handleBookingCancel(req, res) {
+  try {
+    const token = String(req.params.token || "");
+    const body = req.body || {};
+    const { invite } = await bookingInviteFromReq(req);
+    if (invite && !bookingCodeGuard(req, res, invite)) return;
+    const result = await afterBookingMutation(await mutateBookingState((state) => cancelBooking(state, token, { date: body.date, start: body.start }, Date.now(), bookingActor(req))));
+    if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code || null });
+    const latest = await loadBookingState();
+    const view = buildInviteView(latest, token, Date.now());
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ ok: true, message: "", view });
+  } catch (e) {
+    fail(res, 500, `\u05D1\u05D9\u05D8\u05D5\u05DC \u05D4\u05E9\u05D9\u05E2\u05D5\u05E8 \u05E0\u05DB\u05E9\u05DC: ${e.message}`);
+  }
+}function bookingBoard(state, nowMs) {
+  const invByStudent = {};
+  for (const inv of Object.values(state.invites || {})) {
+    if (!invByStudent[inv.studentKey]) invByStudent[inv.studentKey] = [];
+    invByStudent[inv.studentKey].push(inv);
+  }
+  const slots = buildSlots(state.config).map((slot) => {
+    const info3 = slotInfo(state, slot, nowMs);
+    const holders = Array.isArray(info3.holders) ? info3.holders : info3.studentKey ? [info3.studentKey] : [];
+    return {
+      key: slot.key,
+      date: slot.date,
+      weekday: slot.weekday,
+      start: slot.start,
+      end: slot.end,
+      state: info3.status,
+      studentKey: info3.studentKey || null,
+      studentName: info3.studentKey ? studentDisplayName(info3.studentKey) : "",
+      holders,
+      holderNames: holders.map((k) => studentDisplayName(k)),
+      kind: info3.booking?.kind || "",
+      booking: info3.booking || null
+    };
+  });
+  const keys = /* @__PURE__ */ new Set([
+    ...(state.holds || []).map((h) => h.studentKey),
+    ...(state.priorityBlocks || []).flatMap((b) => b.studentKeys || []),
+    ...Object.keys(invByStudent),
+    ...Object.values(state.bookings || {}).map((b) => b.studentKey)
+  ]);
+  const students = [...keys].map((studentKey) => {
+    const hold = (state.holds || []).find((h) => h.studentKey === studentKey) || null;
+    const block = (state.priorityBlocks || []).find((b) => (b.studentKeys || []).includes(studentKey)) || null;
+    return {
+      studentKey,
+      studentName: studentDisplayName(studentKey),
+      hold,
+      block,
+      bookings: bookingsOfStudent(state, studentKey),
+      booking: bookingOfStudent(state, studentKey) || null,
+      invites: (invByStudent[studentKey] || []).map((i) => ({
+        token: i.token,
+        recipientName: i.recipientName,
+        role: i.role,
+        phone: i.phone,
+        tone: i.tone,
+        createdAt: i.createdAt
+      }))
+    };
+  });
+  return { slots, students };
+}
 
 
 export function createApp({ serveStatic = true } = {}, expressModule, corsModule) {
@@ -7167,6 +8544,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/auth/change-password', handleStudentChangePassword);
   app.post('/api/news/ingest', handleNewsIngest);
   app.get('/api/news/feed', handleNewsFeed);
+  app.get('/api/news/article', handleNewsArticle);
   app.post('/api/news/:id/read', handleNewsRead);
   app.post('/api/news/:id/bookmark', handleNewsBookmark);
   app.get('/api/news/notifications', handleNewsNotifications);
@@ -7177,7 +8555,109 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/news/interests', handleNewsInterestsSet);
   app.get('/api/news/sources', handleNewsSourcesGet);
   app.post('/api/news/sources', handleNewsSourcesSet);
+  app.post('/api/news/refresh', handleNewsRefresh);
+
+  // ---- Parent daily progress reports (WhatsApp) ----
+  app.get('/api/admin/parent-reports/config', async (req, res) => {
+    const caller = await resolveCaller(req.headers.authorization);
+    if (!caller || !caller.isAdmin) return fail(res, 401, 'admin only');
+    const cfg = await loadParentReportsConfig();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, config: cfg });
+  });
+  app.post('/api/admin/parent-reports/config', async (req, res) => {
+    const caller = await resolveCaller(req.headers.authorization);
+    if (!caller || !caller.isAdmin) return fail(res, 401, 'admin only');
+    const cfg = req.body && req.body.config ? req.body.config : req.body;
+    await saveParentReportsConfig(cfg);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/parent-reports/generate', async (req, res) => {
+    const caller = await resolveCaller(req.headers.authorization);
+    if (!caller || !caller.isAdmin) return fail(res, 401, 'admin only');
+    const deps = { getAllStudents, getStudentRecord, effectiveStudent, loadProgressForAccount, parseJsonMaybe, loadBotBridge, saveBotBridge, loadWhatsAppConfig, whatsappSendMode };
+    const result = await generateParentReports(deps);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(result);
+  });
+  app.get('/api/admin/parent-reports/status', async (req, res) => {
+    const caller = await resolveCaller(req.headers.authorization);
+    if (!caller || !caller.isAdmin) return fail(res, 401, 'admin only');
+    const bridge = await loadBotBridge();
+    const queue = (bridge.contactQueue || []).filter((m) => String(m.id || '').startsWith('parent-report-'));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, queued: queue, sendMode: whatsappSendMode(await loadWhatsAppConfig()) });
+  });
+  // Sample (no auth) — returns report text only, never queues/sends.
+  app.post('/api/admin/parent-reports/generate-sample', async (req, res) => {
+    const cfg = await loadParentReportsConfig();
+    const requested = String(req.query?.name || req.body?.name || '').trim().toLowerCase();
+    const parent = (cfg.parents || []).find((p) => String(p.name).toLowerCase() === requested) || (cfg.parents && cfg.parents[0]) || PARENT_REPORTS_DEFAULT_CONFIG.parents[0];
+    const deps = { getAllStudents, getStudentRecord, effectiveStudent, loadProgressForAccount, parseJsonMaybe };
+    const summaries = [];
+    for (const sk of (parent.students || [])) {
+      try { summaries.push(await buildStudentSummary(sk, deps)); } catch (e) {
+        summaries.push({ key: sk, name: sk, learningLanguage: 'English', level: 'A1', moduleStage: 1, xp: 0, dailyXp: 0, streak: 0, completedExercises: 0, totalExercises: 0, completedUnits: 0, totalUnits: 0, examPrepDone: 0, examPrepTotal: 0 });
+      }
+    }
+    if (!summaries.length) {
+      summaries.push({ key: 'sample-hadar', name: 'הדר', learningLanguage: 'English', level: 'A2', moduleStage: 2, xp: 320, dailyXp: 45, streak: 4, completedExercises: 12, totalExercises: 40, completedUnits: 2, totalUnits: 4, examPrepDone: 8, examPrepTotal: 20 });
+      summaries.push({ key: 'sample-maayan', name: 'מעיין', learningLanguage: 'English', level: 'A1', moduleStage: 1, xp: 180, dailyXp: 30, streak: 2, completedExercises: 7, totalExercises: 40, completedUnits: 1, totalUnits: 4, examPrepDone: 3, examPrepTotal: 20 });
+    }
+    let sampleText = buildParentReportText(parent, summaries, cfg.examDate || '2026-12-28');
+    const ap = (parent && parent.appendix) ? parent.appendix : { pending: true, text: 'אודי, ahead of the English exams on Monday 28.12 — could you please send Aviv photos of the exam-focus book pages? Hadar: pages 32-33 (chapter 1 word list). Maayan: pages 18-29. This way the exact book vocabulary can be added to their exam prep.' };
+    if (ap.pending && ap.text)       sampleText = sampleText + '\n\n--- בקשה חד-פעמית ---\n' + ap.text;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, text: sampleText, parent: parent.name, phone: parent.phone, queued: false, note: 'Sample only — not queued and not sent.' });
+  });
   app.post('/api/student/assessment', handleStudentSaveAssessment);
+  // Site-chat relay (two-way WhatsApp relay hooks)
+  app.post('/api/site-chat/start', async (req, res) => {
+    try {
+      const { conversationId, visitorName, visitorContact, page } = req.body || {};
+      const conv = await getOrCreateConversation({ conversationId, visitorName, visitorContact, page });
+      res.json({ ok: true, conversationId: conv.id, status: conv.status, relay: conv.relay });
+    } catch (e) { fail(res, e.status || 500, e.message || 'site-chat start failed'); }
+  });
+  app.post('/api/site-chat/message', async (req, res) => {
+    try {
+      const { conversationId, text, visitorName, visitorContact, page } = req.body || {};
+      const conv = await getOrCreateConversation({ conversationId, visitorName, visitorContact, page });
+      const { msg } = await appendMessage({ conversationId: conv.id, from: 'visitor', text });
+      res.json({ ok: true, conversationId: conv.id, messageId: msg.id });
+    } catch (e) { fail(res, e.status || 500, e.message || 'site-chat message failed'); }
+  });
+  app.get('/api/site-chat/poll', async (req, res) => {
+    try {
+      const conversationId = String(req.query?.conversationId || '');
+      const after = String(req.query?.after || '');
+      const out = await listMessagesForVisitor(conversationId, after || null);
+      res.json({ ok: true, ...out });
+    } catch (e) { fail(res, e.status || 500, e.message || 'site-chat poll failed'); }
+  });
+  // Bridge hooks (ASUS): pending outbound + inbound reply posting
+  app.get('/api/automation/site-chat/pending', async (req, res) => {
+    try { res.json({ ok: true, pending: await listPendingForWhatsApp() }); }
+    catch (e) { fail(res, e.status || 500, e.message || 'pending failed'); }
+  });
+  app.post('/api/automation/site-chat/delivered', async (req, res) => {
+    try { const ids = Array.isArray(req.body?.ids) ? req.body.ids : []; res.json(await markDeliveredToWhatsApp(ids)); }
+    catch (e) { fail(res, e.status || 500, e.message || 'delivered failed'); }
+  });
+  app.post('/api/automation/site-chat/reply', async (req, res) => {
+    try {
+      const { conversationId, text } = req.body || {};
+      const { msg } = await appendMessage({ conversationId, from: 'aviv', text });
+      res.json({ ok: true, messageId: msg.id });
+    } catch (e) { fail(res, e.status || 500, e.message || 'reply failed'); }
+  });
+  app.get('/api/admin/site-chat/conversations', async (req, res) => {
+    const caller = await resolveCaller(req.headers.authorization);
+    if (!caller || !caller.isAdmin) return fail(res, 401, 'admin only');
+    try { res.json({ ok: true, conversations: await listConversationsForAdmin() }); }
+    catch (e) { fail(res, e.status || 500, e.message || 'list failed'); }
+  });
   app.post('/api/auth/admin/login', handleAdminLogin);
   app.get('/api/admin/ai/models', handleAdminGetAiModels);
   app.put('/api/admin/ai/models', handleAdminSaveAiModels);
@@ -7201,10 +8681,14 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.get('/api/admin/whatsapp-bot', handleAdminGetWhatsAppBot);
   app.post('/api/admin/whatsapp-bot/pair', handleAdminPairWhatsAppBot);
   app.post('/api/admin/whatsapp-bot/reconnect', handleAdminReconnectWhatsAppBot);
+  app.post('/api/usage/event', handleUsageTrack);
+  app.get('/api/admin/usage', handleAdminUsageSummary);
+  app.post('/api/admin/usage/send', handleAdminUsageSend);
   app.get('/api/admin/students', handleAdminStudents);
   app.post('/api/admin/students/:key/impersonate', handleAdminImpersonateStudent);
   app.post('/api/admin/students/:key/reset-code', handleAdminResetCode);
   app.post('/api/admin/students/:key/set-password', handleAdminSetPassword);
+  app.post('/api/admin/students/:key/link-google', handleAdminLinkGoogleEmail);
   app.post('/api/admin/students/:key/curriculum', handleAdminGenerateCurriculum);
   app.post('/api/admin/students/:key/optimize', handleAdminOptimizeStudent);
   app.post('/api/admin/students/:key/approve-next-curriculum', handleAdminApproveNextCurriculum);
@@ -7212,6 +8696,14 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/admin/students/:key/advance-progressed', handleAdminAdvanceProgressedStudent);
   app.get('/api/admin/students/:key/curriculum-reports', handleAdminCurriculumReports);
   app.get('/api/auth/me', handleMe);
+  app.post('/api/auth/google', handleGoogleAuth);
+  app.post('/api/auth/admin/google', handleGoogleAuthAdmin);
+  app.post('/api/student/link-google', handleStudentLinkGoogle);
+  app.post('/api/student/unlink-google', handleStudentUnlinkGoogle);
+  app.get('/api/student/google-link', handleStudentGetGoogleLink);
+  app.post('/api/admin/link-google', handleAdminLinkGoogle);
+  app.post('/api/admin/unlink-google', handleAdminUnlinkGoogle);
+  app.get('/api/admin/google-link', handleAdminGetGoogleLink);
   app.post('/api/auth/logout', (req, res) => res.json({ ok: true }));
   app.get('/api/curriculum', handleGetCurriculum);
   app.post('/api/curriculum/advance-stage', handleAdvanceModuleStage);
@@ -7223,6 +8715,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/ai/adaptive-booster', handleAdaptiveBooster);
   app.post('/api/ai/translate-word', handleTranslateWord);
   app.post('/api/ai/translate-text', handleTranslateText);
+  app.post('/api/ai/transliterate', handleTransliterateText);
   app.get('/api/tts', async (req, res) => {
     const allowed = new Set(['ar', 'en', 'es', 'fr', 'he', 'ru']);
     const rawLang = String(req.query?.lang || 'ar').toLowerCase().split('-')[0];
@@ -7248,6 +8741,25 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
     }
   });
 
+  app.get('/api/booking/invite/:token', handleBookingGetInvite);
+  app.post('/api/booking/invite/:token/confirm', handleBookingConfirm);
+  app.post('/api/booking/invite/:token/book', handleBookingBook);
+  app.post('/api/booking/invite/:token/cancel', handleBookingCancel);
+  app.post('/api/booking/inbound', handleBookingInboundReply);
+  app.get('/api/automation/booking-replies', handleAutomationBookingReplies);
+  app.get('/api/admin/lesson-booking', handleAdminGetLessonBooking);
+  app.put('/api/admin/lesson-booking/config', handleAdminSaveLessonBookingConfig);
+  app.post('/api/admin/lesson-booking/open-week', handleAdminOpenLessonBookingWeek);
+  app.post('/api/admin/lesson-booking/new-week', handleAdminNewLessonBookingWeek);
+  app.post('/api/admin/lesson-booking/invites', handleAdminLessonBookingInvite);
+  app.post('/api/admin/lesson-booking/cancel-booking', handleAdminCancelLessonBooking);
+  app.post('/api/admin/lesson-booking/book', handleAdminBookLessonBooking);
+  app.post('/api/admin/lesson-booking/daily-report/refresh', handleAdminRefreshBookingDailyReport);
+  app.post('/api/admin/lesson-booking/reminders/approve', handleAdminApproveBookingReminders);
+  app.post('/api/admin/lesson-booking/reminders/mark-sent', handleAdminMarkBookingReminderSent);
+  app.post('/api/admin/lesson-booking/replies/manual', handleAdminRecordBookingReply);
+  app.post('/api/admin/lesson-booking/decisions/:id/resolve', handleAdminResolveBookingDecision);
+  app.post('/api/admin/lesson-booking/notifications/mark-delivered', handleAdminMarkBookingNotificationsDelivered);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   if (serveStatic) {
@@ -7263,6 +8775,17 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   return app;
 }
 
+function israelHourMinute(now = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now);
+    const h = Number(parts.find((p) => p.type === 'hour')?.value || 0);
+    const m = Number(parts.find((p) => p.type === 'minute')?.value || 0);
+    return { hour: h, minute: m };
+  } catch {
+    return { hour: now.getUTCHours(), minute: now.getUTCMinutes() };
+  }
+}
+
 export async function startServer(port = Number(process.env.PORT) || 3000) {
   const { default: express } = await import('express');
   const { default: cors } = await import('cors');
@@ -7272,8 +8795,29 @@ export async function startServer(port = Number(process.env.PORT) || 3000) {
     console.log(`Server running on port ${port}`);
     console.log(`Serving: ${PUBLIC_DIR}`);
     console.log(`Storage: ${activeStorage()}`);
+  console.log(`AI latency stats: ${JSON.stringify(getAiLatencyStats())}`);
     console.log(`AI: ${AI_TARGET.label}`);
   });
+
+  // Daily parent reports: generate + queue at configured hour (Asia/Jerusalem). No send until WhatsApp sender is paired.
+  let lastParentReportDay = '';
+  setInterval(async () => {
+    try {
+      const cfg = await loadParentReportsConfig();
+      if (!cfg?.enabled) return;
+      const { hour, minute } = israelHourMinute();
+      const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+      const targetHour = Number(cfg.deliveryHour ?? 19);
+      if (hour === targetHour && minute < 5 && lastParentReportDay !== day) {
+        lastParentReportDay = day;
+        const deps = { getAllStudents, getStudentRecord, effectiveStudent, loadProgressForAccount, parseJsonMaybe, loadBotBridge, saveBotBridge, loadWhatsAppConfig, whatsappSendMode };
+        const result = await generateParentReports(deps);
+        console.log('[parent-reports] generated', result.generated, 'queued', result.queued, 'mode', result.sendMode);
+      }
+    } catch (err) {
+      console.warn('[parent-reports] schedule error', err?.message || err);
+    }
+  }, 60_000).unref?.();
 
   const shutdown = (signal) => {
     console.log(`\n${signal} received, shutting down...`);

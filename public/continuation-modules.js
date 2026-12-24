@@ -548,6 +548,394 @@
     ],
   };
 
+  /* ---------------- English Advanced (B2/C1/C2): complex vocabulary for higher stages ---------------- */
+  const EN_ADVANCED_C1 = {
+    stage: 2,
+    level: 'C1',
+    title: 'מודול המשך · אוצר מילים מתקדם וחשיבה ביקורתית (B2–C1)',
+    subtitle: 'מילים מתקדמות כמו fathom, commonality, reciprocal, tacit, corroborate, exacerbate, nuance ו-ubiquitous בהקשר אמיתי, עם מבני משפט של רמה גבוהה.',
+    units: [
+      makeUnit({
+        id: 'm4u1', n: 1, icon: '🔍', color: 'pink', cefr: 'C1',
+        title: 'Precision & Insight (Advanced Vocabulary in Context)',
+        he: 'דיוק תודעתי · אוצר מילים מתקדם בהקשר',
+        lead: 'לומדים להבחין בין מילים דומות ולבחור את המילה המדויקת: fathom, commonality, nuance, scrutinize, discern, prevalent.',
+        canDo: ['להבין ולהשתמש במילים מתקדמות כמו fathom ו-commonality', 'להבחין בין מילים קרובות במשמעות (discern / notice)', 'לנסח טענה מדויקת עם nuance ו-ambiguity'],
+        fact: 'המילה fathom מקורה ביחידת מידה עתיקה של עומק ים (כשישה רגל). משם נולד הפועל שמשמעותו "למדוד את המעמקים" — כלומר להבין משהו לעומק.',
+        rules: [
+          {
+            id: 'm4-precision',
+            title: 'בחירת המילה המדויקת – Precision, Collocation & Nuance',
+            short: 'fathom a motive · a subtle nuance · scrutinize the evidence · a striking commonality',
+            formula: 'fathom + why / how / what (להבין לעומק)\ncommonality between A and B (משותף לשניים)\nscrutinize + evidence / data / proposal\nprevalent among / in (נפוץ בקרב / ב)',
+            body: 'ברמה מתקדמת אוצר מילים אינו רק תרגום אלא בחירת המילה שמתאימה לרישום ולצירוף הנכון: <b>fathom</b> (להבין משהו מסובך או תמוה), <b>commonality</b> (מאפיין משותף), <b>nuance</b> (הבדל דק במשמעות), <b>scrutinize</b> (לבדוק בקפדנות), <b>discern</b> (להבחין לאחר מאמץ) ו-<b>prevalent</b> (נפוץ מאוד באזור או בזמן מסוים).',
+            examples: [
+              { en: 'Few outsiders could fathom why the small team turned down such a lucrative offer.', he: 'מעטים מבחוץ הצליחו להבין לעומק מדוע הצוות הקטן סירב להצעה כל כך משתלמת.' },
+              { en: 'The most striking commonality between the two studies is their careful use of data.', he: 'המשותף הבולט ביותר בין שני המחקרים הוא השימוש הקפדני שלהם בנתונים.' },
+              { en: 'Her essay captures every nuance of the debate without losing a coherent argument.', he: 'המסה שלה קולטת כל ניואנס בדיון בלי לאבד טיעון קוהרנטי.' },
+            ],
+            mistake: 'I can\'t <b>fathom about</b> his decision. → I can\'t <b>fathom</b> his decision. (בלי about אחרי fathom!)',
+            hook: 'fathom = להבין לעומק · commonality = מה שמשותף · nuance = הבדל קטן · scrutinize = לבדוק בזכוכית מגדלת.',
+          },
+        ],
+        words: [
+          { en: 'fathom', he: 'להבין לעומק / לתפוס', pron: 'FATH-um', ex: 'I still cannot fathom how the proposal passed unnoticed.', exHe: 'אני עדיין לא מצליח להבין לעומק איך ההצעה עברה בלי ששמו לב.' },
+          { en: 'commonality', he: 'משותף / דמיון', pron: 'kom-un-AL-i-tee', ex: 'A surprising commonality unites the two very different projects.', exHe: 'משותף מפתיע מחבר בין שני הפרויקטים השונים מאוד.' },
+          { en: 'nuance', he: 'ניואנס / הבדל דק', pron: 'NOO-ahns', ex: 'Good translators notice every nuance in the original text.', exHe: 'מתרגמים טובים מבחינים בכל ניואנס בטקסט המקורי.' },
+          { en: 'scrutinize', he: 'לבחון בקפדנות', pron: 'SKROO-tuh-nyz', ex: 'The committee will scrutinize every figure in the report.', exHe: 'הוועדה תבחן בקפדנות כל נתון בדוח.' },
+          { en: 'discern', he: 'להבחין / לזהות', pron: 'di-SURN', ex: 'It is hard to discern a clear pattern in these early results.', exHe: 'קשה להבחין בתבנית ברורה בתוצאות המוקדמות האלה.' },
+          { en: 'prevalent', he: 'נפוץ / רווח', pron: 'PREV-uh-lunt', ex: 'This misconception is especially prevalent among beginners.', exHe: 'התפיסה השגויה הזו נפוצה במיוחד בקרב מתחילים.' },
+        ],
+        reading: {
+          title: 'The Quiet Power of a Precise Word',
+          passage: 'Scientists often struggle to explain a finding that feels obvious once stated. What looks like a simple commonality between two species may hide a crucial nuance. To fathom the real mechanism, researchers must scrutinize every assumption and discern which patterns are genuinely prevalent. Clear writing does not remove complexity; it reveals it one precise word at a time.',
+          vocabulary: [
+            { en: 'fathom', he: 'להבין לעומק' }, { en: 'commonality', he: 'משותף' }, { en: 'nuance', he: 'ניואנס' },
+            { en: 'scrutinize', he: 'לבחון בקפדנות' }, { en: 'discern', he: 'להבחין' }, { en: 'prevalent', he: 'נפוץ' }, { en: 'assumption', he: 'הנחה' },
+          ],
+          questions: [
+            { q: 'What must researchers do to fathom a real mechanism?', opts: ['Scrutinize every assumption and discern real patterns', 'Ignore small differences', 'Publish quickly without review'], ans: 'Scrutinize every assumption and discern real patterns', why: 'כתוב: researchers must scrutinize every assumption and discern which patterns are genuinely prevalent.' },
+            { q: 'What does the passage say about clear writing?', opts: ['It reveals complexity through precise words', 'It removes all complexity', 'It avoids important details'], ans: 'It reveals complexity through precise words', why: 'כתוב: Clear writing does not remove complexity; it reveals it one precise word at a time.' },
+          ],
+        },
+        grammar: [
+          { t: 'mcq', id: 'm4u1.x1', skill: 'grammar', rule: 'm4-precision', q: 'Despite their different backgrounds, the two teams discovered a surprising ___ that connected their methods.', opts: ['commonality', 'common', 'commonly'], ans: 'commonality', why: 'שם עצם במשמעות "משותף / דמיון" → commonality.', hint: 'שם עצם.' },
+          { t: 'gap', id: 'm4u1.x2', skill: 'grammar', rule: 'm4-precision', q: 'השלימו בפועל שמשמעותו "לבדוק בקפדנות": The editor asked us to ___ every claim in the article.', ans: ['scrutinize'], why: 'scrutinize = לבחון בקפדנות.', hint: 'מתחיל ב-scr.' },
+          { t: 'mcq', id: 'm4u1.x3', skill: 'grammar', rule: 'm4-precision', q: 'I couldn\'t ___ why she left so suddenly — it made no sense at all.', opts: ['fathom', 'fathom about', 'fathom out of'], ans: 'fathom', why: 'fathom לא מקבל about — פשוט fathom + מושא.', hint: 'בלי מילת יחס.' },
+          { t: 'type', id: 'm4u1.x4', skill: 'grammar', rule: 'm4-precision', q: 'השלימו במילה שמשמעותה "הבדל דק במשמעות": Every ___ of the original poem was lost in translation.', ans: ['nuance'], why: 'nuance = ניואנס / הבדל דק.', hint: 'מתחיל ב-nu.' },
+          { t: 'scr', id: 'm4u1.x5', skill: 'grammar', rule: 'm4-precision', q: 'סדרו את המשפט: קשה להבחין בתבנית ברורה בנתונים האלה.', sentence: 'It is hard to discern a clear pattern in these data.', ans: ['It is hard to discern a clear pattern in these data.'], why: 'It is hard to + discern + a clear pattern + in these data.', hint: 'מתחילים ב-It is hard to discern.' },
+        ],
+        scenario: {
+          title: 'מעבדת דיוק לשונית', en: 'Precision Lab', who: 'Dr. Levine', role: 'חוקרת בלשנות ותיקה וחדת עין',
+          desc: 'דברו עם ד"ר לוין על מילים שקשה להבין לעומק ועל ההבדלים הדקים ביניהן.', focus: 'Advanced vocabulary in context',
+          opening: 'Welcome to the Precision Lab! Tell me about a word or phrase in English whose exact meaning you find hard to fathom.',
+          openingHe: 'ברוכים הבאים למעבדת הדיוק! ספרו לי על מילה או ביטוי באנגלית שקשה לכם להבין לעומק את המשמעות המדויקת שלהם.',
+          steps: [
+            { bot: 'Interesting choice! What subtle nuance separates that word from its closest synonym?', he: 'בחירה מעניינת! איזה ניואנס דק מבדיל בין המילה הזו למילה הקרובה ביותר במשמעות?', suggestions: ['The nuance is about formality rather than meaning.', 'One word describes an effort, while the other describes a result.', 'Their commonality is clear, but the tone is different.'] },
+            { bot: 'Exactly! Can you think of a context where that distinction is especially prevalent?', he: 'בדיוק! אתם יכולים לחשוב על הקשר שבו ההבחנה הזו נפוצה במיוחד?', suggestions: ['It is prevalent in academic writing.', 'You hear it most often in news analysis.', 'Scientists use it when they scrutinize evidence.'] },
+            { bot: 'Well said! Which advanced word would you like to master next?', he: 'נאמר היטב! איזו מילה מתקדמת הייתם רוצים לשלוט בה הלאה?', suggestions: ['I want to master the word discern.', 'I would like to use scrutinize more naturally.', 'I want to fathom the difference between similar words.'] },
+          ],
+          more: ['Which English word do you find hardest to fathom?', 'Where do you notice ambiguity in everyday language?'],
+        },
+      }),
+      makeUnit({
+        id: 'm4u2', n: 2, icon: '🌍', color: 'purple', cefr: 'C1',
+        title: 'Impact, Risk & Progress (Inversion for Emphasis)',
+        he: 'השפעה, סיכון והתקדמות · היפוך להדגשה',
+        lead: 'לומדים על alleviate, mitigate, ubiquitous, unprecedented, tangible, pragmatic ומשתמשים בהיפוך (Never have..., Not only did...) כדי להדגיש רעיונות.',
+        canDo: ['להשתמש בפעלים alleviate ו-mitigate לתיאור פתרונות', 'לתאר תופעות ubiquitous ו-unprecedented', 'להדגיש טענה עם Negative Inversion'],
+        fact: 'בהיפוך שלילי אחרי Never או Rarely הפועל בא לפני הנושא — בדיוק כמו בשאלה: Rarely do we see... / Never have I seen...',
+        rules: [
+          {
+            id: 'm4-inversion',
+            title: 'היפוך להדגשה – Negative & Restrictive Inversion',
+            short: 'Never have I seen ... · Not only did the policy ..., but it also ... · Rarely do researchers ...',
+            formula: 'Never / Rarely / Seldom + auxiliary + subject + main verb\nNot only + auxiliary + subject + verb, but ... also ...\nNo sooner had + subject + V3 than ...',
+            body: 'כשרוצים להדגיש רעיון בסגנון אקדמי או עיתונאי, פותחים את המשפט בביטוי שלילי או מגביל (Never, Rarely, Not only... but also) ואז הופכים את סדר הנושא והפועל: Never <b>have</b> I... / Not only <b>did</b> she...',
+            examples: [
+              { en: 'Never have cities faced such an unprecedented combination of heat and drought.', he: 'מעולם לא התמודדו ערים עם שילוב חסר תקדים כל כך של חום ויובש.' },
+              { en: 'Not only did the new filter alleviate water shortages, but it also reduced costs.', he: 'המסנן החדש לא רק הקל על המחסור במים אלא גם הוזיל את העלויות.' },
+              { en: 'Rarely do we see a pragmatic solution that delivers such tangible results.', he: 'לעיתים נדירות רואים פתרון מעשי שמניב תוצאות מוחשיות כל כך.' },
+            ],
+            mistake: 'Not only <b>she did</b> refute the claim... → Not only <b>did she</b> refute the claim... (אחרי Not only בראש המשפט הופכים פועל ונושא!)',
+            hook: 'פתיחה שלילית בחזית המשפט הופכת את סדר המילים — פועל עזר לפני הנושא.',
+          },
+        ],
+        words: [
+          { en: 'alleviate', he: 'להקל / למתן', pron: 'uh-LEE-vee-ayt', ex: 'Shaded walkways can alleviate extreme heat in crowded streets.', exHe: 'שבילים מוצלים יכולים להקל על החום הכבד ברחובות הומים.' },
+          { en: 'mitigate', he: 'לצמצם / להפחית', pron: 'MIT-i-gayt', ex: 'The company adopted strict rules to mitigate the environmental risk.', exHe: 'החברה אימצה כללים קפדניים כדי להפחית את הסיכון הסביבתי.' },
+          { en: 'ubiquitous', he: 'נפוץ בכל מקום', pron: 'yoo-BIK-wi-tus', ex: 'Smart sensors have become ubiquitous in modern cities.', exHe: 'חיישנים חכמים הפכו לנפוצים בכל מקום בערים המודרניות.' },
+          { en: 'unprecedented', he: 'חסר תקדים', pron: 'un-PRES-i-den-tid', ex: 'The region experienced unprecedented rainfall this winter.', exHe: 'האזור חווה גשמים חסרי תקדים בחורף הזה.' },
+          { en: 'tangible', he: 'מוחשי / ממשי', pron: 'TAN-ji-bul', ex: 'The project delivered tangible benefits within a single year.', exHe: 'הפרויקט סיפק תועלות מוחשיות בתוך שנה אחת.' },
+          { en: 'pragmatic', he: 'מעשי / פרגמטי', pron: 'prag-MAT-ik', ex: 'She proposed a pragmatic plan that respected the budget.', exHe: 'היא הציעה תוכנית מעשית שכיבדה את התקציב.' },
+        ],
+        reading: {
+          title: 'Small Fixes, Big Impact',
+          passage: 'In an era of unprecedented climate stress, cities search for pragmatic ways to alleviate pressure on water and energy systems. Simple fixes, such as reflective roofs and shaded walkways, can mitigate heat and produce tangible improvements within months. Meanwhile, cheap sensors have become ubiquitous, allowing planners to measure which changes actually work. Never before have small, practical ideas mattered so much.',
+          vocabulary: [
+            { en: 'unprecedented', he: 'חסר תקדים' }, { en: 'pragmatic', he: 'מעשי' }, { en: 'alleviate', he: 'להקל' },
+            { en: 'mitigate', he: 'להפחית' }, { en: 'tangible', he: 'מוחשי' }, { en: 'ubiquitous', he: 'נפוץ בכל מקום' }, { en: 'sensors', he: 'חיישנים' },
+          ],
+          questions: [
+            { q: 'How can simple fixes help cities?', opts: ['They can mitigate heat and produce tangible improvements', 'They replace all infrastructure overnight', 'They increase water pressure'], ans: 'They can mitigate heat and produce tangible improvements', why: 'כתוב: Simple fixes ... can mitigate heat and produce tangible improvements within months.' },
+            { q: 'Why are cheap sensors useful according to the text?', opts: ['They let planners measure which changes work', 'They cool the air directly', 'They replace engineers'], ans: 'They let planners measure which changes work', why: 'כתוב: allowing planners to measure which changes actually work.' },
+          ],
+        },
+        grammar: [
+          { t: 'mcq', id: 'm4u2.x1', skill: 'grammar', rule: 'm4-inversion', q: 'Not only ___ the new policy alleviate traffic, but it also cut pollution.', opts: ['did', 'it did', 'was'], ans: 'did', why: 'אחרי Not only בראש המשפט הופכים פועל ונושא: did + subject.', hint: 'Not only did + subject.' },
+          { t: 'gap', id: 'm4u2.x2', skill: 'grammar', rule: 'm4-inversion', q: 'השלימו את פועל העזר:', sentence: 'Rarely ___ scientists encounter such unprecedented data.', ans: ['do'], why: 'Rarely + do + subject + verb.', hint: 'do.' },
+          { t: 'mcq', id: 'm4u2.x3', skill: 'grammar', rule: 'm4-inversion', q: 'Which sentence uses inversion correctly?', opts: ['Never have we seen such a tangible result.', 'Never we have seen such a tangible result.', 'Never we saw such tangible result.'], ans: 'Never have we seen such a tangible result.', why: 'אחרי Never בחזית המשפט: have + we + V3.', hint: 'Never have we...' },
+          { t: 'type', id: 'm4u2.x4', skill: 'grammar', rule: 'm4-inversion', q: 'השלימו במילה שמשמעותה "להפחית את חומרת הבעיה": Shaded streets can ___ the effects of extreme heat.', ans: ['mitigate'], why: 'mitigate = לצמצם / להפחית.', hint: 'מתחיל ב-mi.' },
+          { t: 'scr', id: 'm4u2.x5', skill: 'grammar', rule: 'm4-inversion', q: 'סדרו את המשפט: לעיתים נדירות רואים פתרון מעשי כל כך.', sentence: 'Rarely do we see such a pragmatic solution.', ans: ['Rarely do we see such a pragmatic solution.'], why: 'Rarely + do + we + verb + such a pragmatic solution.', hint: 'מתחילים ב-Rarely do we see.' },
+        ],
+        scenario: {
+          title: 'דסק החדשות הסביבתי', en: 'Climate Desk', who: 'Nora', role: 'עורכת חדשות סביבתיות חדה',
+          desc: 'הציגו לנורה רעיון מעשי לשיפור העיר, והשתמשו במילים מתקדמות ובהיפוך להדגשה.', focus: 'Inversion & advanced vocabulary',
+          opening: 'Welcome to the Climate Desk! What pragmatic change could alleviate a real problem in your city?',
+          openingHe: 'ברוכים הבאים לדסק האקלים! איזה שינוי מעשי יכול להקל על בעיה אמיתית בעיר שלכם?',
+          steps: [
+            { bot: 'Strong opening! How would you mitigate the risks while keeping the plan tangible?', he: 'פתיחה חזקה! איך הייתם מפחיתים את הסיכונים תוך שמירה על תוכנית מוחשית?', suggestions: ['We would test the idea on a small scale first.', 'Not only did a pilot project mitigate the risk, but it also built trust.', 'A pragmatic budget would keep the benefits tangible.'] },
+            { bot: 'Not only did you propose a solution — can you stress one more benefit with inversion?', he: 'לא רק שהצעתם פתרון — אתם יכולים להדגיש עוד תועלת אחת עם היפוך?', suggestions: ['Never have residents enjoyed such cleaner air.', 'Rarely do cities find such ubiquitous support.', 'Not only will it reduce heat, but it will also save energy.'] },
+            { bot: 'Excellent! Which of these advanced words best describes your idea?', he: 'מצוין! איזו מילה מתקדמת מהאלה מתארת את הרעיון שלכם בצורה הטובה ביותר?', suggestions: ['I would call it pragmatic and unprecedented.', 'The benefits are tangible and widely prevalent.', 'It is an intricate solution with clear commonalities.'] },
+          ],
+          more: ['Which everyday technology has become ubiquitous?', 'What can individuals do to mitigate waste?'],
+        },
+      }),
+      makeUnit({
+        id: 'm4u3', n: 3, icon: '⚖️', color: 'cyan', cefr: 'C1',
+        title: 'Arguments That Hold Up (Hedging & Reporting)',
+        he: 'טיעונים שעומדים במבחן · גידור ודיווח',
+        lead: 'לומדים על substantiate, compelling, refute, concede, coherent, rhetoric ולנסח טענות זהירות ומדויקות.',
+        canDo: ['להשתמש בפעלי מחקר substantiate ו-refute', 'לגנד תחזית עם It could be argued that / The evidence suggests that', 'לזהות rhetoric מול coherent reasoning'],
+        fact: 'באנגלית אקדמית טובה נמנעים מהצהרות מוחלטות. במקום The data prove it אומרים The evidence suggests that... — זה נקרא hedging.',
+        rules: [
+          {
+            id: 'm4-hedging',
+            title: 'ניסוח זהיר ודיווח – Hedging & Reporting Verbs',
+            short: 'It could be argued that ... · The evidence suggests that ... · tends to ... · The author concedes that ...',
+            formula: 'It is widely believed that + clause\nThe evidence / data suggests that + clause\nThis finding may be attributed to + noun\nThe author concedes that ..., but ...',
+            body: 'טיעון חזק לא מציג כל טענה כעובדה מוחלטת. ברמה גבוהה משתמשים ב-<b>hedging</b> (גידור): It could be argued that..., The evidence suggests that..., tend(s) to..., וכן בפעלי דיווח: The study <b>indicates / suggests / claims</b> that...',
+            examples: [
+              { en: 'It could be argued that the evidence does not yet substantiate such a compelling claim.', he: 'אפשר לטעון שהראיות עדיין לא מבססות טענה כה משכנעת.' },
+              { en: 'The review concedes that the data are incomplete; nevertheless, its central argument remains coherent.', he: 'הסקירה מודה שהנתונים חסרים; עם זאת, הטיעון המרכזי שלה נשאר קוהרנטי.' },
+              { en: 'Strong rhetoric cannot refute a study built on transparent methods.', he: 'רטוריקה חזקה לא יכולה להפריך מחקר שנבנה על שיטות שקופות.' },
+            ],
+            mistake: 'The data <b>proves</b> everything. → The data <b>suggest</b> a clear pattern. (באנגלית אקדמית נמנעים מהצהרות מוחלטות!)',
+            hook: 'טיעון משכנע = טענה + ראיה + גידור זהיר: It appears / The data suggest.',
+          },
+        ],
+        words: [
+          { en: 'substantiate', he: 'לבסס / להוכיח', pron: 'sub-STAN-shee-ayt', ex: 'The researchers needed more data to substantiate their conclusion.', exHe: 'החוקרים היו צריכים עוד נתונים כדי לבסס את מסקנתם.' },
+          { en: 'compelling', he: 'משכנע / מרתק', pron: 'kum-PEL-ing', ex: 'She presented a compelling argument for investing in public libraries.', exHe: 'היא הציגה טיעון משכנע בעד השקעה בספריות ציבוריות.' },
+          { en: 'refute', he: 'להפריך', pron: 'ri-FYOOT', ex: 'One reliable experiment can refute a widely accepted assumption.', exHe: 'ניסוי מהימן אחד יכול להפריך הנחה מקובלת.' },
+          { en: 'concede', he: 'להודות / לוותר על טענה', pron: 'kun-SEED', ex: 'The debater had to concede that her opponent had a point.', exHe: 'המתפלמסת נאלצה להודות שלמתחרה שלה יש נקודה.' },
+          { en: 'coherent', he: 'קוהרנטי / עקבי', pron: 'koh-HEER-unt', ex: 'A coherent essay connects every paragraph to its main claim.', exHe: 'מסה קוהרנטית מחברת כל פסקה לטענה המרכזית שלה.' },
+          { en: 'rhetoric', he: 'רטוריקה / סגנון דיבור מלהיב', pron: 'RET-uh-rik', ex: 'Persuasive rhetoric alone cannot replace solid evidence.', exHe: 'רטוריקה משכנעת לבדה לא יכולה להחליף ראיות מוצקות.' },
+        ],
+        reading: {
+          title: 'Reading Between the Lines of a Debate',
+          passage: 'During a heated debate, speaker after speaker tried to refute the report\'s central claim. Yet the most compelling speech came from a researcher who chose to concede an obvious ambiguity instead of hiding it. She explained that the available evidence can substantiate only part of the theory, and that careful rhetoric should never replace coherent reasoning. The audience respected her honesty far more than the loudest attacks.',
+          vocabulary: [
+            { en: 'refute', he: 'להפריך' }, { en: 'compelling', he: 'משכנע' }, { en: 'concede', he: 'להודות' },
+            { en: 'ambiguity', he: 'עמימות' }, { en: 'substantiate', he: 'לבסס' }, { en: 'coherent', he: 'קוהרנטי' }, { en: 'rhetoric', he: 'רטוריקה' },
+          ],
+          questions: [
+            { q: 'Why did the audience respect the researcher?', opts: ['She admitted an ambiguity honestly and reasoned coherently', 'She spoke the loudest', 'She refused to answer questions'], ans: 'She admitted an ambiguity honestly and reasoned coherently', why: 'כתוב שהיא בחרה להודות בעמימות גלויה וצירפה נימוק coherent, והקהל כיבד את כנותה.' },
+            { q: 'What did she say the evidence can do?', opts: ['Substantiate only part of the theory', 'Prove the entire theory', 'Refute every claim'], ans: 'Substantiate only part of the theory', why: 'כתוב: the available evidence can substantiate only part of the theory.' },
+          ],
+        },
+        grammar: [
+          { t: 'mcq', id: 'm4u3.x1', skill: 'grammar', rule: 'm4-hedging', q: 'The available evidence does not ___ the claim that the method works everywhere.', opts: ['substantiate', 'substantial', 'substance'], ans: 'substantiate', why: 'צריך פועל במשמעות "לבסס" → substantiate.', hint: 'פועל.' },
+          { t: 'mcq', id: 'm4u3.x2', skill: 'grammar', rule: 'm4-hedging', q: 'Which sentence uses cautious academic hedging?', opts: ['The evidence suggests that the effect tends to fade over time.', 'The evidence proves beyond doubt that it always works.', 'Everybody knows it works.'], ans: 'The evidence suggests that the effect tends to fade over time.', why: 'suggests + tends to הם גידור זהיר ומדעי.', hint: 'suggests + tends to.' },
+          { t: 'gap', id: 'm4u3.x3', skill: 'grammar', rule: 'm4-hedging', q: 'השלימו: The author ___ that the data are limited, but her argument is still coherent.', ans: ['concedes'], why: 'concedes = מודה בנקודה מוגבלת.', hint: 'concede.' },
+          { t: 'type', id: 'm4u3.x4', skill: 'grammar', rule: 'm4-hedging', q: 'השלימו בפועל שפירושו "להפריך": A single counterexample can ___ a universal claim.', ans: ['refute'], why: 'refute = להפריך.', hint: 'מתחיל ב-re.' },
+          { t: 'scr', id: 'm4u3.x5', skill: 'grammar', rule: 'm4-hedging', q: 'סדרו את המשפט: הטיעון המשכנע ביותר היה של החוקרת הצעירה.', sentence: 'The most compelling argument came from the young researcher.', ans: ['The most compelling argument came from the young researcher.'], why: 'The most compelling argument + came from + the young researcher.', hint: 'מתחילים ב-The most compelling argument.' },
+        ],
+        scenario: {
+          title: 'סמינר לניתוח טיעונים', en: 'Argument Clinic', who: 'Professor Hale', role: 'מרצה לרטוריקה ולחשיבה ביקורתית',
+          desc: 'הציגו לפרופסור הייל טענה, נסחו אותה בזהירות והשתמשו בפעלי מחקר מתקדמים.', focus: 'Hedging & reporting verbs',
+          opening: 'Welcome to the Argument Clinic! What is a claim you believe is compelling but not yet fully proven?',
+          openingHe: 'ברוכים הבאים למרפאת הטיעונים! מהי טענה שלדעתכם משכנעת אבל עדיין לא הוכחה לגמרי?',
+          steps: [
+            { bot: 'Good claim! How would you substantiate it without overstating the evidence?', he: 'טענה טובה! איך הייתם מבססים אותה בלי להגזים בראיות?', suggestions: ['The evidence suggests that it tends to work in most cases.', 'It could be argued that the data substantiate only part of the claim.', 'I would concede that more research is needed.'] },
+            { bot: 'Nice hedging! Now, how would you refute a critic who uses strong rhetoric?', he: 'גידור יפה! איך הייתם מפריכים מבקר שמשתמש ברטוריקה חזקה?', suggestions: ['I would point to a coherent method and transparent data.', 'Rhetoric cannot refute a replicable experiment.', 'I would concede one point and then present the stronger evidence.'] },
+            { bot: 'Finally, what makes an argument truly coherent?', he: 'סוף סוף, מה הופך טיעון לקוהרנטי באמת?', suggestions: ['Every claim is connected to clear evidence.', 'It addresses counterarguments fairly.', 'Its rhetoric supports the reasoning instead of replacing it.'] },
+          ],
+          more: ['Can you refute a claim without new evidence?', 'Where do you notice ambiguity in headlines?'],
+        },
+      }),
+      makeUnit({
+        id: 'm4u4', n: 4, icon: '✍️', color: 'gold', cefr: 'C1',
+        title: 'Style, Memory & Fine Distinctions (Participle Clauses)',
+        he: 'סגנון, זיכרון והבחנות דקות · פסוקיות בינוני',
+        lead: 'לומדים על meticulous, arbitrary, transient, resonate, inherent, intricate ומשתמשים בפסוקיות בינוני (Having examined..., Written with...) לכתיבה תמציתית ואלגנטית.',
+        canDo: ['לבנות משפטים תמציתיים עם Having + V3 ו-V3 בראש משפט', 'להשתמש במילים meticulous, intricate ו-resonate בתיאור סגנון', 'להבחין בין inherent ל-transient'],
+        fact: 'פסוקית בינוני חייבת לתאר את הנושא של המשפט הראשי: Writing the report, she noticed... ולא Writing the report, the data showed...',
+        rules: [
+          {
+            id: 'm4-participle',
+            title: 'פסוקיות בינוני – Participle Clauses',
+            short: 'Having examined ..., ... · Written with ..., the report ... · Rooted in ..., the story ...',
+            formula: 'Having + V3 + object, + main clause (אחרי שפעולה הושלמה)\nV3 + modifier, + main clause (מבנה סביל)\nV-ing + modifier, + main clause (נושא מבצע את הפעולה)',
+            body: 'כדי לכתוב במשפטים תמציתיים וקולחים ברמה גבוהה, מחליפים משפטי זמן או סיבה בפסוקית בינוני: <b>Having examined...</b> (אחרי שבדקו...), <b>Written...</b> (נכתב ב...), <b>Rooted in...</b> (מושרש ב...). הפסוקית חייבת לתאר את הנושא של המשפט הראשי.',
+            examples: [
+              { en: 'Having examined the intricate archive, the historian noticed a pattern no one had seen.', he: 'לאחר שבדק ההיסטוריון את הארכיון המורכב, הוא הבחין בתבנית שאיש לא ראה.' },
+              { en: 'Written with meticulous attention to detail, the report avoids every arbitrary judgment.', he: 'הדוח, שנכתב בתשומת לב קפדנית לפרטים, נמנע מכל שיפוט שרירותי.' },
+              { en: 'Rooted in a transient trend, the prediction failed to resonate with serious researchers.', he: 'כשהיא מושרשת בטרנד חולף, התחזית לא הצליחה להדהד אצל חוקרים רציניים.' },
+            ],
+            mistake: '<b>Walking</b> into the room, the door was open. → <b>Walking</b> into the room, <b>I</b> saw the open door. (בפסוקית בינוני הנושא חייב להיות אותו נושא!)',
+            hook: 'בינוני = פועל בלי נושא ובלי מילת קישור: Having done / Written / Rooted in — אבל אותו נושא למשפט הראשי.',
+          },
+        ],
+        words: [
+          { en: 'meticulous', he: 'קפדן / מדויק מאוד', pron: 'muh-TIK-yuh-lus', ex: 'Her meticulous notes helped the team avoid several errors.', exHe: 'ההערות הקפדניות שלה עזרו לצוות להימנע מכמה טעויות.' },
+          { en: 'arbitrary', he: 'שרירותי / מקרי', pron: 'AR-bi-trer-ee', ex: 'The rule felt arbitrary because nobody explained its purpose.', exHe: 'הכלל הרגיש שרירותי כי אף אחד לא הסביר את מטרתו.' },
+          { en: 'transient', he: 'חולף / ארעי', pron: 'TRAN-zee-unt', ex: 'Most online trends are transient and disappear within weeks.', exHe: 'רוב הטרנדים המקוונים חולפים ונעלמים תוך שבועות.' },
+          { en: 'resonate', he: 'להדהד / לעורר הד', pron: 'REZ-uh-nayt', ex: 'The speaker\'s honest story resonated with the whole audience.', exHe: 'הסיפור הכנה של הדובר הדהד אצל כל הקהל.' },
+          { en: 'inherent', he: 'טבוע / מובנה', pron: 'in-HER-unt', ex: 'Risk is inherent in every ambitious experiment.', exHe: 'סיכון טבוע בכל ניסוי שאפתני.' },
+          { en: 'intricate', he: 'מורכב / מרובה פרטים', pron: 'IN-tri-kut', ex: 'The artist created an intricate pattern from simple lines.', exHe: 'האמנית יצרה דוגמה מורכבת מקווים פשוטים.' },
+        ],
+        reading: {
+          title: 'The Craft That Makes a Story Resonate',
+          passage: 'Not every detail in a great novel is planned; some of the most memorable scenes feel almost arbitrary, yet they resonate because they are rooted in something inherent to human experience. A meticulous writer builds an intricate structure, trims every transient trend that dates a story, and leaves space for readers to interpret what remains hidden. Created with care, fiction can outlive the moment it was written.',
+          vocabulary: [
+            { en: 'meticulous', he: 'קפדן' }, { en: 'intricate', he: 'מורכב' }, { en: 'arbitrary', he: 'שרירותי' },
+            { en: 'resonate', he: 'להדהד' }, { en: 'inherent', he: 'טבוע' }, { en: 'transient', he: 'חולף' }, { en: 'novel', he: 'רומן' },
+          ],
+          questions: [
+            { q: 'According to the passage, why do some seemingly arbitrary scenes resonate?', opts: ['They are rooted in something inherent to human experience', 'They are based on recent trends', 'They are always carefully planned'], ans: 'They are rooted in something inherent to human experience', why: 'כתוב: they resonate because they are rooted in something inherent to human experience.' },
+            { q: 'What does a meticulous writer do with transient trends?', opts: ['Trims them so the story does not become dated', 'Adds as many as possible', 'Repeats them in every chapter'], ans: 'Trims them so the story does not become dated', why: 'כתוב: trims every transient trend that dates a story.' },
+          ],
+        },
+        grammar: [
+          { t: 'mcq', id: 'm4u4.x1', skill: 'grammar', rule: 'm4-participle', q: '___ with meticulous care, the manuscript contained only a few minor errors.', opts: ['Written', 'Writing', 'To wrote'], ans: 'Written', why: 'המסמך נכתב — מבנה סביל V3 בראש הפסוקית.', hint: 'V3 סביל.' },
+          { t: 'mcq', id: 'm4u4.x2', skill: 'grammar', rule: 'm4-participle', q: 'Choose the correctly formed participle clause.', opts: ['Having examined the data, the researchers revised their theory.', 'Having examined the data, their theory was revised.', 'Examined the data, the theory revised.'], ans: 'Having examined the data, the researchers revised their theory.', why: 'בפסוקית בינוני הנושא חייב לבצע את הפעולה — the researchers.', hint: 'מי בדק את הנתונים?' },
+          { t: 'gap', id: 'm4u4.x3', skill: 'grammar', rule: 'm4-participle', q: 'השלימו את צורת הבינוני:', sentence: '___ in real events, the novel resonates with young readers.', ans: ['Rooted'], why: 'Rooted in = מושרש ב...', hint: 'מתחיל ב-R.' },
+          { t: 'type', id: 'm4u4.x4', skill: 'grammar', rule: 'm4-participle', q: 'השלימו במילה שמשמעותה "שרירותי / מקרי": The ending felt ___ rather than carefully planned.', ans: ['arbitrary'], why: 'arbitrary = שרירותי.', hint: 'מתחיל ב-ar.' },
+          { t: 'scr', id: 'm4u4.x5', skill: 'grammar', rule: 'm4-participle', q: 'סדרו את המשפט: לאחר שבדק את הראיות, המדען שינה את מסקנתו.', sentence: 'Having examined the evidence, the scientist changed his conclusion.', ans: ['Having examined the evidence, the scientist changed his conclusion.'], why: 'Having + V3 + object, + main clause.', hint: 'מתחילים ב-Having examined the evidence.' },
+        ],
+        scenario: {
+          title: 'מועדון ספרות והכתיבה', en: 'Literary Circle', who: 'Maya', role: 'עורכת ספרותית מדויקת ומעוררת השראה',
+          desc: 'שוחחו עם מאיה על סיפור שקראתם, תיארו את הסגנון שלו והשתמשו בפסוקיות בינוני.', focus: 'Participle clauses & style',
+          opening: 'Welcome to the Literary Circle! Tell me about a story that continues to resonate with you — what makes it memorable?',
+          openingHe: 'ברוכים הבאים למעגל הספרותי! ספרו לי על סיפור שממשיך להדהד אצלכם — מה הופך אותו לבלתי נשכח?',
+          steps: [
+            { bot: 'Beautiful description! Was its power inherent in the story, or did it grow from a transient moment?', he: 'תיאור יפה! הכוח שלו היה טבוע בסיפור עצמו, או שצמח מרגע חולף?', suggestions: ['Its power is inherent in the characters, not in the trend.', 'Having read it twice, I noticed a deeper layer.', 'Written long ago, it still resonates with modern readers.'] },
+            { bot: 'Great point! Can you describe the writer\'s style with one participle clause?', he: 'נקודה מצוינת! אתם יכולים לתאר את סגנון הכותב עם פסוקית בינוני אחת?', suggestions: ['Having crafted an intricate plot, the writer keeps every scene purposeful.', 'Rooted in real memories, the story feels deeply honest.', 'Avoiding arbitrary twists, the author builds trust with readers.'] },
+            { bot: 'Lovely! Which quality matters most to you in a meticulous writer?', he: 'מקסים! איזו תכונה חשובה לכם ביותר אצל כותב קפדני?', suggestions: ['Attention to every nuance of language.', 'The honesty to admit what remains ambiguous.', 'The patience to make every detail resonant.'] },
+          ],
+          more: ['Which book has an intricate plot you admire?', 'What makes a story resonate across generations?'],
+        },
+      }),
+      makeUnit({
+        id: 'm4u5', n: 5, icon: '🤝', color: 'cyan', cefr: 'C1',
+        title: 'Reciprocal Ties & Subtle Relations (Cleft Sentences)',
+        he: 'יחסי גומלין והבחנות דקות · משפטי cleft להדגשה',
+        lead: 'לומדים על reciprocal, reciprocate, tacit, ostensible, tenuous, equivocal ומשתמשים במשפטי cleft (What matters is..., It was... that...) כדי להדגיש רעיונות.',
+        canDo: ['להשתמש במילים reciprocal ו-reciprocate לתיאור הסכמים ויחסים הדדיים', 'להבחין בין ostensible (לכאורה) לבין מה שנכון בפועל', 'להדגיש מידע עם מבני cleft: What... is / It was... that'],
+        fact: 'המילה reciprocal מגיעה מלטינית reciprocus — "חוזר בחזרה". היא מתארת משהו שמוחזר באותה מידה: הסכם הדדי, רגש הדדי או פעולה שגומלת על פעולה.',
+        rules: [
+          {
+            id: 'm4-cleft',
+            title: 'משפטי cleft להדגשה – Cleft Sentences',
+            short: 'What matters most is ... · It was her silence that ... · All I ask is ...',
+            formula: 'What + clause + is / was + emphasized part\nIt is / was + emphasized part + that + rest\nAll (that) + subject + verb + is + ...',
+            body: 'כדי להדגיש רעיון בכתיבה מתקדמת מפצלים משפט אחד לשני חלקים: <b>What matters most is trust.</b> (מה שחשוב ביותר הוא אמון) או <b>It was trust that saved the partnership.</b> (האמון הוא שהציל את השותפות). אחרי It is / It was... משתמשים ב-<b>that</b>, לא ב-what.',
+            examples: [
+              { en: 'What makes their partnership unusual is a reciprocal trust that needs no written contract.', he: 'מה שהופך את השותפות שלהם ליוצאת דופן הוא אמון הדדי שלא צריך חוזה כתוב.' },
+              { en: 'It was a tacit agreement, never spoken aloud, that kept the two rivals from clashing in public.', he: 'זו הייתה הסכמה מרומזת, שמעולם לא נאמרה בקול, שמנעה משני היריבים להתנגש בפומבי.' },
+              { en: 'What surprised the committee was not the ostensible cost but the tenuous evidence behind the plan.', he: 'מה שהפתיע את הוועדה לא היה העלות לכאורה אלא הראיות הקלושות שמאחורי התוכנית.' },
+            ],
+            mistake: '<b>It is honesty what matters.</b> → <b>It is honesty that matters.</b> (אחרי It is...that משתמשים ב-that, לא ב-what!)',
+            hook: 'Cleft = מפצלים משפט לשניים כדי להדגיש רעיון: What I need is... / It was X that...',
+          },
+        ],
+        words: [
+          { en: 'reciprocal', he: 'הדדי / דו-צדדי', pron: 'ri-SIP-ruh-kul', ex: 'The two universities signed a reciprocal agreement to share research facilities.', exHe: 'שתי האוניברסיטאות חתמו על הסכם הדדי לשיתוף מתקני מחקר.' },
+          { en: 'reciprocate', he: 'להשיב באותה מידה / לגמול', pron: 'ri-SIP-ruh-kayt', ex: 'When a colleague covers your shift, it is polite to reciprocate.', exHe: 'כשעמית מכסה את המשמרת שלך, מנומס להשיב לו באותה מידה.' },
+          { en: 'tacit', he: 'מרומז / לא כתוב', pron: 'TAS-it', ex: 'There was a tacit understanding that nobody would mention the incident.', exHe: 'הייתה הבנה מרומזת שאיש לא יזכיר את התקרית.' },
+          { en: 'ostensible', he: 'לכאורה / מדומה', pron: 'o-STEN-suh-bul', ex: 'The ostensible purpose of the meeting was planning, but the real topic was the budget.', exHe: 'המטרה לכאורה של הפגישה הייתה תכנון, אבל הנושא האמיתי היה התקציב.' },
+          { en: 'tenuous', he: 'קלוש / רופף', pron: 'TEN-yoo-us', ex: 'The connection between the two theories is tenuous at best.', exHe: 'הקשר בין שתי התאוריות קלוש במקרה הטוב.' },
+          { en: 'equivocal', he: 'דו-משמעי / מתחמק', pron: 'i-KWIV-uh-kul', ex: 'The spokesperson gave an equivocal answer that satisfied nobody.', exHe: 'הדובר נתן תשובה דו-משמעית שלא סיפקה אף אחד.' },
+        ],
+        reading: {
+          title: 'The Unwritten Contract',
+          passage: 'Long-term partnerships rarely rest on documents alone. What sustains them is a reciprocal commitment that both sides renew every day, often through a tacit understanding rather than a signed clause. When one partner invests extra effort, the other feels a natural wish to reciprocate. By contrast, a partnership held together only by an ostensible promise or a tenuous link soon becomes fragile. An equivocal reply to a serious request can do more damage than an honest refusal, because it replaces trust with doubt. It is trust, more than any contract, that turns two separate interests into one shared future.',
+          vocabulary: [
+            { en: 'reciprocal', he: 'הדדי' }, { en: 'reciprocate', he: 'להשיב באותה מידה' }, { en: 'tacit', he: 'מרומז' },
+            { en: 'ostensible', he: 'לכאורה' }, { en: 'tenuous', he: 'קלוש' }, { en: 'equivocal', he: 'דו-משמעי' }, { en: 'clause', he: 'סעיף' },
+          ],
+          questions: [
+            { q: 'According to the passage, what sustains long-term partnerships?', opts: ['A reciprocal commitment renewed by both sides', 'A long written contract', 'Careful use of vague answers'], ans: 'A reciprocal commitment renewed by both sides', why: 'כתוב: What sustains them is a reciprocal commitment that both sides renew every day.' },
+            { q: 'Why can an equivocal reply be more damaging than an honest refusal?', opts: ['It replaces trust with doubt', 'It is always too long', 'It makes the contract illegal'], ans: 'It replaces trust with doubt', why: 'כתוב: it replaces trust with doubt.' },
+          ],
+        },
+        grammar: [
+          { t: 'mcq', id: 'm4u5.x1', skill: 'grammar', rule: 'm4-cleft', q: '___ matters most in a partnership is trust.', opts: ['What', 'It', 'That'], ans: 'What', why: 'What + clause + is... — מבנה cleft שמדגיש את הרעיון המרכזי.', hint: 'מילה שפותחת פסוקית.' },
+          { t: 'mcq', id: 'm4u5.x2', skill: 'grammar', rule: 'm4-cleft', q: 'It was her calm reply ___ changed the mood of the meeting.', opts: ['that', 'what', 'who'], ans: 'that', why: 'It was + X + that + rest — אחרי It was...that משתמשים ב-that.', hint: 'בחירה בין that, what, who.' },
+          { t: 'gap', id: 'm4u5.x3', skill: 'grammar', rule: 'm4-cleft', q: 'השלימו בפועל שפירושו "להשיב באותה מידה": If someone helps you, you should ___ the favour.', ans: ['reciprocate'], why: 'reciprocate = להשיב באותה מידה / לגמול.', hint: 'מתחיל ב-recipr.' },
+          { t: 'type', id: 'm4u5.x4', skill: 'grammar', rule: 'm4-cleft', q: 'השלימו במילה שמשמעותה "מרומז / לא נאמר בקול": We had a ___ agreement never to discuss the case.', ans: ['tacit'], why: 'tacit = מרומז / לא כתוב.', hint: 'מתחיל ב-ta.' },
+          { t: 'scr', id: 'm4u5.x5', skill: 'grammar', rule: 'm4-cleft', q: 'סדרו את המשפט: מה שהפתיע את כולם היה ההסכם ההדדי.', sentence: 'What surprised everyone was the reciprocal agreement.', ans: ['What surprised everyone was the reciprocal agreement.'], why: 'What + clause + was + the emphasized part.', hint: 'מתחילים ב-What surprised everyone.' },
+        ],
+        scenario: {
+          title: 'שולחן העסקים ההדדי', en: 'Fair Deal Table', who: 'Daniel', role: 'יועץ עסקי מנוסה לניהול משא ומתן',
+          desc: 'שוחחו עם דניאל על שותפות או הסכם הוגן, והשתמשו במילים reciprocal, tacit ו-ostensible.', focus: 'Reciprocal vocabulary & cleft sentences',
+          opening: 'Welcome to the Fair Deal Table! Tell me about an agreement that worked well because it was truly reciprocal.',
+          openingHe: 'ברוכים הבאים לשולחן העסקים ההדדי! ספרו לי על הסכם שעבד טוב כי הוא היה באמת הדדי.',
+          steps: [
+            { bot: 'Interesting! Was the agreement written down, or was it based on a tacit understanding?', he: 'מעניין! ההסכם היה כתוב, או שהתבסס על הבנה מרומזת?', suggestions: ['It was mostly a tacit understanding between equals.', 'What held it together was mutual trust, not a contract.', 'Written rules helped, but the reciprocal spirit mattered more.'] },
+            { bot: 'Good example! What often breaks such partnerships — a tenuous link or an ostensible promise?', he: 'דוגמה טובה! מה בדרך כלל שובר שותפויות כאלה — קשר קלוש או הבטחה לכאורה?', suggestions: ['It is an ostensible promise that damages trust most.', 'A tenuous link fails as soon as one side needs real help.', 'An equivocal answer can ruin a strong partnership.'] },
+            { bot: 'Exactly! How would you describe a truly reciprocal deal in one cleft sentence?', he: 'בדיוק! איך הייתם מתארים עסקה הדדית באמת במשפט cleft אחד?', suggestions: ['What makes a deal fair is that both sides gain.', 'It is respect, not paperwork, that keeps a deal alive.', 'What matters most is that everyone can reciprocate over time.'] },
+          ],
+          more: ['Which partnership in your life is truly reciprocal?', 'What tacit rules exist in your workplace or school?'],
+        },
+      }),
+      makeUnit({
+        id: 'm4u6', n: 6, icon: '🧭', color: 'pink', cefr: 'C1',
+        title: 'Evidence, Cause & Effect (Formal Subjunctive)',
+        he: 'ראיות, סיבה ותוצאה · סוביינקטיב ומבנים רשמיים',
+        lead: 'לומדים על corroborate, cogent, spurious, exacerbate, ameliorate, circumspect ומשתמשים במבנים רשמיים כמו It is essential that... ו-recommend that...',
+        canDo: ['להשתמש בפעלים corroborate ו-exacerbate בהקשר של מחקר ובעיות ציבוריות', 'להבחין בין cogent (מנומק היטב) ל-spurious (כוזב)', 'לנסח דרישות רשמיות עם It is essential that + subject + base verb'],
+        fact: 'באנגלית רשמית אחרי ביטויים כמו It is essential / crucial that... הפועל נשאר בצורת הבסיס: It is essential that every claim be verified — ולא is verified.',
+        rules: [
+          {
+            id: 'm4-subjunctive',
+            title: 'סוביינקטיב ומבנים אימפרסונליים – Formal Subjunctive & Impersonal It',
+            short: 'It is essential that every claim be checked. · We recommend that she submit the data. · Were the evidence stronger, ...',
+            formula: 'It is essential / crucial / vital that + subject + base verb\nrecommend / suggest / demand + that + subject + (should) + base verb\nWere + subject + ... (תנאי רשמי בלי if)',
+            body: 'באנגלית רשמית ואקדמית משתמשים ב-<b>subjunctive</b>: אחרי It is essential that... או recommend that... הפועל אינו מקבל s ואינו משתנה לפי הזמן: It is vital that the results <b>be</b> corroborated. / We recommend that she <b>submit</b> the data. אפשר גם תנאי רשמי בלי if: <b>Were</b> the evidence <b>stronger</b>, the claim would hold.',
+            examples: [
+              { en: 'It is essential that independent studies corroborate the finding before the treatment is approved.', he: 'הכרחי שמחקרים בלתי תלויים יאששו את הממצא לפני שהטיפול יאושר.' },
+              { en: 'Were the evidence less tenuous, the argument would be more cogent.', he: 'אם הראיות היו פחות קלושות, הטיעון היה משכנע יותר.' },
+              { en: 'The committee recommended that the city ameliorate the old drainage before winter, or the floods would exacerbate the crisis.', he: 'הוועדה המליצה שהעיר תשפר את הניקוז הישן לפני החורף, אחרת השיטפונות יחמירו את המשבר.' },
+            ],
+            mistake: 'It is essential that she <b>is</b> circumspect. → It is essential that she <b>be</b> circumspect. (אחרי It is essential that... צורת הבסיס!)',
+            hook: 'It is essential that + נושא + פועל בסיס (בלי s, בלי to, בלי is) — גם אם הנושא הוא he או she.',
+          },
+        ],
+        words: [
+          { en: 'corroborate', he: 'לאשש / לתמוך בראיות', pron: 'kuh-ROB-uh-rayt', ex: 'Two independent studies corroborate the link between sleep and memory.', exHe: 'שני מחקרים בלתי תלויים מאששים את הקשר בין שינה לזיכרון.' },
+          { en: 'cogent', he: 'מנומק היטב / משכנע', pron: 'KOH-junt', ex: 'The report offers a cogent explanation of why prices rose so quickly.', exHe: 'הדוח מציע הסבר מנומק היטב מדוע המחירים עלו כל כך מהר.' },
+          { en: 'spurious', he: 'כוזב / מוטעה', pron: 'SPYOOR-ee-us', ex: 'The argument collapsed once the spurious statistics were removed.', exHe: 'הטיעון קרס ברגע שהנתונים הסטטיסטיים הכוזבים הוסרו.' },
+          { en: 'exacerbate', he: 'להחמיר / להעצים', pron: 'ig-ZAS-er-bayt', ex: 'Cutting public transport would exacerbate traffic and pollution.', exHe: 'קיצוץ בתחבורה הציבורית יחמיר את הפקקים ואת הזיהום.' },
+          { en: 'ameliorate', he: 'לשפר / להקל', pron: 'uh-MEEL-yuh-rayt', ex: 'Simple shading can ameliorate the effects of extreme heat in city centres.', exHe: 'הצללה פשוטה יכולה להקל על השפעות החום הכבד במרכזי הערים.' },
+          { en: 'circumspect', he: 'זהיר / שקול', pron: 'SUR-kum-spekt', ex: 'Scientists should be circumspect about claims that arrive without data.', exHe: 'מדענים צריכים להיות זהירים לגבי טענות שמגיעות בלי נתונים.' },
+        ],
+        reading: {
+          title: 'Why Good Evidence Takes Time',
+          passage: 'In public debate, a cogent argument is rarely built in a day. First, researchers must corroborate every important finding with independent data, because a spurious statistic can spread faster than a correction. Second, careful scientists remain circumspect about dramatic results until other teams reproduce them. Policy makers face a harder task: they must ameliorate urgent problems without introducing measures that could exacerbate them later. It is vital that decisions be based on verified evidence rather than on confident headlines. Were the process slower but more honest, the public would trust it far more.',
+          vocabulary: [
+            { en: 'cogent', he: 'מנומק היטב' }, { en: 'corroborate', he: 'לאשש' }, { en: 'spurious', he: 'כוזב' },
+            { en: 'circumspect', he: 'זהיר' }, { en: 'ameliorate', he: 'לשפר / להקל' }, { en: 'exacerbate', he: 'להחמיר' }, { en: 'verified', he: 'מאומת' },
+          ],
+          questions: [
+            { q: 'Why must researchers corroborate important findings?', opts: ['To support them with independent data', 'To make them sound dramatic', 'To spread them faster than corrections'], ans: 'To support them with independent data', why: 'כתוב: researchers must corroborate every important finding with independent data.' },
+            { q: 'What do careful scientists do about dramatic results?', opts: ['They stay circumspect until other teams reproduce them', 'They publish them immediately', 'They ignore all data'], ans: 'They stay circumspect until other teams reproduce them', why: 'כתוב: careful scientists remain circumspect about dramatic results until other teams reproduce them.' },
+          ],
+        },
+        grammar: [
+          { t: 'mcq', id: 'm4u6.x1', skill: 'grammar', rule: 'm4-subjunctive', q: 'It is essential that every claim ___ verified before publication.', opts: ['be', 'is', 'will be'], ans: 'be', why: 'אחרי It is essential that... צורת הבסיס של הפועל — subjunctive.', hint: 'צורת בסיס בלי is.' },
+          { t: 'mcq', id: 'm4u6.x2', skill: 'grammar', rule: 'm4-subjunctive', q: 'The committee recommended that the city ___ the drainage system first.', opts: ['ameliorate', 'ameliorates', 'to ameliorate'], ans: 'ameliorate', why: 'recommend that + subject + base verb — בלי to ובלי s.', hint: 'צורת בסיס.' },
+          { t: 'gap', id: 'm4u6.x3', skill: 'grammar', rule: 'm4-subjunctive', q: 'השלימו בפועל שמשמעותו "להחמיר": Delaying the repairs will only ___ the damage.', ans: ['exacerbate'], why: 'exacerbate = להחמיר / להעצים.', hint: 'מתחיל ב-exa.' },
+          { t: 'type', id: 'm4u6.x4', skill: 'grammar', rule: 'm4-subjunctive', q: 'השלימו במילה שמשמעותה "מנומק היטב ומשכנע": She gave a ___ argument backed by two strong examples.', ans: ['cogent'], why: 'cogent = מנומק היטב / משכנע.', hint: 'מתחיל ב-co.' },
+          { t: 'scr', id: 'm4u6.x5', skill: 'grammar', rule: 'm4-subjunctive', q: 'סדרו את המשפט: הכרחי שהנתונים יאומתו על ידי צוות נוסף.', sentence: 'It is vital that the data be verified by another team.', ans: ['It is vital that the data be verified by another team.'], why: 'It is vital that + subject + be + V3.', hint: 'מתחילים ב-It is vital that.' },
+        ],
+        scenario: {
+          title: 'מעבדת מדיניות מבוססת ראיות', en: 'Evidence Lab', who: 'Dr. Okafor', role: 'חוקרת מדיניות ותיקה וזהירה',
+          desc: 'הציגו לד"ר אוקפור בעיה ציבורית, והציעו פתרון שמבוסס על ראיות ולא על סטטיסטיקות כוזבות.', focus: 'Formal subjunctive & evidence vocabulary',
+          opening: 'Welcome to the Evidence Lab! What public problem would you like to ameliorate, and what evidence supports your idea?',
+          openingHe: 'ברוכים הבאים למעבדת הראיות! איזו בעיה ציבורית הייתם רוצים להקל עליה, ואילו ראיות תומכות ברעיון שלכם?',
+          steps: [
+            { bot: 'Promising! What cogent evidence would you bring to corroborate your proposal?', he: 'מבטיח! אילו ראיות מנומקות הייתם מביאים כדי לאשש את ההצעה שלכם?', suggestions: ['Two independent studies corroborate the main claim.', 'It is essential that the data be checked by another team.', 'The evidence is cogent because it comes from three different cities.'] },
+            { bot: 'Wise! Which risk should we handle carefully so our solution does not exacerbate the problem?', he: 'חכם! איזה סיכון עלינו לטפל בו בזהירות כדי שהפתרון לא יחמיר את הבעיה?', suggestions: ['We should be circumspect about costs that may rise later.', 'A spurious statistic could damage public trust.', 'It is vital that the plan be tested on a small scale first.'] },
+            { bot: 'Excellent! How would you summarize your recommendation in one formal sentence?', he: 'מצוין! איך הייתם מסכמים את ההמלצה שלכם במשפט רשמי אחד?', suggestions: ['I recommend that the city ameliorate the drainage before winter.', 'It is crucial that every claim be backed by verified evidence.', 'Were the budget larger, we could ameliorate both problems at once.'] },
+          ],
+          more: ['What problem in your city needs careful, evidence-based reform?', 'When should scientists stay circumspect about a dramatic result?'],
+        },
+      }),
+    ],
+  };
+
   /* ---------------- Spanish UI English Continuation (B1+ / B2 for Yuli) ---------------- */
   const ES_EN_STAGE2 = {
     stage: 2,
@@ -1098,7 +1486,7 @@
       copy.units.forEach((u, idx) => {
         if (!u.id.startsWith('m3')) {
           const oldId = u.id;
-          const newId = `m3u${idx + 1}`;
+          const newId = oldId.startsWith('m4') ? `m4s3u${idx + 1}` : `m3u${idx + 1}`;
           u.id = newId;
           (u.grammar || []).forEach((g) => {
             g.id = g.id.replace(oldId, newId);
@@ -1125,6 +1513,11 @@
       return cloneModule(ES_EN_STAGE2, 3, 'Módulo de Continuación 2 · Maestría y Liderazgo (B2)', 'B2');
     }
     // Hebrew-UI English learners
+    if (['B2', 'C1', 'C2'].includes(baseLevel)) {
+      const advTitle = `אוצר מילים מתקדם וחשיבה ביקורתית (${baseLevel})`;
+      if (st === 2) return cloneModule(EN_ADVANCED_C1, 2, `מודול המשך 1 · ${advTitle}`, baseLevel);
+      return cloneModule(EN_ADVANCED_C1, 3, `מודול המשך 2 · דיוק, נימוק וסגנון (${baseLevel})`, baseLevel);
+    }
     const startsAtA2Plus = ['A2', 'B1', 'B1+', 'B2', 'C1', 'C2'].includes(baseLevel);
     if (startsAtA2Plus) {
       if (st === 2) return cloneModule(EN_STAGE_B1, 2, 'מודול המשך 1 · חשיבה, חוויות ושיח חופשי (B1)', 'B1');

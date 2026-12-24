@@ -20,3 +20,5 @@ sender/bot.out
 sender/qr-server.log
 sender/bot.err
 sender/bot.pid
+
+.freebuff/
