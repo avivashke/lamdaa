@@ -13254,6 +13254,9 @@ function renderAdminLessonPlan(student){
     <div class="tiny">🛠️ ${esc(a.fix)}</div>
   </article>`).join('');
 
+  const customPlanHTML = (student.key === 'MIA_SHIRAN' && window.MIA_SHIN_LESSON_PLAN)
+    ? `<section class="card section"><h2>📋 מערך שיעור אישי — מיה ש. (60 דק׳)</h2><div style="white-space:pre-line;direction:rtl">${esc(window.MIA_SHIN_LESSON_PLAN)}</div></section>`
+    : '';
   const studioHTML=window.LAMDA_ADMIN_LESSON_PLAN?.renderAdminLessonPlan(ADMIN_STUDENTS||[student], {
     studentKey: student.key,
     levelOverride: level,
@@ -13278,6 +13281,7 @@ function renderAdminLessonPlan(student){
         <span class="tiny muted">ברירת המחדל היא רמת התלמיד/ה (${esc(student.level||'A1')}).</span>
       </div>
     </div>
+    ${customPlanHTML}
     ${studioHTML||`${rows}<div class="section-head"><h2>💬 פעילויות שיחה ותרגול דיבור</h2></div><div class="grid two">${activityCards}</div>`}
   </div>`;
 }
