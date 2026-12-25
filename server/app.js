@@ -4762,26 +4762,34 @@ export async function handleNewsIngest(req, res) {
 }
 
 export async function handleNewsFeed(req, res) {
-  // Fast auth path: valid admin token can read news without resolving linked student (saves D1 reads).
-  let caller = null;
-  if (adminTokenIsValid(req.headers.authorization)) {
-    caller = { id: 'admin', isAdmin: true };
-  } else {
-    try {
-      caller = await Promise.race([
-        resolveCaller(req.headers.authorization),
-        new Promise((resolve) => setTimeout(() => resolve(null), 8000)),
-      ]);
-    } catch (e) { return fail(res, 500, 'auth failed: ' + (e && e.message)); }
-  }
-  if (!caller) return fail(res, 401, 'נדרשת התחברות');
-  try {
+  const deadline = new Promise((resolve) => setTimeout(() => resolve({ __timeout: true }), 10000));
+  const work = (async () => {
+    // Fast auth path: valid admin token can read news without resolving linked student (saves D1 reads).
+    let caller = null;
+    if (adminTokenIsValid(req.headers.authorization)) {
+      caller = { id: 'admin', isAdmin: true };
+    } else {
+      try {
+        caller = await Promise.race([
+          resolveCaller(req.headers.authorization),
+          new Promise((resolve) => setTimeout(() => resolve(null), 8000)),
+        ]);
+      } catch (e) { return { status: 500, body: { error: 'auth failed: ' + (e && e.message) } }; }
+    }
+    if (!caller) return { status: 401, body: { error: 'נדרשת התחברות' } };
     // Never block the feed response on RSS refresh (it can time out on Workers).
     // Refresh runs via POST /api/news/refresh or a background job.
     // Guard against slow D1 reads so we never hit the 25s adapter safety timer.
-    const readPromise = getAppSetting(NewsFeed.NEWS_FEED_KEY);
-    const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve(null), 8000));
-    const articles = (await Promise.race([readPromise, timeoutPromise])) || [];
+    let articles = [];
+    try {
+      const readPromise = getAppSetting(NewsFeed.NEWS_FEED_KEY);
+      const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve('__d1_timeout__'), 8000));
+      const raw = await Promise.race([readPromise, timeoutPromise]);
+      articles = raw === '__d1_timeout__' ? [] : (Array.isArray(raw) ? raw : []);
+    } catch (e) {
+      // D1 read failed — return empty feed rather than hanging/erroring the whole page.
+      articles = [];
+    }
     const visible = NewsFeed.filterVisible(articles, caller);
     const q = String(req.query?.q || '').toLowerCase();
     const src = String(req.query?.source || '').toLowerCase();
@@ -4808,10 +4816,18 @@ export async function handleNewsFeed(req, res) {
       sourceId: a.sourceId,
       media: Array.isArray(a.media) ? a.media.slice(0, 3) : a.media,
     }));
+    return { status: 200, body: { ok: true, articles: slim } };
+  })();
+  try {
+    const result = await Promise.race([work, deadline]);
+    if (result && result.__timeout) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, articles: [], warning: 'feed_timeout' });
+    }
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, articles: slim });
+    return res.status(result.status || 200).json(result.body);
   } catch (e) {
-    fail(res, e.status || 500, 'feed failed: ' + e.message);
+    return fail(res, e.status || 500, 'feed failed: ' + (e && e.message ? e.message : String(e)));
   }
 }
 
