@@ -4762,13 +4762,18 @@ export async function handleNewsIngest(req, res) {
 }
 
 export async function handleNewsFeed(req, res) {
-  let caller;
-  try {
-    caller = await Promise.race([
-      resolveCaller(req.headers.authorization),
-      new Promise((resolve) => setTimeout(() => resolve(null), 8000)),
-    ]);
-  } catch (e) { return fail(res, 500, 'auth failed: ' + (e && e.message)); }
+  // Fast auth path: valid admin token can read news without resolving linked student (saves D1 reads).
+  let caller = null;
+  if (adminTokenIsValid(req.headers.authorization)) {
+    caller = { id: 'admin', isAdmin: true };
+  } else {
+    try {
+      caller = await Promise.race([
+        resolveCaller(req.headers.authorization),
+        new Promise((resolve) => setTimeout(() => resolve(null), 8000)),
+      ]);
+    } catch (e) { return fail(res, 500, 'auth failed: ' + (e && e.message)); }
+  }
   if (!caller) return fail(res, 401, 'נדרשת התחברות');
   try {
     // Never block the feed response on RSS refresh (it can time out on Workers).
