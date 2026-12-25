@@ -15971,13 +15971,32 @@ function renderHadarExamHomeCard(){
     <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
       <div style="flex:1;min-width:200px">
         <b class="small">📝 הכנה למבחן באנגלית — 28.12.2026</b>
-        <div class="tiny muted" style="margin-top:3px">הכנה ממוקדת: דרגות השוואה + 20 מילים. ${HADAR_PREP_TOTAL()} תרגילים + מבחן דמה.</div>
+        <div class="tiny muted" style="margin-top:3px">הכנה ממוקדת: to be + דרגות השוואה + אוצר מילים + הפכים + מספרים + קריאה (Making Friends). ${HADAR_PREP_TOTAL()} תרגילים + מבחן דמה.</div>
       </div>
       <button type="button" class="btn primary" data-go="#/hadar-exam">▶ התחל הכנה</button>
     </div>
   </div>`;
 }
 function HADAR_PREP_TOTAL(){ try{ return (window.HADAR_EXAM_PREP && window.HADAR_EXAM_PREP.totalExercises) || 0; }catch(e){return 0;} }
+function maybeShowHadarExamPopup(){
+  try{
+    if(!isHadarStudent()) return;
+    const today = new Date().toISOString().slice(0,10);
+    if(today > '2026-12-28') return;
+    if(window.__hadarExamPopupShown) return;
+    window.__hadarExamPopupShown = true;
+    const total = HADAR_PREP_TOTAL();
+    openModal(`<div style="text-align:center">
+      <div style="font-size:2.2rem;margin-bottom:6px">📝</div>
+      <h2 style="margin:0 0 6px">הכנה למבחן באנגלית — 28.12</h2>
+      <p class="small muted" style="margin:0 0 14px">הדר, המבחן ביום שני! זו הכנה ממוקדת עם כל מה שהיה + החומר מנורית (הספר): to be (חיובי/שלילי/שאלות), דרגות השוואה, אוצר מילים, הפכים, מספרים 11–100 וקריאה (Making Friends) — ${total} תרגילים + מבחן דמה.</p>
+      <div class="row" style="gap:8px;justify-content:center;flex-wrap:wrap">
+        <button type="button" class="btn primary" data-go="#/hadar-exam" data-close>▶ בואי נתחיל</button>
+        <button type="button" class="btn ghost" data-close>אחר כך</button>
+      </div>
+    </div>`);
+  }catch(e){ console.warn('hadar popup', e); }
+}
 let HADAR_PREP = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false };
 function hadarPrepReset(){ HADAR_PREP = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false }; }
 function pageHadarExamPrep(){
@@ -16008,7 +16027,7 @@ function pageHadarExamPrep(){
         <ul style="margin:6px 0 0 0;padding-inline-start:20px;line-height:1.7">${summary}</ul>
       </div>
       <div class="card" style="margin-bottom:12px">
-        <b>20 מילים (רשימת חובה)</b>
+        <b>אוצר מילים (רשימת חובה) — ${data.words.length} מילים</b>
         <div style="overflow:auto;margin-top:8px">
           <table style="width:100%;border-collapse:collapse;font-size:.9rem">
             <thead><tr><th style="text-align:left;padding:4px">English</th><th style="text-align:right;padding:4px">עברית</th><th style="text-align:right;padding:4px">חלק דיבר</th><th style="text-align:left;padding:4px">Example</th></tr></thead>
@@ -16198,6 +16217,7 @@ function render(){
   main.innerHTML=banner+html;
   personalizeVisibleText(main);
   updateHeader(); updateNav();
+  if(root==='home' && !guestLanding) setTimeout(maybeShowHadarExamPopup, 150);
   if(!personalizedCoursePending){
     if(root==='unit' && p[2]==='practice'){ const u=UNITS.find(x=>x.id===p[1]); if(u) mountUnitPractice(u); }
     if(root==='unit' && p[2]==='reading'){ const u=UNITS.find(x=>x.id===p[1]); if(u) mountReadingPractice(`unit-${u.id}`); }

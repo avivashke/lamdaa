@@ -7,7 +7,7 @@ const REQUIRED_WORDS = ['challenge','compare','dangerous','depend on','equator',
 let pass=0;
 function test(name,fn){ try{ fn(); pass++; console.log('PASS  '+name);}catch(e){ console.error('FAIL  '+name+': '+e.message); process.exitCode=1;} }
 test('data loaded',()=>{ assert.ok(D); });
-test('20 required words present',()=>{ assert.equal(D.words.length,20); const ens=D.words.map(w=>w.en); for(const w of REQUIRED_WORDS) assert.ok(ens.includes(w), 'missing '+w); });
+test('required words present (original 20 + photo words)',()=>{ assert.ok(D.words.length>=36, 'expected >=36 words, got '+D.words.length); const ens=D.words.map(w=>w.en); for(const w of REQUIRED_WORDS) assert.ok(ens.includes(w), 'missing '+w); for(const w of ['big','small','hot','cold','friend','school','birthday','hobbies']) assert.ok(ens.includes(w), 'missing photo word '+w); });
 test('each word has he/pos/ex',()=>{ for(const w of D.words){ assert.ok(w.he); assert.ok(w.pos); assert.ok(w.posHe); assert.ok(w.ex); } });
 test('mock has >=20',()=>{ const m=D.sections.find(s=>s.id==='mock'); assert.ok(m.exercises.length>=20); });
 test('non-mock exercises >=80',()=>{ const nonMock=D.sections.filter(s=>s.id!=='mock').reduce((a,s)=>a+s.exercises.length,0); assert.ok(nonMock>=80, 'got '+nonMock); });
