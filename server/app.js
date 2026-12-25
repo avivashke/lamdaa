@@ -4762,7 +4762,13 @@ export async function handleNewsIngest(req, res) {
 }
 
 export async function handleNewsFeed(req, res) {
-  const caller = await resolveCaller(req.headers.authorization);
+  let caller;
+  try {
+    caller = await Promise.race([
+      resolveCaller(req.headers.authorization),
+      new Promise((resolve) => setTimeout(() => resolve(null), 8000)),
+    ]);
+  } catch (e) { return fail(res, 500, 'auth failed: ' + (e && e.message)); }
   if (!caller) return fail(res, 401, 'נדרשת התחברות');
   try {
     // Never block the feed response on RSS refresh (it can time out on Workers).
