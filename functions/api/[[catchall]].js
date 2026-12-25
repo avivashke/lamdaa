@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import { createApp, runAutoProgressSweep } from '../../server/app.js';
+import { createApp, runAutoProgressSweep, runNewsRefreshSweep } from '../../server/app.js';
 import { setCloudflareD1 } from '../../server/storage.js';
 import { callApp } from './_express-adapter.js';
 
@@ -51,6 +51,10 @@ export async function onRequest(context) {
     try {
       const sweep = runAutoProgressSweep({ ai: false, maxStudents: 25 }).catch((error) => console.warn('[auto-progress] sweep failed:', error.message));
       if (typeof waitUntil === 'function') waitUntil(sweep);
+    } catch {}
+    try {
+      const ns = runNewsRefreshSweep().catch((error) => console.warn('[news-refresh-sweep] failed:', error.message));
+      if (typeof waitUntil === 'function') waitUntil(ns);
     } catch {}
   }
 

@@ -4997,7 +4997,10 @@ async function refreshNewsFromEnabledSources() {
 
 export async function handleNewsRefresh(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
-  if (!caller || !NewsFeed.isAvivOrAdmin(caller)) return fail(res, 401, 'Aviv only');
+  const secret = String(process.env.NEWS_REFRESH_SECRET || process.env[NewsFeed.NEWS_INGEST_SECRET_ENV] || '');
+  const hdr = String(req.headers['x-news-refresh-secret'] || req.headers['x-news-ingest-secret'] || '');
+  const secretOk = secret.length >= 16 && hdr && hdr === secret;
+  if (!(secretOk || (caller && NewsFeed.isAvivOrAdmin(caller)))) return fail(res, 401, 'Aviv only');
   const result = await refreshNewsFromEnabledSources();
   res.setHeader('Cache-Control', 'no-store');
   res.json(result);
@@ -5016,7 +5019,7 @@ export async function handleNewsArticle(req, res) {
     let title = '';
     let excerpt = '';
     try {
-      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36', 'Accept': 'text/html' }, redirect: 'follow' });
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36', 'Accept': 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(12000) });
       if (r.ok) {
         const html = await r.text();
         const tm = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
@@ -5033,6 +5036,7 @@ export async function handleNewsArticle(req, res) {
   try {
     const r = await fetch(url, {
       redirect: 'follow',
+      signal: AbortSignal.timeout(12000),
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -6348,6 +6352,33 @@ export async function runAutoProgressSweep(options = {}) {
     autoProgressSweepPromise = run.finally(() => { autoProgressSweepPromise = null; });
   }
   return run;
+}
+
+const NEWS_REFRESH_SWEEP_SETTING = 'news.refreshSweep.v1';
+const NEWS_REFRESH_COOLDOWN_MS = 6 * 60 * 60 * 1000; // ~4 refreshes/day max via traffic
+export async function runNewsRefreshSweep(options = {}) {
+  const force = Boolean(options.force);
+  let state = {};
+  try { state = (await getAppSetting(NEWS_REFRESH_SWEEP_SETTING)) || {}; } catch {}
+  const now = Date.now();
+  const lastRunAt = Date.parse(state.lastRunAt || 0) || 0;
+  if (!force && lastRunAt && now - lastRunAt < NEWS_REFRESH_COOLDOWN_MS) {
+    return { skipped: 'cooldown', lastRunAt: state.lastRunAt };
+  }
+  // Approximate Israel-time windows: 07:00, 12:30, 19:00 IST -> UTC 05:00, 10:30, 17:00
+  const ilHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', hour12: false }).format(new Date()));
+  const inWindow = force || [5, 6, 7, 10, 11, 12, 17, 18, 19].includes(ilHour);
+  if (!inWindow) return { skipped: 'off-window', ilHour, lastRunAt: state.lastRunAt };
+  try {
+    await setAppSetting(NEWS_REFRESH_SWEEP_SETTING, { lastRunAt: new Date(now).toISOString(), running: true });
+    const result = await refreshNewsFromEnabledSources();
+    await setAppSetting(NEWS_REFRESH_SWEEP_SETTING, { lastRunAt: new Date().toISOString(), running: false, result });
+    return result;
+  } catch (e) {
+    console.warn('[news-refresh-sweep] failed', e && e.message);
+    await setAppSetting(NEWS_REFRESH_SWEEP_SETTING, { lastRunAt: new Date().toISOString(), running: false, error: e && e.message }).catch(() => {});
+    return { ok: false, error: e && e.message };
+  }
 }
 
 export async function handleGetCurriculum(req, res) {

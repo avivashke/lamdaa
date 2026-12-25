@@ -1,7 +1,7 @@
 import serverless from 'serverless-http';
 import express from 'express';
 import cors from 'cors';
-import { createApp, runAutoProgressSweep } from './app.js';
+import { createApp, runAutoProgressSweep, runNewsRefreshSweep } from './app.js';
 import { setCloudflareD1 } from './storage.js';
 
 let app = null;
@@ -85,6 +85,10 @@ export default {
       try {
         const sweep = runAutoProgressSweep({ ai: false, maxStudents: 25 }).catch((error) => console.warn('[auto-progress] sweep failed:', error.message));
         if (ctx?.waitUntil) ctx.waitUntil(sweep);
+      } catch {}
+      try {
+        const ns = runNewsRefreshSweep().catch((error) => console.warn('[news-refresh-sweep] failed:', error.message));
+        if (ctx?.waitUntil) ctx.waitUntil(ns);
       } catch {}
       return new Response(lambdaResult.body, {
         status: lambdaResult.statusCode,

@@ -8998,7 +8998,7 @@ function pageHome(){
       </div>
     </div>
     ${ds.due?`<button type="button" class="duo-due" data-go="#/review">🔁 <b>${ds.due}</b> ${ds.due===1?'מילה מחכה':'מילים מחכות'} לחזרה חכמה <span aria-hidden="true">→</span></button>`:''}
-    ${isHadarStudent()?renderHadarExamHomeCard():''}${isMaayanStudent()?renderMaayanExamHomeCard():''}
+    ${isHadarStudent()?renderHadarExamHomeCard():''}${isMaayanStudent()?renderMaayanExamHomeCard():''}${isGefenStudent()?renderGefenExamHomeCard():''}
     ${renderHomeLanguagesStrip()}
     <div class="duo-top">
       <div>
@@ -15820,6 +15820,142 @@ document.addEventListener('click', function(e){
     try{ if(window.QS && window.QS.answered){ if(window.QS.correct === true) MAAYAN_PREP.correct++; } }catch(e){}
     if(MAAYAN_PREP.idx < sec.exercises.length-1){ MAAYAN_PREP.idx++; render(); }
     else { MAAYAN_PREP.finished = true; render(); }
+  }
+}, true);
+
+/* ================= Gefen exam prep module ================= */
+function isGefenStudent(){
+  try{
+    return S.name==='גפן' || (CURRENT_LEARNER_PROFILE && CURRENT_LEARNER_PROFILE.id==='GEFEN') || (window.apiSync && window.apiSync.user && (String(window.apiSync.user().username||'').toUpperCase()==='GEFEN' || String(window.apiSync.user().id||'').toUpperCase()==='GEFEN'));
+  }catch(e){ return false; }
+}
+function renderGefenExamHomeCard(){
+  return `<div class="card flat" style="margin:14px 0;border-color:rgba(236,72,153,.5);background:linear-gradient(135deg,rgba(236,72,153,.12),rgba(245,158,11,.08))">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <b class="small">📝 הכנה למבחן באנגלית — 1.1.2027</b>
+        <div class="tiny muted" style="margin-top:3px">הכנה ממוקדת: אוצר מילים Unit 1 (כיתה ה׳). מילים עם ★ חוזרות יותר. ${GEFEN_PREP_TOTAL()} תרגילים + מבחן דמה.</div>
+      </div>
+      <button type="button" class="btn primary" data-go="#/gefen-exam">▶ התחל הכנה</button>
+    </div>
+  </div>`;
+}
+function GEFEN_PREP_TOTAL(){ try{ return (window.GEFEN_EXAM_PREP && window.GEFEN_EXAM_PREP.totalExercises) || 0; }catch(e){return 0;} }
+let GEFEN_PREP = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false };
+function gefenPrepReset(){ GEFEN_PREP = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false }; }
+function pageGefenExamPrep(){
+  if(!isGefenStudent()){
+    return `<div class="page"><div class="card"><h3>המודול הזה זמין רק לגפן</h3><p class="small muted">This page is for Gefen only.</p><button class="btn ghost" data-go="#/home">לבית</button></div></div>`;
+  }
+  const data = window.GEFEN_EXAM_PREP;
+  if(!data){ return `<div class="page"><div class="card"><h3>המודול לא נטען</h3><p class="small muted">רענן את הדף.</p><button class="btn ghost" data-go="#/home">לבית</button></div></div>`; }
+  const st = GEFEN_PREP;
+  if(!st.sectionId){
+    const secs = data.sections.map(s=>`
+      <div class="card" style="margin:8px 0;padding:12px">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <b>${s.titleHe}</b>
+            <div class="tiny muted">${s.descHe} · ${s.exercises.length} תרגילים</div>
+          </div>
+          <button class="btn xs primary" data-act="gefen-section" data-sec="${s.id}">▶ התחל</button>
+        </div>
+      </div>`).join('');
+    const vocabTable = data.words.map(w=>`<tr><td dir="ltr" style="font-weight:700">${w.en}</td><td>${w.he}</td><td>${w.posHe}</td><td dir="ltr" class="tiny">${w.ex}</td></tr>`).join('');
+    const summary = (data.studySummary.points||[]).map(p=>`<li>${p}</li>`).join('');
+    return `<div class="page">
+      <div class="page-head"><button class="back" data-go="#/home">→</button><div><h1 class="page-title">📝 הכנה למבחן באנגלית — 1.1.2027</h1><div class="tiny muted">גפן · כיתה ה׳ · ${data.totalExercises} תרגילים + ${data.mockCount} שאלות מבחן דמה</div></div></div>
+      <div class="card flat" style="margin-bottom:12px">
+        <b>סיכום: ${data.studySummary.titleHe}</b>
+        <ul style="margin:6px 0 0 0;padding-inline-start:20px;line-height:1.7">${summary}</ul>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <b>אוצר מילים לתרגול (כיתה ה׳)</b>
+        <div style="overflow:auto;margin-top:8px">
+          <table style="width:100%;border-collapse:collapse;font-size:.9rem">
+            <thead><tr><th style="text-align:left;padding:4px">English</th><th style="text-align:right;padding:4px">עברית</th><th style="text-align:right;padding:4px">חלק דיבר</th><th style="text-align:left;padding:4px">Example</th></tr></thead>
+            <tbody>${vocabTable}</tbody>
+          </table>
+        </div>
+        <p class="tiny muted" style="margin-top:8px">הערה: ההודעה מבית הספר ביקשה אוצר מילים מעמודים 18-29 בספר. אין לנו את הספר, לכן המודול בנוי על אוצר מילים בסיסי מתאים לכיתה ה׳ סביב נושאי הדקדוק. אם תשלח/י צילום של העמודים, נוסיף את הרשימה המדויקת.</p>
+      </div>
+      <h3 style="margin:12px 0 6px">בחר נושא לתרגול</h3>
+      ${secs}
+    </div>`;
+  }
+  const sec = data.sections.find(s=>s.id===st.sectionId);
+  if(!sec){ gefenPrepReset(); return pageGefenExamPrep(); }
+  const ex = sec.exercises[st.idx];
+  const isMock = !!sec.isMock;
+  if(st.finished){
+    const score = st.total? Math.round((st.correct/st.total)*100) : 0;
+    return `<div class="page">
+      <div class="page-head"><button class="back" data-go="#/gefen-exam" data-act="gefen-back">→</button><div><h1 class="page-title">${sec.titleHe}</h1></div></div>
+      <div class="card result-hero" style="text-align:center">
+        <div style="font-size:2.4rem">${score>=80?'🏆':score>=60?'🎯':'🌱'}</div>
+        <div class="result-score">${score}</div>
+        <h2>${score>=80?'מצוין!':score>=60?'עבודה טובה':'בסיס טוב – ממשיכים'}</h2>
+        <p class="muted small">${st.correct} מתוך ${st.total} נכונות.</p>
+        <div class="row" style="justify-content:center;margin-top:14px;gap:8px">
+          <button class="btn primary" data-act="gefen-retry">🔁 נסה שוב</button>
+          <button class="btn ghost" data-go="#/gefen-exam" data-act="gefen-back">📋 חזרה לרשימה</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  const progress = `${st.idx+1} מתוך ${sec.exercises.length}`;
+  return `<div class="page">
+    <div class="page-head"><button class="back" data-go="#/gefen-exam" data-act="gefen-back">→</button><div><h1 class="page-title" style="font-size:1.1rem">${sec.titleHe}</h1><div class="tiny muted">${progress}${isMock?' · מבחן דמה':''}</div></div>
+      ${isMock?`<span class="tag lime" style="margin-inline-start:auto">${st.correct} נכונות</span>`:''}</div>
+    <div id="gefen-ex-host"></div>
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+      <button class="btn sm ghost" data-act="gefen-prev" ${st.idx===0?'disabled':''}>← הקודם</button>
+      <button class="btn sm primary" data-act="gefen-next">הבא →</button>
+      ${isMock?'':`<button class="btn sm ghost" data-act="gefen-back">סיום</button>`}
+    </div>
+  </div>`;
+}
+function mountGefenExamPrep(){
+  const st = GEFEN_PREP;
+  const data = window.GEFEN_EXAM_PREP;
+  if(!data || st.sectionId===null || st.finished) return;
+  const sec = data.sections.find(s=>s.id===st.sectionId);
+  if(!sec) return;
+  const host = document.getElementById('gefen-ex-host');
+  if(!host) return;
+  const ex = sec.exercises[st.idx];
+  if(!ex) return;
+  const isMock = !!sec.isMock;
+  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length };
+  mountExercise(host, ex, ctx);
+}
+document.addEventListener('click', function(e){
+  const t = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  if(!t) return;
+  const act = t.getAttribute('data-act');
+  if(act==='gefen-section'){
+    const sec = t.getAttribute('data-sec');
+    GEFEN_PREP.sectionId = sec;
+    GEFEN_PREP.idx = 0;
+    GEFEN_PREP.correct = 0;
+    GEFEN_PREP.total = 0;
+    GEFEN_PREP.finished = false;
+    const d = window.GEFEN_EXAM_PREP;
+    const s = d.sections.find(x=>x.id===sec);
+    GEFEN_PREP.total = s ? s.exercises.length : 0;
+    GEFEN_PREP.mock = !!(s && s.isMock);
+    render();
+  }
+  if(act==='gefen-back'){ gefenPrepReset(); render(); }
+  if(act==='gefen-retry'){ GEFEN_PREP.idx=0; GEFEN_PREP.correct=0; GEFEN_PREP.finished=false; render(); }
+  if(act==='gefen-prev'){ if(GEFEN_PREP.idx>0){ GEFEN_PREP.idx--; render(); } }
+  if(act==='gefen-next'){
+    const d = window.GEFEN_EXAM_PREP;
+    const sec = d.sections.find(s=>s.id===GEFEN_PREP.sectionId);
+    if(!sec) return;
+    try{ if(window.QS && window.QS.answered){ if(window.QS.correct === true) GEFEN_PREP.correct++; } }catch(e){}
+    if(GEFEN_PREP.idx < sec.exercises.length-1){ GEFEN_PREP.idx++; render(); }
+    else { GEFEN_PREP.finished = true; render(); }
   }
 }, true);
 
