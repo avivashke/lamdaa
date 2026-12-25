@@ -5269,6 +5269,10 @@ function exerciseDirectiveLevelRank(level) {
 function buildExerciseDirectiveBlock(student) {
   const d = student?.exerciseDirective;
   if (!d || d.active === false) return '';
+  // Generic custom directive (used when the focus is not the question-formation template).
+  if (d.mode === 'custom_prompt' && typeof d.prompt === 'string' && d.prompt.trim()) {
+    return `\n\nEXERCISE DIRECTIVE (MANDATORY — overrides generic practice, per-student): ${d.prompt.trim()}`;
+  }
   const topics = Array.isArray(d.topics) && d.topics.length ? d.topics.join(', ') : 'objects, animals, family, friends';
   const tenses = Array.isArray(d.tenses) && d.tenses.length ? d.tenses.join(', ') : 'past, present, future';
   const persons = Array.isArray(d.persons) && d.persons.length ? d.persons.join(', ') : 'singular, plural, third person';
