@@ -3998,7 +3998,7 @@ export async function handleAutomationBotStatus(req, res) {
 }
 
 // ===== הודעות עידוד אוטומטיות לתלמידים (3 בשבוע, שעות אקראיות 08:00–20:59 שעון ישראל) =====
-// נשלחות רק לתלמיד/ה שלא למד/ה יומיים (אין פעילות היום, ואין פעילות ב-48 השעות האחרונות).
+// נשלחות רק לתלמיד/ה שלא למד/ה 2.5 ימים (אין פעילות היום, ואין פעילות ב-60 השעות האחרונות).
 // אם אין נתוני פעילות כלל — לא נשלח כלום. מעיין אינה ברשימה (אין לה מספר).
 export const LEARNER_NUDGE_PHONES = Object.freeze({
   BARRY: '972508825254',
@@ -4072,8 +4072,8 @@ function learnerHasRecentActivity(record, ilNow, nowMs) {
   const hoursSince = lastActiveMs ? ((nowMs - lastActiveMs) / 3_600_000) : Infinity;
   // פעילות אחת היום, 10 דקות ומעלה, XP היום, או פעילות ב-24 השעות האחרונות = למד/ה היום.
   const learnedToday = todayAnswers > 0 || todayMinutes >= 10 || todayXp > 0 || hoursSince < 24;
-  // "לא למדו יומיים": צריך מעל 48 שעות בלי פעילות.
-  const learnedWithinTwoDays = hoursSince < 48;
+  // "לא למדו 2.5 ימים": צריך מעל 60 שעות (2.5 ימים) בלי פעילות.
+  const learnedWithinTwoDays = hoursSince < 60;
   return { hasData: true, eligible: !learnedToday && !learnedWithinTwoDays, todayAnswers, todayMinutes, hoursSince };
 }
 
