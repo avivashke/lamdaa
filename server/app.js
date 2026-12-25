@@ -4752,7 +4752,7 @@ export async function handleNewsIngest(req, res) {
         notifs.unshift({ id: 'n_' + norm.id, articleId: norm.id, title: norm.title, createdAt: new Date().toISOString(), read: false, forAdmin: true, matched: norm.matchedInterests || [] });
       }
     }
-    await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles.slice(0, 500));
+    await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles.slice(0, 80));
     await setAppSetting(NewsFeed.NEWS_NOTIFY_KEY, notifs.slice(0, 200));
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, added, ids: addedIds, total: articles.length });
@@ -4767,18 +4767,38 @@ export async function handleNewsFeed(req, res) {
   try {
     // Never block the feed response on RSS refresh (it can time out on Workers).
     // Refresh runs via POST /api/news/refresh or a background job.
-
-    const articles = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
+    // Guard against slow D1 reads so we never hit the 25s adapter safety timer.
+    const readPromise = getAppSetting(NewsFeed.NEWS_FEED_KEY);
+    const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve(null), 8000));
+    const articles = (await Promise.race([readPromise, timeoutPromise])) || [];
     const visible = NewsFeed.filterVisible(articles, caller);
     const q = String(req.query?.q || '').toLowerCase();
     const src = String(req.query?.source || '').toLowerCase();
     const lang = String(req.query?.lang || '').toLowerCase();
     let out = visible;
-    if (q) out = out.filter((a) => (a.title + ' ' + (a.summary || '') + ' ' + (a.body || []).join(' ')).toLowerCase().includes(q));
+    if (q) out = out.filter((a) => (String(a.title || '') + ' ' + String(a.summary || '')).toLowerCase().includes(q));
     if (src) out = out.filter((a) => String(a.source?.platform || '').toLowerCase().includes(src) || (a.sources || []).some((s) => String(s.group || '').toLowerCase().includes(src)));
     if (lang) out = out.filter((a) => String(a.originalLang || '').toLowerCase().includes(lang));
+    const slim = out.slice(0, 60).map((a) => ({
+      id: a.id,
+      title: a.title,
+      summary: a.summary,
+      heTitle: a.heTitle,
+      heSummary: a.heSummary,
+      image: a.image,
+      source: a.source ? { name: a.source.name, platform: a.source.platform, url: a.source.url, group: a.source.group } : a.source,
+      sources: Array.isArray(a.sources) ? a.sources.map((s) => ({ name: s && s.name, group: s && s.group, url: s && s.url })) : a.sources,
+      originalLang: a.originalLang,
+      date: a.date,
+      dateLabel: a.dateLabel,
+      visibility: a.visibility,
+      matchedInterests: a.matchedInterests,
+      excerptOnly: a.excerptOnly,
+      sourceId: a.sourceId,
+      media: Array.isArray(a.media) ? a.media.slice(0, 3) : a.media,
+    }));
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, articles: out.slice(0, 100) });
+    res.json({ ok: true, articles: slim });
   } catch (e) {
     fail(res, e.status || 500, 'feed failed: ' + e.message);
   }
@@ -4988,7 +5008,7 @@ async function refreshNewsFromEnabledSources() {
         } catch (e) { console.warn('[news-refresh] source failed', src.id, e && e.message); }
       }
     }
-    await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles.slice(0, 500));
+    await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles.slice(0, 80));
     await setAppSetting(NewsFeed.NEWS_NOTIFY_KEY, notifs.slice(0, 200));
     await setAppSetting('news.lastRefresh', new Date().toISOString());
     return { ok: true, added, total: articles.length };
