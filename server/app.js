@@ -4766,7 +4766,7 @@ export async function handleNewsFeed(req, res) {
   const work = (async () => {
     // Fast auth path: valid admin token can read news without resolving linked student (saves D1 reads).
     let caller = null;
-    if (String(req.query?.dbg || '') === 'NEWSDEBUG123' || adminTokenIsValid(req.headers.authorization)) {
+    if (adminTokenIsValid(req.headers.authorization)) {
       caller = { id: 'admin', isAdmin: true };
     } else {
       try {
