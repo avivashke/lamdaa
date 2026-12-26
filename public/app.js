@@ -8984,7 +8984,7 @@ function pageHome(){
         </div>
       </div>
     </div>`:''}
-    <div class="duo-continue">
+    ${!(isGefenStudent() && !gefenUnit1Complete()) ? `<div class="duo-continue">
       <div class="duo-continue-txt">
         <span class="duo-continue-kicker">${allDone?'המסלול הושלם':'המשך מאיפה שעצרת'}</span>
         <b class="duo-continue-title">${u.icon} יחידה ${u.n} · ${esc(u.he)}</b>
@@ -8996,8 +8996,9 @@ function pageHome(){
           : `<button type="button" class="btn primary" data-go="#/unit/${u.id}/practice">▶ המשך</button>`}
         ${!allDone && contNext && unitComplete(u)?`<button type="button" class="btn ghost" data-go="#/unit/${contNext.id}/explain">${contNext.icon} ליחידה ${contNext.n}</button>`:''}
       </div>
-    </div>
+    </div>` : ''}
     ${ds.due?`<button type="button" class="duo-due" data-go="#/review">🔁 <b>${ds.due}</b> ${ds.due===1?'מילה מחכה':'מילים מחכות'} לחזרה חכמה <span aria-hidden="true">→</span></button>`:''}
+    ${isGefenStudent() && !gefenUnit1Complete() ? `<div class="card flat" style="margin:0 0 12px;border-color:rgba(236,72,153,.6);background:linear-gradient(135deg,rgba(236,72,153,.18),rgba(245,158,11,.12))"><b>📝 הכנה למבחן Unit 1 \"Friends\" — התרגול הראשי</b><div class="tiny muted" style="margin-top:4px">התרגול הרגיל מושהה עד סיום המסלול · ${GEFEN_PREP_TOTAL()} תרגילים · ${gefenUnit1CompletedSections().length}/${window.GEFEN_EXAM_PREP?window.GEFEN_EXAM_PREP.sections.length:0} פרקים הושלמו</div></div>` : ''}
     ${isHadarStudent()?renderHadarExamHomeCard():''}${isMaayanStudent()?renderMaayanExamHomeCard():''}${isGefenStudent()?renderGefenExamHomeCard():''}
     ${renderHomeLanguagesStrip()}
     <div class="duo-top">
@@ -9012,7 +9013,7 @@ function pageHome(){
     </div>
     <div class="duo-goalbar" role="progressbar" aria-valuenow="${dailyPct}" aria-valuemin="0" aria-valuemax="100" aria-label="יעד יומי"><i style="width:${dailyPct}%"></i></div>
 
-    <div class="duo-path">
+    ${!(isGefenStudent() && !gefenUnit1Complete()) ? `<div class="duo-path">
       ${UNITS.map(unit=>{
         const pct=unitPct(unit), done=unitComplete(unit), active=unit.id===u.id&&!done;
         const locked=!done&&!active;
@@ -9049,7 +9050,7 @@ function pageHome(){
         </div>`;
       }).join('')}
       <div class="duo-finish ${allDone?'done':''}">🏁 ${allDone?'כל היחידות הושלמו!':'סוף המסלול'}</div>
-    </div>
+    </div>` : ''}
 
     ${renderLearningPath()}
     ${S.adaptive?.lastBooster?.exercises?.length?`<div class="card flat" style="margin-top:14px;border-color:rgba(192,132,252,.4);background:rgba(192,132,252,.08)">
@@ -15829,6 +15830,12 @@ function isGefenStudent(){
     return S.name==='גפן' || (CURRENT_LEARNER_PROFILE && CURRENT_LEARNER_PROFILE.id==='GEFEN') || (window.apiSync && window.apiSync.user && (String(window.apiSync.user().username||'').toUpperCase()==='GEFEN' || String(window.apiSync.user().id||'').toUpperCase()==='GEFEN'));
   }catch(e){ return false; }
 }
+function gefenUnit1CompletedSections(){
+  try { return JSON.parse(localStorage.getItem('gefen_unit1_completed_sections')||'[]'); } catch(e) { return []; }
+}
+function gefenUnit1Complete(){
+  try { return localStorage.getItem('gefen_unit1_friends_complete') === '1' || (window.GEFEN_EXAM_PREP && gefenUnit1CompletedSections().length >= window.GEFEN_EXAM_PREP.sections.length); } catch(e) { return false; }
+}
 function renderGefenExamHomeCard(){
   return `<div class="card flat" style="margin:14px 0;border-color:rgba(236,72,153,.5);background:linear-gradient(135deg,rgba(236,72,153,.12),rgba(245,158,11,.08))">
     <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -15955,7 +15962,7 @@ document.addEventListener('click', function(e){
     if(!sec) return;
     try{ if(window.QS && window.QS.answered){ if(window.QS.correct === true) GEFEN_PREP.correct++; } }catch(e){}
     if(GEFEN_PREP.idx < sec.exercises.length-1){ GEFEN_PREP.idx++; render(); }
-    else { GEFEN_PREP.finished = true; render(); }
+    else { GEFEN_PREP.finished = true; try { const completed=gefenUnit1CompletedSections(); if(!completed.includes(GEFEN_PREP.sectionId)){ completed.push(GEFEN_PREP.sectionId); localStorage.setItem('gefen_unit1_completed_sections', JSON.stringify(completed)); } const d=window.GEFEN_EXAM_PREP; if(d && completed.length >= d.sections.length){ localStorage.setItem('gefen_unit1_friends_complete','1'); } } catch(e){} render(); }
   }
 }, true);
 
@@ -16199,6 +16206,7 @@ function render(){
     else if(root==='news') html=pageNews();
     else if(root==='hadar-exam') html=pageHadarExamPrep();
     else if(root==='maayan-exam') html=pageMaayanExamPrep();
+    else if(root==='gefen-exam') html=pageGefenExamPrep();
     else if(root==='admin') { html=pageAdmin(); setTimeout(()=>{ if(window.adminApi?.isEnabled()) loadAdminGoogleLinkStatus(); }, 100); }
     else if(root==='exam') html=pageExam();
     else if(root==='import'){ handleImportRoute(p.slice(1).join('/')); return; }
@@ -16230,6 +16238,7 @@ function render(){
     if(root==='exam') mountExam();
          if(root==='hadar-exam') mountHadarExamPrep();
      if(root==='maayan-exam') mountMaayanExamPrep();
+     if(root==='gefen-exam') mountGefenExamPrep();
     if(root==='chat' && typeof mountChat==='function') mountChat();
     if(root==='admin'&&window.adminApi?.isEnabled()&&!ADMIN_STUDENTS) loadAdminDashboard();
     if(root==='admin'&&!window.adminApi?.isEnabled()){ setTimeout(()=>$('#admin-username')?.focus(),0); }
