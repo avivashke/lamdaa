@@ -6185,10 +6185,22 @@ function initCloudSync(){
           try {
             const s = res && res.gefenUnit1Friends;
             if (s && typeof s === 'object') {
-              if (Array.isArray(s.completedSections)) localStorage.setItem('gefen_unit1_completed_sections', JSON.stringify(s.completedSections));
-              if (s.complete === true) localStorage.setItem('gefen_unit1_friends_complete', '1');
+              const local = (() => { try { return JSON.parse(localStorage.getItem('gefen_unit1_completed_sections')||'[]'); } catch(e){ return []; } })();
+              const merged = Array.from(new Set([...(Array.isArray(s.completedSections)?s.completedSections:[]), ...(Array.isArray(local)?local:[])].map(String)));
+              const complete = s.complete === true || (window.GEFEN_EXAM_PREP && merged.length >= window.GEFEN_EXAM_PREP.sections.length);
+              localStorage.setItem('gefen_unit1_completed_sections', JSON.stringify(merged));
+              if (complete) localStorage.setItem('gefen_unit1_friends_complete', '1');
+              const mergedState = { completedSections: merged, complete: complete, updatedAt: new Date().toISOString() };
               const u = window.apiSync.user();
-              if (u) { u.gefenUnit1Friends = s; try { localStorage.setItem('auth_user', JSON.stringify(u)); } catch(e){} }
+              if (u) { u.gefenUnit1Friends = mergedState; try { localStorage.setItem('auth_user', JSON.stringify(u)); } catch(e){} }
+              // push merged state back if it differs from server
+              try {
+                const serverSecs = Array.isArray(s.completedSections) ? s.completedSections.map(String).sort().join(',') : '';
+                const mergedSecs = merged.slice().sort().join(',');
+                if (mergedSecs !== serverSecs || complete !== (s.complete === true)) {
+                  if (typeof window.apiSync.saveGefenExamPrep === 'function') window.apiSync.saveGefenExamPrep({ completedSections: merged, complete: complete }).catch(()=>{});
+                }
+              } catch(e){}
               if (typeof isGefenStudent === 'function' && isGefenStudent()) render();
             }
           } catch(e){}
@@ -15854,11 +15866,16 @@ function gefenServerCompletion(){
   } catch(e){ return null; }
 }
 function gefenUnit1CompletedSections(){
+  const out = new Set();
   try {
     const s = gefenServerCompletion();
-    if (s && Array.isArray(s.completedSections)) return s.completedSections.slice();
+    if (s && Array.isArray(s.completedSections)) s.completedSections.forEach(x => out.add(String(x)));
   } catch(e){}
-  try { return JSON.parse(localStorage.getItem('gefen_unit1_completed_sections')||'[]'); } catch(e) { return []; }
+  try {
+    const ls = JSON.parse(localStorage.getItem('gefen_unit1_completed_sections')||'[]');
+    if (Array.isArray(ls)) ls.forEach(x => out.add(String(x)));
+  } catch(e){}
+  return Array.from(out);
 }
 function gefenUnit1Complete(){
   try {
