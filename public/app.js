@@ -6178,7 +6178,24 @@ function initCloudSync(){
     }
   });
 
-  window.apiSync.init();
+  window.apiSync.init().then(() => {
+    try {
+      if (window.apiSync.isEnabled() && typeof window.apiSync.gefenExamPrep === 'function') {
+        window.apiSync.gefenExamPrep().then((res) => {
+          try {
+            const s = res && res.gefenUnit1Friends;
+            if (s && typeof s === 'object') {
+              if (Array.isArray(s.completedSections)) localStorage.setItem('gefen_unit1_completed_sections', JSON.stringify(s.completedSections));
+              if (s.complete === true) localStorage.setItem('gefen_unit1_friends_complete', '1');
+              const u = window.apiSync.user();
+              if (u) { u.gefenUnit1Friends = s; try { localStorage.setItem('auth_user', JSON.stringify(u)); } catch(e){} }
+              if (typeof isGefenStudent === 'function' && isGefenStudent()) render();
+            }
+          } catch(e){}
+        }).catch(()=>{});
+      }
+    } catch(e){}
+  }).catch(()=>{});
 }
 function markActive(){
   const t = todayKey();
@@ -15830,11 +15847,27 @@ function isGefenStudent(){
     return S.name==='גפן' || (CURRENT_LEARNER_PROFILE && CURRENT_LEARNER_PROFILE.id==='GEFEN') || (window.apiSync && window.apiSync.user && (String(window.apiSync.user().username||'').toUpperCase()==='GEFEN' || String(window.apiSync.user().id||'').toUpperCase()==='GEFEN'));
   }catch(e){ return false; }
 }
+function gefenServerCompletion(){
+  try {
+    const u = (window.apiSync && typeof window.apiSync.user === 'function') ? window.apiSync.user() : null;
+    return (u && u.gefenUnit1Friends && typeof u.gefenUnit1Friends === 'object') ? u.gefenUnit1Friends : null;
+  } catch(e){ return null; }
+}
 function gefenUnit1CompletedSections(){
+  try {
+    const s = gefenServerCompletion();
+    if (s && Array.isArray(s.completedSections)) return s.completedSections.slice();
+  } catch(e){}
   try { return JSON.parse(localStorage.getItem('gefen_unit1_completed_sections')||'[]'); } catch(e) { return []; }
 }
 function gefenUnit1Complete(){
-  try { return localStorage.getItem('gefen_unit1_friends_complete') === '1' || (window.GEFEN_EXAM_PREP && gefenUnit1CompletedSections().length >= window.GEFEN_EXAM_PREP.sections.length); } catch(e) { return false; }
+  try {
+    const s = gefenServerCompletion();
+    if (s && s.complete === true) return true;
+    if (s && Array.isArray(s.completedSections) && window.GEFEN_EXAM_PREP && s.completedSections.length >= window.GEFEN_EXAM_PREP.sections.length) return true;
+  } catch(e){}
+  try { if (localStorage.getItem('gefen_unit1_friends_complete') === '1') return true; } catch(e){}
+  try { return !!(window.GEFEN_EXAM_PREP && gefenUnit1CompletedSections().length >= window.GEFEN_EXAM_PREP.sections.length); } catch(e){ return false; }
 }
 function renderGefenExamHomeCard(){
   return `<div class="card flat" style="margin:14px 0;border-color:rgba(236,72,153,.5);background:linear-gradient(135deg,rgba(236,72,153,.12),rgba(245,158,11,.08))">
@@ -15962,7 +15995,13 @@ document.addEventListener('click', function(e){
     if(!sec) return;
     try{ if(window.QS && window.QS.answered){ if(window.QS.correct === true) GEFEN_PREP.correct++; } }catch(e){}
     if(GEFEN_PREP.idx < sec.exercises.length-1){ GEFEN_PREP.idx++; render(); }
-    else { GEFEN_PREP.finished = true; try { const completed=gefenUnit1CompletedSections(); if(!completed.includes(GEFEN_PREP.sectionId)){ completed.push(GEFEN_PREP.sectionId); localStorage.setItem('gefen_unit1_completed_sections', JSON.stringify(completed)); } const d=window.GEFEN_EXAM_PREP; if(d && completed.length >= d.sections.length){ localStorage.setItem('gefen_unit1_friends_complete','1'); } } catch(e){} render(); }
+    else { GEFEN_PREP.finished = true; try { const completed=gefenUnit1CompletedSections(); if(!completed.includes(GEFEN_PREP.sectionId)){ completed.push(GEFEN_PREP.sectionId); } const d=window.GEFEN_EXAM_PREP; const complete = !!(d && completed.length >= d.sections.length); localStorage.setItem('gefen_unit1_completed_sections', JSON.stringify(completed)); if(complete){ localStorage.setItem('gefen_unit1_friends_complete','1'); } // persist server-side (and resume regular practice on completion)
+      try {
+        const u = (window.apiSync && typeof window.apiSync.user === 'function') ? window.apiSync.user() : null;
+        if (u) { u.gefenUnit1Friends = { completedSections: completed, complete: complete, updatedAt: new Date().toISOString() }; try { localStorage.setItem('auth_user', JSON.stringify(u)); } catch(e){} }
+      } catch(e){}
+      try { if (window.apiSync && typeof window.apiSync.isEnabled === 'function' && window.apiSync.isEnabled() && typeof window.apiSync.saveGefenExamPrep === 'function') { window.apiSync.saveGefenExamPrep({ completedSections: completed, complete: complete }).catch(()=>{}); } } catch(e){}
+    } catch(e){} render(); }
   }
 }, true);
 

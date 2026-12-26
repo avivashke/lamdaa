@@ -672,6 +672,11 @@
       ...(reportFrequency ? { reportFrequency } : {}),
     }),
   });
+  window.apiSync.gefenExamPrep = () => apiRequest('/student/gefen-exam-prep');
+  window.apiSync.saveGefenExamPrep = (payload) => apiRequest('/student/gefen-exam-prep', {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+  });
 
   window.apiInit = init;
   window.apiLoadProgress = load;

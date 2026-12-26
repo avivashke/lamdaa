@@ -3286,6 +3286,41 @@ export async function handleStudentGetParentPhones(req, res) {
   }
 }
 
+export async function handleStudentGetGefenExamPrep(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
+  try {
+    const record = (await getStudentRecord(caller.id)) || {};
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, gefenUnit1Friends: record.gefenUnit1Friends || null });
+  } catch (e) {
+    fail(res, e.status || 500, `טעינת התקדמות ההכנה נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleStudentSaveGefenExamPrep(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
+  try {
+    const record = (await getStudentRecord(caller.id)) || {};
+    const prev = record.gefenUnit1Friends && typeof record.gefenUnit1Friends === 'object' ? record.gefenUnit1Friends : {};
+    const rawSections = Array.isArray(req.body?.completedSections) ? req.body.completedSections : (Array.isArray(prev.completedSections) ? prev.completedSections : []);
+    const completedSections = Array.from(new Set(rawSections.map((s) => String(s).trim()).filter(Boolean))).slice(0, 64);
+    let complete = req.body?.complete === true || prev.complete === true;
+    if (!complete && completedSections.length >= 11) complete = true;
+    const nextRecord = { ...record, gefenUnit1Friends: { completedSections, complete, updatedAt: new Date().toISOString() } };
+    // Resume regular practice once the track is fully complete.
+    if (complete && nextRecord.exerciseDirective && nextRecord.exerciseDirective.mode === 'custom_prompt') {
+      nextRecord.exerciseDirective = null;
+    }
+    await setStudentRecord(caller.id, nextRecord);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, gefenUnit1Friends: nextRecord.gefenUnit1Friends });
+  } catch (e) {
+    fail(res, e.status || 500, `שמירת התקדמות ההכנה נכשלה: ${e.message}`);
+  }
+}
+
 export async function handleStudentSaveParentPhones(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
@@ -5273,6 +5308,7 @@ function effectiveStudent(student, account) {
     levelStage,
     moduleStage,
     ...(account?.exerciseDirective ? { exerciseDirective: account.exerciseDirective } : (student.exerciseDirective ? { exerciseDirective: student.exerciseDirective } : {})),
+    gefenUnit1Friends: account?.gefenUnit1Friends || student?.gefenUnit1Friends || null,
   };
 }
 
@@ -5670,6 +5706,7 @@ function learnerProfile(student) {
     learningLanguage: student.learningLanguage || 'English',
     assessmentResults: student.assessmentResults || null,
     exerciseDirective: student.exerciseDirective || null,
+    gefenUnit1Friends: student.gefenUnit1Friends || null,
   };
 }
 
@@ -7209,6 +7246,7 @@ export async function handleMe(req, res) {
     user: {
       ...learnerProfile(caller.student),
       impersonatedByAdmin: caller.impersonatedByAdmin,
+      gefenUnit1Friends: caller.account?.gefenUnit1Friends || null,
     },
     storage: caller.source,
   });
@@ -8687,6 +8725,8 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/auth/request-reset', handleStudentRequestReset);
   app.get('/api/student/parent-phones', handleStudentGetParentPhones);
   app.put('/api/student/parent-phones', handleStudentSaveParentPhones);
+  app.get('/api/student/gefen-exam-prep', handleStudentGetGefenExamPrep);
+  app.post('/api/student/gefen-exam-prep', handleStudentSaveGefenExamPrep);
   app.post('/api/auth/change-password', handleStudentChangePassword);
   app.post('/api/news/ingest', handleNewsIngest);
   app.get('/api/news/feed', handleNewsFeed);
