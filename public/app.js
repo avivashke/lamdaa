@@ -12124,7 +12124,11 @@ async function openNewsReader(a){
   const img0 = (a && a.image) || '';
   const byline = (a && (a.source?.name || a.source?.group || a.sourceId)) || '';
   const dateLabel = (a && (a.dateLabel || (a.date ? String(a.date).slice(0,10) : ''))) || '';
-  const cacheKey = 'news-reader:v3:'+ (a && a.id ? a.id : 'x');
+  // v4: v3 entries written by the pre-087050a reader can hold a cached TITLE
+  // (~100 chars) as the article BODY translation ('tb_<lang>'), persisted before
+  // the sanity check ran — every later open served it and failed identically.
+  // The version bump orphans those poisoned entries in every browser.
+  const cacheKey = 'news-reader:v4:'+ (a && a.id ? a.id : 'x');
   let cache = {}; try { cache = JSON.parse(localStorage.getItem(cacheKey)||'{}'); } catch(e){}
 
   const LANG_LABELS = {orig:'Original',en:'English',he:'Hebrew',fr:'French',es:'Spanish',ar:'Arabic (ammiya)',de:'German',ru:'Russian',it:'Italian',pt:'Portuguese',nl:'Dutch',pl:'Polish',tr:'Turkish',ja:'Japanese',ko:'Korean','zh-CN':'Chinese',hi:'Hindi',bn:'Bengali',th:'Thai',vi:'Vietnamese',id:'Indonesian',ms:'Malay',sv:'Swedish',no:'Norwegian',da:'Danish',fi:'Finnish',cs:'Czech',ro:'Romanian',hu:'Hungarian',el:'Greek',uk:'Ukrainian',fa:'Persian'};
@@ -12595,17 +12599,31 @@ async function openNewsReader(a){
           if (tt) { displayTitle = tt; cache[titleKey]=tt; try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){} }
         }
         const bodyKey = 'tb_'+selected;
+        const minBodyLen = plainText.length > 80 ? Math.max(40, Math.floor(plainText.length * 0.25)) : 0;
+        // Never trust a cached body that fails the sanity check (a stale or
+        // transient too-short value must self-heal by refetching, not stick).
+        if (cache[bodyKey] && String(cache[bodyKey]).trim().length < minBodyLen) {
+          delete cache[bodyKey];
+          delete cache[trCacheKey(selected, plainText)];
+          try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){}
+        }
         if (cache[bodyKey]) textForListen = cache[bodyKey];
         else {
           const tb = await fetchTranslation(plainText, selected, origLang);
           if (!tb) throw new Error('body-translation-empty');
-          textForListen = tb; cache[bodyKey]=tb; try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){}
+          textForListen = tb; // persisted only AFTER the sanity check below passes
         }
         if (!String(textForListen||'').trim()) textForListen = plainText;
         // Sanity: a translation that is far shorter than the source is probably broken.
-        if (plainText.length > 80 && String(textForListen||'').trim().length < Math.max(40, Math.floor(plainText.length * 0.25))) {
+        if (String(textForListen||'').trim().length < minBodyLen) {
+          // Purge both cache layers so the next open refetches instead of
+          // serving this bad value forever.
+          delete cache[bodyKey];
+          delete cache[trCacheKey(selected, plainText)];
+          try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){}
           throw new Error('translated-body-too-short');
         }
+        if (cache[bodyKey] !== textForListen) { cache[bodyKey]=textForListen; try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){} }
         // render translated as paragraphs
         const paras = String(textForListen).split(/\n{2,}/).map(b => '<p dir="auto">' + String(b).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>').join('');
         bodyHtmlToRender = '<div class="nr-body" dir="auto">' + (paras || ('<p>'+String(textForListen).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>')) + '</div>';
