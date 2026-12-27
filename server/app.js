@@ -5276,7 +5276,9 @@ export async function handleNewsArticle(req, res) {
       .replace(/<header[\s\S]*?<\/header>/gi, '')
       .replace(/<footer[\s\S]*?<\/footer>/gi, '')
       .replace(/<aside[\s\S]*?<\/aside>/gi, '')
-      .replace(/<form[\s\S]*?<\/form>/gi, '');
+      .replace(/<form[\s\S]*?<\/form>/gi, '')
+      .replace(/<button[\s\S]*?<\/button>/gi, '')
+      .replace(/<svg[\s\S]*?<\/svg>/gi, '');
     const images = [];
     const imgRe = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
     let im;
@@ -5292,6 +5294,18 @@ export async function handleNewsArticle(req, res) {
       const inner = bm[3];
       const text = cleanHtmlText(inner);
       if (!text || text.length < 3) continue;
+      // Drop page-chrome junk that leaks into the article container on some
+      // publishers (share bars, newsletter/follow widgets, attribute residue).
+      if (/(data-[a-z-]+\s*=|class\s*=|aria-label|alert\s*\(|catch\s*\(|console\.|add us as a preferred source|join the conversation|share this article)/i.test(text)) continue;
+      {
+        const low = text.toLowerCase();
+        const uiWords = ['facebook', 'reddit', 'pinterest', 'flipboard', 'newsletter', 'subscribe', 'sign up', 'follow us', 'copy link'];
+        let hits = 0;
+        for (const w of uiWords) if (low.includes(w)) hits++;
+        if (hits >= 3 && text.length < 400) continue;
+        const letters = (text.match(/\p{L}/gu) || []).length;
+        if (text.length > 40 && letters / text.length < 0.45) continue;
+      }
       if (tag.startsWith('h')) blocks.push('<' + tag + '>' + escapeHtml(text) + '</' + tag + '>');
       else if (tag === 'figure') {
         const imgm = inner.match(/<img[^>]+src=["']([^"']+)["']/i);
