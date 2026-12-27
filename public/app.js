@@ -16181,7 +16181,7 @@ document.addEventListener('click', function(e){
 /* ================= Baeri exam prep module ================= */
 function isBaeriStudent(){
   try{
-    return S.name==='בארי' || (CURRENT_LEARNER_PROFILE && CURRENT_LEARNER_PROFILE.id==='BAERI') || (window.apiSync && window.apiSync.user && (String(window.apiSync.user().username||'').toUpperCase()==='BAERI' || String(window.apiSync.user().id||'').toUpperCase()==='BAERI'));
+    return S.name==='בארי' || (CURRENT_LEARNER_PROFILE && (CURRENT_LEARNER_PROFILE.id==='BAERI' || CURRENT_LEARNER_PROFILE.id==='BARRY')) || (window.apiSync && window.apiSync.user && (['BAERI','BARRY'].includes(String(window.apiSync.user().username||'').toUpperCase()) || ['BAERI','BARRY'].includes(String(window.apiSync.user().id||'').toUpperCase())));
   }catch(e){ return false; }
 }
 function baeriServerCompletion(){
