@@ -21,7 +21,7 @@ jobs:
             echo "Missing NEWS_REFRESH_SECRET repo secret; skipping."
             exit 0
           fi
-          curl -sS -X POST "${url%/}/api/news/refresh" \
+          curl -sS -A "Mozilla/5.0" -X POST "${url%/}/api/news/refresh" \
             -H "x-news-ingest-secret: $NEWS_REFRESH_SECRET" \
             -H "Content-Type: application/json" \
             --max-time 60
