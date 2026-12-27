@@ -8103,7 +8103,7 @@ async function translateViaGemini(text, slCode, tlCode) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
     body: JSON.stringify({
-      model: process.env.TRANSLATE_MODEL || 'gemini-2.5-flash',
+      model: process.env.TRANSLATE_MODEL || 'gemini-3.5-flash-lite',
       messages: [
         { role: 'system', content: 'You are a translator. Return only the translated text. No quotes, no explanation.' + (isAr ? ' ' + AMMIYA_INSTRUCTION : '') },
         { role: 'user', content: 'Translate the following text to ' + (isAr ? 'Palestinian urban spoken Arabic (ammiya)' : langName) + '. Keep meaning and tone. Return only the translation.\n\n' + String(text || '').slice(0, 3500) }
