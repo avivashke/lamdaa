@@ -4875,6 +4875,55 @@ export async function handleNewsIngest(req, res) {
   }
 }
 
+// ---- Subscription full bodies (Haaretz / TheMarker) ----
+// Full article bodies extracted under Aviv's own subscription are POSTed
+// here by the extractor and stored keyed by BOTH the publisher URL and the
+// original feed URL (Google News links resolve to the publisher only in a
+// browser). handleNewsArticle serves a stored body ONLY to Aviv/admin;
+// everyone else keeps headline+excerpt, byte-identical to before.
+export async function handleNewsFullbody(req, res) {
+  if (!newsIngestAuthorized(req)) return fail(res, 401, 'סוד ingest שגוי');
+  try {
+    const body = req.body || {};
+    const url = String(body.url || '').trim();
+    const feedUrl = String(body.feedUrl || '').trim();
+    const title = String(body.title || '').trim();
+    const paras = (Array.isArray(body.body) ? body.body : []).map((b) => String(b || '').trim()).filter(Boolean);
+    if (!url && !feedUrl) return fail(res, 400, 'url required');
+    if (!paras.length) return fail(res, 400, 'body required');
+    const rec = { title, body: paras, fetchedAt: new Date().toISOString() };
+    const map = (await getAppSetting(NewsFeed.NEWS_FULLBODY_KEY)) || {};
+    if (url) map[url] = rec;
+    if (feedUrl) map[feedUrl] = rec;
+    // Keep the store bounded: drop the oldest records beyond 200 keys.
+    const keys = Object.keys(map);
+    if (keys.length > 200) {
+      keys.sort((a, b) => String(map[a]?.fetchedAt || '').localeCompare(String(map[b]?.fetchedAt || '')));
+      for (const k of keys.slice(0, keys.length - 200)) delete map[k];
+    }
+    await setAppSetting(NewsFeed.NEWS_FULLBODY_KEY, map);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, stored: [url, feedUrl].filter(Boolean), paragraphs: paras.length });
+  } catch (e) {
+    fail(res, e.status || 500, 'fullbody store failed: ' + e.message);
+  }
+}
+
+async function getStoredFullBody(url) {
+  try {
+    const map = (await getAppSetting(NewsFeed.NEWS_FULLBODY_KEY)) || {};
+    const rec = map[String(url || '').trim()];
+    if (rec && Array.isArray(rec.body) && rec.body.length) return rec;
+  } catch (e) {}
+  return null;
+}
+
+function fullBodyArticle(rec, url, excerpt) {
+  const textBlocks = (rec.body || []).map((b) => String(b || '').trim()).filter(Boolean);
+  const bodyHtml = textBlocks.map((t) => '<p>' + escapeHtml(t) + '</p>').join('\n');
+  return { title: rec.title || '', bodyHtml, textBlocks, images: [], excerpt: excerpt || (textBlocks[0] || '').slice(0, 300), url, fullBody: true };
+}
+
 export async function handleNewsFeed(req, res) {
   const deadline = new Promise((resolve) => setTimeout(() => resolve({ __timeout: true }), 10000));
   const work = (async () => {
@@ -5206,13 +5255,33 @@ export async function handleNewsArticle(req, res) {
         if (ogDesc) excerpt = cleanHtmlText(ogDesc[1]);
       }
     } catch (e) {}
+    // Aviv/admin only: a subscription full body stored under this feed URL
+    // (Google News links are keyed by their feedUrl) is served in full.
+    if (NewsFeed.isAvivOrAdmin(caller)) {
+      const rec = await getStoredFullBody(url);
+      if (rec) {
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({ ok: true, article: fullBodyArticle(rec, url, excerpt) });
+      }
+    }
     res.setHeader('Cache-Control', 'no-store');
     return res.json({ ok: true, article: { title, bodyHtml: '', textBlocks: [], images: [], excerpt, url, excerptOnly: true } });
   }
-  // Haaretz is headline/excerpt only (Aviv's standing rule): never extract a full body.
+  // Haaretz / TheMarker: never extract a full body server-side. Everyone gets
+  // headline+excerpt — EXCEPT Aviv/admin, who get a full body when one was
+  // stored from Aviv's own subscription via POST /api/news/fullbody
+  // (Aviv's directive, 27 Dec 2026, superseding the excerpt-only rule for
+  // his own account only; students stay excerpt-only).
   let articleHost = '';
   try { articleHost = new URL(url).hostname.toLowerCase(); } catch (e) {}
-  if (/(^|\.)haaretz\.(co\.il|com)$/.test(articleHost)) {
+  if (/(^|\.)(haaretz\.(co\.il|com)|themarker\.com)$/.test(articleHost)) {
+    if (NewsFeed.isAvivOrAdmin(caller)) {
+      const rec = await getStoredFullBody(url);
+      if (rec) {
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({ ok: true, article: fullBodyArticle(rec, url, '') });
+      }
+    }
     let title = '';
     let excerpt = '';
     try {
@@ -8966,6 +9035,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/student/gefen-exam-prep', handleStudentSaveGefenExamPrep);
   app.post('/api/auth/change-password', handleStudentChangePassword);
   app.post('/api/news/ingest', handleNewsIngest);
+  app.post('/api/news/fullbody', handleNewsFullbody);
   app.get('/api/news/feed', handleNewsFeed);
   app.get('/api/news/article', handleNewsArticle);
   app.post('/api/news/:id/read', handleNewsRead);

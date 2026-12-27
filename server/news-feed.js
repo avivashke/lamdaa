@@ -5,6 +5,7 @@ export const NEWS_FEED_KEY = 'news.feed.v1';
 export const NEWS_NOTIFY_KEY = 'news.notifications.v1';
 export const NEWS_INTERESTS_KEY = 'news.interests.v1';
 export const NEWS_SOURCES_KEY = 'news.sources.v1';
+export const NEWS_FULLBODY_KEY = 'news.fullbody.v1';
 export const NEWS_INGEST_SECRET_ENV = 'NEWS_INGEST_SECRET';
 
 function decodeEntities(s) {
@@ -155,6 +156,7 @@ export const DEFAULT_SOURCES = [
   { id:'google-news-topics', name:'Google News (topics)', platform:'news', url:'https://news.google.com', feedUrl:'__GOOGLE_NEWS_TOPICS__', topics:['animals','biology','psychology','longevity','pop-science','archaeology','history','science'], language:'en', paywall:'mixed', fetchMode:'rss', status:'working', notes:'Google News RSS (Israel edition). Query is built from saved interests; rolling cache only.' },
   { id:'google-news-il-he', name:'Google News Israel (עברית)', platform:'news', url:'https://news.google.com', feedUrl:'https://news.google.com/rss?hl=iw&gl=IL&ceid=IL:he', topics:['israel','science','culture'], language:'he', paywall:'mixed', fetchMode:'rss', status:'working', notes:'Google News Israel edition (Hebrew), rolling cache only.' },
   { id:'haaretz-headlines', name:'Haaretz Headlines (Google News)', platform:'press', url:'https://www.haaretz.com', feedUrl:'https://news.google.com/rss/search?q=site:haaretz.com+when:7d&hl=en&gl=US&ceid=US:en', topics:['politics','culture'], language:'en', paywall:'subscription', fetchMode:'rss', status:'headlines-only', notes:'Headlines/links only via Google News (backup).' },
+  { id:'themarker-headlines', name:'TheMarker Headlines (Google News)', platform:'press', url:'https://www.themarker.com', feedUrl:'https://news.google.com/rss/search?q=site:themarker.com+when:7d&hl=iw&gl=IL&ceid=IL:he', topics:['economy','markets','israel'], language:'he', paywall:'subscription', fetchMode:'rss', status:'headlines-only', notes:'No native RSS (verified 404s) — headlines via Google News, like haaretz-headlines. Full text only from Aviv\u2019s subscription via /api/news/fullbody, served to Aviv/admin only.' },
   { id:'x-twitter', name:'X (Twitter)', platform:'x', url:'https://x.com', feedUrl:'', topics:['animals','nature','history','technology','science'], language:'en', paywall:'free', fetchMode:'connected-api', status:'blocked-pending-connection', notes:'X free API cannot read timelines/search. Working via share-in/export-in path; one-time Aviv action: connect X read access (free tier) to enable automatic scan.' },
 ];
 
