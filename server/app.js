@@ -1084,6 +1084,16 @@ export async function resolveCaller(authorization) {
   };
 }
 
+// Gate for AI endpoints that spend the owner's provider keys: a valid
+// session (student token via resolveCaller, or an admin token) is required.
+// Without this, /api/ai/translate-* acted as a free public proxy for the key.
+export async function requireAiSession(req, res, message) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (caller || adminTokenIsValid(req.headers.authorization)) return true;
+  fail(res, 401, message);
+  return false;
+}
+
 /* ------------------------------------------------------------------ */
 /* Shared handlers                                                     */
 /* ------------------------------------------------------------------ */
@@ -7915,6 +7925,7 @@ export async function handleGeminiChat(req, res) {
 }
 
 export async function handleTranslateWord(req, res) {
+  if (!(await requireAiSession(req, res, 'יש להתחבר כדי להשתמש בתרגום'))) return;
   const word = String(req.body?.word || '').trim();
   const targetLang = String(req.body?.targetLang || 'he').trim();
   const sourceLang = String(req.body?.sourceLang || '').trim();
@@ -8118,6 +8129,7 @@ async function transliterateViaGemini(text, sourceLang) {
 }
 
 export async function handleTransliterateText(req, res) {
+  if (!(await requireAiSession(req, res, 'יש להתחבר כדי להשתמש בתעתיק'))) return;
   const text = String(req.body?.text || '').trim();
   const sourceLang = String(req.body?.sourceLang || 'English').trim();
   if (!text) return fail(res, 400, 'Missing text');
@@ -8183,6 +8195,7 @@ async function translateViaGemini(text, slCode, tlCode) {
 }
 
 export async function handleTranslateText(req, res) {
+  if (!(await requireAiSession(req, res, 'יש להתחבר כדי להשתמש בתרגום'))) return;
   const text = String(req.body?.text || '').trim();
   const targetLang = String(req.body?.targetLang || 'he').trim();
   const sourceLang = String(req.body?.sourceLang || 'auto').trim();

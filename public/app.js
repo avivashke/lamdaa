@@ -16386,11 +16386,12 @@ async function translateVocabWord(word){
   if (VOCAB_TRANSLATION_CACHE.has(cacheKey)) return VOCAB_TRANSLATION_CACHE.get(cacheKey);
 
   const request = (async () => {
-    // 1. Try public translate-word endpoint (AI + Google Translate resilient fallback)
+    // 1. Try translate-word endpoint (login-gated; AI + Google Translate resilient fallback)
     try {
+      const authToken = (function(){ try { return localStorage.getItem('auth_token')||''; } catch(e){ return ''; } })();
       const res = await fetch('/api/ai/translate-word', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(authToken ? { 'Authorization': 'Bearer ' + authToken } : {}) },
         body: JSON.stringify({ word: cleanWord, targetLang: CURRENT_UI_LANGUAGE, sourceLang }),
       });
       if (res.ok) {
