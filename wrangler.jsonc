@@ -16,6 +16,7 @@
   "vars": {
     "AI_PROXY_URL": "https://gefen-ai.avivashke95.workers.dev",
     "ADMIN_DISPLAY_NAME": "אביב",
+    "ADMIN_GOOGLE_EMAILS": "avivashke95@gmail.com",
     "NODE_ENV": "production"
   }
   ,

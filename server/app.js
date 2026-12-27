@@ -1963,6 +1963,58 @@ async function verifyGoogleIdToken(idToken) {
   return { email: String(data.email || '').toLowerCase().trim(), name: String(data.name || ''), sub: String(data.sub || '') };
 }
 
+function googleAdminEmailList() {
+  return String(process.env.ADMIN_GOOGLE_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
+}
+
+// Persist a verified Google sub onto a student record that matched by email
+// only, so future sign-ins resolve by the strong immutable identifier. Never
+// overwrites a different stored sub.
+async function healStudentGoogleSub(base, account, g) {
+  if (!g.sub) return account;
+  if (String(account?.googleSub || '').trim()) return account;
+  const next = { ...account, googleSub: g.sub, googleEmail: g.email, email: account.email || g.email };
+  await setStudentRecord(base.key, next);
+  return next;
+}
+
+// Persist a verified Google sub into the admin link record when it matched by
+// email only. With createIfMissing, a configured admin email that signs in
+// with Google creates its link record on the spot.
+async function healAdminGoogleSub(g, { createIfMissing = false } = {}) {
+  const link = await adminGoogleLink();
+  if (link) {
+    const storedSub = String(link.googleSub || '').trim();
+    const emailMatches = String(link.googleEmail || '').toLowerCase() === g.email;
+    if (!storedSub && emailMatches && g.sub) {
+      await saveAdminGoogleLink({ ...link, googleSub: g.sub, googleEmail: g.email });
+    }
+    return link;
+  }
+  if (createIfMissing && g.sub) {
+    const created = { googleSub: g.sub, googleEmail: g.email, linkedAt: new Date().toISOString() };
+    await saveAdminGoogleLink(created);
+    return created;
+  }
+  return null;
+}
+
+// The merged admin session: admin rights + the linked student account
+// (ADMIN_LINKED_STUDENT_KEY) in one payload — one Google identity, one entity.
+async function googleAdminSessionPayload(g) {
+  const linkedKey = adminLinkedStudentKey();
+  let linkedStudent = null;
+  if (linkedKey) {
+    const base = await findStudentByKey(linkedKey);
+    if (base) { const account = await getStudentRecord(base.key); linkedStudent = learnerProfile(effectiveStudent(base, account || {})); }
+  }
+  return {
+    token: signAdminToken(),
+    user: { username: process.env.ADMIN_USERNAME || 'admin', displayName: process.env.ADMIN_DISPLAY_NAME?.trim() || 'אביב', gender: 'male', role: 'admin', isAdmin: true, email: g.email, ...(linkedStudent ? { linkedStudentKey: linkedKey, student: linkedStudent } : {}) },
+    provider: 'google',
+  };
+}
+
 export async function handleGoogleAuth(req, res) {
   try {
     requireAuthSecret();
@@ -1970,45 +2022,64 @@ export async function handleGoogleAuth(req, res) {
     if (!credential) return fail(res, 400, 'Missing Google credential');
     const g = await verifyGoogleIdToken(credential);
 
-    // Student-first: allows the same Google email to be linked to both teacher and student.
+    // Resolve the Google identity against every student record in two passes:
+    // the immutable Google sub first, then the stored email. If the passes
+    // point at different students, the identity is in conflict — never merge
+    // or pick one silently.
     const students = await getAllStudents();
+    let bySub = null, byEmail = null;
     for (const base of students) {
       const account = await getStudentRecord(base.key);
-      const storedSub = String(account?.googleSub || '').trim();
-      const email = String(account?.email || account?.googleEmail || '').toLowerCase().trim();
-      if ((storedSub && storedSub === g.sub) || (email && email === g.email)) {
-        const authVersion = Number(account.authVersion) || 0;
-        res.setHeader('Cache-Control', 'no-store');
-        return res.json({
-          token: signToken(base.key, authVersion),
-          user: learnerProfile(effectiveStudent(base, account || {})),
-          storage: activeStorage(),
-          provider: 'google',
-        });
-      }
+      if (!account) continue;
+      const storedSub = String(account.googleSub || '').trim();
+      const email = String(account.email || account.googleEmail || '').toLowerCase().trim();
+      if (!bySub && storedSub && storedSub === g.sub) bySub = { base, account };
+      if (!byEmail && email && email === g.email) byEmail = { base, account };
     }
-
-    // Admin by configured emails (fallback when no student link exists)
-    const adminEmails = String(process.env.ADMIN_GOOGLE_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
-    if (adminEmails.includes(g.email)) {
-      const linkedKey = adminLinkedStudentKey();
-      let linkedStudent = null;
-      if (linkedKey) {
-        const base = await findStudentByKey(linkedKey);
-        if (base) { const account = await getStudentRecord(base.key); linkedStudent = learnerProfile(effectiveStudent(base, account || {})); }
-      }
+    if (bySub && byEmail && bySub.base.key !== byEmail.base.key) {
+      return fail(res, 409, 'This Google account conflicts with two different Lomda accounts. Ask your teacher to resolve it — no accounts were merged.');
+    }
+    const match = bySub || byEmail;
+    if (match) {
+      const healed = await healStudentGoogleSub(match.base, match.account, g);
+      const authVersion = Number(healed.authVersion) || 0;
       res.setHeader('Cache-Control', 'no-store');
       return res.json({
-        token: signAdminToken(),
-        user: { username: process.env.ADMIN_USERNAME || 'admin', displayName: process.env.ADMIN_DISPLAY_NAME?.trim() || 'אביב', gender: 'male', role: 'admin', isAdmin: true, email: g.email, ...(linkedStudent ? { linkedStudentKey: linkedKey, student: linkedStudent } : {}) },
+        token: signToken(match.base.key, authVersion),
+        user: learnerProfile(effectiveStudent(match.base, healed || {})),
+        storage: activeStorage(),
         provider: 'google',
       });
+    }
+
+    // Unified admin identity: the teacher's Google account also signs in from
+    // the main login, resolving to the merged admin session (admin rights +
+    // linked student) instead of a dead end.
+    const adminEmails = googleAdminEmailList();
+    const link = await adminGoogleLink();
+    const linkMatches = !!(link && ((link.googleSub && link.googleSub === g.sub) || (link.googleEmail && String(link.googleEmail).toLowerCase() === g.email)));
+    if (adminEmails.includes(g.email) || linkMatches) {
+      await healAdminGoogleSub(g, { createIfMissing: adminEmails.includes(g.email) });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json(await googleAdminSessionPayload(g));
     }
 
     return fail(res, 404, 'No Lomda account is linked to this Google email (' + g.email + '). Sign in with password first, then link Google in settings.');
   } catch (e) {
     return fail(res, e.status || 500, e.message || 'Google sign-in failed');
   }
+}
+async function findStudentByGoogleEmail(email, excludeKey) {
+  const norm = String(email || '').toLowerCase().trim();
+  if (!norm) return null;
+  const students = await getAllStudents();
+  for (const base of students) {
+    if (excludeKey && base.key === excludeKey) continue;
+    const account = await getStudentRecord(base.key);
+    const stored = String(account?.googleEmail || account?.email || '').toLowerCase().trim();
+    if (stored && stored === norm) return { base, account };
+  }
+  return null;
 }
 async function findStudentByGoogleSub(sub, excludeKey) {
   if (!sub) return null;
@@ -2040,18 +2111,9 @@ export async function handleGoogleAuthAdmin(req, res) {
     if (!linkedByEmail && !linkedByRecord) {
       return fail(res, 404, 'No Lomda teacher account is linked to this Google email (' + g.email + '). Sign in with password first, then link Google in admin settings.');
     }
-    const linkedKey = adminLinkedStudentKey();
-    let linkedStudent = null;
-    if (linkedKey) {
-      const base = await findStudentByKey(linkedKey);
-      if (base) { const account = await getStudentRecord(base.key); linkedStudent = learnerProfile(effectiveStudent(base, account || {})); }
-    }
+    await healAdminGoogleSub(g, { createIfMissing: linkedByEmail });
     res.setHeader('Cache-Control', 'no-store');
-    return res.json({
-      token: signAdminToken(),
-      user: { username: process.env.ADMIN_USERNAME || 'admin', displayName: process.env.ADMIN_DISPLAY_NAME?.trim() || 'אביב', gender: 'male', role: 'admin', isAdmin: true, email: g.email, ...(linkedStudent ? { linkedStudentKey: linkedKey, student: linkedStudent } : {}) },
-      provider: 'google',
-    });
+    return res.json(await googleAdminSessionPayload(g));
   } catch (e) { return fail(res, e.status || 500, e.message || 'Google sign-in failed'); }
 }
 
@@ -2065,7 +2127,14 @@ export async function handleStudentLinkGoogle(req, res) {
     const g = await verifyGoogleIdToken(credential);
     const existing = await findStudentByGoogleSub(g.sub, caller.id);
     if (existing) return fail(res, 409, 'This Google account is already linked to another Lomda student account (' + existing.username + '). Unlink it there first.');
+    const emailClaim = await findStudentByGoogleEmail(g.email, caller.id);
+    if (emailClaim && String(emailClaim.account?.googleSub || '').trim() && String(emailClaim.account.googleSub).trim() !== g.sub) {
+      return fail(res, 409, 'This Google email is already linked to a different Google account on another Lomda student account (' + emailClaim.base.username + '). Unlink it there first.');
+    }
     const record = await getStudentRecord(caller.id) || {};
+    if (record.googleSub && record.googleSub !== g.sub) {
+      return fail(res, 409, 'A different Google account is already linked to this Lomda account. Unlink it first, then link the new one.');
+    }
     await setStudentRecord(caller.id, { ...record, googleSub: g.sub, googleEmail: g.email, email: record.email || g.email });
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, email: g.email, linked: true });
