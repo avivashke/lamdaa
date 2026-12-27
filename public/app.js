@@ -6207,6 +6207,60 @@ function initCloudSync(){
         }).catch(()=>{});
       }
     } catch(e){}
+    try {
+      if (window.apiSync.isEnabled() && typeof window.apiSync.baeriQuizPrep === 'function') {
+        window.apiSync.baeriQuizPrep().then((res) => {
+          try {
+            const s = res && res.baeriQuizPrep;
+            if (s && typeof s === 'object') {
+              const local = (() => { try { return JSON.parse(localStorage.getItem('baeri_quiz_completed_sections')||'[]'); } catch(e){ return []; } })();
+              const merged = Array.from(new Set([...(Array.isArray(s.completedSections)?s.completedSections:[]), ...(Array.isArray(local)?local:[])].map(String)));
+              const complete = s.complete === true || (window.BAERI_EXAM_PREP && merged.length >= window.BAERI_EXAM_PREP.sections.length);
+              localStorage.setItem('baeri_quiz_completed_sections', JSON.stringify(merged));
+              if (complete) localStorage.setItem('baeri_quiz_complete', '1');
+              const mergedState = { completedSections: merged, complete: complete, updatedAt: new Date().toISOString() };
+              const u = window.apiSync.user();
+              if (u) { u.baeriQuizPrep = mergedState; try { localStorage.setItem('auth_user', JSON.stringify(u)); } catch(e){} }
+              try {
+                const serverSecs = Array.isArray(s.completedSections) ? s.completedSections.map(String).sort().join(',') : '';
+                const mergedSecs = merged.slice().sort().join(',');
+                if (mergedSecs !== serverSecs || complete !== (s.complete === true)) {
+                  if (typeof window.apiSync.saveBaeriQuizPrep === 'function') window.apiSync.saveBaeriQuizPrep({ completedSections: merged, complete: complete }).catch(()=>{});
+                }
+              } catch(e){}
+              if (typeof isBaeriStudent === 'function' && isBaeriStudent()) render();
+            }
+          } catch(e){}
+        }).catch(()=>{});
+      }
+    } catch(e){}
+    try {
+      if (window.apiSync.isEnabled() && typeof window.apiSync.shakedExamPrep === 'function') {
+        window.apiSync.shakedExamPrep().then((res) => {
+          try {
+            const s = res && res.shakedExamPrep;
+            if (s && typeof s === 'object') {
+              const local = (() => { try { return JSON.parse(localStorage.getItem('shaked_exam_completed_sections')||'[]'); } catch(e){ return []; } })();
+              const merged = Array.from(new Set([...(Array.isArray(s.completedSections)?s.completedSections:[]), ...(Array.isArray(local)?local:[])].map(String)));
+              const complete = s.complete === true || (window.SHAKED_EXAM_PREP && merged.length >= window.SHAKED_EXAM_PREP.sections.length);
+              localStorage.setItem('shaked_exam_completed_sections', JSON.stringify(merged));
+              if (complete) localStorage.setItem('shaked_exam_complete', '1');
+              const mergedState = { completedSections: merged, complete: complete, updatedAt: new Date().toISOString() };
+              const u = window.apiSync.user();
+              if (u) { u.shakedExamPrep = mergedState; try { localStorage.setItem('auth_user', JSON.stringify(u)); } catch(e){} }
+              try {
+                const serverSecs = Array.isArray(s.completedSections) ? s.completedSections.map(String).sort().join(',') : '';
+                const mergedSecs = merged.slice().sort().join(',');
+                if (mergedSecs !== serverSecs || complete !== (s.complete === true)) {
+                  if (typeof window.apiSync.saveShakedExamPrep === 'function') window.apiSync.saveShakedExamPrep({ completedSections: merged, complete: complete }).catch(()=>{});
+                }
+              } catch(e){}
+              if (typeof isShakedStudent === 'function' && isShakedStudent()) render();
+            }
+          } catch(e){}
+        }).catch(()=>{});
+      }
+    } catch(e){}
   }).catch(()=>{});
 }
 function markActive(){
@@ -9088,7 +9142,7 @@ function pageHome(){
     </div>` : ''}
     ${ds.due?`<button type="button" class="duo-due" data-go="#/review">🔁 <b>${ds.due}</b> ${ds.due===1?'מילה מחכה':'מילים מחכות'} לחזרה חכמה <span aria-hidden="true">→</span></button>`:''}
     ${isGefenStudent() && !gefenUnit1Complete() ? `<div class="card flat" style="margin:0 0 12px;border-color:rgba(236,72,153,.6);background:linear-gradient(135deg,rgba(236,72,153,.18),rgba(245,158,11,.12))"><b>📝 הכנה למבחן Unit 1 \"Friends\" — התרגול הראשי</b><div class="tiny muted" style="margin-top:4px">התרגול הרגיל מושהה עד סיום המסלול · ${GEFEN_PREP_TOTAL()} תרגילים · ${gefenUnit1CompletedSections().length}/${window.GEFEN_EXAM_PREP?window.GEFEN_EXAM_PREP.sections.length:0} פרקים הושלמו</div></div>` : ''}
-    ${isHadarStudent()?renderHadarExamHomeCard():''}${isMaayanStudent()?renderMaayanExamHomeCard():''}${isGefenStudent()?renderGefenExamHomeCard():''}
+    ${isHadarStudent()?renderHadarExamHomeCard():''}${isMaayanStudent()?renderMaayanExamHomeCard():''}${isGefenStudent()?renderGefenExamHomeCard():''}${isBaeriStudent()?renderBaeriExamHomeCard():''}${isShakedStudent()?renderShakedExamHomeCard():''}
     ${renderHomeLanguagesStrip()}
     <div class="duo-top">
       <div>
@@ -16124,6 +16178,382 @@ document.addEventListener('click', function(e){
   }
 }, true);
 
+/* ================= Baeri exam prep module ================= */
+function isBaeriStudent(){
+  try{
+    return S.name==='בארי' || (CURRENT_LEARNER_PROFILE && CURRENT_LEARNER_PROFILE.id==='BAERI') || (window.apiSync && window.apiSync.user && (String(window.apiSync.user().username||'').toUpperCase()==='BAERI' || String(window.apiSync.user().id||'').toUpperCase()==='BAERI'));
+  }catch(e){ return false; }
+}
+function baeriServerCompletion(){
+  try {
+    const u = (window.apiSync && typeof window.apiSync.user === 'function') ? window.apiSync.user() : null;
+    return (u && u.baeriQuizPrep && typeof u.baeriQuizPrep === 'object') ? u.baeriQuizPrep : null;
+  } catch(e){ return null; }
+}
+function baeriQuizCompletedSections(){
+  const out = new Set();
+  try {
+    const s = baeriServerCompletion();
+    if (s && Array.isArray(s.completedSections)) s.completedSections.forEach(x => out.add(String(x)));
+  } catch(e){}
+  try {
+    const ls = JSON.parse(localStorage.getItem('baeri_quiz_completed_sections')||'[]');
+    if (Array.isArray(ls)) ls.forEach(x => out.add(String(x)));
+  } catch(e){}
+  return Array.from(out);
+}
+function baeriQuizComplete(){
+  try {
+    const s = baeriServerCompletion();
+    if (s && s.complete === true) return true;
+    if (s && Array.isArray(s.completedSections) && window.BAERI_EXAM_PREP && s.completedSections.length >= window.BAERI_EXAM_PREP.sections.length) return true;
+  } catch(e){}
+  try { if (localStorage.getItem('baeri_quiz_complete') === '1') return true; } catch(e){}
+  try { return !!(window.BAERI_EXAM_PREP && baeriQuizCompletedSections().length >= window.BAERI_EXAM_PREP.sections.length); } catch(e){ return false; }
+}
+function renderBaeriExamHomeCard(){
+  return `<div class="card flat" style="margin:14px 0;border-color:rgba(236,72,153,.5);background:linear-gradient(135deg,rgba(236,72,153,.12),rgba(245,158,11,.08))">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <b class="small">📝 הכנה למבדק באנגלית — 28.12.2026</b>
+        <div class="tiny muted" style="margin-top:3px">הכנה ממוקדת למבדק: 20 פעלים חריגים בעבר — צורות עבר, פירושים, משפטים, שלילה ושאלות. ${BAERI_PREP_TOTAL()} תרגילים + מבחן דמה.</div>
+      </div>
+      <button type="button" class="btn primary" data-go="#/baeri-exam">▶ התחל הכנה</button>
+    </div>
+  </div>`;
+}
+function BAERI_PREP_TOTAL(){ try{ return (window.BAERI_EXAM_PREP && window.BAERI_EXAM_PREP.totalExercises) || 0; }catch(e){return 0;} }
+let BAERI_PREP = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false };
+function baeriPrepReset(){ BAERI_PREP = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false }; }
+function pageBaeriExamPrep(){
+  if(!isBaeriStudent()){
+    return `<div class="page"><div class="card"><h3>המודול הזה זמין רק לבארי</h3><p class="small muted">This page is for Baeri only.</p><button class="btn ghost" data-go="#/home">לבית</button></div></div>`;
+  }
+  const data = window.BAERI_EXAM_PREP;
+  if(!data){ return `<div class="page"><div class="card"><h3>המודול לא נטען</h3><p class="small muted">רענן את הדף.</p><button class="btn ghost" data-go="#/home">לבית</button></div></div>`; }
+  const st = BAERI_PREP;
+  if(!st.sectionId){
+    const secs = data.sections.map(s=>`
+      <div class="card" style="margin:8px 0;padding:12px">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <b>${s.titleHe}</b>
+            <div class="tiny muted">${s.descHe} · ${s.exercises.length} תרגילים</div>
+          </div>
+          <button class="btn xs primary" data-act="baeri-section" data-sec="${s.id}">▶ התחל</button>
+        </div>
+      </div>`).join('');
+    const vocabTable = data.words.map(w=>`<tr><td dir="ltr" style="font-weight:700">${w.en}</td><td>${w.he}</td><td>${w.posHe}</td><td dir="ltr" class="tiny">${w.ex}</td></tr>`).join('');
+    const summary = (data.studySummary.points||[]).map(p=>`<li>${p}</li>`).join('');
+    return `<div class="page">
+      <div class="page-head"><button class="back" data-go="#/home">→</button><div><h1 class="page-title">📝 הכנה למבדק באנגלית — 28.12.2026</h1><div class="tiny muted">בארי · ${data.totalExercises} תרגילים + ${data.mockCount} שאלות מבחן דמה</div></div></div>
+      <div class="card flat" style="margin-bottom:12px">
+        <b>סיכום: ${data.studySummary.titleHe}</b>
+        <ul style="margin:6px 0 0 0;padding-inline-start:20px;line-height:1.7">${summary}</ul>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <b>אוצר מילים לתרגול</b>
+        <div style="overflow:auto;margin-top:8px">
+          <table style="width:100%;border-collapse:collapse;font-size:.9rem">
+            <thead><tr><th style="text-align:left;padding:4px">English</th><th style="text-align:right;padding:4px">עברית</th><th style="text-align:right;padding:4px">חלק דיבר</th><th style="text-align:left;padding:4px">Example</th></tr></thead>
+            <tbody>${vocabTable}</tbody>
+          </table>
+        </div>
+        </div>
+      <h3 style="margin:12px 0 6px">בחר נושא לתרגול</h3>
+      ${secs}
+    </div>`;
+  }
+  const sec = data.sections.find(s=>s.id===st.sectionId);
+  if(!sec){ baeriPrepReset(); return pageBaeriExamPrep(); }
+  const ex = sec.exercises[st.idx];
+  const isMock = !!sec.isMock;
+  if(st.finished){
+    const score = st.total? Math.round((st.correct/st.total)*100) : 0;
+    return `<div class="page">
+      <div class="page-head"><button class="back" data-go="#/baeri-exam" data-act="baeri-back">→</button><div><h1 class="page-title">${sec.titleHe}</h1></div></div>
+      <div class="card result-hero" style="text-align:center">
+        <div style="font-size:2.4rem">${score>=80?'🏆':score>=60?'🎯':'🌱'}</div>
+        <div class="result-score">${score}</div>
+        <h2>${score>=80?'מצוין!':score>=60?'עבודה טובה':'בסיס טוב – ממשיכים'}</h2>
+        <p class="muted small">${st.correct} מתוך ${st.total} נכונות.</p>
+        <div class="row" style="justify-content:center;margin-top:14px;gap:8px">
+          <button class="btn primary" data-act="baeri-retry">🔁 נסה שוב</button>
+          <button class="btn ghost" data-go="#/baeri-exam" data-act="baeri-back">📋 חזרה לרשימה</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  const progress = `${st.idx+1} מתוך ${sec.exercises.length}`;
+  return `<div class="page">
+    <div class="page-head"><button class="back" data-go="#/baeri-exam" data-act="baeri-back">→</button><div><h1 class="page-title" style="font-size:1.1rem">${sec.titleHe}</h1><div class="tiny muted">${progress}${isMock?' · מבחן דמה':''}</div></div>
+      ${isMock?`<span class="tag lime" style="margin-inline-start:auto">${st.correct} נכונות</span>`:''}</div>
+    <div id="baeri-ex-host"></div>
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+      <button class="btn sm ghost" data-act="baeri-prev" ${st.idx===0?'disabled':''}>← הקודם</button>
+      <button class="btn sm primary" data-act="baeri-next">הבא →</button>
+      ${isMock?'':`<button class="btn sm ghost" data-act="baeri-back">סיום</button>`}
+    </div>
+  </div>`;
+}
+function mountBaeriExamPrep(){
+  const st = BAERI_PREP;
+  const data = window.BAERI_EXAM_PREP;
+  if(!data || st.sectionId===null || st.finished) return;
+  const sec = data.sections.find(s=>s.id===st.sectionId);
+  if(!sec) return;
+  const host = document.getElementById('baeri-ex-host');
+  if(!host) return;
+  const ex = sec.exercises[st.idx];
+  if(!ex) return;
+  const isMock = !!sec.isMock;
+  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length };
+  mountExercise(host, ex, ctx);
+}
+document.addEventListener('click', function(e){
+  const t = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  if(!t) return;
+  const act = t.getAttribute('data-act');
+  if(act==='baeri-section'){
+    const sec = t.getAttribute('data-sec');
+    BAERI_PREP.sectionId = sec;
+    BAERI_PREP.idx = 0;
+    BAERI_PREP.correct = 0;
+    BAERI_PREP.total = 0;
+    BAERI_PREP.finished = false;
+    const d = window.BAERI_EXAM_PREP;
+    const s = d.sections.find(x=>x.id===sec);
+    BAERI_PREP.total = s ? s.exercises.length : 0;
+    BAERI_PREP.mock = !!(s && s.isMock);
+    render();
+  }
+  if(act==='baeri-back'){ baeriPrepReset(); render(); }
+  if(act==='baeri-retry'){ BAERI_PREP.idx=0; BAERI_PREP.correct=0; BAERI_PREP.finished=false; render(); }
+  if(act==='baeri-prev'){ if(BAERI_PREP.idx>0){ BAERI_PREP.idx--; render(); } }
+  if(act==='baeri-next'){
+    const d = window.BAERI_EXAM_PREP;
+    const sec = d.sections.find(s=>s.id===BAERI_PREP.sectionId);
+    if(!sec) return;
+    try{ if(window.QS && window.QS.answered){ if(window.QS.correct === true) BAERI_PREP.correct++; } }catch(e){}
+    if(BAERI_PREP.idx < sec.exercises.length-1){ BAERI_PREP.idx++; render(); }
+    else { BAERI_PREP.finished = true; try { const completed=baeriQuizCompletedSections(); if(!completed.includes(BAERI_PREP.sectionId)){ completed.push(BAERI_PREP.sectionId); } const d=window.BAERI_EXAM_PREP; const complete = !!(d && completed.length >= d.sections.length); localStorage.setItem('baeri_quiz_completed_sections', JSON.stringify(completed)); if(complete){ localStorage.setItem('baeri_quiz_complete','1'); } // persist server-side (and resume regular practice on completion)
+      try {
+        const u = (window.apiSync && typeof window.apiSync.user === 'function') ? window.apiSync.user() : null;
+        if (u) { u.baeriQuizPrep = { completedSections: completed, complete: complete, updatedAt: new Date().toISOString() }; try { localStorage.setItem('auth_user', JSON.stringify(u)); } catch(e){} }
+      } catch(e){}
+      try { if (window.apiSync && typeof window.apiSync.isEnabled === 'function' && window.apiSync.isEnabled() && typeof window.apiSync.saveBaeriQuizPrep === 'function') { window.apiSync.saveBaeriQuizPrep({ completedSections: completed, complete: complete }).catch(()=>{}); } } catch(e){}
+    } catch(e){} render(); }
+  }
+}, true);
+
+function maybeShowBaeriExamPopup(){
+  try{
+    if(!isBaeriStudent()) return;
+    const today = new Date().toISOString().slice(0,10);
+    if(today > '2026-12-28') return;
+    if(window.__baeriExamPopupShown) return;
+    window.__baeriExamPopupShown = true;
+    const total = BAERI_PREP_TOTAL();
+    openModal(`<div style="text-align:center">
+      <div style="font-size:2.2rem;margin-bottom:6px">📝</div>
+      <h2 style="margin:0 0 6px">הכנה למבדק באנגלית — 28.12</h2>
+      <p class="small muted" style="margin:0 0 14px">בארי, המבדק מחר! זו הכנה ממוקדת על 20 פעלים חריגים בעבר: צורות עבר, פירושים, משפטים, שלילה ושאלות — ${total} תרגילים + מבחן דמה.</p>
+      <div class="row" style="gap:8px;justify-content:center;flex-wrap:wrap">
+        <button type="button" class="btn primary" data-go="#/baeri-exam" data-close>▶ בוא נתחיל</button>
+        <button type="button" class="btn ghost" data-close>אחר כך</button>
+      </div>
+    </div>`);
+  }catch(e){ console.warn('baeri popup', e); }
+}
+
+/* ================= Shaked exam prep module ================= */
+function isShakedStudent(){
+  try{
+    return S.name==='שקד' || (CURRENT_LEARNER_PROFILE && CURRENT_LEARNER_PROFILE.id==='SHAKED') || (window.apiSync && window.apiSync.user && (String(window.apiSync.user().username||'').toUpperCase()==='SHAKED' || String(window.apiSync.user().id||'').toUpperCase()==='SHAKED'));
+  }catch(e){ return false; }
+}
+function shakedServerCompletion(){
+  try {
+    const u = (window.apiSync && typeof window.apiSync.user === 'function') ? window.apiSync.user() : null;
+    return (u && u.shakedExamPrep && typeof u.shakedExamPrep === 'object') ? u.shakedExamPrep : null;
+  } catch(e){ return null; }
+}
+function shakedExamCompletedSections(){
+  const out = new Set();
+  try {
+    const s = shakedServerCompletion();
+    if (s && Array.isArray(s.completedSections)) s.completedSections.forEach(x => out.add(String(x)));
+  } catch(e){}
+  try {
+    const ls = JSON.parse(localStorage.getItem('shaked_exam_completed_sections')||'[]');
+    if (Array.isArray(ls)) ls.forEach(x => out.add(String(x)));
+  } catch(e){}
+  return Array.from(out);
+}
+function shakedExamComplete(){
+  try {
+    const s = shakedServerCompletion();
+    if (s && s.complete === true) return true;
+    if (s && Array.isArray(s.completedSections) && window.SHAKED_EXAM_PREP && s.completedSections.length >= window.SHAKED_EXAM_PREP.sections.length) return true;
+  } catch(e){}
+  try { if (localStorage.getItem('shaked_exam_complete') === '1') return true; } catch(e){}
+  try { return !!(window.SHAKED_EXAM_PREP && shakedExamCompletedSections().length >= window.SHAKED_EXAM_PREP.sections.length); } catch(e){ return false; }
+}
+function renderShakedExamHomeCard(){
+  return `<div class="card flat" style="margin:14px 0;border-color:rgba(236,72,153,.5);background:linear-gradient(135deg,rgba(236,72,153,.12),rgba(245,158,11,.08))">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <b class="small">📝 הכנה למבחן המחצית באנגלית — 29.12.2026</b>
+        <div class="tiny muted" style="margin-top:3px">הכנה ממוקדת למבחן המחצית: צבעים, מילות משפחה, חידות משפחה והאותיות Aa, Bb, Dd, Gg, Nn. ${SHAKED_PREP_TOTAL()} תרגילים + מבחן דמה.</div>
+      </div>
+      <button type="button" class="btn primary" data-go="#/shaked-exam">▶ התחל הכנה</button>
+    </div>
+  </div>`;
+}
+function SHAKED_PREP_TOTAL(){ try{ return (window.SHAKED_EXAM_PREP && window.SHAKED_EXAM_PREP.totalExercises) || 0; }catch(e){return 0;} }
+let SHAKED_PREP = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false };
+function shakedPrepReset(){ SHAKED_PREP = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false }; }
+function pageShakedExamPrep(){
+  if(!isShakedStudent()){
+    return `<div class="page"><div class="card"><h3>המודול הזה זמין רק לשקד</h3><p class="small muted">This page is for Shaked only.</p><button class="btn ghost" data-go="#/home">לבית</button></div></div>`;
+  }
+  const data = window.SHAKED_EXAM_PREP;
+  if(!data){ return `<div class="page"><div class="card"><h3>המודול לא נטען</h3><p class="small muted">רענן את הדף.</p><button class="btn ghost" data-go="#/home">לבית</button></div></div>`; }
+  const st = SHAKED_PREP;
+  if(!st.sectionId){
+    const secs = data.sections.map(s=>`
+      <div class="card" style="margin:8px 0;padding:12px">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <b>${s.titleHe}</b>
+            <div class="tiny muted">${s.descHe} · ${s.exercises.length} תרגילים</div>
+          </div>
+          <button class="btn xs primary" data-act="shaked-section" data-sec="${s.id}">▶ התחל</button>
+        </div>
+      </div>`).join('');
+    const vocabTable = data.words.map(w=>`<tr><td dir="ltr" style="font-weight:700">${w.en}</td><td>${w.he}</td><td>${w.posHe}</td><td dir="ltr" class="tiny">${w.ex}</td></tr>`).join('');
+    const summary = (data.studySummary.points||[]).map(p=>`<li>${p}</li>`).join('');
+    return `<div class="page">
+      <div class="page-head"><button class="back" data-go="#/home">→</button><div><h1 class="page-title">📝 הכנה למבחן המחצית באנגלית — 29.12.2026</h1><div class="tiny muted">שקד · כיתה ג׳ · ${data.totalExercises} תרגילים + ${data.mockCount} שאלות מבחן דמה</div></div></div>
+      <div class="card flat" style="margin-bottom:12px">
+        <b>סיכום: ${data.studySummary.titleHe}</b>
+        <ul style="margin:6px 0 0 0;padding-inline-start:20px;line-height:1.7">${summary}</ul>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <b>אוצר מילים לתרגול</b>
+        <div style="overflow:auto;margin-top:8px">
+          <table style="width:100%;border-collapse:collapse;font-size:.9rem">
+            <thead><tr><th style="text-align:left;padding:4px">English</th><th style="text-align:right;padding:4px">עברית</th><th style="text-align:right;padding:4px">חלק דיבר</th><th style="text-align:left;padding:4px">Example</th></tr></thead>
+            <tbody>${vocabTable}</tbody>
+          </table>
+        </div>
+        </div>
+      <h3 style="margin:12px 0 6px">בחר נושא לתרגול</h3>
+      ${secs}
+    </div>`;
+  }
+  const sec = data.sections.find(s=>s.id===st.sectionId);
+  if(!sec){ shakedPrepReset(); return pageShakedExamPrep(); }
+  const ex = sec.exercises[st.idx];
+  const isMock = !!sec.isMock;
+  if(st.finished){
+    const score = st.total? Math.round((st.correct/st.total)*100) : 0;
+    return `<div class="page">
+      <div class="page-head"><button class="back" data-go="#/shaked-exam" data-act="shaked-back">→</button><div><h1 class="page-title">${sec.titleHe}</h1></div></div>
+      <div class="card result-hero" style="text-align:center">
+        <div style="font-size:2.4rem">${score>=80?'🏆':score>=60?'🎯':'🌱'}</div>
+        <div class="result-score">${score}</div>
+        <h2>${score>=80?'מצוין!':score>=60?'עבודה טובה':'בסיס טוב – ממשיכים'}</h2>
+        <p class="muted small">${st.correct} מתוך ${st.total} נכונות.</p>
+        <div class="row" style="justify-content:center;margin-top:14px;gap:8px">
+          <button class="btn primary" data-act="shaked-retry">🔁 נסה שוב</button>
+          <button class="btn ghost" data-go="#/shaked-exam" data-act="shaked-back">📋 חזרה לרשימה</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  const progress = `${st.idx+1} מתוך ${sec.exercises.length}`;
+  return `<div class="page">
+    <div class="page-head"><button class="back" data-go="#/shaked-exam" data-act="shaked-back">→</button><div><h1 class="page-title" style="font-size:1.1rem">${sec.titleHe}</h1><div class="tiny muted">${progress}${isMock?' · מבחן דמה':''}</div></div>
+      ${isMock?`<span class="tag lime" style="margin-inline-start:auto">${st.correct} נכונות</span>`:''}</div>
+    <div id="shaked-ex-host"></div>
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+      <button class="btn sm ghost" data-act="shaked-prev" ${st.idx===0?'disabled':''}>← הקודם</button>
+      <button class="btn sm primary" data-act="shaked-next">הבא →</button>
+      ${isMock?'':`<button class="btn sm ghost" data-act="shaked-back">סיום</button>`}
+    </div>
+  </div>`;
+}
+function mountShakedExamPrep(){
+  const st = SHAKED_PREP;
+  const data = window.SHAKED_EXAM_PREP;
+  if(!data || st.sectionId===null || st.finished) return;
+  const sec = data.sections.find(s=>s.id===st.sectionId);
+  if(!sec) return;
+  const host = document.getElementById('shaked-ex-host');
+  if(!host) return;
+  const ex = sec.exercises[st.idx];
+  if(!ex) return;
+  const isMock = !!sec.isMock;
+  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length };
+  mountExercise(host, ex, ctx);
+}
+document.addEventListener('click', function(e){
+  const t = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  if(!t) return;
+  const act = t.getAttribute('data-act');
+  if(act==='shaked-section'){
+    const sec = t.getAttribute('data-sec');
+    SHAKED_PREP.sectionId = sec;
+    SHAKED_PREP.idx = 0;
+    SHAKED_PREP.correct = 0;
+    SHAKED_PREP.total = 0;
+    SHAKED_PREP.finished = false;
+    const d = window.SHAKED_EXAM_PREP;
+    const s = d.sections.find(x=>x.id===sec);
+    SHAKED_PREP.total = s ? s.exercises.length : 0;
+    SHAKED_PREP.mock = !!(s && s.isMock);
+    render();
+  }
+  if(act==='shaked-back'){ shakedPrepReset(); render(); }
+  if(act==='shaked-retry'){ SHAKED_PREP.idx=0; SHAKED_PREP.correct=0; SHAKED_PREP.finished=false; render(); }
+  if(act==='shaked-prev'){ if(SHAKED_PREP.idx>0){ SHAKED_PREP.idx--; render(); } }
+  if(act==='shaked-next'){
+    const d = window.SHAKED_EXAM_PREP;
+    const sec = d.sections.find(s=>s.id===SHAKED_PREP.sectionId);
+    if(!sec) return;
+    try{ if(window.QS && window.QS.answered){ if(window.QS.correct === true) SHAKED_PREP.correct++; } }catch(e){}
+    if(SHAKED_PREP.idx < sec.exercises.length-1){ SHAKED_PREP.idx++; render(); }
+    else { SHAKED_PREP.finished = true; try { const completed=shakedExamCompletedSections(); if(!completed.includes(SHAKED_PREP.sectionId)){ completed.push(SHAKED_PREP.sectionId); } const d=window.SHAKED_EXAM_PREP; const complete = !!(d && completed.length >= d.sections.length); localStorage.setItem('shaked_exam_completed_sections', JSON.stringify(completed)); if(complete){ localStorage.setItem('shaked_exam_complete','1'); } // persist server-side (and resume regular practice on completion)
+      try {
+        const u = (window.apiSync && typeof window.apiSync.user === 'function') ? window.apiSync.user() : null;
+        if (u) { u.shakedExamPrep = { completedSections: completed, complete: complete, updatedAt: new Date().toISOString() }; try { localStorage.setItem('auth_user', JSON.stringify(u)); } catch(e){} }
+      } catch(e){}
+      try { if (window.apiSync && typeof window.apiSync.isEnabled === 'function' && window.apiSync.isEnabled() && typeof window.apiSync.saveShakedExamPrep === 'function') { window.apiSync.saveShakedExamPrep({ completedSections: completed, complete: complete }).catch(()=>{}); } } catch(e){}
+    } catch(e){} render(); }
+  }
+}, true);
+
+function maybeShowShakedExamPopup(){
+  try{
+    if(!isShakedStudent()) return;
+    const today = new Date().toISOString().slice(0,10);
+    if(today > '2026-12-29') return;
+    if(window.__shakedExamPopupShown) return;
+    window.__shakedExamPopupShown = true;
+    const total = SHAKED_PREP_TOTAL();
+    openModal(`<div style="text-align:center">
+      <div style="font-size:2.2rem;margin-bottom:6px">📝</div>
+      <h2 style="margin:0 0 6px">הכנה למבחן המחצית באנגלית — 29.12</h2>
+      <p class="small muted" style="margin:0 0 14px">שקד, המבחן ביום שלישי! זו הכנה ממוקדת: צבעים, מילות משפחה, חידות משפחה והאותיות Aa, Bb, Dd, Gg, Nn — ${total} תרגילים + מבחן דמה.</p>
+      <div class="row" style="gap:8px;justify-content:center;flex-wrap:wrap">
+        <button type="button" class="btn primary" data-go="#/shaked-exam" data-close>▶ בואי נתחיל</button>
+        <button type="button" class="btn ghost" data-close>אחר כך</button>
+      </div>
+    </div>`);
+  }catch(e){ console.warn('shaked popup', e); }
+}
+
 /* ================= Hadar exam prep module ================= */
 function isHadarStudent(){
   try{
@@ -16365,6 +16795,8 @@ function render(){
     else if(root==='hadar-exam') html=pageHadarExamPrep();
     else if(root==='maayan-exam') html=pageMaayanExamPrep();
     else if(root==='gefen-exam') html=pageGefenExamPrep();
+    else if(root==='baeri-exam') html=pageBaeriExamPrep();
+    else if(root==='shaked-exam') html=pageShakedExamPrep();
     else if(root==='admin') { html=pageAdmin(); setTimeout(()=>{ if(window.adminApi?.isEnabled()) loadAdminGoogleLinkStatus(); }, 100); }
     else if(root==='exam') html=pageExam();
     else if(root==='import'){ handleImportRoute(p.slice(1).join('/')); return; }
@@ -16384,6 +16816,8 @@ function render(){
   personalizeVisibleText(main);
   updateHeader(); updateNav();
   if(root==='home' && !guestLanding) setTimeout(maybeShowHadarExamPopup, 150);
+  if(root==='home' && !guestLanding) setTimeout(maybeShowBaeriExamPopup, 250);
+  if(root==='home' && !guestLanding) setTimeout(maybeShowShakedExamPopup, 350);
   if(!personalizedCoursePending){
     if(root==='unit' && p[2]==='practice'){ const u=UNITS.find(x=>x.id===p[1]); if(u) mountUnitPractice(u); }
     if(root==='unit' && p[2]==='reading'){ const u=UNITS.find(x=>x.id===p[1]); if(u) mountReadingPractice(`unit-${u.id}`); }
@@ -16397,6 +16831,8 @@ function render(){
          if(root==='hadar-exam') mountHadarExamPrep();
      if(root==='maayan-exam') mountMaayanExamPrep();
      if(root==='gefen-exam') mountGefenExamPrep();
+     if(root==='baeri-exam') mountBaeriExamPrep();
+     if(root==='shaked-exam') mountShakedExamPrep();
     if(root==='chat' && typeof mountChat==='function') mountChat();
     if(root==='admin'&&window.adminApi?.isEnabled()&&!ADMIN_STUDENTS) loadAdminDashboard();
     if(root==='admin'&&!window.adminApi?.isEnabled()){ setTimeout(()=>$('#admin-username')?.focus(),0); }

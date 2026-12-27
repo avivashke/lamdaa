@@ -3387,7 +3387,7 @@ export async function handleStudentSaveGefenExamPrep(req, res) {
     const rawSections = Array.isArray(req.body?.completedSections) ? req.body.completedSections : (Array.isArray(prev.completedSections) ? prev.completedSections : []);
     const completedSections = Array.from(new Set(rawSections.map((s) => String(s).trim()).filter(Boolean))).slice(0, 64);
     let complete = req.body?.complete === true || prev.complete === true;
-    if (!complete && completedSections.length >= 11) complete = true;
+    if (!complete && completedSections.length >= 15) complete = true;
     const nextRecord = { ...record, gefenUnit1Friends: { completedSections, complete, updatedAt: new Date().toISOString() } };
     // Resume regular practice once the track is fully complete.
     if (complete && nextRecord.exerciseDirective && nextRecord.exerciseDirective.mode === 'custom_prompt') {
@@ -3396,6 +3396,76 @@ export async function handleStudentSaveGefenExamPrep(req, res) {
     await setStudentRecord(caller.id, nextRecord);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, gefenUnit1Friends: nextRecord.gefenUnit1Friends });
+  } catch (e) {
+    fail(res, e.status || 500, `שמירת התקדמות ההכנה נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleStudentGetBaeriQuizPrep(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
+  try {
+    const record = (await getStudentRecord(caller.id)) || {};
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, baeriQuizPrep: record.baeriQuizPrep || null });
+  } catch (e) {
+    fail(res, e.status || 500, `טעינת התקדמות ההכנה נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleStudentSaveBaeriQuizPrep(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
+  try {
+    const record = (await getStudentRecord(caller.id)) || {};
+    const prev = record.baeriQuizPrep && typeof record.baeriQuizPrep === 'object' ? record.baeriQuizPrep : {};
+    const rawSections = Array.isArray(req.body?.completedSections) ? req.body.completedSections : (Array.isArray(prev.completedSections) ? prev.completedSections : []);
+    const completedSections = Array.from(new Set(rawSections.map((s) => String(s).trim()).filter(Boolean))).slice(0, 64);
+    let complete = req.body?.complete === true || prev.complete === true;
+    if (!complete && completedSections.length >= 5) complete = true;
+    const nextRecord = { ...record, baeriQuizPrep: { completedSections, complete, updatedAt: new Date().toISOString() } };
+    // Resume regular practice once the track is fully complete.
+    if (complete && nextRecord.exerciseDirective && nextRecord.exerciseDirective.mode === 'custom_prompt') {
+      nextRecord.exerciseDirective = null;
+    }
+    await setStudentRecord(caller.id, nextRecord);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, baeriQuizPrep: nextRecord.baeriQuizPrep });
+  } catch (e) {
+    fail(res, e.status || 500, `שמירת התקדמות ההכנה נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleStudentGetShakedExamPrep(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
+  try {
+    const record = (await getStudentRecord(caller.id)) || {};
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, shakedExamPrep: record.shakedExamPrep || null });
+  } catch (e) {
+    fail(res, e.status || 500, `טעינת התקדמות ההכנה נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleStudentSaveShakedExamPrep(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
+  try {
+    const record = (await getStudentRecord(caller.id)) || {};
+    const prev = record.shakedExamPrep && typeof record.shakedExamPrep === 'object' ? record.shakedExamPrep : {};
+    const rawSections = Array.isArray(req.body?.completedSections) ? req.body.completedSections : (Array.isArray(prev.completedSections) ? prev.completedSections : []);
+    const completedSections = Array.from(new Set(rawSections.map((s) => String(s).trim()).filter(Boolean))).slice(0, 64);
+    let complete = req.body?.complete === true || prev.complete === true;
+    if (!complete && completedSections.length >= 5) complete = true;
+    const nextRecord = { ...record, shakedExamPrep: { completedSections, complete, updatedAt: new Date().toISOString() } };
+    // Resume regular practice once the track is fully complete.
+    if (complete && nextRecord.exerciseDirective && nextRecord.exerciseDirective.mode === 'custom_prompt') {
+      nextRecord.exerciseDirective = null;
+    }
+    await setStudentRecord(caller.id, nextRecord);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, shakedExamPrep: nextRecord.shakedExamPrep });
   } catch (e) {
     fail(res, e.status || 500, `שמירת התקדמות ההכנה נכשלה: ${e.message}`);
   }
@@ -5508,6 +5578,8 @@ function effectiveStudent(student, account) {
     moduleStage,
     ...(account?.exerciseDirective ? { exerciseDirective: account.exerciseDirective } : (student.exerciseDirective ? { exerciseDirective: student.exerciseDirective } : {})),
     gefenUnit1Friends: account?.gefenUnit1Friends || student?.gefenUnit1Friends || null,
+    baeriQuizPrep: account?.baeriQuizPrep || student?.baeriQuizPrep || null,
+    shakedExamPrep: account?.shakedExamPrep || student?.shakedExamPrep || null,
   };
 }
 
@@ -5906,6 +5978,8 @@ function learnerProfile(student) {
     assessmentResults: student.assessmentResults || null,
     exerciseDirective: student.exerciseDirective || null,
     gefenUnit1Friends: student.gefenUnit1Friends || null,
+    baeriQuizPrep: student.baeriQuizPrep || null,
+    shakedExamPrep: student.shakedExamPrep || null,
   };
 }
 
@@ -7446,6 +7520,8 @@ export async function handleMe(req, res) {
       ...learnerProfile(caller.student),
       impersonatedByAdmin: caller.impersonatedByAdmin,
       gefenUnit1Friends: caller.account?.gefenUnit1Friends || null,
+      baeriQuizPrep: caller.account?.baeriQuizPrep || null,
+      shakedExamPrep: caller.account?.shakedExamPrep || null,
     },
     storage: caller.source,
   });
@@ -9051,6 +9127,10 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.put('/api/student/parent-phones', handleStudentSaveParentPhones);
   app.get('/api/student/gefen-exam-prep', handleStudentGetGefenExamPrep);
   app.post('/api/student/gefen-exam-prep', handleStudentSaveGefenExamPrep);
+  app.get('/api/student/baeri-quiz-prep', handleStudentGetBaeriQuizPrep);
+  app.post('/api/student/baeri-quiz-prep', handleStudentSaveBaeriQuizPrep);
+  app.get('/api/student/shaked-exam-prep', handleStudentGetShakedExamPrep);
+  app.post('/api/student/shaked-exam-prep', handleStudentSaveShakedExamPrep);
   app.post('/api/auth/change-password', handleStudentChangePassword);
   app.post('/api/news/ingest', handleNewsIngest);
   app.post('/api/news/fullbody', handleNewsFullbody);

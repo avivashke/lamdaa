@@ -680,6 +680,16 @@
     method: 'POST',
     body: JSON.stringify(payload || {}),
   });
+  window.apiSync.baeriQuizPrep = () => apiRequest('/student/baeri-quiz-prep');
+  window.apiSync.saveBaeriQuizPrep = (payload) => apiRequest('/student/baeri-quiz-prep', {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+  });
+  window.apiSync.shakedExamPrep = () => apiRequest('/student/shaked-exam-prep');
+  window.apiSync.saveShakedExamPrep = (payload) => apiRequest('/student/shaked-exam-prep', {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+  });
 
   window.apiInit = init;
   window.apiLoadProgress = load;
