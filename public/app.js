@@ -8241,9 +8241,9 @@ async function pwaInstall(){
     }
   }catch(e){ pwaLater(); }
 }
-function initPwaInstall(){
-  if(pwaIsStandalone() || pwaIsInstalled()){ pwaHideTopButton(); return; }
+function initServiceWorkerUpdates(){
   // Self-heal: if a stale SW is controlling this page, unregister + clear caches + reload once.
+  // Returns true when a heal reload was triggered (the caller should stop).
   try {
     if('serviceWorker' in navigator && navigator.serviceWorker.controller){
       const ctrlUrl = navigator.serviceWorker.controller.scriptURL || '';
@@ -8253,7 +8253,7 @@ function initPwaInstall(){
           navigator.serviceWorker.getRegistrations().then((regs)=>Promise.all(regs.map((r)=>r.unregister()))).then(()=>{
             if('caches' in window) return caches.keys().then((ks)=>Promise.all(ks.map((k)=>caches.delete(k))));
           }).then(()=>{ window.location.replace(window.location.pathname + '?_cb=' + Date.now() + window.location.hash); }).catch(()=>{});
-          return;
+          return true;
         }
       } else {
         try{ sessionStorage.removeItem('swSelfHealTried'); }catch(e){}
@@ -8278,6 +8278,16 @@ function initPwaInstall(){
     // clear loop guard after a successful load
     setTimeout(()=>{ try{ sessionStorage.removeItem('swReloaded'); }catch(e){} }, 5000);
   }
+  return false;
+}
+
+function initPwaInstall(){
+  // SW self-heal + registration run in EVERY display mode, including the
+  // installed (standalone) PWA: that is exactly where a stale service worker
+  // can trap the app on an old bundle. Only the install-prompt UI below is
+  // skipped when the app is already installed.
+  if(initServiceWorkerUpdates()) return; // heal reload in flight
+  if(pwaIsStandalone() || pwaIsInstalled()){ pwaHideTopButton(); return; }
   window.addEventListener('beforeinstallprompt',event=>{
     event.preventDefault();
     PWA_PROMPT=event;
