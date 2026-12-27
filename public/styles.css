@@ -3989,3 +3989,46 @@ html[data-color-mode="light"] .lp-reading-story{background:#ffffff}
 #nr-word-bubble .nr-wb-tr { font-size: 1rem; line-height: 1.5; color: #f5f1e8; white-space: pre-wrap; }
 #nr-word-bubble .nr-wb-close { position: absolute; top: 4px; left: 6px; background: none; border: none; color: #a8b3c4; font-size: 1rem; cursor: pointer; padding: 4px; line-height: 1; }
 #nr-word-bubble .nr-wb-close:hover { color: #fff; }
+
+
+/* ============================================================
+   Desktop experience layer (added 2026-12-27)
+   Everything in this section applies ONLY at ≥1024px wide.
+   The mobile experience (≤480px) and tablet widths keep the
+   exact rules above — nothing here can leak into them.
+   ============================================================ */
+@media (min-width: 1024px) {
+  /* Use the width a computer screen actually offers (the fixed sidebar is
+     the navigation rail; content no longer sits in a narrow phone column). */
+  .main { max-width: 1280px; padding-top: 22px; }
+  .topbar-in { max-width: 1280px; }
+  /* The phone-style tab strip under the topbar duplicates the sidebar on
+     desktop — the sidebar is the mouse navigation there. */
+  .top-nav-bar { display: none; }
+
+  /* --- News as a digital newspaper --- */
+  .news-page { max-width: 1240px; }
+  .news-masthead { padding: 26px 4px 18px; margin-bottom: 22px; }
+  .news-masthead-title { font-size: 2.9rem; }
+  .news-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 40px; }
+  .nk-news-item { padding: 18px 0; }
+  .nk-news-item:first-child {
+    grid-column: 1 / -1;
+    border-bottom: 2px solid #2b3e5c;
+    padding-bottom: 24px;
+  }
+  .nk-news-item:first-child .nk-news-headline { font-size: 2.15rem; -webkit-line-clamp: 3; }
+  .nk-news-item:first-child .nk-news-img { max-height: 430px; }
+  .nk-news-headline { font-size: 1.32rem; }
+  .nk-news-summary { font-size: 1rem; }
+
+  /* Article reader: a comfortable reading measure on wide screens. */
+  #nr-fullscreen .nr-article { max-width: 780px; }
+
+  /* Flashcards get a little more room on desktop. */
+  .cards-container { max-width: 860px; }
+}
+@media (min-width: 1440px) {
+  .news-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nk-news-item:first-child { grid-column: span 2; }
+}

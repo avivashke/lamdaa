@@ -133,8 +133,14 @@ export function isAvivOrAdmin(caller) {
 }
 
 export function filterVisible(articles, caller) {
-  const aviv = isAvivOrAdmin(caller);
-  return (articles || []).filter((a) => a.visibility === 'public' || aviv);
+  // The feed endpoint only ever returns excerpt-level fields (title, summary,
+  // image, source) — never an article body — so every signed-in learner may
+  // read the edition's headlines + excerpts. Full bodies stay gated in
+  // handleNewsArticle (stored full bodies and subscription sources are
+  // Aviv/admin only). Anonymous callers are rejected before this runs; the
+  // public-only branch below is just defence in depth.
+  if (!caller) return (articles || []).filter((a) => a.visibility === 'public');
+  return (articles || []).slice();
 }
 
 export const DEFAULT_INTERESTS = { topics: ['animals','biology','psychology','longevity','pop-science','archaeology','history'], keywords: [], languages: ['en','he','fr'], blockedSources: [], preferredSources: [] };

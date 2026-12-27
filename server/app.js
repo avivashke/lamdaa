@@ -1168,8 +1168,12 @@ export async function handleConfig(req, res) {
 export async function handlePublicStudentRoster(req, res) {
   try {
     res.setHeader('Cache-Control', 'no-store');
+    // Must include self-registered students (custom_students_v1), not only the
+    // built-in roster — otherwise a student who signed up on one device can
+    // never pick their name on a new device and is locked out of the login list.
+    const all = await getAllStudents().catch(() => STUDENTS);
     res.json({
-      students: STUDENTS.map((student) => ({
+      students: all.map((student) => ({
         username: student.username,
         displayName: student.displayName || student.username,
       })),
@@ -1696,13 +1700,61 @@ function buildSynthesizedCurriculum(student, assessmentResults) {
     },
   ];
 
-  return {
+  return normalizeCurriculumUnits({
     id: courseId,
     title: `מסלול אישי מותאם: אנגלית עם ${topic1} ו-${topic2}`,
     level,
     learnerGender: student.gender,
     units,
-  };
+  });
+}
+
+const NORMALIZED_UNIT_COLORS = ['violet', 'teal', 'amber', 'rose'];
+
+// Personal-path curricula produced by the synthesized fallback (and records
+// stored before the id scheme existed) carry units, grammar rules and grammar
+// exercises WITHOUT stable ids. The client routes by unit id
+// (#/unit/<id>/practice) and keys its rule map by rule id, so id-less units
+// render as "יחידה undefined" and bounce back to the course page. Fill ONLY
+// the missing fields, with deterministic ids derived from the curriculum id
+// and position — the same scheme validateGeneratedCurriculum uses — so stored
+// records are repaired on read and ids stay stable across reads. Idempotent:
+// a curriculum that already has ids is returned untouched.
+export function normalizeCurriculumUnits(curriculum) {
+  if (!curriculum || typeof curriculum !== 'object') return curriculum;
+  if (!curriculum.id || typeof curriculum.id !== 'string') {
+    const seed = JSON.stringify({ t: curriculum.title || '', l: curriculum.level || '', g: curriculum.generatedAt || '' });
+    let h = 0;
+    for (let i = 0; i < seed.length; i++) h = ((h * 31) + seed.charCodeAt(i)) >>> 0;
+    curriculum.id = `course-legacy-${h.toString(36)}`;
+  }
+  const cid = curriculum.id;
+  const units = Array.isArray(curriculum.units) ? curriculum.units : [];
+  units.forEach((unit, i) => {
+    if (!unit || typeof unit !== 'object') return;
+    if (!unit.id) unit.id = `${cid}-u${i + 1}`;
+    if (!Number.isInteger(unit.n)) unit.n = i + 1;
+    if (!unit.color) unit.color = NORMALIZED_UNIT_COLORS[i % NORMALIZED_UNIT_COLORS.length];
+    if (!unit.cefr) unit.cefr = curriculum.level || '';
+    // Generated curricula store rules under `grammarRules`; the synthesized
+    // fallback stores them under `rules`. Ids go into whichever array exists.
+    const rules = Array.isArray(unit.grammarRules) ? unit.grammarRules : (Array.isArray(unit.rules) ? unit.rules : []);
+    rules.forEach((rule, j) => {
+      if (rule && typeof rule === 'object' && !rule.id) rule.id = `${unit.id}-r${j + 1}`;
+    });
+    const grammar = Array.isArray(unit.grammar) ? unit.grammar : [];
+    grammar.forEach((g, k) => {
+      if (!g || typeof g !== 'object') return;
+      if (!g.id) g.id = `${unit.id}.x${k + 1}`;
+      if (!g.t && g.type) g.t = g.type;
+      if (!g.skill) g.skill = 'grammar';
+      if (!g.rule) {
+        const byIndex = Number.isInteger(g.ruleIndex) ? rules[g.ruleIndex] : null;
+        g.rule = byIndex && byIndex.id ? byIndex.id : '';
+      }
+    });
+  });
+  return curriculum;
 }
 
 export async function buildPersonalizedOnboardingCurriculum(student, assessmentResults = {}, req = null) {
@@ -6426,11 +6478,11 @@ function nextStagePrompt(baseStudent, nextLevel) {
 }
 
 function learnerCourseUnits(account, progressRecord) {
-  if (account?.curriculum?.units?.length) return account.curriculum.units;
+  if (account?.curriculum?.units?.length) return normalizeCurriculumUnits(account.curriculum).units;
   const snapshot = progressRecord?.data?.courseSnapshot;
   if (!snapshot || !Array.isArray(snapshot.units)) return [];
   if ((snapshot.id || 'default') !== activeCourseId(account)) return [];
-  return snapshot.units;
+  return normalizeCurriculumUnits(snapshot).units;
 }
 
 function hasLearnerProgress(account, progressRecord) {
@@ -6774,6 +6826,9 @@ export async function handleGetCurriculum(req, res) {
       }
     }
     const moduleStage = Math.max(1, Number(account?.moduleStage) || 1);
+    // Repair id-less personal-path units on read (see normalizeCurriculumUnits).
+    if (account?.curriculum) normalizeCurriculumUnits(account.curriculum);
+    if (account?.pendingNextCurriculum) normalizeCurriculumUnits(account.pendingNextCurriculum);
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       curriculum: account?.curriculum || null,
@@ -6806,6 +6861,7 @@ export async function handleAdvanceModuleStage(req, res) {
       requestedStage,
     );
     const updatedStudent = effectiveStudent(baseStudent, promoted.account);
+    if (promoted.curriculum) normalizeCurriculumUnits(promoted.curriculum);
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,

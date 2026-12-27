@@ -12107,12 +12107,16 @@ function pageNews(){
   if(!NEWS_UI_LANG) applyNewsUiLang(newsUiLang());
   setTimeout(mountNews, 0);
   const isHe = NEWS_UI_LANG==='he';
+  const newsViewer = (window.apiSync && typeof window.apiSync.user === 'function') ? window.apiSync.user() : null;
+  const isOwnerEdition = !!newsViewer && (newsViewer.id === 'AVIV' || newsViewer.id === 'STU_AVIV');
   return `
     <div class="page news-page">
       <div class="news-masthead">
-        <div class="nk-news-meta" style="margin-bottom:8px">${isHe?'המהדורה האישית של אביב':'Aviv Personal Edition'}</div>
+        <div class="nk-news-meta" style="margin-bottom:8px">${isOwnerEdition ? (isHe?'המהדורה האישית של אביב':'Aviv Personal Edition') : (isHe?'מהדורת הלומדים':'Learners Edition')}</div>
         <h1 class="news-masthead-title">${isHe?'חדשות והיסטוריה':'News & History'}</h1>
-        <p class="news-masthead-sub">${isHe?'עיתון אישי — רק לאביב.':'A personal paper — for Aviv only.'}</p>
+        <p class="news-masthead-sub">${isOwnerEdition
+          ? (isHe?'עיתון אישי — רק לאביב.':'A personal paper — for Aviv only.')
+          : (isHe?'כותרות ותקצירים לכל הלומדים. הטקסטים המלאים של מקורות המנוי מופיעים במהדורה האישית של אביב.':'Headlines and excerpts for every learner. Full texts of subscription sources appear in Aviv\u2019s personal edition.')}</p>
         <div class="row">
           <label class="small" style="display:flex;align-items:center;gap:6px;color:#c7d2e0">${isHe?'שפה:':'Language:'}
             <select id="news-ui-lang" style="min-width:90px">
@@ -12122,7 +12126,7 @@ function pageNews(){
           </label>
           <input id="news-q" placeholder="${isHe?'חיפוש כותרות':'Search headlines'}" value="${escA(NEWS_Q||'')}" style="flex:1;min-width:120px">
           <button class="btn sm primary" data-act="news-search">${isHe?'חיפוש':'Search'}</button>
-          <button class="btn sm ghost" data-act="news-interests">⚙ ${isHe?'העדפות':'Interests'}</button>
+          ${isOwnerEdition ? `<button class="btn sm ghost" data-act="news-interests">⚙ ${isHe?'העדפות':'Interests'}</button>` : ''}
         </div>
       </div>
       <div id="news-list" class="news-grid"><p class="small muted">${isHe?'טוען…':'Loading…'}</p></div>
@@ -17695,9 +17699,12 @@ function boot(){
   updateSyncBadge(cloudReady()?'saved':'off');
   initPwaInstall();
   setTimeout(updateHeader,700);
-  // On fresh app open, always show the login screen so the user chooses
-  // which account to open (instead of auto-signing into a saved account).
-  if(savedAccount) openStudentLogin();
+  // A saved session opens straight into the app. Forcing the login screen on
+  // every open — on top of an already signed-in, working app, with no way to
+  // dismiss it — made the app feel broken (this was the "news doesn't work"
+  // wall on the owner's own phone). Switching accounts stays one tap away
+  // (topbar login / logout), and if the saved token has expired the
+  // 'unauthorized' handler re-opens the login prompt on deep links.
   setInterval(()=>{
     if(S.daily.date!==todayKey()){
       S.daily={date:todayKey(),xp:0,answers:0,reviews:0,chats:0,minutes:0};
