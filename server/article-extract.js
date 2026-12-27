@@ -199,6 +199,9 @@ export async function fetchFullArticle(url) {
       'Accept-Language': 'en-US,en;q=0.9',
     },
     redirect: 'follow',
+    // Hard timeout: a hanging publisher must not stall the article endpoint
+    // (and with it the reader, which waits on this before rendering a body).
+    signal: AbortSignal.timeout(12000),
   });
   if (!res.ok) throw new Error('article fetch HTTP ' + res.status);
   const finalUrl = String(res.url || u.toString());
@@ -216,6 +219,7 @@ export async function fetchFullArticle(url) {
         const r2 = await fetch(m[1], {
           headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36', 'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'en-US,en;q=0.9' },
           redirect: 'follow',
+          signal: AbortSignal.timeout(12000),
         });
         if (r2.ok) {
           const ct2 = String(r2.headers.get('content-type') || '').toLowerCase();

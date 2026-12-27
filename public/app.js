@@ -7817,14 +7817,14 @@ let CURRENT_MODULE_STAGE=1;
 let NEWS_Q='',NEWS_SRC='',NEWS_LANG='',NEWS_UI_LANG='';
 function newsUiLang(){ try { return localStorage.getItem('lamdaa_news_ui_lang') || (CURRENT_UI_LANGUAGE||'he'); } catch(e){ return CURRENT_UI_LANGUAGE||'he'; } }
 function applyNewsUiLang(lang){
+  // DECOUPLED: the news UI language is a news-module-local preference ONLY.
+  // It must never write the account's global/UI/learning language state
+  // (CURRENT_UI_LANGUAGE, document lang/dir, profile.uiLanguage) — choosing a
+  // language in the news area or the article reader is independent of the
+  // student's learning language.
   const l = (lang==='en')?'en':'he';
   NEWS_UI_LANG = l;
   try { localStorage.setItem('lamdaa_news_ui_lang', l); } catch(e){}
-  CURRENT_UI_LANGUAGE = l;
-  document.documentElement.lang = l;
-  document.documentElement.dir = (l==='he')?'rtl':'ltr';
-  if (CURRENT_LEARNER_PROFILE) CURRENT_LEARNER_PROFILE.uiLanguage = l;
-  try { saveA11yPrefs({}); } catch(e){}
 }
 let NEWS_ARTICLES=[];
 let NEWS_ARTICLE=null;
@@ -12004,9 +12004,6 @@ function pageNews(){
             <select id="news-ui-lang" style="min-width:90px">
               <option value="he" ${NEWS_UI_LANG==='he'?'selected':''}>עברית</option>
               <option value="en" ${NEWS_UI_LANG==='en'?'selected':''}>English</option>
-              <option value="fr" ${NEWS_UI_LANG==='fr'?'selected':''}>Français</option>
-              <option value="es" ${NEWS_UI_LANG==='es'?'selected':''}>Español</option>
-              <option value="ar" ${NEWS_UI_LANG==='ar'?'selected':''}>العربية</option>
             </select>
           </label>
           <input id="news-q" placeholder="${isHe?'חיפוש כותרות':'Search headlines'}" value="${escA(NEWS_Q||'')}" style="flex:1;min-width:120px">
@@ -12134,7 +12131,11 @@ async function openNewsReader(a){
 
   let studentLangs = ['en','he','fr','es','ar'];
   try {
-    const r = await window.apiSync.newsInterestsGet();
+    // Timeout race: if this stalls, the article must still open.
+    const r = await Promise.race([
+      window.apiSync.newsInterestsGet(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('interests-timeout')), 5000)),
+    ]);
     const src = (r && r.interests && typeof r.interests === 'object') ? r.interests : r;
     if (src && Array.isArray(src.languages) && src.languages.length) studentLangs = src.languages;
   } catch(e){}
@@ -12260,7 +12261,14 @@ async function openNewsReader(a){
     fullLoading = true;
     try {
       const token = localStorage.getItem('auth_token') || '';
-      const r = await fetch('/api/news/article?url=' + encodeURIComponent(srcUrl), { headers: token ? { 'Authorization': 'Bearer ' + token } : {} });
+      // Hard timeout: a slow/hanging publisher extraction must never leave
+      // the reader blank forever — on timeout we fall back to the stored
+      // body/summary that renderBody already has.
+      const ctl = new AbortController();
+      const timer = setTimeout(()=>{ try { ctl.abort(); } catch(e){} }, 12000);
+      let r;
+      try { r = await fetch('/api/news/article?url=' + encodeURIComponent(srcUrl), { headers: token ? { 'Authorization': 'Bearer ' + token } : {}, signal: ctl.signal }); }
+      finally { clearTimeout(timer); }
       if (r.ok) {
         const j = await r.json();
         if (j && j.article) fullArticle = j.article;
@@ -12330,7 +12338,7 @@ async function openNewsReader(a){
     const token = authTokenForApi();
     for (const chunk of chunks) {
       try {
-        const r = await fetch('/api/ai/transliterate', { method:'POST', headers:{'Content-Type':'application/json', ...(token ? { 'Authorization': 'Bearer ' + token } : {}) }, body: JSON.stringify({ text: chunk, sourceLang: lang }) });
+        const r = await fetchWithTimeout('/api/ai/transliterate', { method:'POST', headers:{'Content-Type':'application/json', ...(token ? { 'Authorization': 'Bearer ' + token } : {}) }, body: JSON.stringify({ text: chunk, sourceLang: lang }) }, 25000);
         const j = await r.json().catch(()=>null);
         if (r.ok && j && j.transliterated) out.push(j.transliterated);
         else {
@@ -12370,9 +12378,25 @@ async function openNewsReader(a){
     } catch(e){ return ''; }
   }
 
+  // Translation cache key MUST fingerprint the source text: the title and the
+  // body are translated through this same function, and a language-only key
+  // made the body lookup return the cached TITLE (a few dozen chars), which
+  // renderBody's sanity check then rejected as 'translated-body-too-short'.
+  function trCacheKey(target, text){
+    const s = String(text||'');
+    let h = 0; for (let i=0;i<s.length;i++){ h = ((h<<5)-h + s.charCodeAt(i))|0; }
+    return 't_'+target+':'+s.length+':'+(h>>>0).toString(36);
+  }
+  // fetch with a hard timeout so a stalled request can never hang the reader.
+  async function fetchWithTimeout(url, opts, ms){
+    const ctl = new AbortController();
+    const timer = setTimeout(()=>{ try { ctl.abort(); } catch(e){} }, ms || 25000);
+    try { return await fetch(url, { ...(opts||{}), signal: ctl.signal }); }
+    finally { clearTimeout(timer); }
+  }
   async function fetchTranslation(text, target, sourceLang){
     const src = sourceLang || 'auto';
-    const key = 't_'+target;
+    const key = trCacheKey(target, text);
     if (cache[key] && typeof cache[key]==='string') return cache[key];
     const full = String(text||'').trim();
     if (!full) return '';
@@ -12388,7 +12412,7 @@ async function openNewsReader(a){
       let lastErr = '';
       for (let attempt = 0; attempt < 2 && !t; attempt++) {
         try {
-          const r = await fetch('/api/ai/translate-text', { method:'POST', headers, body: JSON.stringify({ text: chunk, targetLang: target, sourceLang: src }) });
+          const r = await fetchWithTimeout('/api/ai/translate-text', { method:'POST', headers, body: JSON.stringify({ text: chunk, targetLang: target, sourceLang: src }) }, 25000);
           const j = await r.json().catch(()=>null);
           t = (j && j.translated) ? String(j.translated) : '';
           if (!t) lastErr = (j && j.error) || ('http-' + r.status);
@@ -12681,14 +12705,14 @@ async function openNewsReader(a){
     let locale = origLang;
     const hebOn = cbHeb ? cbHeb.checked : showHebTranslit;
     if (hebOn) {
-      const srcText = (chosen !== 'orig' && showTrans) ? (cache['t_'+chosen] || plainText) : plainText;
+      const srcText = (chosen !== 'orig' && showTrans) ? (cache[trCacheKey(chosen, plainText)] || plainText) : plainText;
       const sourceLang = chosen !== 'orig' ? chosen : origLang;
       const _tr2 = await fetchHebTranslit(srcText, sourceLang);
       const tl = _tr2.text;
       if (tl) { txt = tl; locale = 'he'; }
       else {
         if (chosen !== 'orig' && showTrans) {
-          const tkey = 't_'+chosen;
+          const tkey = trCacheKey(chosen, plainText);
           if (cache[tkey]) { txt = cache[tkey]; locale = chosen; }
           else {
             const t = await fetchTranslation(plainText, chosen, origLang);
@@ -12702,7 +12726,7 @@ async function openNewsReader(a){
       }
     } else {
       if (chosen !== 'orig' && showTrans) {
-        const tkey = 't_'+chosen;
+        const tkey = trCacheKey(chosen, plainText);
         if (cache[tkey]) { txt = cache[tkey]; locale = chosen; }
         else {
           const t = await fetchTranslation(plainText, chosen, origLang);
