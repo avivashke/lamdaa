@@ -8064,18 +8064,80 @@ async function workersAiComplete(messages, options = {}) {
   return content;
 }
 
+// A transliteration is valid only when most of its letters are Hebrew.
+// Reasoning models in the shared pool sometimes answer with English
+// chain-of-thought instead of the transliteration itself; never serve that.
+function transliterationLooksValid(s) {
+  const str = String(s || '');
+  const letters = str.match(/\p{L}/gu) || [];
+  if (!letters.length) return false;
+  const hebrew = str.match(/[א-ת]/g) || [];
+  return hebrew.length / letters.length >= 0.6;
+}
+
+// If the model wrapped the answer in prose, recover the trailing block of
+// Hebrew-dominant lines; otherwise return '' so the caller falls through.
+function extractTransliteration(raw) {
+  const str = String(raw || '').trim();
+  if (!str) return '';
+  if (transliterationLooksValid(str)) return str;
+  const lines = str.split('\n');
+  const tail = [];
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i].trim();
+    if (!line) { if (tail.length) break; continue; }
+    if (transliterationLooksValid(line)) { tail.unshift(line); continue; }
+    break;
+  }
+  const joined = tail.join('\n').trim();
+  return joined && transliterationLooksValid(joined) ? joined : '';
+}
+
+async function transliterateViaGemini(text, sourceLang) {
+  const key = String(process.env.GEMINI_API_KEY || '').trim();
+  if (!key) throw new Error('gemini-not-configured');
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+    body: JSON.stringify({
+      model: process.env.TRANSLATE_MODEL || 'gemini-3.5-flash-lite',
+      messages: [
+        { role: 'system', content: 'You transliterate text into Hebrew letters (עברית). Keep the original sounds, not translation. Preserve punctuation and line breaks. Output ONLY the transliterated Hebrew-letter text. No reasoning, no notes, no explanation.' },
+        { role: 'user', content: `Transliterate this ${sourceLang} text into Hebrew letters:\n\n${text}` }
+      ],
+      temperature: 0.1,
+      max_tokens: 1800
+    }),
+    signal: AbortSignal.timeout(30_000)
+  });
+  if (!r.ok) throw new Error('gemini-http-' + r.status);
+  const payload = await r.json();
+  const out = extractTransliteration(payload?.choices?.[0]?.message?.content || '');
+  if (!out) throw new Error('gemini-invalid-output');
+  return out;
+}
+
 export async function handleTransliterateText(req, res) {
   const text = String(req.body?.text || '').trim();
   const sourceLang = String(req.body?.sourceLang || 'English').trim();
   if (!text) return fail(res, 400, 'Missing text');
   if (text.length > 6000) return fail(res, 400, 'Text too long');
+  // Dedicated Gemini route first when configured (same reasoning as
+  // handleTranslateText: the shared pool can return reasoning prose here).
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const transliterated = await transliterateViaGemini(text, sourceLang);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.json({ ok: true, transliterated, provider: 'gemini' });
+    } catch (gemErr) { /* fall through to the legacy chain */ }
+  }
   try {
     const payload = await executeAiCompletion([
       { role: 'system', content: 'You transliterate text into Hebrew letters (עברית). Keep the original sounds, not translation. Preserve punctuation and line breaks. Return ONLY the transliterated Hebrew-letter text.' },
       { role: 'user', content: `Transliterate this ${sourceLang} text into Hebrew letters:\n\n${text}` }
     ], { temperature: 0.1, max_tokens: 1800, timeout: 10_000 });
-    const transliterated = String(payload?.choices?.[0]?.message?.content || '').trim();
-    if (!transliterated) throw new Error('pool-empty');
+    const transliterated = extractTransliteration(payload?.choices?.[0]?.message?.content || '');
+    if (!transliterated) throw new Error('pool-invalid-output');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     return res.json({ ok: true, transliterated, provider: payload?._provider?.id || 'ai-pool' });
   } catch (e) {
@@ -8084,8 +8146,8 @@ export async function handleTransliterateText(req, res) {
         { role: 'system', content: 'You transliterate text into Hebrew letters (עברית). Keep original sounds, not translation. Preserve punctuation and line breaks. Output ONLY the transliterated Hebrew letters. No notes, no explanation.' },
         { role: 'user', content: `Transliterate to Hebrew letters. Output only the result:\n\n${text}` }
       ], { max_tokens: 1800 });
-      const cleanedTr = String(transliterated||'').split('\n')[0].trim();
-      const finalTr = cleanedTr || transliterated;
+      const finalTr = extractTransliteration(transliterated);
+      if (!finalTr) throw new Error('workers-ai-invalid-output');
       res.setHeader('Cache-Control', 'public, max-age=86400');
       return res.json({ ok: true, transliterated: finalTr, provider: 'workers-ai' });
     } catch (waErr) {
