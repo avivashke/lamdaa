@@ -5303,6 +5303,7 @@ export async function handleNewsArticle(req, res) {
         let hits = 0;
         for (const w of uiWords) if (low.includes(w)) hits++;
         if (hits >= 3 && text.length < 400) continue;
+        if (text.length <= 30 && /^(facebook|reddit|pinterest|flipboard|newsletter|x|share|whatsapp|telegram|copy link|follow|subscribe|sign up)$/i.test(text)) continue;
         const letters = (text.match(/\p{L}/gu) || []).length;
         if (text.length > 40 && letters / text.length < 0.45) continue;
       }
@@ -8093,6 +8094,32 @@ export async function handleTransliterateText(req, res) {
   }
 }
 
+async function translateViaGemini(text, slCode, tlCode) {
+  const key = String(process.env.GEMINI_API_KEY || '').trim();
+  if (!key) throw new Error('gemini-not-configured');
+  const langName = ({he:'Hebrew',en:'English',fr:'French',es:'Spanish',ar:'Arabic',de:'German',ru:'Russian',it:'Italian',pt:'Portuguese'})[tlCode] || tlCode;
+  const isAr = tlCode === 'ar';
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+    body: JSON.stringify({
+      model: process.env.TRANSLATE_MODEL || 'gemini-2.5-flash',
+      messages: [
+        { role: 'system', content: 'You are a translator. Return only the translated text. No quotes, no explanation.' + (isAr ? ' ' + AMMIYA_INSTRUCTION : '') },
+        { role: 'user', content: 'Translate the following text to ' + (isAr ? 'Palestinian urban spoken Arabic (ammiya)' : langName) + '. Keep meaning and tone. Return only the translation.\n\n' + String(text || '').slice(0, 3500) }
+      ],
+      temperature: 0.1,
+      max_tokens: 2000
+    }),
+    signal: AbortSignal.timeout(30_000)
+  });
+  if (!r.ok) throw new Error('gemini-http-' + r.status);
+  const payload = await r.json();
+  const translated = String(payload?.choices?.[0]?.message?.content || '').trim();
+  if (!translated) throw new Error('gemini-empty');
+  return translated;
+}
+
 export async function handleTranslateText(req, res) {
   const text = String(req.body?.text || '').trim();
   const targetLang = String(req.body?.targetLang || 'he').trim();
@@ -8105,6 +8132,16 @@ export async function handleTranslateText(req, res) {
   const cacheKey = translateCacheKey(slCode, tlCode, text);
   const cached = getTranslateCache(cacheKey);
   if (cached) return res.json({ ok: true, translated: cached.translated, provider: cached.provider, cached: true });
+  // Dedicated Gemini route first when configured: the shared AI pool hangs
+  // and the Workers AI daily neuron quota is often exhausted by the evening,
+  // which left article translations failing with 502 on every language.
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const translated = await translateViaGemini(text, slCode, tlCode);
+      setTranslateCache(cacheKey, { translated, provider: 'gemini', ts: Date.now() });
+      return res.json({ ok: true, translated, provider: 'gemini' });
+    } catch (gemErr) { /* fall through to the legacy chain */ }
+  }
   // Route through AI pool first, then Workers AI binding, then Google.
   try {
     const translated = await translateViaAiProvider(text, slCode, tlCode);
