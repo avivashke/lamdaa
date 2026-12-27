@@ -9,6 +9,7 @@ import {
   compareAndSetAppSetting,
   compareAndSetProgressRecord,
   getAppSetting,
+  getPersonalVocab,
   getProgressRecord,
   getStudentRecord,
   getUsageSummary,
@@ -7470,6 +7471,23 @@ export async function handleGetProgress(req, res) {
   }
 }
 
+export async function handleGetPersonalVocab(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller) return fail(res, 401, 'נדרשת התחברות');
+  try {
+    // The key is derived from the caller's own student id, so a set is only
+    // ever returned to its owner; any other student simply has no set (404).
+    const set = await getPersonalVocab(caller.id);
+    if (!set || !Array.isArray(set.items) || !set.items.length) {
+      return fail(res, 404, 'אין סט מילים אישי לחשבון זה');
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(set);
+  } catch (e) {
+    fail(res, e.status || 500, `טעינת המילים האישיות נכשלה: ${e.message}`);
+  }
+}
+
 export async function handleSaveProgress(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller) return fail(res, 401, 'נדרשת התחברות');
@@ -9201,6 +9219,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.get('/api/curriculum', handleGetCurriculum);
   app.post('/api/curriculum/advance-stage', handleAdvanceModuleStage);
   app.get('/api/progress', handleGetProgress);
+  app.get('/api/personal-vocab', handleGetPersonalVocab);
   app.post('/api/progress', handleSaveProgress);
   app.post('/api/ai/chat', handleAiChat);
   app.post('/api/ai/gemini-chat', handleGeminiChat);

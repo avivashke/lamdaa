@@ -7919,6 +7919,7 @@ function installCurriculum(result,force=false){
     S.courseId=courseId;
     S.moduleStage=CURRENT_MODULE_STAGE;
     S.courseSnapshot=courseSnapshot();
+    maybeLoadPersonalVocab();
     return false;
   }
   CURRENT_PROFILE_SIGNATURE=profileSig;
@@ -8041,6 +8042,7 @@ function installCurriculum(result,force=false){
   S.courseSnapshot=courseSnapshot();
   persistLocal();
   if(typeof render==='function') render();
+  maybeLoadPersonalVocab();
   return true;
 }
 function buildVocabExercises(u){
@@ -8110,6 +8112,54 @@ function buildVocabExercises(u){
   return exs;
 }
 buildData();
+
+
+/* ===== Personal vocabulary set (per-student; e.g. Aviv's Arabic words) =====
+   Fetched from GET /api/personal-vocab, which returns the set ONLY to its
+   owner's session (404 for everyone else). When the signed-in learner studies
+   Palestinian Arabic and has a set, it is appended as one extra practice unit
+   ("המילים שלי") and built by the same vocab-exercise flow as any unit. */
+let PERSONAL_VOCAB_LOAD_STARTED = false;
+function maybeLoadPersonalVocab() {
+  if (PERSONAL_VOCAB_LOAD_STARTED) return;
+  if ((CURRENT_LEARNER_PROFILE?.learningLanguage || '') !== 'Palestinian Arabic') return;
+  if (!window.apiSync || typeof window.apiSync.personalVocab !== 'function') return;
+  if (!window.apiSync.isEnabled || !window.apiSync.isEnabled()) return;
+  if (UNITS.some(u => u.id === 'personal-vocab')) return;
+  PERSONAL_VOCAB_LOAD_STARTED = true;
+  window.apiSync.personalVocab().then(set => {
+    const items = Array.isArray(set?.items) ? set.items : [];
+    if (!items.length || UNITS.some(u => u.id === 'personal-vocab')) return;
+    const seen = new Set();
+    const words = [];
+    items.forEach(it => {
+      const en = String(it?.ar || '').trim();
+      if (!en || seen.has(en)) return;
+      seen.add(en);
+      const gloss = String(it?.gloss || it?.altGloss || '').trim();
+      words.push({
+        en,
+        he: gloss || '(בלי תרגום במקור)',
+        pron: '',
+        ex: String(it?.ex || ''),
+        exHe: '',
+        ...(gloss ? {} : { skipGap: true }),
+      });
+    });
+    if (!words.length) return;
+    UNITS.push({
+      id: 'personal-vocab', n: 99, icon: '🗂️', color: 'lime', cefr: 'A1+',
+      title: 'המילים שלי — מעמר, מעבדאלרחמן ומשיעורי הערבית',
+      he: 'המילים שלי מעמר ומשיעורי הערבית',
+      lead: 'כל המילים והביטויים מהשיעורים ומהצ׳אטים עם המורים לערבית, במקום אחד לתרגול. הסט אישי ומופיע רק בחשבון של אביב.',
+      canDo: ['לתרגל את כל המילים מהשיעורים עם Ammar ועם Abdelrahman', 'לחזור על המילים עם משפטי הדוגמה המקוריים מהשיעורים'],
+      fact: 'הסט נבנה מהמילים שנאספו מהצ׳אטים עם המורים וממסמך השיעורים, ומתעדכן אחרי שיעורים נוספים.',
+      rules: [], grammar: [], words,
+    });
+    buildData();
+    if (typeof render === 'function') render();
+  }).catch(() => { /* 404 = no personal set for this student; stay silent */ });
+}
 
 /* ================= calculations ================= */
 function unitDoneCount(u){ return u.exercises.filter(e=>S.prog[e.id]&&S.prog[e.id].done).length; }

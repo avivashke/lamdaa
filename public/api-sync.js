@@ -230,6 +230,8 @@
   function adminUnlinkGoogle() { return apiRequest('/admin/unlink-google', { method:'POST', body: JSON.stringify({}) }); }
 
 
+  function personalVocab(){ return apiRequest('/personal-vocab'); }
+
   function newsFeed(params={}) {
     const q = new URLSearchParams(params).toString();
     return apiRequest('/news/feed' + (q?('?'+q):''));
@@ -577,6 +579,7 @@
     googleLoginAdmin,
     getGoogleLink, linkGoogle, unlinkGoogle,
     adminGetGoogleLink, adminLinkGoogle, adminUnlinkGoogle,
+    personalVocab,
     newsFeed,
     newsNotifications,
     newsMarkRead,

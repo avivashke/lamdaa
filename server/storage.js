@@ -435,3 +435,16 @@ export async function getUsageSummary() {
   );
   return { users: userList, totals, daily: dailyList, weekly, last7 };
 }
+
+// ---------------------------------------------------------------------
+// Personal vocabulary sets (per-student, e.g. personal-vocab:AVIV).
+// Stored under their own gefen_storage key so post-lesson harvests can
+// append to the set without touching the student's record or progress.
+// ---------------------------------------------------------------------
+export function getPersonalVocab(studentKey) {
+  return getRecord(SETTINGS_FILE, `personal-vocab:${studentKey}`);
+}
+
+export function setPersonalVocab(studentKey, value) {
+  return setRecord(SETTINGS_FILE, `personal-vocab:${studentKey}`, value);
+}
