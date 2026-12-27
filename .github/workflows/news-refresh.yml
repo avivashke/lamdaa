@@ -1,11 +1,10 @@
-name: News refresh (3x/day Israel time)
+name: News refresh (2x/day Israel time)
 
 on:
   schedule:
-    # 04:00, 09:30, 16:00 UTC ≈ 07:00, 12:30, 19:00 Israel time (winter)
-    - cron: '0 4 * * *'
-    - cron: '30 9 * * *'
-    - cron: '0 16 * * *'
+    # 05:00 and 17:00 UTC ≈ 07:00 and 19:00 Israel time (winter, UTC+2)
+    - cron: '0 5 * * *'
+    - cron: '0 17 * * *'
   workflow_dispatch:
 
 jobs:
@@ -17,11 +16,12 @@ jobs:
           NEWS_REFRESH_SECRET: ${{ secrets.NEWS_REFRESH_SECRET }}
           NEWS_REFRESH_URL: ${{ secrets.NEWS_REFRESH_URL }}
         run: |
-          if [ -z "$NEWS_REFRESH_SECRET" ] || [ -z "$NEWS_REFRESH_URL" ]; then
-            echo "Missing NEWS_REFRESH_SECRET or NEWS_REFRESH_URL repo secret; skipping."
+          url="${NEWS_REFRESH_URL:-https://lamdaa.org}"
+          if [ -z "$NEWS_REFRESH_SECRET" ]; then
+            echo "Missing NEWS_REFRESH_SECRET repo secret; skipping."
             exit 0
           fi
-          curl -sS -X POST "$NEWS_REFRESH_URL/api/news/refresh" \
+          curl -sS -X POST "${url%/}/api/news/refresh" \
             -H "x-news-ingest-secret: $NEWS_REFRESH_SECRET" \
             -H "Content-Type: application/json" \
             --max-time 60

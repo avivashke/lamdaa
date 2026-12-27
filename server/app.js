@@ -5030,18 +5030,28 @@ async function refreshNewsFromEnabledSources() {
     const articles = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
     const notifs = (await getAppSetting(NewsFeed.NEWS_NOTIFY_KEY)) || [];
     const enabled = Array.isArray(sources) ? sources.filter((s2) => s2 && s2.status !== 'disabled' && s2.feedUrl) : [];
+    const tasks = [];
+    for (const src of enabled) {
+      const urls = src.feedUrl === '__GOOGLE_NEWS_TOPICS__' ? NewsFeed.buildGoogleNewsTopicUrls(interests) : [src.feedUrl];
+      for (const url of urls) tasks.push({ src, url });
+    }
     let added = 0;
     const refreshStart = Date.now();
-    const REFRESH_BUDGET_MS = 25000;
-    for (const src of enabled) {
-      if (Date.now() - refreshStart > REFRESH_BUDGET_MS) break;
-      let urls = [];
-      if (src.feedUrl === '__GOOGLE_NEWS_TOPICS__') urls = NewsFeed.buildGoogleNewsTopicUrls(interests);
-      else urls = [src.feedUrl];
-      for (const url of urls) {
+    // Stay well under the 25s API adapter timeout: fetch sources in parallel,
+    // cap each request, and stop taking new tasks after the budget.
+    const REFRESH_BUDGET_MS = 12000;
+    const FETCH_TIMEOUT_MS = 7000;
+    const CONCURRENCY = 6;
+    let nextTask = 0;
+    async function runTask() {
+      while (true) {
+        const idx = nextTask++;
+        if (idx >= tasks.length) return;
+        if (Date.now() - refreshStart > REFRESH_BUDGET_MS) return;
+        const { src, url } = tasks[idx];
         try {
           const ctrl = new AbortController();
-          const to = setTimeout(() => ctrl.abort(), 8000);
+          const to = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
           let r;
           try { r = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LamdaCoach/1.0; +https://lamdaa.org)', 'Accept': 'application/rss+xml, application/xml, text/xml, */*' } }); }
           finally { clearTimeout(to); }
@@ -5049,10 +5059,13 @@ async function refreshNewsFromEnabledSources() {
           const xml = await r.text();
           const items = NewsFeed.parseFeedXml(xml);
           for (const it of items) {
-            const raw = { title: it.title, body: it.description ? [it.description] : [], summary: it.description || '', url: it.link || '', date: it.pubDate || new Date().toISOString(), image: it.image || '', source: { platform: src.platform, group: src.name, author: it.author || '', url: src.url }, sourceId: src.id, originalLang: src.language || 'en', platform: src.platform };
+            // parseFeedXml returns { title, summary, body, sourceUrl, date, image }.
+            const raw = { title: it.title, body: Array.isArray(it.body) && it.body.length ? it.body : (it.summary ? [it.summary] : []), summary: it.summary || '', url: it.sourceUrl || '', date: it.date || new Date().toISOString(), image: it.image || '', source: { platform: src.platform, group: src.name, author: it.author || '', url: it.sourceUrl || src.url }, sourceId: src.id, originalLang: src.language || 'en', platform: src.platform };
             const norm = NewsFeed.normalizeItem(raw);
             if (!norm.title) continue;
-            if (NewsFeed.isNoise && NewsFeed.isNoise((norm.body || []).join(' '))) continue;
+            // Judge noise on title + summary + body so a short RSS excerpt is not dropped.
+            const gateText = [norm.title, norm.summary, ...(norm.body || [])].filter(Boolean).join(' ');
+            if (NewsFeed.isNoise && NewsFeed.isNoise(gateText)) continue;
             const existingIdx = articles.findIndex((a) => a.dedupeKey === norm.dedupeKey);
             const match = NewsFeed.matchInterests(norm, interests);
             norm.matchScore = match.score; norm.matchedInterests = match.matched; norm.clusterKey = NewsFeed.clusterKey(norm);
@@ -5070,6 +5083,8 @@ async function refreshNewsFromEnabledSources() {
         } catch (e) { console.warn('[news-refresh] source failed', src.id, e && e.message); }
       }
     }
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, tasks.length) }, () => runTask()));
+    articles.sort((a, b) => (Date.parse(b.date || b.createdAt || 0) || 0) - (Date.parse(a.date || a.createdAt || 0) || 0));
     await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles.slice(0, 80));
     await setAppSetting(NewsFeed.NEWS_NOTIFY_KEY, notifs.slice(0, 200));
     await setAppSetting('news.lastRefresh', new Date().toISOString());
@@ -5108,6 +5123,26 @@ export async function handleNewsArticle(req, res) {
         if (tm) title = cleanHtmlText(tm[1]);
         const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
         if (ogTitle) title = cleanHtmlText(ogTitle[1]);
+        const ogDesc = html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
+        if (ogDesc) excerpt = cleanHtmlText(ogDesc[1]);
+      }
+    } catch (e) {}
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, article: { title, bodyHtml: '', textBlocks: [], images: [], excerpt, url, excerptOnly: true } });
+  }
+  // Haaretz is headline/excerpt only (Aviv's standing rule): never extract a full body.
+  let articleHost = '';
+  try { articleHost = new URL(url).hostname.toLowerCase(); } catch (e) {}
+  if (/(^|\.)haaretz\.(co\.il|com)$/.test(articleHost)) {
+    let title = '';
+    let excerpt = '';
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36', 'Accept': 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(12000) });
+      if (r.ok) {
+        const html = await r.text();
+        const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
+        if (ogTitle) title = cleanHtmlText(ogTitle[1]);
+        if (!title) { const tm = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i); if (tm) title = cleanHtmlText(tm[1]); }
         const ogDesc = html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
         if (ogDesc) excerpt = cleanHtmlText(ogDesc[1]);
       }
@@ -6443,7 +6478,7 @@ export async function runAutoProgressSweep(options = {}) {
 }
 
 const NEWS_REFRESH_SWEEP_SETTING = 'news.refreshSweep.v1';
-const NEWS_REFRESH_COOLDOWN_MS = 6 * 60 * 60 * 1000; // ~4 refreshes/day max via traffic
+const NEWS_REFRESH_COOLDOWN_MS = 12 * 60 * 60 * 1000; // twice a day max via traffic
 export async function runNewsRefreshSweep(options = {}) {
   const force = Boolean(options.force);
   let state = {};
@@ -6453,9 +6488,9 @@ export async function runNewsRefreshSweep(options = {}) {
   if (!force && lastRunAt && now - lastRunAt < NEWS_REFRESH_COOLDOWN_MS) {
     return { skipped: 'cooldown', lastRunAt: state.lastRunAt };
   }
-  // Approximate Israel-time windows: 07:00, 12:30, 19:00 IST -> UTC 05:00, 10:30, 17:00
+  // Twice a day in Israel time: ~07:00 and ~19:00.
   const ilHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', hour12: false }).format(new Date()));
-  const inWindow = force || [5, 6, 7, 10, 11, 12, 17, 18, 19].includes(ilHour);
+  const inWindow = force || [6, 7, 8, 18, 19, 20].includes(ilHour);
   if (!inWindow) return { skipped: 'off-window', ilHour, lastRunAt: state.lastRunAt };
   try {
     await setAppSetting(NEWS_REFRESH_SWEEP_SETTING, { lastRunAt: new Date(now).toISOString(), running: true });
@@ -7916,12 +7951,15 @@ async function translateViaGoogle(text, slCode, tlCode) {
   return translated;
 }
 
+const AMMIYA_INSTRUCTION = "CRITICAL: Translate into authentic Palestinian urban spoken Arabic only (ammiya, Jerusalem/Jaffa/Haifa urban dialect). NEVER use Modern Standard Arabic (fusha/MSA) forms, endings, or vocabulary. Use urban spoken forms such as baddi, addeesh, halla, shu, wein, kteer, mneeH, mish, and raH for the future. Write the spoken dialect in Arabic script exactly as it is actually spoken.";
+
 async function translateViaAiProvider(text, slCode, tlCode) {
   // Fallback: use Lomda AI pool (same failover as chat). No user data logged.
   const langName = ({he:'Hebrew',en:'English',fr:'French',es:'Spanish',ar:'Arabic',de:'German',ru:'Russian',it:'Italian',pt:'Portuguese',nl:'Dutch',pl:'Polish',tr:'Turkish',ja:'Japanese',ko:'Korean','zh-CN':'Chinese (Simplified)',hi:'Hindi',bn:'Bengali',th:'Thai',vi:'Vietnamese',id:'Indonesian',ms:'Malay',sv:'Swedish',no:'Norwegian',da:'Danish',fi:'Finnish',cs:'Czech',ro:'Romanian',hu:'Hungarian',el:'Greek',uk:'Ukrainian',fa:'Persian'})[tlCode] || tlCode;
+  const isAr = tlCode === 'ar';
   const payload = await executeAiCompletion([
-    { role: 'system', content: 'You are a translator. Return only the translated text. No quotes, no explanation.' },
-    { role: 'user', content: `Translate the following text to ${langName}. Keep meaning and tone. Return only the translation.
+    { role: 'system', content: 'You are a translator. Return only the translated text. No quotes, no explanation.' + (isAr ? ' ' + AMMIYA_INSTRUCTION : '') },
+    { role: 'user', content: `Translate the following text to ${isAr ? 'Palestinian urban spoken Arabic (ammiya)' : langName}. Keep meaning and tone. Return only the translation.
 
 ${String(text||'').slice(0, 3500)}` }
   ], { temperature: 0.1, max_tokens: 1200, timeout: 20_000 });
@@ -7992,16 +8030,20 @@ export async function handleTranslateText(req, res) {
   } catch (aiErr) {
     try {
       const langName = ({he:'Hebrew',en:'English',fr:'French',es:'Spanish',ar:'Arabic',de:'German',ru:'Russian',it:'Italian',pt:'Portuguese',nl:'Dutch',pl:'Polish',tr:'Turkish',ja:'Japanese',ko:'Korean','zh-CN':'Chinese (Simplified)',hi:'Hindi',bn:'Bengali',th:'Thai',vi:'Vietnamese',id:'Indonesian',ms:'Malay',sv:'Swedish',no:'Norwegian',da:'Danish',fi:'Finnish',cs:'Czech',ro:'Romanian',hu:'Hungarian',el:'Greek',uk:'Ukrainian',fa:'Persian'})[tlCode] || tlCode;
+      const isAr = tlCode === 'ar';
       const translated = await workersAiComplete([
-        { role: 'system', content: 'You are a translator. Output ONLY the translated text. No quotes, no notes, no explanation, no markdown.' },
-        { role: 'user', content: `Translate to ${langName}. Output only the translation:\n\n${String(text||'').slice(0, 3500)}` }
+        { role: 'system', content: 'You are a translator. Output ONLY the translated text. No quotes, no notes, no explanation, no markdown.' + (isAr ? ' ' + AMMIYA_INSTRUCTION : '') },
+        { role: 'user', content: `Translate to ${isAr ? 'Palestinian urban spoken Arabic (ammiya)' : langName}. Output only the translation:\n\n${String(text||'').slice(0, 3500)}` }
       ], { max_tokens: 1200 });
-      const cleanedTrans = String(translated||'').split('\n')[0].trim();
+      const cleanedTrans = isAr ? String(translated || '').trim() : String(translated || '').split('\n')[0].trim();
       const finalTrans = cleanedTrans || translated;
       setTranslateCache(cacheKey, { translated: finalTrans, provider: 'workers-ai', ts: Date.now() });
       return res.json({ ok: true, translated: finalTrans, provider: 'workers-ai' });
     } catch (waErr) {
       try {
+      // Arabic must stay Palestinian ammiya only: Google Translate returns fusha/MSA,
+      // so it is not an allowed fallback for Arabic. Fail instead of serving fusha.
+      if (tlCode === 'ar') return fail(res, 502, 'Arabic spoken translation failed');
         const translated = await translateViaGoogle(text, slCode, tlCode);
         setTranslateCache(cacheKey, { translated, provider: 'google', ts: Date.now() });
         return res.json({ ok: true, translated, provider: 'google' });
