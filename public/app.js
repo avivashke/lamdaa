@@ -12235,6 +12235,16 @@ async function mountNews(){
 
 async function openNewsReader(a){
   if (document.getElementById('nr-fullscreen')) return; // prevent double-open
+  // Self-heal: a skeletal article object (id/url only — e.g. from a stale
+  // cached feed or a deep link) would render a silently empty reader: no
+  // title, no body. Refetch the full object from the feed by id first.
+  if (a && a.id && !(a.title || a.heTitle) && !(a.summary || a.heSummary) && !(Array.isArray(a.body) && a.body.length) && !a.bodyHtml) {
+    try {
+      const r = await window.apiSync.newsFeed({});
+      const full = ((r && r.articles) || []).find(x => String(x.id) === String(a.id));
+      if (full) a = full;
+    } catch(e){}
+  }
   const srcUrl = (a && (a.source?.url || a.sourceUrl || (a.sources&&a.sources[0]&&a.sources[0].url))) || '';
   const orig = (a && Array.isArray(a.body) && a.body.length) ? a.body.join('\n') : (a?.summary || a?.title || '');
   const origLang = (a && (a.originalLang || a.lang)) || 'en';
@@ -12787,6 +12797,13 @@ async function openNewsReader(a){
       bodyEl.setAttribute('dir', rtl ? 'rtl' : 'ltr');
       // hide broken images gracefully
       try { bodyEl.querySelectorAll('img').forEach(im => { im.onerror = function(){ if(this.parentElement) this.parentElement.style.display='none'; }; if(!im.getAttribute('onerror')) im.setAttribute('onerror', "this.parentElement.style.display='none'"); }); } catch(e){}
+    }
+
+    // Never leave a silently blank reader: if every source came back empty,
+    // say so and offer the source link instead of an empty page.
+    if (bodyEl && !bodyEl.textContent.trim()) {
+      bodyEl.innerHTML = '<div class="nr-body" dir="auto"><p>' + (NEWS_UI_LANG==='he' ? 'המאמר לא נטען. אפשר לקרוא אותו באתר המקור:' : 'The article did not load. You can read it on the source site:') + '</p></div>'
+        + (srcUrl ? '<div style="margin-top:14px;text-align:center"><a class="nr-btn" style="display:inline-block;text-decoration:none" href="' + String(srcUrl).replace(/"/g,'&quot;') + '" target="_blank" rel="noopener">📖 ' + (NEWS_UI_LANG==='he'?'קרא את המאמר המלא באתר המקור':'Read the full article on the source site') + '</a></div>' : '');
     }
 
     // transliteration: for Arabic, switch body to Hebrew-letter transliteration (and back via toggle).
