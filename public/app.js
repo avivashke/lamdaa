@@ -16284,7 +16284,7 @@ document.addEventListener('click', function(e){
     const d = window.MAAYAN_EXAM_PREP;
     const sec = d.sections.find(s=>s.id===MAAYAN_PREP.sectionId);
     if(!sec) return;
-    try{ if(window.QS && window.QS.answered){ if(window.QS.correct === true) MAAYAN_PREP.correct++; } }catch(e){}
+    try{ if(QS && QS.answered){ if(QS.correct === true) MAAYAN_PREP.correct++; } }catch(e){}
     if(MAAYAN_PREP.idx < sec.exercises.length-1){ MAAYAN_PREP.idx++; render(); }
     else { MAAYAN_PREP.finished = true; render(); }
   }
@@ -16447,7 +16447,7 @@ document.addEventListener('click', function(e){
     const d = window.GEFEN_EXAM_PREP;
     const sec = d.sections.find(s=>s.id===GEFEN_PREP.sectionId);
     if(!sec) return;
-    try{ if(window.QS && window.QS.answered){ if(window.QS.correct === true) GEFEN_PREP.correct++; } }catch(e){}
+    try{ if(QS && QS.answered){ if(QS.correct === true) GEFEN_PREP.correct++; } }catch(e){}
     if(GEFEN_PREP.idx < sec.exercises.length-1){ GEFEN_PREP.idx++; render(); }
     else { GEFEN_PREP.finished = true; try { const completed=gefenUnit1CompletedSections(); if(!completed.includes(GEFEN_PREP.sectionId)){ completed.push(GEFEN_PREP.sectionId); } const d=window.GEFEN_EXAM_PREP; const complete = !!(d && completed.length >= d.sections.length); localStorage.setItem('gefen_unit1_completed_sections', JSON.stringify(completed)); if(complete){ localStorage.setItem('gefen_unit1_friends_complete','1'); } // persist server-side (and resume regular practice on completion)
       try {
@@ -16615,7 +16615,7 @@ document.addEventListener('click', function(e){
     const d = window.BAERI_EXAM_PREP;
     const sec = d.sections.find(s=>s.id===BAERI_PREP.sectionId);
     if(!sec) return;
-    try{ if(window.QS && window.QS.answered){ if(window.QS.correct === true) BAERI_PREP.correct++; } }catch(e){}
+    try{ if(QS && QS.answered){ if(QS.correct === true) BAERI_PREP.correct++; } }catch(e){}
     if(BAERI_PREP.idx < sec.exercises.length-1){ BAERI_PREP.idx++; render(); }
     else { BAERI_PREP.finished = true; try { const completed=baeriQuizCompletedSections(); if(!completed.includes(BAERI_PREP.sectionId)){ completed.push(BAERI_PREP.sectionId); } const d=window.BAERI_EXAM_PREP; const complete = !!(d && completed.length >= d.sections.length); localStorage.setItem('baeri_quiz_completed_sections', JSON.stringify(completed)); if(complete){ localStorage.setItem('baeri_quiz_complete','1'); } // persist server-side (and resume regular practice on completion)
       try {
@@ -16803,7 +16803,7 @@ document.addEventListener('click', function(e){
     const d = window.SHAKED_EXAM_PREP;
     const sec = d.sections.find(s=>s.id===SHAKED_PREP.sectionId);
     if(!sec) return;
-    try{ if(window.QS && window.QS.answered){ if(window.QS.correct === true) SHAKED_PREP.correct++; } }catch(e){}
+    try{ if(QS && QS.answered){ if(QS.correct === true) SHAKED_PREP.correct++; } }catch(e){}
     if(SHAKED_PREP.idx < sec.exercises.length-1){ SHAKED_PREP.idx++; render(); }
     else { SHAKED_PREP.finished = true; try { const completed=shakedExamCompletedSections(); if(!completed.includes(SHAKED_PREP.sectionId)){ completed.push(SHAKED_PREP.sectionId); } const d=window.SHAKED_EXAM_PREP; const complete = !!(d && completed.length >= d.sections.length); localStorage.setItem('shaked_exam_completed_sections', JSON.stringify(completed)); if(complete){ localStorage.setItem('shaked_exam_complete','1'); } // persist server-side (and resume regular practice on completion)
       try {
@@ -16968,9 +16968,9 @@ function mountHadarExamPrep(){
   if(!window.__hadarTrackTimer){
     window.__hadarTrackTimer = setInterval(()=>{
       try{
-        if(window.QS && window.QS.answered && !window.QS._hadarCounted){
-          window.QS._hadarCounted = true;
-          const ok = window.QS.choiceCorrect || (window.QS.lastResult===true);
+        if(QS && QS.answered && !QS._hadarCounted){
+          QS._hadarCounted = true;
+          const ok = QS.choiceCorrect || (QS.lastResult===true);
           // We'll instead check via a stored flag set in checkTyped? fallback: count on next
         }
       }catch(e){}
@@ -17015,8 +17015,8 @@ document.addEventListener('click', function(e){
     if(!sec) return;
     // count correctness: check QS
     try{
-      if(window.QS && window.QS.answered){
-        if(window.QS.correct === true) HADAR_PREP.correct++;
+      if(QS && QS.answered){
+        if(QS.correct === true) HADAR_PREP.correct++;
       }
     }catch(e){}
     if(HADAR_PREP.idx < sec.exercises.length-1){
@@ -17218,7 +17218,7 @@ document.addEventListener('click', function(e){
     if (!d) return;
     const sec = d.sections.find(s=>s.id===st.sectionId);
     if (!sec) return;
-    try { if (window.QS && window.QS.answered && window.QS.correct === true) st.correct++; } catch(e){}
+    try { if (QS && QS.answered && QS.correct === true) st.correct++; } catch(e){}
     if (st.idx < sec.exercises.length - 1){ st.idx++; render(); }
     else {
       st.finished = true;
