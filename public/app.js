@@ -9142,7 +9142,7 @@ function pageHome(){
     </div>` : ''}
     ${ds.due?`<button type="button" class="duo-due" data-go="#/review">🔁 <b>${ds.due}</b> ${ds.due===1?'מילה מחכה':'מילים מחכות'} לחזרה חכמה <span aria-hidden="true">→</span></button>`:''}
     ${isGefenStudent() && !gefenUnit1Complete() ? `<div class="card flat" style="margin:0 0 12px;border-color:rgba(236,72,153,.6);background:linear-gradient(135deg,rgba(236,72,153,.18),rgba(245,158,11,.12))"><b>📝 הכנה למבחן Unit 1 \"Friends\" — התרגול הראשי</b><div class="tiny muted" style="margin-top:4px">התרגול הרגיל מושהה עד סיום המסלול · ${GEFEN_PREP_TOTAL()} תרגילים · ${gefenUnit1CompletedSections().length}/${window.GEFEN_EXAM_PREP?window.GEFEN_EXAM_PREP.sections.length:0} פרקים הושלמו</div></div>` : ''}
-    ${isHadarStudent()?renderHadarExamHomeCard():''}${isMaayanStudent()?renderMaayanExamHomeCard():''}${isGefenStudent()?renderGefenExamHomeCard():''}${isBaeriStudent()?renderBaeriExamHomeCard():''}${isShakedStudent()?renderShakedExamHomeCard():''}
+    ${isHadarStudent()?renderHadarExamHomeCard():''}${isMaayanStudent()?renderMaayanExamHomeCard():''}${isGefenStudent()?renderGefenExamHomeCard():''}${isBaeriStudent()?renderBaeriExamHomeCard():''}${isShakedStudent()?renderShakedExamHomeCard():''}${isHadarStudent()?renderHadarConvoHomeCard():''}${isMaayanStudent()?renderMaayanConvoHomeCard():''}
     ${renderHomeLanguagesStrip()}
     <div class="duo-top">
       <div>
@@ -16909,6 +16909,210 @@ document.addEventListener('click', function(e){
     }
   }
 }, true);
+/* ===== Conversation lesson: the verb BE in all tenses (Hadar & Maayan, 2026-12-28) =====
+   Spiral/scaffolded conversational bank: recognition -> completion -> negatives ->
+   yes/no questions -> wh-questions -> past -> future -> Hebrew->English translation
+   -> full-sentence conversation answers. Data: /hadar-convo-prep.js, /maayan-convo-prep.js */
+const CONVO_PREP_CFG = {
+  HADAR: { key:'HADAR', globalName:'HADAR_CONVO_PREP', route:'hadar-convo', isStudent:() => isHadarStudent(), nameHe:'הדר', onlyHe:'להדר', endpoint:'/api/student/hadar-convo-prep', lsDone:'hadar_convo_completed_sections', gradeHe:'כיתה ז׳', color:'rgba(16,185,129,.55)', grad:'linear-gradient(135deg,rgba(16,185,129,.13),rgba(6,182,212,.08))', skipPopupIf:'__hadarExamPopupShown' },
+  MAAYAN: { key:'MAAYAN', globalName:'MAAYAN_CONVO_PREP', route:'maayan-convo', isStudent:() => isMaayanStudent(), nameHe:'מעיין', onlyHe:'למעיין', endpoint:'/api/student/maayan-convo-prep', lsDone:'maayan_convo_completed_sections', gradeHe:'כיתה ה׳', color:'rgba(59,130,246,.55)', grad:'linear-gradient(135deg,rgba(59,130,246,.13),rgba(16,185,129,.08))', skipPopupIf:null },
+};
+const CONVO_PREP_STATE = {
+  HADAR: { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false },
+  MAAYAN: { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false },
+};
+function convoData(key){ try { return window[CONVO_PREP_CFG[key].globalName] || null; } catch(e){ return null; } }
+function convoTotal(key){ const d = convoData(key); return d ? (d.totalExercises || 0) : 0; }
+function convoCompletedSections(key){
+  try { const raw = localStorage.getItem(CONVO_PREP_CFG[key].lsDone); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; } catch(e){ return []; }
+}
+function convoAuthToken(){ try { return localStorage.getItem('auth_token') || ''; } catch(e){ return ''; } }
+function convoLoadProgress(key){
+  const cfg = CONVO_PREP_CFG[key]; const token = convoAuthToken();
+  if (!token) return;
+  fetch(cfg.endpoint, { headers: { 'Authorization': 'Bearer ' + token } }).then(r => r.ok ? r.json() : null).then(j => {
+    const rec = j && j[cfg.key === 'HADAR' ? 'hadarConvoBe' : 'maayanConvoBe'];
+    if (rec && Array.isArray(rec.completedSections)) {
+      const merged = Array.from(new Set([...convoCompletedSections(key), ...rec.completedSections]));
+      try { localStorage.setItem(cfg.lsDone, JSON.stringify(merged)); } catch(e){}
+    }
+  }).catch(()=>{});
+}
+function convoSaveProgress(key){
+  const cfg = CONVO_PREP_CFG[key]; const token = convoAuthToken();
+  const completed = convoCompletedSections(key);
+  const d = convoData(key);
+  const complete = !!(d && completed.length >= d.sections.length);
+  if (!token) return;
+  fetch(cfg.endpoint, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + token }, body: JSON.stringify({ completedSections: completed, complete }) }).catch(()=>{});
+}
+function renderConvoHomeCard(key){
+  const cfg = CONVO_PREP_CFG[key];
+  return `<div class="card flat" style="margin:14px 0;border-color:${cfg.color};background:${cfg.grad}">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <b class="small">🗣️ שיעור שיחה באנגלית — היום 28.12.2026</b>
+        <div class="tiny muted" style="margin-top:3px">מדברים עם הפועל be בכל הזמנים: am/is/are, was/were, will be — שאלות, שלילה, תרגום מעברית ושיחות. ${convoTotal(key)} תרגילים ב־${(convoData(key)||{sections:[]}).sections.length} שלבים.</div>
+      </div>
+      <button type="button" class="btn primary" data-go="#/${cfg.route}">▶ לשיעור השיחה</button>
+    </div>
+  </div>`;
+}
+function renderHadarConvoHomeCard(){ return renderConvoHomeCard('HADAR'); }
+function renderMaayanConvoHomeCard(){ return renderConvoHomeCard('MAAYAN'); }
+function maybeShowConvoPopup(key){
+  try {
+    const cfg = CONVO_PREP_CFG[key];
+    if (!cfg.isStudent()) return;
+    const today = new Date().toISOString().slice(0,10);
+    if (today < '2026-12-28' || today > '2027-01-02') return;
+    if (cfg.skipPopupIf && window[cfg.skipPopupIf]) return;
+    const flag = '__convoPopupShown_' + key;
+    if (window[flag]) return;
+    window[flag] = true;
+    openModal(`<div style="text-align:center">
+      <div style="font-size:2.2rem;margin-bottom:6px">🗣️</div>
+      <h2 style="margin:0 0 6px">שיעור שיחה באנגלית — to be</h2>
+      <p class="small muted" style="margin:0 0 14px">${cfg.nameHe}, היום מתרגלים שיחה עם הפועל be בכל הזמנים: הווה, עבר ועתיד, שאלות ותשובות מלאות, וגם תרגום מעברית לאנגלית — ${convoTotal(key)} תרגילים שמתחילים קל ועולים מדרגה.</p>
+      <div class="row" style="gap:8px;justify-content:center;flex-wrap:wrap">
+        <button type="button" class="btn primary" data-go="#/${cfg.route}" data-close>▶ מתחילים</button>
+        <button type="button" class="btn ghost" data-close>אחר כך</button>
+      </div>
+    </div>`);
+  } catch(e){ console.warn('convo popup', e); }
+}
+function maybeShowHadarConvoPopup(){ maybeShowConvoPopup('HADAR'); }
+function maybeShowMaayanConvoPopup(){ maybeShowConvoPopup('MAAYAN'); }
+function convoReset(key){ CONVO_PREP_STATE[key] = { sectionId:null, idx:0, correct:0, total:0, mock:false, finished:false }; }
+function pageConvoPrep(key){
+  const cfg = CONVO_PREP_CFG[key];
+  if (!cfg.isStudent()){
+    return `<div class="page"><div class="card"><h3>המודול הזה זמין רק ${cfg.onlyHe}</h3><p class="small muted">This page is for ${cfg.nameHe} only.</p><button class="btn ghost" data-go="#/home">לבית</button></div></div>`;
+  }
+  const data = convoData(key);
+  if (!data){ return `<div class="page"><div class="card"><h3>המודול לא נטען</h3><p class="small muted">רענן את הדף.</p><button class="btn ghost" data-go="#/home">לבית</button></div></div>`; }
+  const st = CONVO_PREP_STATE[key];
+  if (!st.sectionId){
+    convoLoadProgress(key);
+    const done = convoCompletedSections(key);
+    const secs = data.sections.map(s=>`
+      <div class="card" style="margin:8px 0;padding:12px">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <b>${s.titleHe}</b> ${done.includes(s.id)?'<span class="tag lime">✓ הושלם</span>':''}
+            <div class="tiny muted">${s.descHe} · ${s.exercises.length} תרגילים</div>
+          </div>
+          <button class="btn xs primary" data-act="convo-section" data-student="${key}" data-sec="${s.id}">▶ התחל</button>
+        </div>
+      </div>`).join('');
+    const formsTable = (data.words || []).map(w=>`<tr><td dir="ltr" style="font-weight:700">${w.en}</td><td>${w.he}</td><td>${w.posHe}</td><td dir="ltr" class="tiny">${w.ex}</td></tr>`).join('');
+    const summary = (data.studySummary && data.studySummary.points || []).map(p=>`<li>${p}</li>`).join('');
+    return `<div class="page">
+      <div class="page-head"><button class="back" data-go="#/home">→</button><div><h1 class="page-title">🗣️ ${data.titleHe}</h1><div class="tiny muted">${cfg.nameHe} · ${cfg.gradeHe} · ${data.totalExercises} תרגילים · שיעור שיחה 28.12.2026</div></div></div>
+      <div class="card flat" style="margin-bottom:12px">
+        <b>סיכום: ${data.studySummary ? data.studySummary.titleHe : 'הפועל be'}</b>
+        <ul style="margin:6px 0 0 0;padding-inline-start:20px;line-height:1.7">${summary}</ul>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <b>טבלת הצורות — to be</b>
+        <div style="overflow:auto;margin-top:8px">
+          <table style="width:100%;border-collapse:collapse;font-size:.9rem">
+            <thead><tr><th style="text-align:left;padding:4px">English</th><th style="text-align:right;padding:4px">עברית</th><th style="text-align:right;padding:4px">זמן</th><th style="text-align:left;padding:4px">Example</th></tr></thead>
+            <tbody>${formsTable}</tbody>
+          </table>
+        </div>
+      </div>
+      <h3 style="margin:12px 0 6px">השלבים — מהקל אל המאתגר (אפשר לחזור על כל שלב)</h3>
+      ${secs}
+    </div>`;
+  }
+  const sec = data.sections.find(s=>s.id===st.sectionId);
+  if (!sec){ convoReset(key); return pageConvoPrep(key); }
+  const isMock = !!sec.isMock;
+  if (st.finished){
+    const score = st.total ? Math.round((st.correct/st.total)*100) : 0;
+    return `<div class="page">
+      <div class="page-head"><button class="back" data-go="#/${cfg.route}" data-act="convo-back" data-student="${key}">→</button><div><h1 class="page-title">${sec.titleHe}</h1></div></div>
+      <div class="card result-hero" style="text-align:center">
+        <div style="font-size:2.4rem">${score>=80?'🏆':score>=60?'🎯':'🌱'}</div>
+        <div class="result-score">${score}</div>
+        <h2>${score>=80?'מצוין!':score>=60?'עבודה טובה':'בסיס טוב – ממשיכים'}</h2>
+        <p class="muted small">${st.correct} מתוך ${st.total} נכונות.</p>
+        <div class="row" style="justify-content:center;margin-top:14px;gap:8px">
+          <button class="btn primary" data-act="convo-retry" data-student="${key}">🔁 נסה שוב</button>
+          <button class="btn ghost" data-go="#/${cfg.route}" data-act="convo-back" data-student="${key}">📋 חזרה לרשימה</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  const progress = `${st.idx+1} מתוך ${sec.exercises.length}`;
+  return `<div class="page">
+    <div class="page-head"><button class="back" data-go="#/${cfg.route}" data-act="convo-back" data-student="${key}">→</button><div><h1 class="page-title" style="font-size:1.1rem">${sec.titleHe}</h1><div class="tiny muted">${progress}${isMock?' · מבחן דמה':''}</div></div>
+      ${isMock?`<span class="tag lime" style="margin-inline-start:auto">${st.correct} נכונות</span>`:''}</div>
+    <div id="convo-ex-host"></div>
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+      <button class="btn sm ghost" data-act="convo-prev" data-student="${key}" ${st.idx===0?'disabled':''}>← הקודם</button>
+      <button class="btn sm primary" data-act="convo-next" data-student="${key}">הבא →</button>
+      ${isMock?'':`<button class="btn sm ghost" data-act="convo-back" data-student="${key}">סיום</button>`}
+    </div>
+  </div>`;
+}
+function pageHadarConvoPrep(){ return pageConvoPrep('HADAR'); }
+function pageMaayanConvoPrep(){ return pageConvoPrep('MAAYAN'); }
+function mountConvoPrep(key){
+  const st = CONVO_PREP_STATE[key];
+  const data = convoData(key);
+  if (!data || st.sectionId===null || st.finished) return;
+  const sec = data.sections.find(s=>s.id===st.sectionId);
+  if (!sec) return;
+  const host = document.getElementById('convo-ex-host');
+  if (!host) return;
+  const ex = sec.exercises[st.idx];
+  if (!ex) return;
+  const ctx = { scope: sec.isMock ? 'exam' : 'unit', index: st.idx, total: sec.exercises.length };
+  mountExercise(host, ex, ctx);
+}
+function mountHadarConvoPrep(){ mountConvoPrep('HADAR'); }
+function mountMaayanConvoPrep(){ mountConvoPrep('MAAYAN'); }
+document.addEventListener('click', function(e){
+  const t = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  if (!t) return;
+  const act = t.getAttribute('data-act');
+  if (!act || act.indexOf('convo-') !== 0) return;
+  const key = t.getAttribute('data-student');
+  if (!key || !CONVO_PREP_CFG[key]) return;
+  const cfg = CONVO_PREP_CFG[key];
+  const st = CONVO_PREP_STATE[key];
+  const d = convoData(key);
+  if (act === 'convo-section'){
+    const sec = t.getAttribute('data-sec');
+    st.sectionId = sec; st.idx = 0; st.correct = 0; st.finished = false;
+    const s = d && d.sections.find(x=>x.id===sec);
+    st.total = s ? s.exercises.length : 0;
+    st.mock = !!(s && s.isMock);
+    render();
+  }
+  if (act === 'convo-back'){ convoReset(key); render(); }
+  if (act === 'convo-retry'){ st.idx = 0; st.correct = 0; st.finished = false; render(); }
+  if (act === 'convo-prev'){ if (st.idx > 0){ st.idx--; render(); } }
+  if (act === 'convo-next'){
+    if (!d) return;
+    const sec = d.sections.find(s=>s.id===st.sectionId);
+    if (!sec) return;
+    try { if (window.QS && window.QS.answered && window.QS.correct === true) st.correct++; } catch(e){}
+    if (st.idx < sec.exercises.length - 1){ st.idx++; render(); }
+    else {
+      st.finished = true;
+      try {
+        const done = convoCompletedSections(key);
+        if (!done.includes(sec.id)) { done.push(sec.id); localStorage.setItem(cfg.lsDone, JSON.stringify(done)); }
+        convoSaveProgress(key);
+      } catch(e){}
+      render();
+    }
+  }
+}, true);
+
 function trackUsage(event, meta){
   try {
     let token = '';
@@ -16956,6 +17160,8 @@ function render(){
     else if(root==='news') html=pageNews();
     else if(root==='hadar-exam') html=pageHadarExamPrep();
     else if(root==='maayan-exam') html=pageMaayanExamPrep();
+    else if(root==='hadar-convo') html=pageHadarConvoPrep();
+    else if(root==='maayan-convo') html=pageMaayanConvoPrep();
     else if(root==='gefen-exam') html=pageGefenExamPrep();
     else if(root==='baeri-exam') html=pageBaeriExamPrep();
     else if(root==='shaked-exam') html=pageShakedExamPrep();
@@ -16978,6 +17184,8 @@ function render(){
   personalizeVisibleText(main);
   updateHeader(); updateNav();
   if(root==='home' && !guestLanding) setTimeout(maybeShowHadarExamPopup, 150);
+  if(root==='home' && !guestLanding) setTimeout(maybeShowHadarConvoPopup, 600);
+  if(root==='home' && !guestLanding) setTimeout(maybeShowMaayanConvoPopup, 700);
   if(root==='home' && !guestLanding) setTimeout(maybeShowBaeriExamPopup, 250);
   if(root==='home' && !guestLanding) setTimeout(maybeShowShakedExamPopup, 350);
   if(!personalizedCoursePending){
@@ -16992,6 +17200,8 @@ function render(){
     if(root==='exam') mountExam();
          if(root==='hadar-exam') mountHadarExamPrep();
      if(root==='maayan-exam') mountMaayanExamPrep();
+     if(root==='hadar-convo') mountHadarConvoPrep();
+     if(root==='maayan-convo') mountMaayanConvoPrep();
      if(root==='gefen-exam') mountGefenExamPrep();
      if(root==='baeri-exam') mountBaeriExamPrep();
      if(root==='shaked-exam') mountShakedExamPrep();

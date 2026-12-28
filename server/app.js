@@ -3523,6 +3523,69 @@ export async function handleStudentSaveShakedExamPrep(req, res) {
   }
 }
 
+// Conversation lesson (to be) progress — Hadar & Maayan, mirrors the exam-prep handlers.
+export async function handleStudentGetHadarConvoPrep(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
+  try {
+    const record = (await getStudentRecord(caller.id)) || {};
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, hadarConvoBe: record.hadarConvoBe || null });
+  } catch (e) {
+    fail(res, e.status || 500, `טעינת התקדמות שיעור השיחה נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleStudentSaveHadarConvoPrep(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
+  try {
+    const record = (await getStudentRecord(caller.id)) || {};
+    const prev = record.hadarConvoBe && typeof record.hadarConvoBe === 'object' ? record.hadarConvoBe : {};
+    const rawSections = Array.isArray(req.body?.completedSections) ? req.body.completedSections : (Array.isArray(prev.completedSections) ? prev.completedSections : []);
+    const completedSections = Array.from(new Set(rawSections.map((s) => String(s).trim()).filter(Boolean))).slice(0, 64);
+    let complete = req.body?.complete === true || prev.complete === true;
+    if (!complete && completedSections.length >= 12) complete = true;
+    const nextRecord = { ...record, hadarConvoBe: { completedSections, complete, updatedAt: new Date().toISOString() } };
+    await setStudentRecord(caller.id, nextRecord);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, hadarConvoBe: nextRecord.hadarConvoBe });
+  } catch (e) {
+    fail(res, e.status || 500, `שמירת התקדמות שיעור השיחה נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleStudentGetMaayanConvoPrep(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
+  try {
+    const record = (await getStudentRecord(caller.id)) || {};
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, maayanConvoBe: record.maayanConvoBe || null });
+  } catch (e) {
+    fail(res, e.status || 500, `טעינת התקדמות שיעור השיחה נכשלה: ${e.message}`);
+  }
+}
+
+export async function handleStudentSaveMaayanConvoPrep(req, res) {
+  const caller = await resolveCaller(req.headers.authorization);
+  if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
+  try {
+    const record = (await getStudentRecord(caller.id)) || {};
+    const prev = record.maayanConvoBe && typeof record.maayanConvoBe === 'object' ? record.maayanConvoBe : {};
+    const rawSections = Array.isArray(req.body?.completedSections) ? req.body.completedSections : (Array.isArray(prev.completedSections) ? prev.completedSections : []);
+    const completedSections = Array.from(new Set(rawSections.map((s) => String(s).trim()).filter(Boolean))).slice(0, 64);
+    let complete = req.body?.complete === true || prev.complete === true;
+    if (!complete && completedSections.length >= 11) complete = true;
+    const nextRecord = { ...record, maayanConvoBe: { completedSections, complete, updatedAt: new Date().toISOString() } };
+    await setStudentRecord(caller.id, nextRecord);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, maayanConvoBe: nextRecord.maayanConvoBe });
+  } catch (e) {
+    fail(res, e.status || 500, `שמירת התקדמות שיעור השיחה נכשלה: ${e.message}`);
+  }
+}
+
 export async function handleStudentSaveParentPhones(req, res) {
   const caller = await resolveCaller(req.headers.authorization);
   if (!caller || !caller.id) return fail(res, 401, 'יש להתחבר תחילה');
@@ -9229,6 +9292,10 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/student/baeri-quiz-prep', handleStudentSaveBaeriQuizPrep);
   app.get('/api/student/shaked-exam-prep', handleStudentGetShakedExamPrep);
   app.post('/api/student/shaked-exam-prep', handleStudentSaveShakedExamPrep);
+  app.get('/api/student/hadar-convo-prep', handleStudentGetHadarConvoPrep);
+  app.post('/api/student/hadar-convo-prep', handleStudentSaveHadarConvoPrep);
+  app.get('/api/student/maayan-convo-prep', handleStudentGetMaayanConvoPrep);
+  app.post('/api/student/maayan-convo-prep', handleStudentSaveMaayanConvoPrep);
   app.post('/api/auth/change-password', handleStudentChangePassword);
   app.post('/api/news/ingest', handleNewsIngest);
   app.post('/api/news/fullbody', handleNewsFullbody);
