@@ -12748,6 +12748,10 @@ async function openNewsReader(a){
   document.addEventListener('scroll', () => { nrCloseWordBubble(); }, true);
 
   let renderSeq = 0;
+  // Language of the text currently on screen (original until a translation
+  // actually replaces it). Word-tap direction/translation follow this, not
+  // the requested selection.
+  let displayedLang = origLang;
   async function renderBody(){
     const seq = ++renderSeq;
     const alive = () => seq === renderSeq && document.body.contains(fs);
@@ -12811,7 +12815,7 @@ async function openNewsReader(a){
         bodyEl.innerHTML = '<div class="nr-body" dir="' + (NEWS_UI_LANG==='he' ? 'rtl' : 'ltr') + '"><p>' + (NEWS_UI_LANG==='he' ? 'המאמר לא נטען. אפשר לקרוא אותו באתר המקור:' : 'The article did not load. You can read it on the source site:') + '</p></div>'
           + (srcUrl ? '<div style="margin-top:14px;text-align:center"><a class="nr-btn" style="display:inline-block;text-decoration:none" href="' + String(srcUrl).replace(/"/g,'&quot;') + '" target="_blank" rel="noopener">📖 ' + (NEWS_UI_LANG==='he'?'קרא את המאמר המלא באתר המקור':'Read the full article on the source site') + '</a></div>' : '');
       }
-      try { nrEnableWordTap(bodyEl, (selected === 'orig' ? (origLang||'en') : (selected||origLang||'en'))); } catch(e){}
+      try { nrEnableWordTap(bodyEl, displayedLang || origLang || 'en'); } catch(e){}
       window.__nrFullText = text;
     }
     function setTransStatus(msg){
@@ -12827,6 +12831,7 @@ async function openNewsReader(a){
     let origTitle = cleanNewsTitle(title);
     function paintOriginal(){
       if (!alive()) return;
+      displayedLang = origLang;
       if (titleEl) { titleEl.textContent = origTitle; titleEl.setAttribute('dir', rtlOrig ? 'rtl' : 'ltr'); }
       applyDir(rtlOrig);
       if (bodyEl) {
@@ -12898,6 +12903,7 @@ async function openNewsReader(a){
         if (!alive()) return;
         textForListen = tb;
         translatedOk = true;
+        displayedLang = selected;
         if (titleEl) { titleEl.textContent = displayTitle; titleEl.setAttribute('dir', rtl ? 'rtl' : 'ltr'); }
         applyDir(rtl);
         if (bodyEl) {
