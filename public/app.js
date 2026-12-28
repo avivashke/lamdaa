@@ -12251,7 +12251,13 @@ function nrHiResImg(u){
 }
 
 async function openNewsReader(a){
-  if (document.getElementById('nr-fullscreen')) return; // prevent double-open
+  // Never let a leaked overlay wedge the reader: if one is somehow still in
+  // the DOM, tear it down and open fresh instead of silently doing nothing.
+  if (document.getElementById('nr-fullscreen')) {
+    if (typeof window.__nrClose === 'function') { try { window.__nrClose(); } catch(e){} }
+    document.querySelectorAll('#nr-fullscreen').forEach(el => { try { el.remove(); } catch(e){} });
+    document.body.style.overflow = '';
+  }
   // Self-heal: a skeletal article object (id/url only — e.g. from a stale
   // cached feed or a deep link) would render a silently empty reader: no
   // title, no body. Refetch the full object from the feed by id first.
@@ -12330,7 +12336,7 @@ async function openNewsReader(a){
       #nr-fullscreen .nr-body figure{margin:1.4em 0;}
       #nr-fullscreen .nr-body figure img{width:100%;height:auto;border-radius:4px;}
       #nr-fullscreen .nr-body figcaption{font-family:system-ui,sans-serif;font-size:.8rem;color:#98acc6;margin-top:6px;font-style:italic;}
-      #nr-fullscreen .nr-body blockquote{border-left:3px solid #6e85ff;padding-left:16px;margin:1.2em 0;font-style:italic;color:#b8c7dc;}
+      #nr-fullscreen .nr-body blockquote{border-inline-start:3px solid #6e85ff;padding-inline-start:16px;margin:1.2em 0;font-style:italic;color:#b8c7dc;}
       #nr-fullscreen .nr-body strong{font-weight:700;color:#f4f7fc;}
       #nr-fullscreen .nr-body em{font-style:italic;}
       #nr-fullscreen .nr-listen{font-family:system-ui,sans-serif;display:flex;gap:8px;flex-wrap:wrap;margin-top:24px;padding-top:16px;border-top:1px solid #2b3e5c;}
@@ -12360,15 +12366,15 @@ async function openNewsReader(a){
   document.body.appendChild(fs);
   document.body.style.overflow = 'hidden';
 
-  const closeBtn = document.getElementById('nr-close');
-  const langSel = document.getElementById('nr-lang');
-  const uiLangSel = document.getElementById('nr-ui-lang');
-  const cbTrans = document.getElementById('nr-trans');
-  const cbHeb = document.getElementById('nr-hebtranslit');
-  const bodyEl = document.getElementById('nr-body');
-  const imgWrap = document.getElementById('nr-imgwrap');
-  const titleEl = document.getElementById('nr-title');
-  const bylineEl = document.getElementById('nr-byline');
+  const closeBtn = fs.querySelector('#nr-close');
+  const langSel = fs.querySelector('#nr-lang');
+  const uiLangSel = fs.querySelector('#nr-ui-lang');
+  const cbTrans = fs.querySelector('#nr-trans');
+  const cbHeb = fs.querySelector('#nr-hebtranslit');
+  const bodyEl = fs.querySelector('#nr-body');
+  const imgWrap = fs.querySelector('#nr-imgwrap');
+  const titleEl = fs.querySelector('#nr-title');
+  const bylineEl = fs.querySelector('#nr-byline');
 
   if (titleEl) titleEl.textContent = title;
   if (bylineEl) {
@@ -12395,8 +12401,19 @@ async function openNewsReader(a){
     try { fs.remove(); } catch(e){}
     document.body.style.overflow = '';
     try { document.removeEventListener('keydown', onKey); } catch(e){}
+    try { window.removeEventListener('popstate', onPop); } catch(e){}
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch(e){}
     if (window.__nrClose === closeReader) window.__nrClose = null;
+    // Pop the history marker pushed on open so Back is not left pointing at
+    // a reader that is already gone. The popstate listener is already
+    // removed, so this cannot recurse.
+    if (nrPushedState) {
+      nrPushedState = false;
+      // Only pop when nothing else navigated meanwhile: if the hash moved
+      // (e.g. a notification deep-link closed us via handleHashChange),
+      // going back would undo the user's navigation.
+      try { if (history.state && history.state.nrReader && location.hash === nrHashAtOpen) history.back(); } catch(e){}
+    }
   }
   // The reader lives on <body>, outside the routed page: expose a global
   // closer so route changes can tear it down (see handleHashChange).
@@ -12405,6 +12422,13 @@ async function openNewsReader(a){
   // ESC to close
   function onKey(e){ if(e.key==='Escape') closeReader(); }
   document.addEventListener('keydown', onKey);
+  // Android/browser Back closes the reader: opening pushes a history
+  // marker, and Back (popstate) tears the overlay down instead of leaving
+  // the app or stranding the user on a fullscreen overlay.
+  let nrPushedState = false;
+  const nrHashAtOpen = location.hash;
+  function onPop(){ closeReader(); }
+  try { history.pushState({ nrReader: true }, ''); nrPushedState = true; window.addEventListener('popstate', onPop); } catch(e){}
 
   // image at top
   let topImage = img0;
@@ -12511,7 +12535,7 @@ async function openNewsReader(a){
     return { text: joined, error: err };
   }
 
-  function isRtlLang(code){ return ['he','ar','fa','ur','yi'].includes(String(code||'').toLowerCase()); }
+  function isRtlLang(code){ const k = String(code||'').toLowerCase().split('-')[0].split('_')[0]; const norm = ({hebrew:'he',arabic:'ar',farsi:'fa',persian:'fa',urdu:'ur',yiddish:'yi'})[k] || k; return ['he','ar','fa','ur','yi'].includes(norm); }
   function jokeLang(){
     try {
       const ll=String((window.S && (window.S.activeLanguage || (window.S.settings && window.S.settings.learningLanguage))) || (window.CURRENT_LEARNER_PROFILE && (window.CURRENT_LEARNER_PROFILE.learningLanguage || window.CURRENT_LEARNER_PROFILE.activeLanguage)) || 'English').toLowerCase();
@@ -12612,7 +12636,13 @@ async function openNewsReader(a){
     b.id = 'nr-word-bubble';
     b.innerHTML = '<button type="button" class="nr-wb-close" aria-label="Close">×</button>'
       + '<div class="nr-wb-word"></div><div class="nr-wb-tr">...</div>';
-    b.querySelector('.nr-wb-word').textContent = word;
+    const wbWord = b.querySelector('.nr-wb-word');
+    wbWord.textContent = word;
+    // The tapped word reads in its own language's direction; the translation
+    // under it is Hebrew, so the bubble body stays RTL/right-aligned.
+    const wbRtl = isRtlLang(sourceLang);
+    wbWord.style.direction = wbRtl ? 'rtl' : 'ltr';
+    wbWord.style.textAlign = wbRtl ? 'right' : 'left';
     const closeBtn = b.querySelector('.nr-wb-close');
     closeBtn.addEventListener('click', (ev)=>{ ev.stopPropagation(); nrCloseWordBubble(); });
     b.addEventListener('click', (ev)=>ev.stopPropagation());
@@ -12734,6 +12764,12 @@ async function openNewsReader(a){
     // "translation" whose slow failure chain left the reader sitting on the
     // 'Translating article…' placeholder. That is the empty-reader bug.)
     const isTrans = selected !== 'orig' && showTrans && normL(selected) !== normL(origLang);
+    // Direction follows the language of the text actually on screen, not the
+    // requested selection: the original paints first (and stays when a
+    // translation fails), so the original paint must use the article's own
+    // language. (Aviv, 28 Dec: with "Article: English" selected but the
+    // Hebrew original displayed, the Hebrew body rendered left-aligned.)
+    const rtlOrig = isRtlLang(origLang);
     const rtl = isRtlLang(selected === 'orig' ? origLang : selected);
     const escT = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
@@ -12749,19 +12785,21 @@ async function openNewsReader(a){
       return { html, text };
     }
     function originalHtml(data, full){
+      const d = rtlOrig ? 'rtl' : 'ltr';
       if (data.html) {
-        return '<div class="nr-body" dir="auto">' + upgradeBodyImgs(data.html) + '</div>'
+        return '<div class="nr-body" dir="' + d + '">' + upgradeBodyImgs(data.html) + '</div>'
           + ((full && full.excerptOnly) ? '<p class="tiny muted" style="margin-top:8px;font-family:system-ui,sans-serif;">תקציר בלבד — לקריאה מלאה במקור</p>' : '');
       }
-      const paras = (a.body||[]).map(b => '<p dir="auto">' + escT(b) + '</p>').join('');
+      const paras = (a.body||[]).map(b => '<p dir="' + d + '">' + escT(b) + '</p>').join('');
       const fallbackExcerpt = (a.summary || a.heSummary || '').trim();
-      const excerptHtml = fallbackExcerpt ? '<p dir="auto">' + escT(fallbackExcerpt) + '</p>' : '';
-      let h = '<div class="nr-body" dir="auto">' + (paras || excerptHtml || ('<p>' + escT(orig) + '</p>')) + '</div>';
+      const excerptHtml = fallbackExcerpt ? '<p dir="' + d + '">' + escT(fallbackExcerpt) + '</p>' : '';
+      let h = '<div class="nr-body" dir="' + d + '">' + (paras || excerptHtml || ('<p>' + escT(orig) + '</p>')) + '</div>';
       if (srcUrl) h += '<div style="margin-top:14px;text-align:center"><a class="nr-btn" style="display:inline-block;text-decoration:none" href="' + String(srcUrl).replace(/"/g,'&quot;') + '" target="_blank" rel="noopener">📖 ' + (NEWS_UI_LANG==='he'?'קרא את המאמר המלא באתר המקור':'Read the full article on the source site') + '</a></div>';
       return h;
     }
-    function applyDir(){
-      try { fs.setAttribute('dir', rtl?'rtl':'ltr'); fs.style.textAlign = rtl?'right':'left'; const art = fs.querySelector('article'); if(art){ art.setAttribute('dir', rtl?'rtl':'ltr'); } const ctl = document.getElementById('nr-controls'); if(ctl){ ctl.setAttribute('dir', rtl?'rtl':'ltr'); ctl.style.textAlign = rtl?'right':'left'; } } catch(e){}
+    function applyDir(r){
+      const useRtl = (r === undefined ? rtl : r);
+      try { fs.setAttribute('dir', useRtl?'rtl':'ltr'); fs.style.textAlign = useRtl?'right':'left'; const art = fs.querySelector('article'); if(art){ art.setAttribute('dir', useRtl?'rtl':'ltr'); } if (bodyEl) { bodyEl.style.textAlign = useRtl?'right':'left'; } const ctl = document.getElementById('nr-controls'); if(ctl){ ctl.setAttribute('dir', useRtl?'rtl':'ltr'); ctl.style.textAlign = useRtl?'right':'left'; } } catch(e){}
     }
     function bindImgErrors(){
       try { bodyEl.querySelectorAll('img').forEach(im => { im.onerror = function(){ if(this.parentElement) this.parentElement.style.display='none'; }; if(!im.getAttribute('onerror')) im.setAttribute('onerror', "this.parentElement.style.display='none'"); }); } catch(e){}
@@ -12770,7 +12808,7 @@ async function openNewsReader(a){
       // Never leave a silently blank reader: if every source came back
       // empty, say so and offer the source link instead of an empty page.
       if (bodyEl && !bodyEl.textContent.trim()) {
-        bodyEl.innerHTML = '<div class="nr-body" dir="auto"><p>' + (NEWS_UI_LANG==='he' ? 'המאמר לא נטען. אפשר לקרוא אותו באתר המקור:' : 'The article did not load. You can read it on the source site:') + '</p></div>'
+        bodyEl.innerHTML = '<div class="nr-body" dir="' + (NEWS_UI_LANG==='he' ? 'rtl' : 'ltr') + '"><p>' + (NEWS_UI_LANG==='he' ? 'המאמר לא נטען. אפשר לקרוא אותו באתר המקור:' : 'The article did not load. You can read it on the source site:') + '</p></div>'
           + (srcUrl ? '<div style="margin-top:14px;text-align:center"><a class="nr-btn" style="display:inline-block;text-decoration:none" href="' + String(srcUrl).replace(/"/g,'&quot;') + '" target="_blank" rel="noopener">📖 ' + (NEWS_UI_LANG==='he'?'קרא את המאמר המלא באתר המקור':'Read the full article on the source site') + '</a></div>' : '');
       }
       try { nrEnableWordTap(bodyEl, (selected === 'orig' ? (origLang||'en') : (selected||origLang||'en'))); } catch(e){}
@@ -12789,11 +12827,11 @@ async function openNewsReader(a){
     let origTitle = cleanNewsTitle(title);
     function paintOriginal(){
       if (!alive()) return;
-      if (titleEl) { titleEl.textContent = origTitle; titleEl.setAttribute('dir', rtl ? 'rtl' : 'ltr'); }
-      applyDir();
+      if (titleEl) { titleEl.textContent = origTitle; titleEl.setAttribute('dir', rtlOrig ? 'rtl' : 'ltr'); }
+      applyDir(rtlOrig);
       if (bodyEl) {
         bodyEl.innerHTML = originalHtml(data, full);
-        bodyEl.setAttribute('dir', rtl ? 'rtl' : 'ltr');
+        bodyEl.setAttribute('dir', rtlOrig ? 'rtl' : 'ltr');
         bindImgErrors();
       }
       afterPaint(data.text);
@@ -12861,9 +12899,10 @@ async function openNewsReader(a){
         textForListen = tb;
         translatedOk = true;
         if (titleEl) { titleEl.textContent = displayTitle; titleEl.setAttribute('dir', rtl ? 'rtl' : 'ltr'); }
+        applyDir(rtl);
         if (bodyEl) {
-          const paras = String(tb).split(/\n{2,}/).map(b => '<p dir="auto">' + escT(b) + '</p>').join('');
-          bodyEl.innerHTML = '<div class="nr-body" dir="auto">' + (paras || ('<p>'+escT(tb)+'</p>')) + '</div>';
+          const paras = String(tb).split(/\n{2,}/).map(b => '<p dir="' + (rtl ? 'rtl' : 'ltr') + '">' + escT(b) + '</p>').join('');
+          bodyEl.innerHTML = '<div class="nr-body" dir="' + (rtl ? 'rtl' : 'ltr') + '">' + (paras || ('<p>'+escT(tb)+'</p>')) + '</div>';
           bodyEl.setAttribute('dir', rtl ? 'rtl' : 'ltr');
           bindImgErrors();
         }
@@ -15760,6 +15799,26 @@ function goBack(){
   expectedHashChange=target;
   location.hash=target;
 }
+// Reader exit safety net (registered once): even if a per-open wiring ever
+// fails, the ✕ and Escape ALWAYS tear the overlay down. A stuck fullscreen
+// reader is a release-blocking failure.
+if (!window.__nrSafetyNet) {
+  window.__nrSafetyNet = true;
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.closest && e.target.closest('#nr-close')) {
+      if (typeof window.__nrClose === 'function') { try { window.__nrClose(); return; } catch(err){} }
+      document.querySelectorAll('#nr-fullscreen').forEach(el => { try { el.remove(); } catch(err){} });
+      document.body.style.overflow = '';
+    }
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('nr-fullscreen') && typeof window.__nrClose !== 'function') {
+      document.querySelectorAll('#nr-fullscreen').forEach(el => { try { el.remove(); } catch(err){} });
+      document.body.style.overflow = '';
+    }
+  }, true);
+}
+
 function handleHashChange(){
   const current=location.hash||'#/home';
   if(expectedHashChange===current) expectedHashChange=null;

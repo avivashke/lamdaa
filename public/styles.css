@@ -3985,7 +3985,7 @@ html[data-color-mode="light"] .lp-reading-story{background:#ffffff}
 #nr-fullscreen .nr-word:hover { background: rgba(127,179,255,.18); }
 #nr-fullscreen .nr-word.nr-word-active { background: rgba(127,179,255,.28); outline: 1px solid rgba(127,179,255,.45); }
 #nr-word-bubble { position: fixed; z-index: 9999; max-width: min(280px, 86vw); background: #142138; color: #f5f1e8; border: 1px solid #3b5fa3; border-radius: 10px; padding: 10px 12px; box-shadow: 0 10px 28px rgba(0,0,0,.45); font-family: system-ui, -apple-system, sans-serif; direction: rtl; text-align: right; }
-#nr-word-bubble .nr-wb-word { font-size: .78rem; color: #a8b3c4; margin-bottom: 4px; direction: ltr; text-align: left; }
+#nr-word-bubble .nr-wb-word { font-size: .78rem; color: #a8b3c4; margin-bottom: 4px; }
 #nr-word-bubble .nr-wb-tr { font-size: 1rem; line-height: 1.5; color: #f5f1e8; white-space: pre-wrap; }
 #nr-word-bubble .nr-wb-close { position: absolute; top: 4px; left: 6px; background: none; border: none; color: #a8b3c4; font-size: 1rem; cursor: pointer; padding: 4px; line-height: 1; }
 #nr-word-bubble .nr-wb-close:hover { color: #fff; }
