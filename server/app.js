@@ -5032,6 +5032,36 @@ export async function handleNewsFullbody(req, res) {
   }
 }
 
+// ---- Full-body coverage for the subscription extractor ----
+// Returns the Haaretz/TheMarker items in the current feed that have no
+// stored full body yet, so the extractor (ASUS server Chrome, signed in
+// with Aviv's subscription) knows exactly what to fetch. Ingest-secret
+// authorized, same as POST /api/news/fullbody. Added 28 Dec 2026 after
+// Aviv hit a same-day Haaretz (English) article with excerpt only: the
+// one-off 27 Dec extraction never covered later feed items.
+export async function handleNewsFullbodyMissing(req, res) {
+  if (!newsIngestAuthorized(req)) return fail(res, 401, 'סוד ingest שגוי');
+  try {
+    const articles = (await getAppSetting(NewsFeed.NEWS_FEED_KEY)) || [];
+    const map = (await getAppSetting(NewsFeed.NEWS_FULLBODY_KEY)) || {};
+    const missing = [];
+    for (const a of articles) {
+      const url = String((a && a.source && a.source.url) || a?.sourceUrl || '').trim();
+      if (!url) continue;
+      let host = '';
+      try { host = new URL(url).hostname.toLowerCase(); } catch (e) {}
+      if (!/(^|\.)(haaretz\.(co\.il|com)|themarker\.com)$/.test(host)) continue;
+      const feedUrl = String(a.feedUrl || a.source?.feedUrl || '').trim();
+      if (map[url] || (feedUrl && map[feedUrl])) continue;
+      missing.push({ url, feedUrl: feedUrl || url, title: a.title || '', lang: a.originalLang || a.lang || '', date: a.date || '' });
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, missing, count: missing.length });
+  } catch (e) {
+    fail(res, e.status || 500, 'fullbody-missing failed: ' + e.message);
+  }
+}
+
 async function getStoredFullBody(url) {
   try {
     const map = (await getAppSetting(NewsFeed.NEWS_FULLBODY_KEY)) || {};
@@ -9202,6 +9232,7 @@ export function createApp({ serveStatic = true } = {}, expressModule, corsModule
   app.post('/api/auth/change-password', handleStudentChangePassword);
   app.post('/api/news/ingest', handleNewsIngest);
   app.post('/api/news/fullbody', handleNewsFullbody);
+  app.get('/api/news/fullbody-missing', handleNewsFullbodyMissing);
   app.get('/api/news/feed', handleNewsFeed);
   app.get('/api/news/article', handleNewsArticle);
   app.post('/api/news/:id/read', handleNewsRead);
