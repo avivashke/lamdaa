@@ -514,6 +514,22 @@ html[dir="ltr"] .word-translation-bubble{direction:ltr}
 .ex-num{font-size:.72rem;color:var(--mu);font-weight:800;letter-spacing:.5px}
 .ex-q{font-size:1.02rem;font-weight:700;line-height:1.7;margin:8px 0 14px}
 .ex-q b{color:var(--lime)}
+.stem-main{display:block;direction:ltr;unicode-bidi:isolate;text-align:left}
+.stem-instr{display:block}
+/* Speaking Corner popup */
+.sc-wrap{position:relative;max-width:520px;margin:auto;padding:28px 22px 20px;text-align:center}
+.sc-x{position:absolute;top:6px;inset-inline-end:6px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--tx);font-size:1rem;cursor:pointer}
+.sc-emoji{font-size:2.6rem;line-height:1}
+.sc-title{font-size:1.65rem;font-weight:800;margin:8px 0 6px}
+.sc-sub{color:var(--mu);font-size:1.02rem;line-height:1.5;margin:0 auto 16px;max-width:40ch}
+.sc-chat{max-height:240px;overflow:auto;border:1px solid var(--line);background:rgba(10,19,33,.55);padding:12px;border-radius:14px;margin:0 0 12px;text-align:start;display:flex;flex-direction:column;gap:8px}
+.sc-chat:empty{display:none}
+.sc-msg{padding:8px 11px;border-radius:12px;font-size:.98rem;line-height:1.5;max-width:92%}
+.sc-coach{background:rgba(61,220,245,.10);align-self:flex-start}
+.sc-user{background:rgba(163,230,53,.12);align-self:flex-end}
+.sc-input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;background:rgba(10,19,33,.55);color:var(--tx);font-size:1rem;padding:11px 12px;resize:vertical}
+.sc-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;justify-content:center;align-items:center}
+.sc-cta{font-size:1.05rem;padding:12px 22px;border-radius:12px}
 .ex-sentence{
   direction:ltr;text-align:left;font-size:1.05rem;line-height:1.9;background:#0a1321;border:1px solid var(--line);
   border-radius:14px;padding:13px 14px;margin:10px 0;font-weight:600;

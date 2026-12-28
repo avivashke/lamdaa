@@ -6725,6 +6725,8 @@ function speak(text, rate, options={}){
 
     let idx = 0;
     let selfPaused = false;
+    let startWatchdog = null;
+    const clearWatchdog = () => { if(startWatchdog){ clearTimeout(startWatchdog); startWatchdog = null; } };
     const speakNext = () => {
       if(SPEAKING_TOKEN !== token || selfPaused) return;
       if(idx >= chunks.length){ finishAll(true); return; }
@@ -6734,24 +6736,45 @@ function speak(text, rate, options={}){
       u.pitch = neural ? 1.0 : 1.01;
       u.volume = 1.0;
       if(voice) u.voice = voice;
+      let uttStarted = false;
+      u.onstart = () => { uttStarted = true; clearWatchdog(); };
       u.onend = () => {
+        clearWatchdog();
         if(SPEAKING_TOKEN !== token || selfPaused) return;
         idx++;
         if(idx >= chunks.length) finishAll(true);
         else SPEAK_CHUNK_TIMER = setTimeout(speakNext, 125);
       };
       u.onerror = () => {
+        clearWatchdog();
         if(SPEAKING_TOKEN !== token || selfPaused) return;
         clearInterval(SPEAK_KEEPALIVE); SPEAK_KEEPALIVE=null;
         playServerTtsChunks(chunks, langPrefix, finalRate, token, finishAll, idx);
       };
       speechSynthesis.speak(u);
+      // Start watchdog: the voice scorer prefers network voices (Google /
+      // "Online Natural"), and those can stall SILENTLY — no onstart, no
+      // onerror, no sound — e.g. when the network speech service is
+      // unreachable. That left word clicks completely silent in real
+      // browsers while the no-voice fallback path (server TTS) worked.
+      // If this utterance has not started within 1.2s, abandon
+      // speechSynthesis for the remaining chunks and stream /api/tts.
+      clearWatchdog();
+      startWatchdog = setTimeout(() => {
+        startWatchdog = null;
+        if(SPEAKING_TOKEN !== token || selfPaused || uttStarted) return;
+        if(speechSynthesis.speaking) return;
+        try{ speechSynthesis.cancel(); }catch(e){}
+        clearInterval(SPEAK_KEEPALIVE); SPEAK_KEEPALIVE=null;
+        playServerTtsChunks(chunks, langPrefix, finalRate, token, finishAll, idx);
+      }, 1200);
     };
     // באנדרואיד pause() של speechSynthesis מתנהג כמו cancel(), לכן ההשהיה מבטלת
     // וההמשך חוזר ומנגן מהמשפט הנוכחי — התנהגות זהה בכל מכשיר.
     SPEAK_CTRL = {
       pause(){
         selfPaused = true;
+        clearWatchdog();
         clearTimeout(SPEAK_CHUNK_TIMER); SPEAK_CHUNK_TIMER = null;
         clearInterval(SPEAK_KEEPALIVE); SPEAK_KEEPALIVE = null;
         try{ speechSynthesis.cancel(); }catch(e){}
@@ -9742,6 +9765,51 @@ function updateBlankSlots(text, state){
     }
   });
 }
+/* ---- Mixed-direction stems (Fix: blank on the wrong side + broken bidi) ----
+   Exercise stems (ex.q) come in three shapes:
+   1. Pure Latin ("___ am a student.") — must render LTR, or the blank and
+      punctuation flip to the wrong side in the page's RTL context.
+   2. Hebrew instruction + Latin sentence ("כתבו את כינוי הגוף: ___ is my
+      mother. (היא)") — the instruction stays an RTL block; the sentence
+      (including its Hebrew gloss in parentheses) goes into a bidi-isolated
+      LTR block so parentheses pair and segments keep logical order.
+   3. Hebrew-dominant questions — legacy RTL rendering (unchanged).
+   A trailing Hebrew parenthetical gloss belongs to the blank, so when the
+   sentence starts with the blank the gloss moves next to it:
+   "___ is my mother. (היא)" -> "___ (היא) is my mother." */
+function relocateStemGloss(main){
+  const m=String(main).match(/^(___)\s+([\s\S]*?)\s*(\([^()]*[\u0590-\u05FF][^()]*\))\s*$/);
+  if(m) return m[1]+' '+m[3]+' '+m[2];
+  return main;
+}
+function splitStemText(raw){
+  const s=String(raw||'').trim();
+  if(!s) return null;
+  const hasHe=/[\u0590-\u05FF]/.test(s);
+  const hasLat=/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(s);
+  if(!hasLat) return null;
+  if(!hasHe) return { instr:'', main:s };
+  const m=s.match(/^([\u0590-\u05FF][^:]{0,90}):\s+([\s\S]+)$/);
+  if(m){
+    const main=m[2];
+    const outsideParens=main.replace(/\([^)]*\)/g,'');
+    if(/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(main) && !/[\u0590-\u05FF]/.test(outsideParens)){
+      return { instr:m[1]+':', main:relocateStemGloss(main) };
+    }
+  }
+  const outsideParens=s.replace(/\([^)]*\)/g,'');
+  if(!/[\u0590-\u05FF]/.test(outsideParens)) return { instr:'', main:relocateStemGloss(s) };
+  return null;
+}
+function stemQuestionHTML(q){
+  const raw=String(q||'');
+  if(!raw || raw.includes('<')) return replaceBlanksWithSlots(clickableQuestionHTML(raw,{audioOnly:true}));
+  const parts=splitStemText(raw);
+  if(!parts) return replaceBlanksWithSlots(clickableQuestionHTML(raw,{audioOnly:true}));
+  const instrHtml=parts.instr?`<span class="stem-instr">${clickableQuestionHTML(parts.instr,{audioOnly:true})}</span>`:'';
+  const mainHtml=`<span class="stem-main" dir="ltr">${replaceBlanksWithSlots(clickableQuestionHTML(parts.main,{audioOnly:true}))}</span>`;
+  return instrHtml+mainHtml;
+}
 function buildGapWordBank(ex){
   if(!ex || ex.t!=='gap') return [];
   const accepted=([].concat(ex.ans||[])).filter(Boolean);
@@ -9850,7 +9918,22 @@ function bindExerciseControls(){
     }
   }
 }
+// Prep runners (exam-prep pages, convo pages) advance through their own
+// page-level next button. The in-card feedback "next" button routes through
+// ctx.onNext when the mount provides one (see the 'next' dispatch).
+function pageNextClick(selector){
+  return function(){
+    const b=document.querySelector(selector);
+    if(b && !b.disabled) b.click();
+  };
+}
 function mountExercise(host,ex,ctx){
+  // Choice exercises: shuffle the options on a shallow copy so the correct
+  // answer is not stuck at position A (banks author the answer first).
+  // Answer checking is by value (optionMatchesAnswer), never by index.
+  if(isChoiceExercise(ex) && Array.isArray(ex.opts) && ex.opts.length>1){
+    ex={...ex, opts: shuffle(ex.opts.slice())};
+  }
   QS={ex,ctx,attempts:0,hint:0,answered:false,tokens:null,zone:[],typed:'',choice:null,revealed:false,gapBank:null};
   if(ex.t==='scr'){
     const words=String(ex.sentence||'').trim().split(/\s+/).filter(Boolean);
@@ -9952,7 +10035,7 @@ function exerciseCardHTML(){
   const streakPill = (S.stats?.streak||0)>=2 && !isExam ? `<span class="tag gold">🔥 רצף ${S.stats.streak}</span>` : '';
   const questionHtml = listenAsText
     ? (ex.t==='listen' ? '✍️ מצב טקסט: כתוב/כתבי את המילה בשפת הלימוד לפי המשמעות.' : '✍️ מצב טקסט: מה המשמעות של המילה בעברית?')
-    : replaceBlanksWithSlots(clickableQuestionHTML(ex.q,{audioOnly:true}));
+    : stemQuestionHTML(ex.q);
   const hasAudioWords = !listenAsText && (questionHtml.includes('data-word-audio') || body.includes('data-audio-only'));
   const audioHint = hasAudioWords
     ? `<div class="ex-audio-tip">🔊 ${isEs?'Toca cualquier palabra para escucharla.':`לחץ על כל מילה ${learningLangInHe()} בשאלה כדי לשמוע אותה.`}</div>`
@@ -10128,18 +10211,34 @@ function openSpeakingCorner(ex){
   const isArabic = /arab/i.test(mat.lang);
   const systemPrompt = isArabic
     ? 'رد بالعامية الفلسطينية فقط. ممنوع الفصحى وممنوع الإنجليزي. جملة أو جملتين. كن مرحاً ومناسباً للعمر: لطافة، مزاح خفيف، ملاحظة مضحكة عندما يناسب. تفاعل مع ما قاله الطالب فعلياً. اسأل سؤال بسيط بالعامية. تجنّب المديح المبتذل.'
-    : 'You are a playful, funny speaking coach for ' + mat.lang + '. Keep it short (1-2 turns). React to what the student said, add a light joke or witty comparison when natural, and give a natural model answer. Avoid banal praise.';
+    : 'You are a playful, funny speaking coach for ' + mat.lang + '. Keep every reply under 40 words. React to what the student said, add a light joke or witty comparison when natural, and give a natural model answer. Avoid banal praise.';
   const goal = mat.q ? ('Practice using: "' + mat.q + '" (answer: "' + mat.answer + '").') : 'Practice speaking about what you just learned.';
   const messages = [ { role: 'system', content: systemPrompt }, { role: 'user', content: 'I just finished an exercise. ' + goal + ' Ask me to say one sentence, then give feedback.' } ];
-  const modalHtml = '<div class="page" style="max-width:520px;margin:auto"><h2>Speaking corner</h2><p class="small muted">Short speaking practice on what you just learned.</p><div id="sc-chat" style="max-height:240px;overflow:auto;border:1px solid #ddd;padding:8px;border-radius:8px;margin:8px 0"></div><textarea id="sc-input" rows="2" style="width:100%" placeholder="Type or speak..."></textarea><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn primary sm" id="sc-send">Send</button><button class="btn ghost sm" id="sc-extend">Extend</button><button class="btn ghost sm" id="sc-skip">Skip</button><button class="btn ghost sm" id="sc-mic">Mic</button></div><p class="tiny muted" id="sc-status"></p></div>';
+  const modalHtml = '<div class="sc-wrap">'
+    + '<button type="button" class="sc-x" id="sc-close" aria-label="Close">✕</button>'
+    + '<div class="sc-emoji" aria-hidden="true">🗣️</div>'
+    + '<h2 class="sc-title">Speaking Corner</h2>'
+    + '<p class="sc-sub">One tiny speaking break — say one sentence about what you just learned.</p>'
+    + '<div id="sc-chat" class="sc-chat"></div>'
+    + '<textarea id="sc-input" class="sc-input" rows="2" placeholder="Type your sentence…"></textarea>'
+    + '<div class="sc-actions">'
+    + '<button class="btn primary sc-cta" id="sc-mic">🎤 Speak</button>'
+    + '<button class="btn primary-outline" id="sc-send">Send</button>'
+    + '<button class="btn ghost sm" id="sc-extend">One more</button>'
+    + '<button class="btn ghost sm" id="sc-skip">Not now</button>'
+    + '</div>'
+    + '<p class="tiny muted" id="sc-status" style="min-height:1em"></p>'
+    + '</div>';
   openModal(modalHtml);
+  const scCloseBtn = document.getElementById('sc-close');
+  if (scCloseBtn) scCloseBtn.onclick = function(){ closeModal(); };
   const chatEl = document.getElementById('sc-chat');
   const inputEl = document.getElementById('sc-input');
   const statusEl = document.getElementById('sc-status');
   let turns = 0;
   function append(role, text){
     const div = document.createElement('div');
-    div.style.margin = '4px 0';
+    div.className = 'sc-msg ' + (role === 'user' ? 'sc-user' : 'sc-coach');
     div.innerHTML = '<b>' + (role === 'user' ? 'You' : 'Coach') + ':</b> ' + esc(text);
     chatEl.appendChild(div);
     chatEl.scrollTop = chatEl.scrollHeight;
@@ -10212,8 +10311,8 @@ function openSpeakingCorner(ex){
   // initial coach prompt
   (async function(){
     try {
-      messages.push({ role: 'user', content: 'Start with a short prompt.' });
-      const data = await window.apiSync.aiChat(messages, { temperature: 0.7, max_tokens: 220 });
+      messages.push({ role: 'user', content: 'Start now: greet me in a few words and ask me to say ONE short sentence. Max 20 words.' });
+      const data = await window.apiSync.aiChat(messages, { temperature: 0.7, max_tokens: 120 });
       const raw = data?.choices?.[0]?.message?.content || data?.reply || data?.message || data?.content || '';
       let reply = String(raw).trim();
       if (isArabic) {
@@ -10358,9 +10457,18 @@ function showHint(){
 }
 function retryQuestion(){
   if(!QS) return;
-  const ex=QS.ex, ctx=QS.ctx, attempts=QS.attempts, hint=QS.hint;
-  mountExercise($('#ex-host'),ex,ctx);
-  QS.attempts=attempts; QS.hint=hint;
+  const ex=QS.ex, ctx=QS.ctx;
+  // Mount into the host that actually holds the current card. Prep runners
+  // use their own hosts (#maayan-ex-host, #hadar-ex-host, #convo-ex-host,
+  // ...) — the old code always used #ex-host, which is null there, so the
+  // retry button threw and did nothing in every prep track.
+  const shell=$('.ex-shell');
+  const host=(shell && shell.parentElement) || $('#ex-host');
+  if(!host) return;
+  // Full reset (Aviv, 28 Dec): fresh QS from mountExercise — selected/typed
+  // answer, feedback, attempts and per-item state all cleared, so the
+  // exercise can be answered again from scratch.
+  mountExercise(host,ex,ctx);
 }
 function focusExerciseArea(){
   const host=$('#ex-host');
@@ -12511,10 +12619,21 @@ async function openNewsReader(a){
     if (hebTranslitCache && hebTranslitFor === key) return { text: hebTranslitCache, error: '' };
     const full = String(text||'').trim();
     if (!full) return { text: '', error: 'empty' };
-    // chunk to cover full article (server allows 5000)
+    // Chunk to cover the full article (server allows 5000), breaking on
+    // paragraph/sentence boundaries so a word or name is never split
+    // mid-word across two transliteration calls.
     const chunkSize = 3500;
     const chunks = [];
-    for (let i=0; i<full.length; i+=chunkSize) chunks.push(full.slice(i, i+chunkSize));
+    for (let i=0; i<full.length;) {
+      let end = Math.min(full.length, i+chunkSize);
+      if (end < full.length) {
+        const window = full.slice(i, end);
+        const brk = Math.max(window.lastIndexOf('\n'), window.lastIndexOf('. '), window.lastIndexOf(' '));
+        if (brk > chunkSize * 0.5) end = i + brk + 1;
+      }
+      chunks.push(full.slice(i, end));
+      i = end;
+    }
     const out = [];
     let err = '';
     const token = authTokenForApi();
@@ -16138,7 +16257,7 @@ function mountMaayanExamPrep(){
   const ex = sec.exercises[st.idx];
   if(!ex) return;
   const isMock = !!sec.isMock;
-  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length };
+  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length, onNext: pageNextClick('[data-act="maayan-next"]') };
   mountExercise(host, ex, ctx);
 }
 document.addEventListener('click', function(e){
@@ -16301,7 +16420,7 @@ function mountGefenExamPrep(){
   const ex = sec.exercises[st.idx];
   if(!ex) return;
   const isMock = !!sec.isMock;
-  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length };
+  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length, onNext: pageNextClick('[data-act="gefen-next"]') };
   mountExercise(host, ex, ctx);
 }
 document.addEventListener('click', function(e){
@@ -16469,7 +16588,7 @@ function mountBaeriExamPrep(){
   const ex = sec.exercises[st.idx];
   if(!ex) return;
   const isMock = !!sec.isMock;
-  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length };
+  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length, onNext: pageNextClick('[data-act="baeri-next"]') };
   mountExercise(host, ex, ctx);
 }
 document.addEventListener('click', function(e){
@@ -16657,7 +16776,7 @@ function mountShakedExamPrep(){
   const ex = sec.exercises[st.idx];
   if(!ex) return;
   const isMock = !!sec.isMock;
-  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length };
+  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length, onNext: pageNextClick('[data-act="shaked-next"]') };
   mountExercise(host, ex, ctx);
 }
 document.addEventListener('click', function(e){
@@ -16841,7 +16960,7 @@ function mountHadarExamPrep(){
   const ex = sec.exercises[st.idx];
   if(!ex) return;
   const isMock = !!sec.isMock;
-  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length };
+  const ctx = { scope: isMock?'exam':'unit', index: st.idx, total: sec.exercises.length, onNext: pageNextClick('[data-act="hadar-next"]') };
   // wrap mountExercise to track score
   const origFinalize = window.__hadarOrigFinalize;
   mountExercise(host, ex, ctx);
@@ -17069,7 +17188,7 @@ function mountConvoPrep(key){
   if (!host) return;
   const ex = sec.exercises[st.idx];
   if (!ex) return;
-  const ctx = { scope: sec.isMock ? 'exam' : 'unit', index: st.idx, total: sec.exercises.length };
+  const ctx = { scope: sec.isMock ? 'exam' : 'unit', index: st.idx, total: sec.exercises.length, onNext: pageNextClick('[data-act="convo-next"][data-student="' + key + '"]') };
   mountExercise(host, ex, ctx);
 }
 function mountHadarConvoPrep(){ mountConvoPrep('HADAR'); }
@@ -17734,7 +17853,8 @@ async function handleGlobalClick(e){
     case 'check': checkCurrent(); break;
     case 'hint': showHint(); break;
     case 'next':
-      if(QS.ctx.scope==='review') nextReview();
+      if(QS.ctx && typeof QS.ctx.onNext==='function'){ QS.ctx.onNext(); }
+      else if(QS.ctx.scope==='review') nextReview();
       else if(QS.ctx.scope==='drill') nextDrill();
       else if(QS.ctx.scope==='exam') nextExam();
       else if(QS.ctx.scope==='reading') nextReadingQuestion();

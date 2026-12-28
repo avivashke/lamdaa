@@ -19,6 +19,7 @@ import {
 } from './storage.js';
 import * as PracticeReminders from './practice-reminders.js';
 import * as NewsFeed from './news-feed.js';
+import { fetchFullArticle } from './article-extract.js';
 import * as _Booking from './booking.js';
 import * as _Gcal from './gcal.js';
 const { LESSON_BOOKING_KEY, DEFAULT_PUBLIC_BASE, DAY_NAMES_HE, DEFAULT_HOURS, DEFAULT_HOLDS, DEFAULT_PRIORITY_BLOCKS, createEmptyState, ilParts, israelDateStr, israelMinutes, ilLocalToUtcMs, israelTimeLabel, israelDateLabel, weekdayOfDate, addDaysStr, isValidDateStr, isHHMM, toMin, fromMin, normalizePhone, israelDayLabel, shortDateLabel, validateHours, validateConfigPatch, validateHolds, validatePriorityBlocks, buildSlots, findSlot, priorityActive, bookingsOfStudent, bookingOfStudent, reservationsForSlot, activeHoldersForSlot, slotInfo, slotReservedForStudent, hashCode, inviteRequiresCode, inviteCodeMatches, normalizeAccessCode, makeInvite, buildBookingNoticeText, studentDisplayName, buildInviteMessage, buildConfirmationMessage, buildSummaryMessage, buildInviteView, confirmHold, bookSlot, cancelBooking, adminCancelBooking, openWeek, startNewWeek, adminBook, replyIntentLabel, parseReplyIntent, ingestWhatsAppReply, recordManualReply, resolveDecision, buildRepliesReport, buildRepliesDigest, buildRepliesFeed, reservationForStudentText, recordInviteView, markInviteSent, buildPendingReport, buildDailyPendingDigest, ensureDailyReport, buildReminderMessage, approveReminders, markReminderSent, REVIEW_REQUEST_LINE, fmtWhenIL } = _Booking;
@@ -5125,6 +5126,53 @@ export async function handleNewsFullbodyMissing(req, res) {
   }
 }
 
+// ---- Ingest-time full-body pass (v104) ----
+// The twice-daily refresh used to store only RSS excerpts; full bodies for
+// open sources were extracted lazily on read, and subscription sources
+// (Haaretz/TheMarker) only via the ASUS extractor — so the fullbody store
+// silently fell behind the feed (52 of 80 items body-less on 28 Dec 2026,
+// including every item ingested that day). After each refresh, extract and
+// store bodies for the newest items that lack one. Subscription hosts are
+// skipped here (paywall: the ASUS subscription extractor owns them); the
+// quality gates mirror scripts/extract-fullbody.mjs so a paywall teaser is
+// never stored as a "body".
+const SUBSCRIPTION_BODY_HOSTS = /(^|\.)(haaretz\.(co\.il|com)|themarker\.com)$/;
+async function storeMissingFullBodies(articles, { maxItems = 5, budgetMs = 7000 } = {}) {
+  const started = Date.now();
+  let map;
+  try { map = (await getAppSetting(NewsFeed.NEWS_FULLBODY_KEY)) || {}; } catch (e) { return 0; }
+  let stored = 0;
+  for (const a of articles) {
+    if (stored >= maxItems) break;
+    if (Date.now() - started > budgetMs) break;
+    const url = String((a && a.source && a.source.url) || a?.sourceUrl || '').trim();
+    if (!url) continue;
+    const feedUrl = String(a.feedUrl || a.source?.feedUrl || '').trim();
+    if (map[url] || (feedUrl && map[feedUrl])) continue;
+    let host = '';
+    try { host = new URL(url).hostname.toLowerCase(); } catch (e) {}
+    if (SUBSCRIPTION_BODY_HOSTS.test(host)) continue;
+    try {
+      const art = await fetchFullArticle(url);
+      const blocks = (art && Array.isArray(art.textBlocks)) ? art.textBlocks.map((b) => String(b || '').trim()).filter(Boolean) : [];
+      const joined = blocks.join(' ');
+      if (blocks.length < 4 || joined.length < 1200) continue;
+      if (joined.includes('available to subscribers only') || /מנויים בלבד/.test(joined)) continue;
+      const rec = { title: (art && art.title) || a.title || '', body: blocks, fetchedAt: new Date().toISOString() };
+      map[url] = rec;
+      if (feedUrl && feedUrl !== url) map[feedUrl] = rec;
+      const keys = Object.keys(map);
+      if (keys.length > 200) {
+        keys.sort((x, y) => String(map[x]?.fetchedAt || '').localeCompare(String(map[y]?.fetchedAt || '')));
+        for (const k of keys.slice(0, keys.length - 200)) delete map[k];
+      }
+      await setAppSetting(NewsFeed.NEWS_FULLBODY_KEY, map);
+      stored++;
+    } catch (e) { /* best-effort: one bad publisher must not fail the refresh */ }
+  }
+  return stored;
+}
+
 async function getStoredFullBody(url) {
   try {
     const map = (await getAppSetting(NewsFeed.NEWS_FULLBODY_KEY)) || {};
@@ -5431,8 +5479,12 @@ async function refreshNewsFromEnabledSources() {
     articles.sort((a, b) => (Date.parse(b.date || b.createdAt || 0) || 0) - (Date.parse(a.date || a.createdAt || 0) || 0));
     await setAppSetting(NewsFeed.NEWS_FEED_KEY, articles.slice(0, 80));
     await setAppSetting(NewsFeed.NEWS_NOTIFY_KEY, notifs.slice(0, 200));
+    // v104: store full bodies for new/open items at ingest time so the
+    // fullbody store stops falling behind the feed.
+    let bodiesStored = 0;
+    try { bodiesStored = await storeMissingFullBodies(articles.slice(0, 80)); } catch (e) { console.warn('[news-refresh] fullbody pass failed', e && e.message); }
     await setAppSetting('news.lastRefresh', new Date().toISOString());
-    return { ok: true, added, total: articles.length };
+    return { ok: true, added, total: articles.length, bodiesStored };
   } catch (e) { console.error('[news-refresh] failed', e && e.message); return { ok: false, error: e && e.message }; }
 }
 
@@ -8440,6 +8492,140 @@ async function transliterateViaGemini(text, sourceLang) {
   return out;
 }
 
+/* ---- Deterministic transliteration to Hebrew letters (rules, no LLM) ----
+   The old LLM chain was non-deterministic: four identical calls returned
+   four different outputs — invented niqqud, Yiddish spellings leaking in,
+   a stray Arabic letter inside a Hebrew word, and the same name spelled
+   four different ways (diagnosis, 28 Dec 2026). This engine is pure rules
+   plus a fixed proper-name glossary: the same input always produces
+   byte-identical output. Plain Hebrew letters (no niqqud), geresh (׳) for
+   affricates, Hebrew final forms at word ends. */
+const TRANSLIT_GLOSSARY = new Map(Object.entries({
+  hezbollah: 'חיזבאללה', beirut: 'ביירות', lebanon: 'לבנון', lebanese: 'לבנוני',
+  israel: 'ישראל', israeli: 'ישראלי', israelis: 'ישראלים', jerusalem: 'ירושלים',
+  gaza: 'עזה', hamas: 'חמאס', iran: 'איראן', iranian: 'איראני', iranians: 'איראנים',
+  syria: 'סוריה', syrian: 'סורי', egypt: 'מצרים', jordan: 'ירדן', turkey: 'טורקיה',
+  america: 'אמריקה', american: 'אמריקאי', americans: 'אמריקאים', washington: 'וושינגטון',
+  europe: 'אירופה', european: 'אירופי', russia: 'רוסיה', russian: 'רוסי', ukraine: 'אוקראינה',
+  china: 'סין', chinese: 'סיני', britain: 'בריטניה', british: 'בריטי', london: 'לונדון',
+  france: 'צרפת', french: 'צרפתי', germany: 'גרמניה', german: 'גרמני',
+  netanyahu: 'נתניהו', eisenkot: 'אייזנקוט', trump: 'טראמפ', biden: 'ביידן',
+  the: 'דה', this: 'דיס', that: 'דאט', with: 'וית׳', of: 'אוב', was: 'ווז', were: 'וור', are: 'אר',
+  he: 'הי', she: 'שי', we: 'וי', be: 'בי', me: 'מי', so: 'סו', no: 'נו', go: 'גו', do: 'דו', to: 'טו',
+  us: 'אס', one: 'וואן', united: 'יונייטד',
+  night: 'נייט', right: 'רייט', high: 'היי', through: 'תרו', though: 'ד׳ו', eight: 'אייט',
+}));
+const TRANSLIT_PHRASES = [
+  [/\btel aviv\b/gi, 'תל אביב'],
+  [/\bunited states\b/gi, 'ארצות הברית'],
+  [/\bnew york\b/gi, 'ניו יורק'],
+];
+const HE_FINAL_FORMS = { 'כ': 'ך', 'מ': 'ם', 'נ': 'ן', 'פ': 'ף', 'צ': 'ץ' };
+function heFinalForm(word) {
+  if (!word) return word;
+  const last = word[word.length - 1];
+  return HE_FINAL_FORMS[last] ? word.slice(0, -1) + HE_FINAL_FORMS[last] : word;
+}
+function translitWordEn(rawWord) {
+  let w = String(rawWord || '').toLowerCase().replace(/’/g, "'");
+  let suffix = '';
+  if (w.endsWith("'s")) { suffix = '׳ס'; w = w.slice(0, -2); }
+  else if (w.endsWith("'")) { suffix = '׳'; w = w.slice(0, -1); }
+  w = w.replace(/'/g, '');
+  if (!w) return suffix;
+  if (TRANSLIT_GLOSSARY.has(w)) return TRANSLIT_GLOSSARY.get(w) + suffix;
+  // Silent final -e (prove -> prov) when another vowel exists earlier.
+  if (w.length > 3 && w.endsWith('e') && /[aeiou]/.test(w.slice(0, -1)) && !/[aeiou]/.test(w[w.length - 2])) w = w.slice(0, -1);
+  // Doubled consonants collapse (assassination -> a-s-a-s-i-n-a-tion).
+  w = w.replace(/([bcdfgklmnpqrstvz])\1+/g, '$1');
+  let out = '';
+  let i = 0;
+  const n = w.length;
+  const isVowelAt = (j) => j >= 0 && j < n && 'aeiou'.includes(w[j]);
+  while (i < n) {
+    const rest = w.slice(i);
+    if (rest.startsWith('tch')) { out += 'צ׳'; i += 3; continue; }
+    if (rest.startsWith('dge')) { out += 'ג׳'; i += 3; continue; }
+    if (rest.startsWith('tion')) { out += 'שן'; i += 4; continue; }
+    if (rest.startsWith('sion')) { out += 'ז׳ן'; i += 4; continue; }
+    if (rest.startsWith('cian')) { out += 'שן'; i += 4; continue; }
+    if (rest.startsWith('sch')) { out += 'סק'; i += 3; continue; }
+    if (rest.startsWith('ch')) { out += 'צ׳'; i += 2; continue; }
+    if (rest.startsWith('sh')) { out += 'ש'; i += 2; continue; }
+    if (rest.startsWith('th')) { out += 'ת׳'; i += 2; continue; }
+    if (rest.startsWith('ph')) { out += 'פ'; i += 2; continue; }
+    if (rest.startsWith('gh')) { i += 2; continue; }
+    if (rest.startsWith('ck')) { out += 'ק'; i += 2; continue; }
+    if (rest.startsWith('qu')) { out += 'קו'; i += 2; continue; }
+    if (rest.startsWith('ee') || rest.startsWith('ea')) { out += 'י'; i += 2; continue; }
+    if (rest.startsWith('oo')) { out += 'ו'; i += 2; continue; }
+    if (rest.startsWith('ou') || rest.startsWith('ow') || rest.startsWith('au') || rest.startsWith('aw')) { out += 'או'; i += 2; continue; }
+    if (rest.startsWith('ai') || rest.startsWith('ay') || rest.startsWith('ei') || rest.startsWith('ey')) { out += 'אי'; i += 2; continue; }
+    if (rest.startsWith('oi') || rest.startsWith('oy')) { out += 'וי'; i += 2; continue; }
+    if (rest.startsWith('ie')) { out += 'י'; i += 2; continue; }
+    if (rest.startsWith('oa')) { out += 'ואו'; i += 2; continue; }
+    if (rest.startsWith('ew')) { out += 'יו'; i += 2; continue; }
+    if (rest.startsWith('ue')) { out += 'ו'; i += 2; continue; }
+    const c = w[i];
+    const prev = i > 0 ? w[i - 1] : '';
+    switch (c) {
+      case 'a': out += 'א'; break;
+      case 'e': out += 'א'; break;
+      case 'i': out += (i === 0 ? 'אי' : 'י'); break;
+      case 'o': out += (i === 0 ? 'או' : 'ו'); break;
+      case 'u': out += 'א'; break;
+      case 'b': out += 'ב'; break;
+      case 'c': out += ('eiy'.includes(w[i + 1] || '') ? 'ס' : 'ק'); break;
+      case 'd': out += 'ד'; break;
+      case 'f': out += 'פ'; break;
+      case 'g': out += ('eiy'.includes(w[i + 1] || '') ? 'ג׳' : 'ג'); break;
+      case 'h': out += 'ה'; break;
+      case 'j': out += 'ג׳'; break;
+      case 'k': out += 'ק'; break;
+      case 'l': out += 'ל'; break;
+      case 'm': out += 'מ'; break;
+      case 'n': out += 'נ'; break;
+      case 'p': out += 'פ'; break;
+      case 'r': out += 'ר'; break;
+      case 's': {
+        const voiced = isVowelAt(i - 1) && (isVowelAt(i + 1) || (i === n - 1 && !'ptkf'.includes(prev)));
+        out += voiced ? 'ז' : 'ס';
+        break;
+      }
+      case 't': out += 'ט'; break;
+      case 'v': out += (i === n - 1 ? 'ב' : 'ו'); break;
+      case 'w': out += 'ו'; break;
+      case 'x': out += 'קס'; break;
+      case 'y': out += 'י'; break;
+      case 'z': out += 'ז'; break;
+      default: out += c;
+    }
+    i++;
+  }
+  return heFinalForm(out) + suffix;
+}
+const AR_TO_HE = {
+  'ا': 'א', 'ب': 'ב', 'ت': 'ת', 'ث': 'ת׳', 'ج': 'ג׳', 'ح': 'ח', 'خ': 'ח׳', 'د': 'ד', 'ذ': 'ד׳',
+  'ر': 'ר', 'ز': 'ז', 'س': 'ס', 'ش': 'ש', 'ص': 'צ', 'ض': 'צ׳', 'ط': 'ט', 'ظ': 'ז׳', 'ع': 'ע',
+  'غ': 'ע׳', 'ف': 'פ', 'ق': 'ק', 'ك': 'כ', 'ل': 'ל', 'م': 'מ', 'ن': 'נ', 'ه': 'ה', 'و': 'ו',
+  'ي': 'י', 'ة': 'ה', 'ى': 'א', 'ؤ': 'ו', 'ئ': 'י', 'ء': 'א', 'أ': 'א', 'إ': 'א', 'آ': 'א',
+  'ـ': '', 'ً': '', 'ٌ': '', 'ٍ': '', 'َ': '', 'ُ': '', 'ِ': '', 'ّ': '', 'ْ': '', 'ٰ': '',
+};
+function translitWordAr(word) {
+  let out = '';
+  for (const ch of String(word || '')) out += (AR_TO_HE[ch] !== undefined ? AR_TO_HE[ch] : ch);
+  return heFinalForm(out);
+}
+function transliterateDeterministic(text, sourceLang) {
+  let s = String(text || '');
+  for (const [re, val] of TRANSLIT_PHRASES) s = s.replace(re, '\u0001' + val + '\u0002');
+  return s.replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’][A-Za-z]+)?|[\u0600-\u06FF]+|\u0001[^\u0002]*\u0002/g, (tok) => {
+    if (tok.charCodeAt(0) === 1) return tok.slice(1, -1);
+    if (/[\u0600-\u06FF]/.test(tok)) return translitWordAr(tok);
+    return translitWordEn(tok);
+  });
+}
+
 export async function handleTransliterateText(req, res) {
   if (!(await requireAiSession(req, res, 'יש להתחבר כדי להשתמש בתעתיק'))) return;
   const text = String(req.body?.text || '').trim();
@@ -8453,38 +8639,10 @@ export async function handleTransliterateText(req, res) {
     res.setHeader('Cache-Control', 'public, max-age=86400');
     return res.json({ ok: true, transliterated: text, provider: 'identity' });
   }
-  // Dedicated Gemini route first when configured (same reasoning as
-  // handleTranslateText: the shared pool can return reasoning prose here).
-  if (process.env.GEMINI_API_KEY) {
-    try {
-      const transliterated = await transliterateViaGemini(text, sourceLang);
-      res.setHeader('Cache-Control', 'public, max-age=86400');
-      return res.json({ ok: true, transliterated, provider: 'gemini' });
-    } catch (gemErr) { /* fall through to the legacy chain */ }
-  }
-  try {
-    const payload = await executeAiCompletion([
-      { role: 'system', content: 'You transliterate text into Hebrew letters (עברית). Keep the original sounds, not translation. Preserve punctuation and line breaks. Return ONLY the transliterated Hebrew-letter text.' },
-      { role: 'user', content: `Transliterate this ${sourceLang} text into Hebrew letters:\n\n${text}` }
-    ], { temperature: 0.1, max_tokens: 1800, timeout: 10_000 });
-    const transliterated = extractTransliteration(payload?.choices?.[0]?.message?.content || '');
-    if (!transliterated) throw new Error('pool-invalid-output');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
-    return res.json({ ok: true, transliterated, provider: payload?._provider?.id || 'ai-pool' });
-  } catch (e) {
-    try {
-      const transliterated = await workersAiComplete([
-        { role: 'system', content: 'You transliterate text into Hebrew letters (עברית). Keep original sounds, not translation. Preserve punctuation and line breaks. Output ONLY the transliterated Hebrew letters. No notes, no explanation.' },
-        { role: 'user', content: `Transliterate to Hebrew letters. Output only the result:\n\n${text}` }
-      ], { max_tokens: 1800 });
-      const finalTr = extractTransliteration(transliterated);
-      if (!finalTr) throw new Error('workers-ai-invalid-output');
-      res.setHeader('Cache-Control', 'public, max-age=86400');
-      return res.json({ ok: true, transliterated: finalTr, provider: 'workers-ai' });
-    } catch (waErr) {
-      return fail(res, 502, waErr?.message || 'Transliteration failed');
-    }
-  }
+  // Deterministic rules engine (v104): no LLM — same input, same output.
+  const transliterated = transliterateDeterministic(text, sourceLang);
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  return res.json({ ok: true, transliterated, provider: 'rules-v1' });
 }
 
 async function translateViaGemini(text, slCode, tlCode) {
