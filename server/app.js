@@ -8353,6 +8353,13 @@ export async function handleTransliterateText(req, res) {
   const sourceLang = String(req.body?.sourceLang || 'English').trim();
   if (!text) return fail(res, 400, 'Missing text');
   if (text.length > 6000) return fail(res, 400, 'Text too long');
+  // Hebrew text is already written in Hebrew letters: transliteration is
+  // the identity — return it as-is instead of spending an AI call on it.
+  const slNorm = sourceLang.trim().toLowerCase();
+  if (slNorm === 'he' || slNorm === 'hebrew' || slNorm === 'עברית') {
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.json({ ok: true, transliterated: text, provider: 'identity' });
+  }
   // Dedicated Gemini route first when configured (same reasoning as
   // handleTranslateText: the shared pool can return reasoning prose here).
   if (process.env.GEMINI_API_KEY) {
@@ -8424,6 +8431,11 @@ export async function handleTranslateText(req, res) {
   const slCode = norm(sourceLang) === 'auto' ? 'auto' : norm(sourceLang);
   const tlCode = norm(targetLang) || 'he';
   const cacheKey = translateCacheKey(slCode, tlCode, text);
+  // Same-language requests are the identity: return the text as-is instead
+  // of burning the (slow, fallible) AI chain — a Hebrew article opened with
+  // Hebrew as the target language needs no translation at all. This chain
+  // hanging was the server half of the empty-reader bug.
+  if (slCode !== 'auto' && slCode === tlCode) return res.json({ ok: true, translated: text, provider: 'identity' });
   const cached = getTranslateCache(cacheKey);
   if (cached) return res.json({ ok: true, translated: cached.translated, provider: cached.provider, cached: true });
   // Dedicated Gemini route first when configured: the shared AI pool hangs

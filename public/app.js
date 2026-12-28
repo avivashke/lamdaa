@@ -12153,7 +12153,7 @@ async function mountNews(){
       list.innerHTML = articles.map(a=>{
       const title = cleanNewsTitle(a.title || a.heTitle || '(no title)');
       const summary = a.summary || a.heSummary || '';
-      const img = a.image ? `<div class="nk-news-img" data-act="news-open" data-id="${escA(a.id)}" style="cursor:pointer"><img src="${escA(a.image)}" alt="" loading="lazy" onerror="this.parentElement.style.display='none'" style="cursor:pointer"></div>` : '';
+      const img = a.image ? `<div class="nk-news-img" data-act="news-open" data-id="${escA(a.id)}" style="cursor:pointer"><img src="${escA(nrHiResImg(a.image))}" alt="" loading="lazy" onerror="this.parentElement.style.display='none'" style="cursor:pointer"></div>` : '';
       const srcName = (a.source && (a.source.name || a.source.group || a.source.platform)) || a.sourceId || '';
       const srcUrl = (a.source && a.source.url) || (a.sources && a.sources[0] && a.sources[0].url) || '';
       const dateLabel = a.dateLabel || (a.date ? String(a.date).slice(0,10) : '');
@@ -12231,6 +12231,23 @@ async function mountNews(){
       if (p && c.summary) p.textContent = c.summary;
     }
   })();
+}
+
+// Haaretz/TheMarker's image CDN serves the size named in the URL query; the
+// RSS feed carries a 108x81 thumbnail, which is why news images looked
+// blurry. Ask the CDN for a full-width rendition instead.
+function nrHiResImg(u){
+  const s = String(u || '');
+  if (!s) return s;
+  try {
+    const x = new URL(s, location.href);
+    if (/(^|\.)haarets\.co\.il$/i.test(x.hostname)) {
+      x.searchParams.set('width', '1200');
+      x.searchParams.delete('height');
+      return x.toString();
+    }
+  } catch(e){}
+  return s;
 }
 
 async function openNewsReader(a){
@@ -12377,7 +12394,13 @@ async function openNewsReader(a){
   function closeReader(){
     try { fs.remove(); } catch(e){}
     document.body.style.overflow = '';
+    try { document.removeEventListener('keydown', onKey); } catch(e){}
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch(e){}
+    if (window.__nrClose === closeReader) window.__nrClose = null;
   }
+  // The reader lives on <body>, outside the routed page: expose a global
+  // closer so route changes can tear it down (see handleHashChange).
+  window.__nrClose = closeReader;
   if (closeBtn) closeBtn.addEventListener('click', closeReader);
   // ESC to close
   function onKey(e){ if(e.key==='Escape') closeReader(); }
@@ -12410,9 +12433,12 @@ async function openNewsReader(a){
     return fullArticle;
   }
 
+  function upgradeBodyImgs(html){
+    return String(html||'').replace(/(<img[^>]*\ssrc=["'])([^"']+)(["'])/gi, (m, pre, u, post) => pre + nrHiResImg(u) + post);
+  }
   function renderTopImage(url){
     if (!imgWrap) return;
-    const u = url || '';
+    const u = nrHiResImg(url || '');
     if (!u) { imgWrap.innerHTML = ''; return; }
     imgWrap.innerHTML = '<img src="'+String(u).replace(/"/g,'&quot;')+'" alt="" loading="lazy" onerror="this.parentElement.style.display=\'none\'">';
   }
@@ -12526,33 +12552,43 @@ async function openNewsReader(a){
     try { return await fetch(url, { ...(opts||{}), signal: ctl.signal }); }
     finally { clearTimeout(timer); }
   }
-  async function fetchTranslation(text, target, sourceLang){
+  async function fetchTranslation(text, target, sourceLang, opts){
     const src = sourceLang || 'auto';
     const key = trCacheKey(target, text);
     if (cache[key] && typeof cache[key]==='string') return cache[key];
     const full = String(text||'').trim();
     if (!full) return '';
+    // Same-language "translation" is the identity: never burn AI calls (or
+    // hang the reader) translating Hebrew into Hebrew.
+    const normL = (v) => { const k = String(v||'').trim().toLowerCase(); return ({hebrew:'he',english:'en',french:'fr',spanish:'es',arabic:'ar'})[k] || k; };
+    if (src !== 'auto' && normL(src) === normL(target)) return full;
     const token = (function(){ try { const imp = JSON.parse(sessionStorage.getItem('admin_impersonation_session')||'null'); if (imp && imp.token) return String(imp.token); } catch(e){} try { return localStorage.getItem('auth_token')||''; } catch(e){ return ''; } })();
     const headers = {'Content-Type':'application/json'};
     if (token) headers['Authorization'] = 'Bearer ' + token;
+    const timeoutMs = (opts && opts.timeoutMs) || 25000;
+    const maxAttempts = (opts && opts.maxAttempts) || 2;
     const chunkSize = 2500;
     const chunks = [];
     for (let i=0; i<full.length; i+=chunkSize) chunks.push(full.slice(i, i+chunkSize));
-    const out = [];
-    for (const chunk of chunks) {
+    async function translateChunk(chunk){
       let t = '';
       let lastErr = '';
-      for (let attempt = 0; attempt < 2 && !t; attempt++) {
+      for (let attempt = 0; attempt < maxAttempts && !t; attempt++) {
         try {
-          const r = await fetchWithTimeout('/api/ai/translate-text', { method:'POST', headers, body: JSON.stringify({ text: chunk, targetLang: target, sourceLang: src }) }, 25000);
+          const r = await fetchWithTimeout('/api/ai/translate-text', { method:'POST', headers, body: JSON.stringify({ text: chunk, targetLang: target, sourceLang: src }) }, timeoutMs);
           const j = await r.json().catch(()=>null);
           t = (j && j.translated) ? String(j.translated) : '';
           if (!t) lastErr = (j && j.error) || ('http-' + r.status);
         } catch(e){ lastErr = (e && e.message) || 'network'; }
       }
       if (!t) throw new Error(lastErr || 'translate-failed');
-      out.push(t);
+      return t;
     }
+    // Article path passes {parallel:true}: chunks fan out together so total
+    // wait is one call deep, not one call per chunk in sequence.
+    const out = (opts && opts.parallel && chunks.length > 1)
+      ? await Promise.all(chunks.map(translateChunk))
+      : await (async () => { const acc = []; for (const c of chunks) acc.push(await translateChunk(c)); return acc; })();
     const joined = out.join('\n\n').trim();
     if (joined) { cache[key]=joined; try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){} }
     return joined;
@@ -12681,49 +12717,119 @@ async function openNewsReader(a){
   }, true);
   document.addEventListener('scroll', () => { nrCloseWordBubble(); }, true);
 
+  let renderSeq = 0;
   async function renderBody(){
+    const seq = ++renderSeq;
+    const alive = () => seq === renderSeq && document.body.contains(fs);
     selected = langSel ? langSel.value : selected;
     showTrans = cbTrans ? cbTrans.checked : showTrans;
     showHebTranslit = cbHeb ? cbHeb.checked : showHebTranslit;
     cache.lang = selected; cache.showTrans = showTrans; cache.showHebTranslit = showHebTranslit;
     try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){}
 
-    const full = await loadFullArticle();
-    if (full && full.images && full.images.length && !topImage) renderTopImage(full.images[0]);
-    if (full && full.title && titleEl && !titleEl.textContent) { titleEl.textContent = full.title; }
-    if (full && full.images && full.images.length && !topImage) topImage = full.images[0];
-
-    const storedOrFullHtml0 = (a.bodyHtml || '').trim() || (full && full.bodyHtml) || '';
-    const leadUrl = topImage || (full && full.images && full.images[0]) || '';
-    const storedOrFullHtml = dedupeLeadImage(storedOrFullHtml0, leadUrl);
-    // Derive plain text from the same source as the displayed body so transliteration
-    // covers the whole article, not just the feed summary/caption.
-    let plainText = '';
-    if (storedOrFullHtml) plainText = String(storedOrFullHtml).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
-    if (!plainText && full && Array.isArray(full.textBlocks) && full.textBlocks.length) plainText = full.textBlocks.join('\n\n');
-    if (!plainText && Array.isArray(a.body) && a.body.length) plainText = a.body.join('\n\n');
-    if (!plainText) plainText = orig;
-    if (!plainText) plainText = orig;
-    const origTitle = cleanNewsTitle((full && full.title) ? full.title : title);
-    if (titleEl && !titleEl.textContent) titleEl.textContent = origTitle;
-
-    const isTrans = selected !== 'orig' && showTrans;
-    let transFailed = false;
+    const normL = (v) => { const k = String(v||'').trim().toLowerCase(); return ({hebrew:'he',english:'en',french:'fr',spanish:'es',arabic:'ar'})[k] || k; };
+    // Translation is needed only when the chosen language actually differs
+    // from the article's own language. (Aviv's defaults — Hebrew UI +
+    // translate on — sent every Hebrew article into a pointless he->he AI
+    // "translation" whose slow failure chain left the reader sitting on the
+    // 'Translating article…' placeholder. That is the empty-reader bug.)
+    const isTrans = selected !== 'orig' && showTrans && normL(selected) !== normL(origLang);
     const rtl = isRtlLang(selected === 'orig' ? origLang : selected);
+    const escT = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
-    // loading state for translation
-    if (isTrans && bodyEl) bodyEl.innerHTML = '<div class="nr-body" dir="auto"><p class="tiny muted" style="font-family:system-ui,sans-serif;">Translating article…</p></div>';
+    function bodyData(full){
+      const stored0 = (a.bodyHtml || '').trim() || (full && full.bodyHtml) || '';
+      const leadUrl = topImage || (full && full.images && full.images[0]) || '';
+      const html = dedupeLeadImage(stored0, leadUrl);
+      let text = '';
+      if (html) text = String(html).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+      if (!text && full && Array.isArray(full.textBlocks) && full.textBlocks.length) text = full.textBlocks.join('\n\n');
+      if (!text && Array.isArray(a.body) && a.body.length) text = a.body.join('\n\n');
+      if (!text) text = orig;
+      return { html, text };
+    }
+    function originalHtml(data, full){
+      if (data.html) {
+        return '<div class="nr-body" dir="auto">' + upgradeBodyImgs(data.html) + '</div>'
+          + ((full && full.excerptOnly) ? '<p class="tiny muted" style="margin-top:8px;font-family:system-ui,sans-serif;">תקציר בלבד — לקריאה מלאה במקור</p>' : '');
+      }
+      const paras = (a.body||[]).map(b => '<p dir="auto">' + escT(b) + '</p>').join('');
+      const fallbackExcerpt = (a.summary || a.heSummary || '').trim();
+      const excerptHtml = fallbackExcerpt ? '<p dir="auto">' + escT(fallbackExcerpt) + '</p>' : '';
+      let h = '<div class="nr-body" dir="auto">' + (paras || excerptHtml || ('<p>' + escT(orig) + '</p>')) + '</div>';
+      if (srcUrl) h += '<div style="margin-top:14px;text-align:center"><a class="nr-btn" style="display:inline-block;text-decoration:none" href="' + String(srcUrl).replace(/"/g,'&quot;') + '" target="_blank" rel="noopener">📖 ' + (NEWS_UI_LANG==='he'?'קרא את המאמר המלא באתר המקור':'Read the full article on the source site') + '</a></div>';
+      return h;
+    }
+    function applyDir(){
+      try { fs.setAttribute('dir', rtl?'rtl':'ltr'); fs.style.textAlign = rtl?'right':'left'; const art = fs.querySelector('article'); if(art){ art.setAttribute('dir', rtl?'rtl':'ltr'); } const ctl = document.getElementById('nr-controls'); if(ctl){ ctl.setAttribute('dir', rtl?'rtl':'ltr'); ctl.style.textAlign = rtl?'right':'left'; } } catch(e){}
+    }
+    function bindImgErrors(){
+      try { bodyEl.querySelectorAll('img').forEach(im => { im.onerror = function(){ if(this.parentElement) this.parentElement.style.display='none'; }; if(!im.getAttribute('onerror')) im.setAttribute('onerror', "this.parentElement.style.display='none'"); }); } catch(e){}
+    }
+    function afterPaint(text){
+      // Never leave a silently blank reader: if every source came back
+      // empty, say so and offer the source link instead of an empty page.
+      if (bodyEl && !bodyEl.textContent.trim()) {
+        bodyEl.innerHTML = '<div class="nr-body" dir="auto"><p>' + (NEWS_UI_LANG==='he' ? 'המאמר לא נטען. אפשר לקרוא אותו באתר המקור:' : 'The article did not load. You can read it on the source site:') + '</p></div>'
+          + (srcUrl ? '<div style="margin-top:14px;text-align:center"><a class="nr-btn" style="display:inline-block;text-decoration:none" href="' + String(srcUrl).replace(/"/g,'&quot;') + '" target="_blank" rel="noopener">📖 ' + (NEWS_UI_LANG==='he'?'קרא את המאמר המלא באתר המקור':'Read the full article on the source site') + '</a></div>' : '');
+      }
+      try { nrEnableWordTap(bodyEl, (selected === 'orig' ? (origLang||'en') : (selected||origLang||'en'))); } catch(e){}
+      window.__nrFullText = text;
+    }
+    function setTransStatus(msg){
+      if (!bodyEl) return;
+      let el = document.getElementById('nr-trans-status');
+      if (!msg) { if (el) el.remove(); return; }
+      if (!el) { el = document.createElement('p'); el.id = 'nr-trans-status'; el.className = 'tiny muted'; el.style.cssText = 'margin-top:8px;font-family:system-ui,sans-serif;'; bodyEl.appendChild(el); }
+      el.textContent = msg;
+    }
 
-    let bodyHtmlToRender = storedOrFullHtml;
+    let full = null;
+    let data = bodyData(null);
+    let origTitle = cleanNewsTitle(title);
+    function paintOriginal(){
+      if (!alive()) return;
+      if (titleEl) { titleEl.textContent = origTitle; titleEl.setAttribute('dir', rtl ? 'rtl' : 'ltr'); }
+      applyDir();
+      if (bodyEl) {
+        bodyEl.innerHTML = originalHtml(data, full);
+        bodyEl.setAttribute('dir', rtl ? 'rtl' : 'ltr');
+        bindImgErrors();
+      }
+      afterPaint(data.text);
+    }
+
+    // Phase A: the original body paints IMMEDIATELY from the feed object.
+    // The reader never waits on the network or on AI to show readable text.
+    paintOriginal();
+
+    // Phase B: when the full-article payload lands, upgrade the paint.
+    full = await loadFullArticle();
+    if (!alive()) return;
+    window.__nrFullArticle = full;
+    if (full) {
+      if (full.images && full.images.length && !topImage) { renderTopImage(full.images[0]); topImage = full.images[0]; }
+      if (full.title && !title) origTitle = cleanNewsTitle(full.title);
+      const d2 = bodyData(full);
+      if (d2.html !== data.html || d2.text.length > data.text.length) data = d2;
+      paintOriginal();
+    }
+
+    const plainText = data.text;
     let textForListen = plainText;
-    let displayTitle = origTitle;
+    let translatedOk = false;
 
+    // Phase C: translation runs in the background and swaps in only on
+    // success. Any failure leaves the original on screen with a small note —
+    // the body is never replaced by a placeholder again.
     if (isTrans) {
+      setTransStatus(NEWS_UI_LANG==='he' ? 'מתרגם את המאמר…' : 'Translating article…');
       try {
+        let displayTitle = origTitle;
         const titleKey = 'tt_'+selected;
         if (cache[titleKey]) displayTitle = cache[titleKey];
         else {
-          const tt = await fetchTranslation(origTitle, selected, origLang);
+          const tt = await fetchTranslation(origTitle, selected, origLang, { timeoutMs: 15000, maxAttempts: 1 });
           if (tt) { displayTitle = tt; cache[titleKey]=tt; try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){} }
         }
         const bodyKey = 'tb_'+selected;
@@ -12735,15 +12841,14 @@ async function openNewsReader(a){
           delete cache[trCacheKey(selected, plainText)];
           try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){}
         }
-        if (cache[bodyKey]) textForListen = cache[bodyKey];
+        let tb = '';
+        if (cache[bodyKey]) tb = cache[bodyKey];
         else {
-          const tb = await fetchTranslation(plainText, selected, origLang);
+          tb = await fetchTranslation(plainText, selected, origLang, { timeoutMs: 15000, maxAttempts: 1, parallel: true });
           if (!tb) throw new Error('body-translation-empty');
-          textForListen = tb; // persisted only AFTER the sanity check below passes
         }
-        if (!String(textForListen||'').trim()) textForListen = plainText;
         // Sanity: a translation that is far shorter than the source is probably broken.
-        if (String(textForListen||'').trim().length < minBodyLen) {
+        if (String(tb||'').trim().length < minBodyLen) {
           // Purge both cache layers so the next open refetches instead of
           // serving this bad value forever.
           delete cache[bodyKey];
@@ -12751,73 +12856,40 @@ async function openNewsReader(a){
           try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){}
           throw new Error('translated-body-too-short');
         }
-        if (cache[bodyKey] !== textForListen) { cache[bodyKey]=textForListen; try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){} }
-        // render translated as paragraphs
-        const paras = String(textForListen).split(/\n{2,}/).map(b => '<p dir="auto">' + String(b).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>').join('');
-        bodyHtmlToRender = '<div class="nr-body" dir="auto">' + (paras || ('<p>'+String(textForListen).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>')) + '</div>';
+        if (cache[bodyKey] !== tb) { cache[bodyKey]=tb; try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch(e){} }
+        if (!alive()) return;
+        textForListen = tb;
+        translatedOk = true;
+        if (titleEl) { titleEl.textContent = displayTitle; titleEl.setAttribute('dir', rtl ? 'rtl' : 'ltr'); }
+        if (bodyEl) {
+          const paras = String(tb).split(/\n{2,}/).map(b => '<p dir="auto">' + escT(b) + '</p>').join('');
+          bodyEl.innerHTML = '<div class="nr-body" dir="auto">' + (paras || ('<p>'+escT(tb)+'</p>')) + '</div>';
+          bodyEl.setAttribute('dir', rtl ? 'rtl' : 'ltr');
+          bindImgErrors();
+        }
+        afterPaint(tb);
       } catch(e) {
-        transFailed = true;
-        try {
-          let origHtml = '';
-          if (storedOrFullHtml) origHtml = '<div class="nr-body" dir="auto">' + storedOrFullHtml + '</div>';
-          else {
-            const paras0 = (a.body || []).map(b => '<p dir="auto">' + String(b).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>').join('');
-            origHtml = '<div class="nr-body" dir="auto">' + (paras0 || ('<p>' + String(orig).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>')) + '</div>';
-          }
-          if (bodyEl) bodyEl.innerHTML = origHtml + '<p class="tiny muted" style="margin-top:8px;font-family:system-ui,sans-serif;">Translation unavailable: ' + String(e && e.message || 'unknown').replace(/</g,'&lt;') + '. Showing original.</p>';
-          bodyHtmlToRender = origHtml;
-          textForListen = plainText;
-        } catch(e2) {
-          if (bodyEl) bodyEl.innerHTML = '<div class="nr-body" dir="auto"><p>' + String(plainText||orig||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p></div>';
-          textForListen = plainText;
-        }
+        if (!alive()) return;
+        setTransStatus('Translation unavailable: ' + String(e && e.message || 'unknown').replace(/</g,'&lt;') + '. Showing original.');
       }
     }
 
-    // apply title
-    if (titleEl) { titleEl.textContent = displayTitle; titleEl.setAttribute('dir', rtl ? 'rtl' : 'ltr'); }
-    try { fs.setAttribute('dir', rtl?'rtl':'ltr'); fs.style.textAlign = rtl?'right':'left'; const art = fs.querySelector('article'); if(art){ art.setAttribute('dir', rtl?'rtl':'ltr'); } const ctl = document.getElementById('nr-controls'); if(ctl){ ctl.setAttribute('dir', rtl?'rtl':'ltr'); ctl.style.textAlign = rtl?'right':'left'; } } catch(e){}
-    // apply body
-    if (bodyEl) {
-      if (isTrans && !transFailed) {
-        bodyEl.innerHTML = bodyHtmlToRender;
-      } else if (isTrans && transFailed) {
-        // already shows error message
-      } else {
-        const fallbackExcerpt = (a.summary || a.heSummary || '').trim();
-        const excerptOnlyMark = (full && full.excerptOnly) ? '<p class="tiny muted" style="margin-top:8px;font-family:system-ui,sans-serif;">תקציר בלבד — לקריאה מלאה במקור</p>' : '';
-        if (storedOrFullHtml) bodyEl.innerHTML = '<div class="nr-body" dir="auto">' + storedOrFullHtml + '</div>' + excerptOnlyMark;
-        else {
-          const paras = (a.body||[]).map(b => '<p dir="auto">' + String(b).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>').join('');
-          const excerptHtml = fallbackExcerpt ? '<p dir="auto">' + String(fallbackExcerpt).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>' : '';
-          bodyEl.innerHTML = '<div class="nr-body" dir="auto">' + (paras || excerptHtml || ('<p>'+String(orig).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>')) + '</div>';
-          if (srcUrl) bodyEl.innerHTML += '<div style="margin-top:14px;text-align:center"><a class="nr-btn" style="display:inline-block;text-decoration:none" href="' + String(srcUrl).replace(/"/g,'&quot;') + '" target="_blank" rel="noopener">📖 ' + (NEWS_UI_LANG==='he'?'קרא את המאמר המלא באתר המקור':'Read the full article on the source site') + '</a></div>';
-        }
-      }
-      bodyEl.setAttribute('dir', rtl ? 'rtl' : 'ltr');
-      // hide broken images gracefully
-      try { bodyEl.querySelectorAll('img').forEach(im => { im.onerror = function(){ if(this.parentElement) this.parentElement.style.display='none'; }; if(!im.getAttribute('onerror')) im.setAttribute('onerror', "this.parentElement.style.display='none'"); }); } catch(e){}
-    }
-
-    // Never leave a silently blank reader: if every source came back empty,
-    // say so and offer the source link instead of an empty page.
-    if (bodyEl && !bodyEl.textContent.trim()) {
-      bodyEl.innerHTML = '<div class="nr-body" dir="auto"><p>' + (NEWS_UI_LANG==='he' ? 'המאמר לא נטען. אפשר לקרוא אותו באתר המקור:' : 'The article did not load. You can read it on the source site:') + '</p></div>'
-        + (srcUrl ? '<div style="margin-top:14px;text-align:center"><a class="nr-btn" style="display:inline-block;text-decoration:none" href="' + String(srcUrl).replace(/"/g,'&quot;') + '" target="_blank" rel="noopener">📖 ' + (NEWS_UI_LANG==='he'?'קרא את המאמר המלא באתר המקור':'Read the full article on the source site') + '</a></div>' : '');
-    }
-
-    // transliteration: for Arabic, switch body to Hebrew-letter transliteration (and back via toggle).
-    if (showHebTranslit) {
-      const sourceLang = selected === 'orig' ? origLang : selected;
-      const srcText = isTrans ? textForListen : plainText;
-      const _tr = await fetchHebTranslit(srcText, sourceLang);
+    // Transliteration: for Arabic, switch body to Hebrew-letter
+    // transliteration (and back via toggle). Skipped when the displayed text
+    // is already Hebrew — Hebrew letters need no Hebrew transliteration, and
+    // the AI call was part of the slow open chain.
+    const dispLang = translatedOk ? selected : (isTrans ? origLang : (selected === 'orig' ? origLang : selected));
+    const dispText = translatedOk ? textForListen : plainText;
+    if (showHebTranslit && normL(dispLang) !== 'he') {
+      const _tr = await fetchHebTranslit(dispText, dispLang);
+      if (!alive()) return;
       const tl = _tr.text;
       const tlErr = _tr.error;
-      const isArabic = String(sourceLang||'').toLowerCase() === 'ar';
+      const isArabic = String(dispLang||'').toLowerCase() === 'ar';
       if (tl) {
         if (isArabic && bodyEl) {
           // Replace Arabic body with Hebrew-letter transliteration (spoken Palestinian).
-          bodyEl.innerHTML = '<div class="nr-body" dir="rtl">' + String(tl).split(/\n{2,}/).map(p => '<p dir="rtl">' + String(p).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>').join('') + '</div>';
+          bodyEl.innerHTML = '<div class="nr-body" dir="rtl">' + String(tl).split(/\n{2,}/).map(p => '<p dir="rtl">' + escT(p) + '</p>').join('') + '</div>';
           const note = document.createElement('div');
           note.className = 'tiny muted';
           note.style.cssText = 'margin-top:10px;font-family:system-ui,sans-serif;direction:rtl;text-align:right;';
@@ -12827,9 +12899,10 @@ async function openNewsReader(a){
           const div = document.createElement('div');
           div.className = 'nr-translit';
           div.setAttribute('dir','rtl');
-          div.innerHTML = '<b>תעתיק עברי (הגייה):</b><div style="margin-top:4px;white-space:pre-wrap;line-height:1.8">' + String(tl).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
+          div.innerHTML = '<b>תעתיק עברי (הגייה):</b><div style="margin-top:4px;white-space:pre-wrap;line-height:1.8">' + escT(tl) + '</div>';
           if (bodyEl) bodyEl.appendChild(div);
         }
+        try { nrEnableWordTap(bodyEl, dispLang || 'en'); } catch(e){}
       } else {
         const div = document.createElement('div');
         div.style.marginTop='16px';
@@ -12838,10 +12911,6 @@ async function openNewsReader(a){
         if (bodyEl) bodyEl.appendChild(div);
       }
     }
-
-    try { const tapLang = (selected === 'orig' ? (origLang||'en') : (selected||origLang||'en')); nrEnableWordTap(bodyEl, tapLang); } catch(e){}
-    window.__nrFullText = isTrans ? textForListen : plainText;
-    window.__nrFullArticle = full;
   }
 
   if (langSel) langSel.addEventListener('change', () => { hebTranslitCache=''; hebTranslitFor=''; cache.hebTranslit=''; cache.hebTranslitFor=''; renderBody(); });
@@ -15695,6 +15764,13 @@ function handleHashChange(){
   const current=location.hash||'#/home';
   if(expectedHashChange===current) expectedHashChange=null;
   else routeHistory.length=0;
+  // The news reader (#nr-fullscreen) is a body-level overlay outside the
+  // routed page: without this, navigating (tab, back button, deep link)
+  // leaves it covering the new screen and blocking every tap — this is
+  // what froze the chat gallery behind the reader. Always tear it down.
+  if(typeof window.__nrClose==='function'){ try{ window.__nrClose(); }catch(e){} }
+  const _nrStale=document.getElementById('nr-fullscreen');
+  if(_nrStale){ _nrStale.remove(); document.body.style.overflow=''; }
   render();
 }
 function updateNav(){

@@ -58,6 +58,24 @@ function friendlyDate(raw) {
   if (!raw || isNaN(d.getTime())) return '';
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+// Haaretz/TheMarker's CDN serves the size named in the URL query; RSS feeds
+// carry a 108x81 thumbnail, which rendered blurry everywhere. Store a
+// full-width rendition instead (clients also upgrade at render time so the
+// already-stored feed is fixed without waiting for re-ingest).
+export function upgradeNewsImage(u){
+  const s = String(u || '');
+  if (!s) return s;
+  try {
+    const x = new URL(s);
+    if (/(^|\.)haarets\.co\.il$/i.test(x.hostname)) {
+      x.searchParams.set('width', '1200');
+      x.searchParams.delete('height');
+      return x.toString();
+    }
+  } catch(e){}
+  return s;
+}
+
 export function cleanNewsTextForDisplay(s){ return cleanNewsText(s); }
 export function friendlyDateForDisplay(s){ return friendlyDate(s); }
 
@@ -77,8 +95,8 @@ export function normalizeItem(raw) {
   const sourceId = String(r.sourceId || r.source?.id || '').trim().slice(0, 60);
   const originalLang = String(r.originalLang || r.language || 'en').trim().slice(0, 20);
   const date = r.date ? new Date(r.date).toISOString() : new Date().toISOString();
-  const media = Array.isArray(r.media) ? r.media.map((m) => String(m).trim()).filter(Boolean).slice(0, 10) : [];
-  const image = String(r.image || r.imageUrl || (media.length ? media[0] : '')).trim().slice(0, 500);
+  const media = Array.isArray(r.media) ? r.media.map((m) => upgradeNewsImage(String(m).trim())).filter(Boolean).slice(0, 10) : [];
+  const image = upgradeNewsImage(String(r.image || r.imageUrl || (media.length ? media[0] : '')).trim()).slice(0, 500);
   const visibility = r.visibility === 'public' ? 'public' : 'private';
   const dedupeKey = String(r.dedupeKey || (title.toLowerCase() + '|' + source.url.toLowerCase())).trim();
   return {
