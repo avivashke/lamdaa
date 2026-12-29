@@ -6541,6 +6541,8 @@ function playServerTtsChunks(chunks, langPrefix, rate, token, finishAll, startId
         // one retry per chunk, then skip to next chunk; do not loop
         SPEAK_CHUNK_TIMER=setTimeout(playNext, 250);
       }else{
+        // Surface the failure instead of swallowing it silently (v104).
+        surfaceAudioFailure(textPart);
         idx++; failCount=0;
         if(idx>=chunks.length) finishAll(false);
         else SPEAK_CHUNK_TIMER=setTimeout(playNext, 110);
@@ -6566,6 +6568,59 @@ function playServerTtsChunks(chunks, langPrefix, rate, token, finishAll, startId
     },
   };
   playNext();
+}
+/* Word-tap playback (v104): a tapped word always plays through the server
+   TTS <audio> path — the mechanism verified end-to-end in the word-click
+   diagnosis (click -> GET /api/tts 200 -> Audio.play()). Routing word taps
+   through speak() sent them down the speechSynthesis-first path instead,
+   whose network voices can stall silently in real browsers: the word lit
+   up but no sound came out (Aviv, exam-prep reading question, 28 Dec).
+   Playback failures are surfaced (toast + console), never swallowed.
+   Arabic words keep the speak() rules: dialect recordings / local voice
+   only, never fusha server TTS. */
+let WORD_AUDIO_TOAST_SHOWN=false;
+function surfaceAudioFailure(what){
+  try{ console.warn('[lamdaa] audio playback failed:', what); }catch(e){}
+  if(!WORD_AUDIO_TOAST_SHOWN){
+    WORD_AUDIO_TOAST_SHOWN=true;
+    setTimeout(()=>{ WORD_AUDIO_TOAST_SHOWN=false; }, 6000);
+    try{ toast('🔇 ההשמעה נכשלה — נסו שוב'); }catch(e){}
+  }
+}
+function playWordAudio(word){
+  const w=String(word||'').trim();
+  if(!w) return;
+  if(S?.settings?.sound===false || S?.settings?.noAudioMode) return;
+  if(/[\u0600-\u06FF]/.test(w)){ speak(w); return; }
+  const token=++SPEAKING_TOKEN;
+  window.__SPEAKING_TEXT=w;
+  SPEAK_PAUSED=false;
+  if(ACTIVE_TTS_AUDIO){
+    try{ ACTIVE_TTS_AUDIO.pause(); ACTIVE_TTS_AUDIO.src=''; }catch(e){}
+    ACTIVE_TTS_AUDIO=null;
+  }
+  try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){}
+  SPEAK_CTRL=null;
+  const locale=speechLocaleForText(w);
+  const langPrefix=locale.replace('_','-').toLowerCase().split('-')[0];
+  const url=`/api/tts?lang=${encodeURIComponent(langPrefix||'en')}&text=${encodeURIComponent(w.slice(0,210))}`;
+  const audio=new Audio(url);
+  ACTIVE_TTS_AUDIO=audio;
+  const done=(ok)=>{
+    if(SPEAKING_TOKEN!==token) return;
+    if(ACTIVE_TTS_AUDIO===audio) ACTIVE_TTS_AUDIO=null;
+    SPEAK_CTRL=null;
+    updateGlobalAudioStop();
+    if(!ok) surfaceAudioFailure(w);
+  };
+  SPEAK_CTRL={
+    pause(){ try{ audio.pause(); }catch(e){} updateGlobalAudioStop(); },
+    resume(){ audio.play().catch(()=>done(false)); updateGlobalAudioStop(); },
+  };
+  audio.onended=()=>done(true);
+  audio.onerror=()=>done(false);
+  audio.play().catch(()=>done(false));
+  updateGlobalAudioStop();
 }
 /* סוכן הקלטות בניב פלסטיני מדובר — public/audio/ar-ps/manifest.json ממפה משפט לקובץ אודיו.
    כשאין קובץ למשפט, ההשמעה נופלת חזרה ל-speechSynthesis/‏TTS בדיוק כמו היום. */
@@ -17500,7 +17555,7 @@ async function handleGlobalClick(e){
     if(readingWord.dataset.audioOnly==='1'){
       const w=String(readingWord.dataset.wordAudio||'');
       if(window.__SPEAKING_TEXT===w && (ACTIVE_TTS_AUDIO||SPEAK_CTRL)){ stopSpeaking(); }
-      else { speak(w); }
+      else { playWordAudio(w); }
       return;
     }
     document.querySelectorAll('.word-translation-bubble').forEach(bubble=>bubble.remove());
@@ -17524,7 +17579,7 @@ async function handleGlobalClick(e){
     wordBubbleTimer=setTimeout(()=>bubble.remove(),4000);
     const w=String(readingWord.dataset.wordAudio||'');
     if(window.__SPEAKING_TEXT===w && (ACTIVE_TTS_AUDIO||SPEAK_CTRL)){ stopSpeaking(); }
-    else { speak(w); }
+    else { playWordAudio(w); }
     return;
   }
   const t=e.target.closest('[data-say]');

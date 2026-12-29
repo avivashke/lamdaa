@@ -87,6 +87,18 @@ export function extractArticleFromHtml(html, pageUrl) {
     if (score > bestScore) { bestScore = score; best = inner; }
   }
   if (best && bestScore > 400) block = best;
+  // Haaretz.com fix (29 Dec 2026): the page carries dozens of teaser
+  // <article> elements that still beat the >400 gate while the real body
+  // lives in a <main> element -- and there can be several <main> elements
+  // (e.g. a print-format one first). Score EVERY <main> as a candidate the
+  // same way as <article> and let the largest container win.
+  for (const mm of raw.matchAll(/<main\b[^>]*>([\s\S]*?)<\/main>/gi)) {
+    const inner = mm[1] || '';
+    const pCount = (inner.match(/<p\b/gi) || []).length;
+    const textLen = inner.replace(/<[^>]+>/g, ' ').trim().length;
+    const score = textLen + pCount * 200;
+    if (score > bestScore) { bestScore = score; block = inner; }
+  }
   if (!block) { const mainM = raw.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i); if (mainM && mainM[1].length > 400) block = mainM[1]; }
   if (!block) block = raw;
   block = block
@@ -131,7 +143,7 @@ export function extractArticleFromHtml(html, pageUrl) {
     if (/^(share|subscribe|sign up|advertisement|read more|cookie|newsletter|related|comments?)\b/i.test(text)) continue;
     // Haaretz subscriber-only feature promos (not article body)
     if (text.indexOf('מנויים בלבד') >= 0) continue;
-    if (/premium only|subscriber only/i.test(text)) continue;
+    if (/premium only|subscribers? only/i.test(text)) continue;
     if (text.length < 25 && tag === 'p') continue;
     const safe = decodeHtmlEntities(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
