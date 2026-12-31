@@ -1,345 +1,246 @@
-/* Full 60-minute lesson plan for Mia Shin (MIA_SHIRAN), generated 24 Dec from her Lomda performance data. */
+/* Lesson plan for Mia Shin (MIA_SHIRAN) — conversation plan built 31 Dec 2026 at Aviv's request:
+   conversational questions around the verb TO BE in past / present / future, singular & plural,
+   1st / 2nd / 3rd person, locations in space, times, days of the week, There is / There are,
+   and third-person adjectives describing a person. Level A1+ → A2; her weak words are woven in
+   (together, excited, invite, prepare, soon, tomorrow, yesterday, picture, learn).
+   Previous plan (24 Dec, from her performance data) is in git history. */
 (function (global) {
   'use strict';
-  global.MIA_SHIN_LESSON_PLAN = `## סיכום נתונים — מיה ש. (MIA_SHIRAN)
+  global.MIA_SHIN_LESSON_PLAN = `# מערך שיחה — הפועל To Be בכל הזמנים — מיה ש. (MIA_SHIRAN)
 
-- **רמה:** A1+ (יעד A2). מודול נוכחי: "מודול המשך 1" (stage‑2) — Past Simple ו‑Going To הושלמו; Comparisons & Advice טרם התחילו (פתחה את יחידה 3 אך לא תרגלה).
-- **פעילות:** XP 1,290, רצף 1 יום, פעילה ב‑9/12, 12/12, 19/12 (456 XP ביום האחרון, 81 תשובות, 19 דקות). אין סשנים של צ'אט.
-- **דיוק כללי:** 154/201 ≈ 76%. **חלש:** to be בשאלות (be‑q 3/6, be‑wh 2/3), Past Simple 74%, Going To 63%. **חזק:** Present Simple 88%, can 82%, have/has 81%.
-- **מילים חלשות (טעויות):** together, stage, excited, studio, picture, step, enjoyed, adventure, invite, phone, learn, forest, prepare, soon, honey, visited, tomorrow.
-- **מילים חזקות:** friend, dancer, music, dress, shoes, ticket, ballet, sing, jump, spin, smile, bee, flower, yesterday, weekend, memory, plan.
-- **טעויות אדפטיביות (15):** בעיקר Going To (סדר מילים, am/is/are before subject, "What you going to do" במקום "What are you going to do") ו‑Past Simple (סדר: "We saw birds colorful" במקום "We saw colorful birds").
+**רמה:** A1+ (יעד A2). **מטרת המערך:** שיחה חוזרת ומעגלית סביב פועל אחד — to be — בכל הזמנים (עבר / הווה / עתיד), בכל הגופים (ראשון, שני, שלישי), ביחיד וברבים, עם מיקומים במרחב, שעות, ימי השבוע, There is / There are, ושמות תואר על אדם בגוף שלישי.
+**איך עובדים:** שואלים בקול, היא עונה במשפט מלא (לא מילה אחת). אחרי כל תשובה — שאלת המשך קצרה על אותו נושא. המילים החלשות שלה שזורות בפנים: together, excited, invite, prepare, soon, tomorrow, yesterday, picture, learn.
 
 ---
 
-# תוכנית שיעור — מיה ש. (60 דקות, 24/12)
+## חלק 1 — הווה: am / is / are — מי אני, מי את, מי הוא (גוף ראשון, שני, שלישי)
 
-**מטרה:** חיזוק נקודות התורפה שלה על בסיס הנתונים, within שיחה מעגלית. השאלות באנגלית; הסברים ותרגום לעברית.
-
----
-
-## חימום (0–5 דק׳)
-
-1. "Hi Mia! How are you today?" (תרגול to be)
-2. "Where are you now?" (מיקום)
-3. Flash‑cards: together, stage, excited, invite, prepare (5 מילים חלשות)
-4. סבב מהיר: "I am… / She is… / They are…"
-
----
-
-## נושא 1 — פועל To Be (am / is / are) (5–15 דק׳)
-
-**שאלות שיחה (18):**
+**גוף ראשון (I / we):**
 1. Who are you?
-2. What is your name?
-3. How are you today?
-4. Where are you from?
-5. Where are you now?
-6. What is your favorite color?
-7. Who is your best friend?
-8. Is she your sister?
-9. Are you a student?
-10. Is your mother at home?
-11. Are your friends at school?
-12. What is the weather like today?
-13. Is it cold or hot?
-14. What time is it now?
-15. Are you happy today?
-16. Is your teacher kind?
-17. Who are they?
-18. Are we ready to start?
+2. Are you a student?
+3. Are you happy today?
+4. Are you excited about the weekend?
+5. Are we friends?
+6. Are we ready to start?
+7. Am I your teacher? (היא עונה על המורה — היפוך תפקידים)
 
-**הסבר דקדוק (עברית):**  
-- **am** עם **I** (I am).  
-- **is** עם **he / she / it** ועם שם עצם יחיד (He is, The dog is).  
-- **are** עם **you / we / they** ועם רבים (You are, They are).  
-- **יוצאים מן הכלל:**  
-  - "you" luôn **are** גם units units (You are my friend) — גם units units.  
-  - זמן/מזג אוויר: **It is** (It is cold, It is 5 o'clock).  
-  - אין "am" חוץ מ‑I.  
-  - שאלות: הופכים סדר (Are you…? Is she…?).  
-  - תשובות קצרות: Yes, I am / No, I'm not; Yes, she is / No, she isn't.  
-  - שלילה: am not, isn't, aren't (I'm not, she isn't, they aren't).
+**גוף שני (you):**
+8. Where are you now?
+9. Are you at home or at school?
+10. Are you tired today?
+11. Are you hungry?
+12. Are you ready for the lesson?
+13. What is your favorite day of the week? (מעבר לחלק הימים)
 
-**תרגום עב→אנגלית (5):**
+**גוף שלישי יחיד (he / she / it):**
+14. Who is your best friend?
+15. Is she your sister?
+16. Is she at home now?
+17. Is your teacher kind?
+18. Is your mother at work today?
+19. Is your father busy?
+20. Is it cold today?
+21. Is the dog in the garden?
+
+**גוף שלישי רבים (they) + we:**
+22. Who are they?
+23. Are they your friends?
+24. Are your friends at school today?
+25. Are the books on the table?
+26. Are we together in this class?
+
+**הסבר קצר (עברית):** I **am** · he/she/it **is** · you/we/they **are**. יחיד = is, רבים = are. שאלה = היפוך: Are you…? Is she…? תשובה קצרה: Yes, I am / No, she isn't.
+
+**תרגום מהיר (עב→אנ):**
 1. אני מתרגשת היום. → I am excited today.
-2. היא אחותי. → She is my sister.
-3. הם בבית הספר. → They are at school.
-4. מה השעה? → What time is it?
-5. האם את מוכנה? → Are you ready?
+2. הם בבית הספר. → They are at school.
+3. האם אנחנו מוכנים? → Are we ready?
 
 ---
 
-## נושא 2 — שאלות: bildung וסדר מילים (15–25 דק׳)
+## חלק 2 — עבר: was / were — אתמול, בשבוע שעבר
 
-**שאלות she should ask (18):**
-1. What is your name?
-2. Where are you from?
-3. How old are you?
-4. What do you like to do?
-5. Where do you live?
-6. When is your birthday?
-7. What is your favorite food?
-8. Do you have a pet?
-9. Are you happy today?
-10. What time do you wake up?
-11. Where do you work?
-12. Who is your best friend?
-13. What are you going to do tomorrow?
-14. Did you go to school yesterday?
-15. Where is the bathroom?
-16. Can you help me?
-17. What is this?
-18. Why are you smiling?
+1. Where were you yesterday?
+2. Were you at home yesterday?
+3. Was it cold yesterday?
+4. Where was your mother yesterday?
+5. Was she at work?
+6. Where were your friends yesterday?
+7. Were they at school?
+8. Was the lesson fun yesterday?
+9. Were you tired last night?
+10. Where were you on Sunday?
+11. Was your weekend good?
+12. Were you excited yesterday?
+13. Where was the party?
+14. Who was with you? (תשובה: I was with…)
+15. Was it a picture of you? (חיבור למילה picture)
 
-**הסבר דקדוק (עברית):**  
-- עם **to be**: Be + נושא + …? (Are you…? Is she…?)  
-- עם **do/does**: Do/Does + נושא + פועל בסיס (Do you like…? Does she play…?)  
-- עם **can**: Can + נושא + פועל בסיס.  
-- מילות שאלה: what, where, when, who, why, how, how much/many.  
-- **יוצאים מן הכלל:**  
-  - **who/what** כנושא → סדר רגיל (Who likes pizza? לא Who does like).  
-  - **how much/many** + שם עצם → Does she have…?  
-  - בשאלות כן/לא עם do — לא מוסיפים ‑s (Does she likes? — שגוי).  
-  - סדר: מילת שאלה + עזר + נושא + פועל (What do you do?).  
-  - "Are you" ולא "You are?".
+**הסבר קצר:** I/he/she/it **was** · you/we/they **were**. שלילה: wasn't / weren't. שאלה: Were you…? Was it…?
 
-**תרגום עב→אנגלית (5):**
-1. מה שמך? → What is your name?
-2. מאיפה את? → Where are you from?
-3. האם יש לך חיה מחמד? → Do you have a pet?
-4. מה את הולכת לעשות מחר? → What are you going to do tomorrow?
-5. למה את מחייכת? → Why are you smiling?
+**שרשרת שיחה (חוזר להווה):** "Yesterday I was at home. Now I am at school. Tomorrow I will be…" — היא ממשיכה לבד.
 
 ---
 
-## נושא 3 — מיקום וזמן (where / when, in / on / at) (25–33 דק׳)
+## חלק 3 — עתיד: will be — מחר, בקרוב, בשבוע הבא
 
-**שאלות שיחה (18):**
-1. Where are you now?
-2. Where do you live?
-3. Where is your school?
-4. When do you wake up?
-5. When is your birthday?
-6. Where did you go yesterday?
-7. When are you going to travel?
-8. Are you at home or at school?
-9. Is the book on the table or in the bag?
-10. When do you eat dinner?
-11. Where are your shoes?
-12. When is the lesson?
-13. Are you in the classroom now?
-14. Where is your mother?
-15. When did you arrive?
-16. Is the picture on the wall?
-17. When are you free?
-18. Where do you want to go?
+1. Where will you be tomorrow?
+2. Will you be at home tomorrow?
+3. Will she be at school tomorrow?
+4. Will they be together tomorrow?
+5. Will it be cold tomorrow?
+6. Will you be excited tomorrow?
+7. What time will you be at home?
+8. Will we be ready soon?
+9. Will your friends be at the party?
+10. Where will the lesson be next week?
+11. Will I be your teacher next year? (חיוך + היפוך)
+12. Will you be a dancer one day? (חיבור לחלום שלה)
 
-**הסבר דקדוק (עברית):**  
-- **where** = איפה, **when** = מתי.  
-- **at:** נקודה (at school, at home, at the bus stop, at 5 o'clock).  
-- **in:** בתוך/מרחב (in the room, in the bag, in December, in the morning).  
-- **on:** על/על‑גבי (on the table, on the wall, on Monday, on the weekend).  
-- **יוצאים מן הכלל:**  
-  - at night (לא in night).  
-  - on the weekend (ארה"ב: on; בריטניה: at the weekend).  
-  - in the morning/afternoon/evening אבל at night.  
-  - at home/school/work (בלי "the").  
-  - in a car אבל on a bus/train.  
-  - זמן: at + שעה (at 7:00), on + יום/תאריך (on Monday), in + חודש/שנה/חלקOfDay (in 2026, in summer).  
-  - שאלות מיקום/זמן עם to be: Where is…? When are you…?
+**הסבר קצר:** will be לכל הגופים — I will be, she will be, they will be. שלילה: won't be. שאלה: Will you be…?
 
-**תרגום עב→אנגלית (5):**
-1. אני בבית. → I am at home.
-2. הספר על השולחן. → The book is on the table.
-3. המפתחות בתיק. → The keys are in the bag.
-4. השיעור בשעה ארבע. → The lesson is at four o'clock.
-5. מתי את מתעוררת? → When do you wake up?
-
----
-## נושא 3א — חפצים במרחב (Describing objects in a room) (25–33 דק׳)
-
-**שאלות שיחה (18):**
-1. What is on the table?
-2. What is in the bag?
-3. Where is the book?
-4. Is the chair near the window?
-5. Are the shoes under the bed?
-6. What color is the wall?
-7. How many chairs are in the room?
-8. Is the lamp on or off?
-9. Where are the keys?
-10. What is next to the bed?
-11. Is the window open?
-12. Are there pictures on the wall?
-13. Where is your phone?
-14. What is behind the door?
-15. Is the room big or small?
-16. Where do you put your bag?
-17. What is on the floor?
-18. Are the books on the shelf?
-
-**הסבר דקדוק (עברית):**  
-- **there is / there are:** יש (חפץ אחד / רבים). There is a book. There are three chairs.  
-- **מיקום:** in (בתוך), on (על), under (מתחת), above (מעל), next to / beside (ליד), behind (מאחורי), in front of (מול), between (בין), right / left (ימין / שמאל), these / those (אלה / ones).  
-- **adjective + noun:** תואר לפני שם עצם (a big blue bag, not a blue big bag).  
-- **how many + plural noun:** How many chairs are there?  
-- **יוצאים מן הכלל:**  
-  - There is ליחיד, There are לרבים (לא There is three chairs).  
-  - "there" isn't a real place — it's just a filler; the real subject comes after the verb.  
-  - in the room (לא at room); on the table (לא in table).  
-  - next to = beside (אותו דבר).  
-  - How many? (ספירה) מול How much? (כמות לא ספירה).
-
-**תרגום עב→אנגלית (5):**
-1. יש ספר על השולחן. → There is a book on the table.
-2. יש שלוש כיסאות בחדר. → There are three chairs in the room.
-3. המפתחות מתחת למיטה. → The keys are under the bed.
-4. החלון פתוח. → The window is open.
-5. התיק ליד המיטה. → The bag is next to the bed.
+**משולש הזמנים (על כל נושא, 3 שאלות מחוברות):**
+- בית: Where were you yesterday? / Where are you now? / Where will you be tomorrow?
+- מזג אוויר: Was it cold yesterday? / Is it cold now? / Will it be cold tomorrow?
+- חברה: Where was your friend yesterday? / Where is she now? / Where will she be tomorrow?
 
 ---
 
-## נושא 4 — עבר פשוט (Past Simple) (33–43 דק׳)
+## חלק 4 — יחיד ורבים (is ↔ are) — אותו נושא, שני מספרים
 
-**שאלות שיחה (18):**
-1. What did you do yesterday?
-2. Where did you go on the weekend?
-3. Did you visit anyone?
-4. What did you eat for dinner yesterday?
-5. Who did you play with?
-6. Did you enjoy the movie?
-7. What time did you wake up?
-8. Did you see your friends?
-9. What did you learn at school?
-10. Did you have fun?
-11. Where were you yesterday afternoon?
-12. Were you at home last night?
-13. What did you do after school?
-14. Did you read a book?
-15. Who helped you yesterday?
-16. Did you go to the park?
-17. What was your favorite part of the day?
-18. Did you sleep well?
+שואלים בזוגות, היא משנה רק את הפועל:
+1. Is the book on the table? → Are the books on the table?
+2. Is the cat in the garden? → Are the cats in the garden?
+3. Is your friend here? → Are your friends here?
+4. Is the picture on the wall? → Are the pictures on the wall?
+5. Is he a student? → Are they students?
+6. Is she happy? → Are they happy?
+7. Is it on the chair? → Are they on the chair?
+8. Where is the key? → Where are the keys?
+9. Where is my phone? → Where are my shoes?
+10. The dog is big. → The dogs are big. (היא בונה את המשפט)
 
-**הסבר דקדוק (עברית):**  
-- עבר פשוט: פועל + **ed** (visited, played, enjoyed).  
-- פעלים לא סדירים נפוצים: go→went, see→saw, have→had, eat→ate, sleep→slept.  
-- **was/were:** I/he/she/it **was**; you/we/they **were**. שאלות: Were you…? Was she…?  
-- בשאלות/שלילה עם **did** — פועל נקי (Did you go, לא went).  
-- **יוצאים מן הכלל:**  
-  - פעלים המסתיימים ב‑e: live→lived (לא liveed).  
-  - פועל ending consonant+y: study→studied, cry→cried.  
-  - הכפלת עיצור סופי: stop→stopped, plan→planned.  
-  - פעלים לא סדירים faut apprendre par cœur (go/went, see/saw).  
-  - סדר בשאלה: Did + נושא + פועל בסיס (Did you go).
-
-**תרגום עב→אנגלית (5):**
-1. אתמול ביקרתי chez חברה. → I visited a friend yesterday.
-2. לא הלכנו לפארק. → We did not go to the park.
-3. היא ראתה ציפור צבעונית. → She saw a colorful bird.
-4. מה עשית בסוף השבוע? → What did you do on the weekend?
-5. הם היו בבית. → They were at home.
+**כלל זהב:** שם עצם אחד = is, הרבה = are. this is / these are (ראה חלק 5).
 
 ---
 
-## נושא 5 — Going To (未来 plans) (43–53 דק׳)
+## חלק 5 — מיקומים במרחב: איפה הדברים? (חפצים במרחב, in / on / under / next to / behind / in front of / between)
 
-**שאלות שיחה (18):**
-1. What are you going to do tomorrow?
-2. Are you going to visit someone this weekend?
-3. What are you going to wear to the lesson?
-4. Are you going to travel soon?
-5. What are you going to eat for lunch?
-6. Are you going to study English tonight?
-7. Who are you going to invite to your party?
-8. What are you going to buy?
-9. Are you going to watch a movie?
-10. Where are you going to go on vacation?
-11. Are you going to help your mother?
-12. What are you going to do after school?
-13. Are you going to read a book?
-14. Who is going to come to your house?
-15. Are you going to play outside?
-16. What are you going to learn next?
-17. Are we going to have fun?
-18. What is going to happen tomorrow?
+1. Where is the book? (on the table)
+2. Where are the pencils? (in the bag)
+3. Is the cat under the chair?
+4. Are the shoes next to the door?
+5. Where is the picture? (on the wall)
+6. Is the ball behind the box?
+7. Are you in front of the class?
+8. Where are you? (I am in the room / at home / at school)
+9. Where is your school? (next to…)
+10. Is the teacher between the students?
+11. This is my book. What is this? (this / that)
+12. These are my pencils. What are these? (these / those)
+13. That is her bag over there — is it new?
+14. Those are their shoes — are they clean?
 
-**הסבר דקדוק (עברית):**  
-- **be + going to + פועל:** I am going to + V, he/she/it is going to + V, you/we/they are going to + V.  
-- שאלות: Are you going to…? Is she going to…?  
-- שלילה: am not going to, isn't going to, aren't going to.  
-- **יוצאים מן הכלל:**  
-  - כותבים "going to" (לא "gonna" בכתיבה).  
-  - אין "go to" ללא be (Going to visit — שגוי without be).  
-  - don't add ‑s to going.  
-  - תשובות קצרות: Yes, I am / No, I'm not.  
-  - סדר בשאלה: Are + נושא + going to + פועל.
+**הסבר קצר:** this = זה/זאת (קרוב, יחיד), that = ההוא (רחוק, יחיד), these = אלה (קרוב, רבים), those = ההם (רחוק, רבים). this is / these are.
 
-**תרגום עב→אנגלית (5):**
-1. מחר אני הולכת לתרגל אנגלית. → Tomorrow I am going to practice English.
-2. היא הולכת להזמין שלוש חברות. → She is going to invite three friends.
-3. אנחנו לא הולכים לפארק. → We are not going to go to the park.
-4. מה את מתכוונת לעשות מחר? → What are you going to do tomorrow?
-5. אני הולכת להתכונן למבחן. → I am going to prepare for the test.
+**משחק:** מסתירים חפץ, היא שואלת: Is it on the table? Is it under the book? עד שהיא מוצאת.
 
 ---
 
-## נושא 6 — תרגום עב→אנגלית: מילים ו surtout משפטים (53–58 דק׳)
+## חלק 6 — שעות וזמנים (What time is it?)
 
-**פרומפטים לתרגום (18):**
-1. אני עייפה היום. → I am tired today.
-2. היא אחותי. → She is my sister.
-3. הם בבית הספר. → They are at school.
-4. מה השעה? → What time is it?
-5. האם את מוכנה? → Are you ready?
-6. אתמול ביקרתי chez חברה. → I visited a friend yesterday.
-7. לא הלכנו לפארק. → We did not go to the park.
-8. היא ראתה ציפור צבעונית. → She saw a colorful bird.
-9. מה עשית בסוף השבוע? → What did you do on the weekend?
-10. הם היו בבית. → They were at home.
-11. מחר אני הולכת לתרגל אנגלית. → Tomorrow I am going to practice English.
-12. היא הולכת להזמין שלוש חברות. → She is going to invite three friends.
-13. מה את מתכוונת לעשות מחר? → What are you going to do tomorrow?
-14. אני בבית. → I am at home.
-15. הספר על השולחן. → The book is on the table.
-16. המפתחות בתיק. → The keys are in the bag.
-17. השיעור בשעה ארבע. → The lesson is at four o'clock.
-18. מתי את מתעוררת? → When do you wake up?
+1. What time is it now?
+2. Is it morning or afternoon?
+3. What time is the lesson?
+4. Is the lesson at four o'clock?
+5. What time is lunch?
+6. Is it late?
+7. What time are you at school? (I am at school at eight o'clock)
+8. Was the party at seven o'clock?
+9. What time will you be at home today?
+10. Is it time to start?
+11. Are we on time?
+12. What time is it in the picture? (שעון בתמונה)
 
-**הסבר דקדוק (עברית):**  
-- מתרגמים **משמעות**, לא מילה‑במילה.  
-- סדר מילים באנגלית: נושא + פועל + מושא (I visited a friend).  
-- "to be" חסר בעברית: אני עייפה → I **am** tired.  
-- עבר: I visited / she saw (לא "I visit").  
-- עתיד: I am going to + פועל (לא "I will go to").  
-- **יוצאים מן הכלל:**  
-  - בעברית אין "am/is/are" — חובה באנגלית.  
-  - סדר מילים שונה: "אתמול ביקרתי chez חברה" → "I visited a friend yesterday" (זמן בסוף).  
-  - ריבוי: אין הבחנה זכר/נקבה באנגלית (he/she), אבל חובה выбрать.  
-  - מילות יחס: at/in/on לפי ההקשר (at home, in the bag, on the table).
-
-**תרגום עב→אנגלית (5 items harder):**
-1. אני וחברתי הלכנו ל电影 אתמול. → My friend and I went to the movies yesterday.
-2. היא מתכוונת להזמין שלוש חברות. → She is going to invite three friends.
-3. המפתחות נמצאים בתיק על השולחן. → The keys are in the bag on the table.
-4. מה עשית אחרי בית הספר? → What did you do after school?
-5. אני מתרגשת מהטיול. → I am excited about the trip.
+**ביטויים:** It's five o'clock · half past six · at night · in the morning · today / tonight.
 
 ---
 
-## סגירה (58–60 דק׳)
+## חלק 7 — ימי השבוע (days of the week)
 
-- סבב מעגלי: "Tell me about yesterday, today and tomorrow" (3 משפטים כל אחד).  
-- חזרה על 5 מילים חלשות: together, stage, excited, invite, prepare.  
-- שבח + משימה לבית: journal of 3 sentences (אתמול/היום/מחר).
+1. What day is it today?
+2. What day was it yesterday?
+3. What day will it be tomorrow?
+4. Is today Monday?
+5. Are we at school on Friday?
+6. Where are you on Saturday?
+7. Is your lesson on Thursday?
+8. What is your favorite day? Why?
+9. Were you at home on Sunday?
+10. Will you be busy on Tuesday?
+11. Are they together on the weekend?
+12. Which day is the party? (It is on…)
+
+**שינון בזמן אמת:** Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday — היא אומרת את היום של היום, של אתמול ושל מחר במשפט מלא עם was / is / will be.
 
 ---
 
-**הערות למורה:**  
-- היא חלשה ב‑Going To (63%) וב‑to be בשאלות (50%) — give extra time there.  
-- Present Simple (88%) ו‑can/have (82/81%) — סקירה קלה만.  
-- אין ей סשנים של צ'אט — עידוד לשאול שאלות באנגלית.  
-- 단위 3 (Comparisons) טרם התחילה — לא לכסות היום.
-`;
+## חלק 8 — There is / There are (יש…)
+
+1. Is there a book on the table?
+2. Are there pencils in your bag?
+3. Is there a cat in the garden?
+4. Are there students in the classroom?
+5. Is there a picture on the wall?
+6. Are there chairs in the room? How many?
+7. Is there water in the bottle?
+8. Are there trees near your house?
+9. Is there a party today?
+10. Are there lessons tomorrow?
+11. Was there a test yesterday? (עבר: there was / there were)
+12. Were there many people at the party?
+13. Will there be a lesson next week? (עתיד: there will be)
+14. There is a dog in the picture — what is it doing?
+
+**הסבר קצר:** יחיד = There is (יש דבר אחד), רבים = There are. שאלה: Is there…? / Are there…? עבר: there was / there were. עתיד: there will be.
+
+---
+
+## חלק 9 — גוף שלישי: שמות תואר על אדם (She is… / He is…)
+
+מתארים אדם מהתמונה / חברה / מורה — רק גוף שלישי:
+1. Is she tall or short?
+2. Is she kind?
+3. Is he funny?
+4. Is she happy today?
+5. Is he strong?
+6. Is she beautiful?
+7. Is he young or old?
+8. Is she friendly?
+9. Is he quiet or noisy?
+10. Is she smart?
+11. Is your friend nice?
+12. Is your teacher strict or easy-going?
+13. Was she excited at the party?
+14. Will she be happy tomorrow?
+
+**בנק שמות תואר:** tall, short, kind, funny, happy, sad, strong, beautiful, young, old, friendly, smart, quiet, noisy, nice, busy, tired, excited.
+**היא בונה:** "My friend is tall and funny. She is kind." — שלושה משפטים על אדם אחד, ואז אותו תיאור בעבר: "Yesterday she was tired."
+
+---
+
+## חלק 10 — סגירה מעגלית: הכול מתחבר (שאלות חוזרות על אותם נושאים בשלושת הזמנים)
+
+לכל נושא — שלישיית שאלות (עבר / הווה / עתיד), היא עונה במשפטים מלאים:
+1. חברה: Where was she yesterday? Where is she now? Where will she be tomorrow?
+2. בית: Were you at home yesterday? Are you at home now? Will you be at home tomorrow?
+3. חדר: Was there a book on the table? Is there a book on the table now? Will there be a book there tomorrow?
+4. אדם: Was he happy? Is he happy? Will he be happy?
+5. יום: What day was it yesterday? What day is it today? What day will it be tomorrow?
+6. שעה: What time was the lesson? What time is it now? What time will you be at home?
+
+**משפט הסיום שלה (לבד, בלי עזרה):** "Yesterday I was ___. Now I am ___. Tomorrow I will be ___."
+
+---
+*הערת מורה: המערך מחליף את מערך 24/12 במסך התלמידה באדמין. נקודות התורפה שלה מהנתונים (to be בשאלות, סדר מילים) מקבלות את החזרה הגבוהה ביותר בחלקים 1, 4 ו־10.*`;
 })(window);
