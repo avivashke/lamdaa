@@ -598,9 +598,27 @@
       store[key] = { checkedQuestions: {}, selectedModules: {}, stages: {}, notes: '', updatedAt: null };
     }
     const data = store[key];
-    // Seed Mia Shin's conversation lesson plan (To Be in all tenses, built 31 Dec 2026) into her notes.
-    if (key === 'MIA_SHIRAN' && global.MIA_SHIN_LESSON_PLAN && (!data.notes || !String(data.notes).includes('הפועל To Be בכל הזמנים'))) {
+    // Seed Mia Shin's conversation lesson plan (To Be in all tenses + time-adverbials ring, updated 31 Dec 2026 evening) into her notes.
+    if (key === 'MIA_SHIRAN' && global.MIA_SHIN_LESSON_PLAN && (!data.notes || !String(data.notes).includes('הפועל To Be בכל הזמנים + טבעת ביטויי זמן'))) {
       data.notes = global.MIA_SHIN_LESSON_PLAN;
+      data.updatedAt = new Date().toISOString();
+      saveStore(store);
+    }
+    // Seed Gefen's conversation lesson plan (comparatives + question formation + time ring, built 1 Jan 2027 from her recorded lesson) into her notes.
+    if (key === 'GEFEN' && global.GEFEN_LESSON_PLAN && (!data.notes || !String(data.notes).includes('השוואות ובניית שאלות + טבעת זמן'))) {
+      data.notes = global.GEFEN_LESSON_PLAN;
+      data.updatedAt = new Date().toISOString();
+      saveStore(store);
+    }
+    // Seed Shaked's conversation lesson plan (To Be present+past + numbers/ages ring, built 1 Jan 2027 from her recorded lesson) into her notes.
+    if (key === 'SHAKED' && global.SHAKED_LESSON_PLAN && (!data.notes || !String(data.notes).includes('To Be בהווה ובעבר + מספרים וגילאים'))) {
+      data.notes = global.SHAKED_LESSON_PLAN;
+      data.updatedAt = new Date().toISOString();
+      saveStore(store);
+    }
+    // Seed Baeri's conversation lesson plan (Past Simple with Did + Was/Were, built 1 Jan 2027 from his recorded lesson) into his notes.
+    if (key === 'BARRY' && global.BAERI_LESSON_PLAN && (!data.notes || !String(data.notes).includes('עבר פשוט עם Did + Was/Were'))) {
+      data.notes = global.BAERI_LESSON_PLAN;
       data.updatedAt = new Date().toISOString();
       saveStore(store);
     }
